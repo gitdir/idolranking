@@ -567,6 +567,10 @@ html.drawer-open { overflow: hidden; }
 /* Home ranking cards */
 .ranking-panel { background: #fff; border: 1px solid #e8ebf1; border-radius: 16px; box-shadow: 0 8px 22px rgba(20, 35, 66, .07); padding: 18px 20px 20px; }
 .ranking-panel--pink, .ranking-panel--purple { background: #fff; }
+.rankings #ranking-boy { background-image: linear-gradient(#ffffff80, #ffffff80), url('/images/ranking-backgrounds/bg01.png'); background-size: 100% 100%; background-position: center; background-repeat: no-repeat; }
+.rankings #ranking-girl { background-image: linear-gradient(#ffffff80, #ffffff80), url('/images/ranking-backgrounds/bg02.png'); background-size: 100% 100%; background-position: center; background-repeat: no-repeat; }
+.rankings #ranking-boy-group { background-image: linear-gradient(#ffffff80, #ffffff80), url('/images/ranking-backgrounds/bg03.png'); background-size: 100% 100%; background-position: center; background-repeat: no-repeat; }
+.rankings #ranking-girl-group { background-image: linear-gradient(#ffffff80, #ffffff80), url('/images/ranking-backgrounds/bg04.png'); background-size: 100% 100%; background-position: center; background-repeat: no-repeat; }
 .ranking-panel .ranking-heading { position: relative; padding-bottom: 15px; margin-bottom: 10px; color: #0b214d; }
 .ranking-panel .ranking-heading::after { position: absolute; bottom: 0; left: 0; right: 0; height: 2px; background: linear-gradient(90deg, var(--panel-accent), transparent); content: ''; }
 .ranking-panel .view-all { color: #ff1681; }
