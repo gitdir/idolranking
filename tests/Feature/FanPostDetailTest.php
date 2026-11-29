@@ -2269,7 +2269,7 @@ class FanPostDetailTest extends TestCase
         $this->assertSame([\App\Support\ManagedImageStorage::defaultUrl()], $ranking->representativeImages(1, null));
     }
 
-    public function test_admin_sees_delete_next_to_report_and_can_soft_delete_another_members_post(): void
+    public function test_admin_sees_delete_above_report_and_can_soft_delete_another_members_post(): void
     {
         $this->database();
         $this->insertOtherMember(2);
@@ -2283,7 +2283,11 @@ class FanPostDetailTest extends TestCase
         $this->withSession(['member_idx' => 1])->delete($adminDeleteUrl)->assertForbidden();
         $this->withSession(['member_idx' => 2])->get('/fan-post/50')
             ->assertOk()->assertSee($adminDeleteUrl)
-            ->assertSeeInOrder(['data-fan-post-report-open', $adminDeleteUrl]);
+            ->assertSeeInOrder([$adminDeleteUrl, 'data-fan-post-report-open']);
+
+        DB::table('fan_posts')->where('idx', 50)->update(['member_idx' => 2]);
+        $this->withSession(['member_idx' => 2])->get('/fan-post/50')
+            ->assertOk()->assertSeeInOrder([route('fan-post.edit', ['idx' => 50]), $adminDeleteUrl]);
 
         $this->withSession(['member_idx' => 2])->delete($adminDeleteUrl)
             ->assertRedirect(route('fan-posts.index'));
