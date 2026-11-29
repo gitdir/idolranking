@@ -1,5 +1,15 @@
 # IdolRanking deployment scripts
 
+## idolranking.com 도메인 이전 점검 (2026-11-29)
+
+2026-11-29 운영 `.env`의 임시 호스트 URL·경로와 Laravel 캐시를 수정해 `ViteManifestNotFoundException`을 해소했습니다. `https://idolranking.com/`은 200, `https://www.idolranking.com/`은 비-www HTTPS로 301 응답합니다. 현재 Laravel 경로는 `/home/u624668418/domains/idolranking.com/idolranking`, 공개 디렉터리는 `/home/u624668418/domains/idolranking.com/public_html`입니다. Hostinger cron에는 이전 임시 호스트의 `artisan` 경로가 남아 있으므로 hPanel에서 새 Laravel 경로로 수정해야 합니다.
+
+운영 설정을 변경할 권한이 있는 작업자가 새 도메인 디렉터리의 Laravel `.env`에서 `APP_URL=https://idolranking.com`, `APP_PUBLIC_PATH=/home/u624668418/domains/idolranking.com/public_html`, `GOOGLE_REDIRECT_URI=https://idolranking.com/auth/google/callback`을 설정하고, 새 Laravel 경로에서 `php artisan optimize:clear`, `config:cache`, `route:cache`, `view:cache`를 실행해야 합니다. Google Cloud Console에도 같은 HTTPS 콜백 URI를 승인된 리다이렉트 URI로 등록해야 합니다. 기존 `.env`의 비밀값은 보존합니다.
+
+Hostinger에서 `idolranking.com`을 기본 도메인으로, `www.idolranking.com`을 같은 사이트의 별칭으로 연결하고 두 이름의 SSL 및 HTTPS 강제를 유지합니다. www → non-www 301을 CDN/패널에서 설정할 수 있다면 그곳에 설정합니다. 그렇지 않으면 운영 전용 `public_html/.htaccess`의 `RewriteEngine On` 바로 아래에 저장소의 `public/.htaccess`와 같은 호스트 규칙을 넣습니다. 이 운영 파일은 배포 스크립트가 복사하지 않습니다. 규칙은 요청 경로와 기존 쿼리 문자열을 유지하며, non-www 요청에는 적용되지 않아 루프가 생기지 않습니다. 기존 HTTP → HTTPS 강제와 함께 적용한 뒤 `https://www.idolranking.com/경로?값=1`의 301 `Location`이 `https://idolranking.com/경로?값=1`인지, non-www 홈페이지가 200인지 확인합니다.
+
+기존 배포 스크립트의 경로와 도메인 설정은 이전 임시 호스트 기준이므로, 다음 배포 전에 새 경로로 검토·수정해야 합니다. 이 문서는 운영 설정을 변경하거나 배포하지 않습니다.
+
 These scripts deploy a specific Git commit from Windows to the verified Hostinger layout. They do not change the production `.env` or `APP_KEY`, run SQL during code deployment, or delete production files.
 
 ## Verified deployment settings
@@ -8,8 +18,8 @@ These scripts deploy a specific Git commit from Windows to the verified Hostinge
 - Identity default: `$env:USERPROFILE\.ssh\idolranking_hostinger_ed25519`; override with `-SshKeyPath` when needed.
 - Host key default: `$env:USERPROFILE\.ssh\known_hosts`; override with `-KnownHostsPath`. The verified host key must already be pinned as `[145.79.26.175]:65002`; SSH always uses `StrictHostKeyChecking=yes`.
 - `deploy.ps1`, `initial-release.ps1`, and `database-operation.ps1` use the current Windows profile rather than a machine-specific account path. Each accepts `-SshKeyPath` and `-KnownHostsPath` overrides.
-- Laravel checkout: `/home/u624668418/domains/orchid-oryx-674671.hostingersite.com/idolranking`
-- Public web root and `APP_PUBLIC_PATH`: `/home/u624668418/domains/orchid-oryx-674671.hostingersite.com/public_html`
+- Laravel checkout: `/home/u624668418/domains/idolranking.com/idolranking`
+- Public web root and `APP_PUBLIC_PATH`: `/home/u624668418/domains/idolranking.com/public_html`
 - Production branch: `main`
 - PHP 8.4: `/opt/alt/php84/usr/bin/php`
 - Composer: `/usr/local/bin/composer`, invoked through PHP 8.4
@@ -19,6 +29,8 @@ No private key, database password, or production `.env` belongs in this director
 The PowerShell drivers verify that the private-key ACL is protected and grants full control only to the current Windows account. Standalone SSH commands close/disable stdin and have a 30-second timeout; coordinator operations and staging uploads also have bounded timeouts. Coordinator streaming still sends its script on stdin, and the two destructive confirmations still use the existing interactive local prompt and remote TTY.
 
 ## One-time coordinated first release
+
+The one-time initial-release scripts still contain guards for the former temporary domain. They are historical and must not be run against the current production site. Use the routine deployment scripts below for future releases.
 
 Use `initial-release.ps1` only for the reviewed initial release that combines code, the complete local database, and local uploaded media. This workflow is separate from ordinary code deployment and from the standalone SQL tools. It never applies historical SQL patches.
 
@@ -33,7 +45,7 @@ Local validation only (reads GitHub `origin/main`; no npm, SSH, upload, or produ
 ```powershell
 .\scripts\deploy\initial-release.ps1 `
   -Commit 8e1e1d7cc7a496945cd3988de36f4f17b9c8fffa `
-  -BaseUrl https://orchid-oryx-674671.hostingersite.com `
+  -BaseUrl https://idolranking.com `
   -DatabaseDump (Join-Path $env:TEMP 'idolranking-release\idolranking-mariadb118-compatible.sql') `
   -Sha256 BA0C271DF57E377268A7FE4D9CA73FA4E2BFAD3AC4262BAC9EC819955080CACB `
   -TargetDatabase u624668418_idol `
@@ -48,7 +60,7 @@ The coordinated production command uses the same arguments, removes `-DryRun`, a
 ```powershell
 .\scripts\deploy\initial-release.ps1 `
   -Commit 8e1e1d7cc7a496945cd3988de36f4f17b9c8fffa `
-  -BaseUrl https://orchid-oryx-674671.hostingersite.com `
+  -BaseUrl https://idolranking.com `
   -DatabaseDump (Join-Path $env:TEMP 'idolranking-release\idolranking-mariadb118-compatible.sql') `
   -Sha256 BA0C271DF57E377268A7FE4D9CA73FA4E2BFAD3AC4262BAC9EC819955080CACB `
   -TargetDatabase u624668418_idol `
@@ -58,15 +70,15 @@ The coordinated production command uses the same arguments, removes `-DryRun`, a
   -Approved
 ```
 
-The remote coordinator takes the same non-blocking lock used by other deployment helpers and maintains one maintenance window. It rechecks Git and the DB identity before the window, fast-forwards only, runs Composer and Laravel commands with PHP 8.4, and imports the complete dump without running patches. To remain within the Hostinger database user's existing schema grants, it replaces all base tables inside the verified target database instead of dropping and recreating the database itself; the target database identity and `.env` remain unchanged. Preflight stops if views, triggers, routines, or events exist, because they are outside this reviewed dump. It validates the dump SHA-256, exact 37 table names, 58 foreign-key definitions, and MariaDB compatibility during staging and immediately before dropping existing tables. After import it checks both exact counts and table names. Table DDL is not transactional. It synchronizes media additively (no `--delete`) and refuses any existing unexpected storage path. Build assets are published additively with the Vite manifest moved into place last. It verifies unchanged `.env`, `public_html/index.php` and `.htaccess`, exact Git HEAD, HTTP routes, all four Vite entries, and `/fan-garden` returning 404.
-The remote coordinator's initial preflight fetches the current `origin/main` tip into `FETCH_HEAD` without switching the checked-out branch, then verifies the requested commit is contained in that tip and the production HEAD can fast-forward to it. A later fetch immediately before maintenance repeats the reachability check. It otherwise takes the same non-blocking lock used by other deployment helpers and maintains one maintenance window. It rechecks Git and the DB identity before the window, fast-forwards only, runs Composer and Laravel commands with PHP 8.4, and imports the complete dump without running patches. To remain within the Hostinger database user's existing schema grants, it replaces all base tables inside the verified target database instead of dropping and recreating the database itself; the target database identity and `.env` remain unchanged. Preflight stops if views, triggers, routines, or events exist, because they are outside this reviewed dump. It validates the dump SHA-256, exact 37 table names, 58 foreign-key definitions, and MariaDB compatibility once during staging and again immediately before dropping any existing table. After import it checks both exact counts and table names. Table DDL is not transactional. It synchronizes media additively (no `--delete`) and refuses any existing unexpected storage path. Build assets are published additively with the Vite manifest moved into place last. It verifies unchanged `.env`, `public_html/index.php` and `.htaccess`, exact Git HEAD, HTTP routes, all four Vite entries, and `/fan-garden` returning 404.
+The remote coordinator takes the same non-blocking lock used by other deployment helpers and maintains one maintenance window. It rechecks Git and the DB identity before the window, fast-forwards only, runs Composer and Laravel commands with PHP 8.4, and imports the complete dump without running patches. To remain within the Hostinger database user's existing schema grants, it replaces all base tables inside the verified target database instead of dropping and recreating the database itself; the target database identity and `.env` remain unchanged. Preflight stops if views, triggers, routines, or events exist, because they are outside this reviewed dump. It validates the dump SHA-256, exact 37 table names, 58 foreign-key definitions, and MariaDB compatibility during staging and immediately before dropping existing tables. After import it checks both exact counts and table names. Table DDL is not transactional. It synchronizes media additively (no `--delete`) and refuses any existing unexpected storage path. Build assets are published additively with the Vite manifest moved into place last. It verifies unchanged `.env`, `public_html/index.php` and `.htaccess`, exact Git HEAD, HTTP routes, all four Vite entries, and `/fan-garden` redirecting to the homepage (302).
+The remote coordinator's initial preflight fetches the current `origin/main` tip into `FETCH_HEAD` without switching the checked-out branch, then verifies the requested commit is contained in that tip and the production HEAD can fast-forward to it. A later fetch immediately before maintenance repeats the reachability check. It otherwise takes the same non-blocking lock used by other deployment helpers and maintains one maintenance window. It rechecks Git and the DB identity before the window, fast-forwards only, runs Composer and Laravel commands with PHP 8.4, and imports the complete dump without running patches. To remain within the Hostinger database user's existing schema grants, it replaces all base tables inside the verified target database instead of dropping and recreating the database itself; the target database identity and `.env` remain unchanged. Preflight stops if views, triggers, routines, or events exist, because they are outside this reviewed dump. It validates the dump SHA-256, exact 37 table names, 58 foreign-key definitions, and MariaDB compatibility once during staging and again immediately before dropping any existing table. After import it checks both exact counts and table names. Table DDL is not transactional. It synchronizes media additively (no `--delete`) and refuses any existing unexpected storage path. Build assets are published additively with the Vite manifest moved into place last. It verifies unchanged `.env`, `public_html/index.php` and `.htaccess`, exact Git HEAD, HTTP routes, all four Vite entries, and `/fan-garden` redirecting to the homepage (302).
 
 ### Uploaded image delivery in the initial release
 
 Laravel stores public uploads on the `public` disk at `storage/app/public`, and image records are rendered as `/storage/...` URLs. In this split layout, the web server serves static paths from `public_html`; there is no Laravel route that streams ordinary uploaded images. The initial release therefore needs this mapping:
 
-- Link source: `/home/u624668418/domains/orchid-oryx-674671.hostingersite.com/idolranking/storage/app/public`
-- Link destination: `/home/u624668418/domains/orchid-oryx-674671.hostingersite.com/public_html/storage`
+- Link source: `/home/u624668418/domains/idolranking.com/idolranking/storage/app/public`
+- Link destination: `/home/u624668418/domains/idolranking.com/public_html/storage`
 - Reason: make the existing `/storage/...` image URLs resolve to Laravel's public upload files.
 
 The read-only inspection found the destination link missing. The coordinator will create it only during the approved maintenance window and only if the destination is still absent; it refuses to replace an existing file, directory, or different symlink. No symlink has been created on production during review. The preflight also found no file-content collisions among the local uploads and production destinations.
@@ -84,7 +96,7 @@ Use the run ID printed in the failed deployment's exact protected staging path (
 ```powershell
 .\scripts\deploy\initial-release.ps1 `
   -Commit f66aa7e50ba590f66719d4b4be7c346374b75f3c `
-  -BaseUrl https://orchid-oryx-674671.hostingersite.com `
+  -BaseUrl https://idolranking.com `
   -Sha256 BA0C271DF57E377268A7FE4D9CA73FA4E2BFAD3AC4262BAC9EC819955080CACB `
   -TargetDatabase u624668418_idol `
   -ExpectedTableCount 37 `
@@ -99,7 +111,7 @@ Use the run ID printed in the failed deployment's exact protected staging path (
 The PowerShell entry point is intentionally code-only. SQL files are never discovered or applied by it.
 
 ```powershell
-.\scripts\deploy\deploy.ps1 -Commit 8e1e1d7cc7a496945cd3988de36f4f17b9c8fffa -BaseUrl https://orchid-oryx-674671.hostingersite.com -DryRun
+.\scripts\deploy\deploy.ps1 -Commit 8e1e1d7cc7a496945cd3988de36f4f17b9c8fffa -BaseUrl https://idolranking.com -DryRun
 ```
 
 `-DryRun` is validation only: it checks that the exact commit object and required local deployment files exist. It does not create temporary files or logs, invoke npm, inspect SSH credentials, connect to production, upload files, or change production state.
@@ -107,7 +119,7 @@ The PowerShell entry point is intentionally code-only. SQL files are never disco
 Run an isolated local build separately before deployment:
 
 ```powershell
-.\scripts\deploy\deploy.ps1 -Commit 8e1e1d7cc7a496945cd3988de36f4f17b9c8fffa -BaseUrl https://orchid-oryx-674671.hostingersite.com -Build
+.\scripts\deploy\deploy.ps1 -Commit 8e1e1d7cc7a496945cd3988de36f4f17b9c8fffa -BaseUrl https://idolranking.com -Build
 ```
 
 `-Build` creates a Git archive in a unique OS temporary directory and runs `npm ci` with a cache under that temporary directory, followed by `npm run build`. It never uses or changes the project's existing `node_modules`, `package.json`, or `package-lock.json`; archive, cache, logs, and installed dependencies are removed when the run finishes. It does not inspect SSH credentials or connect to production.
@@ -115,16 +127,16 @@ Run an isolated local build separately before deployment:
 After reviewing the dry-run output, the production command is:
 
 ```powershell
-.\scripts\deploy\deploy.ps1 -Commit 8e1e1d7cc7a496945cd3988de36f4f17b9c8fffa -BaseUrl https://orchid-oryx-674671.hostingersite.com
+.\scripts\deploy\deploy.ps1 -Commit 8e1e1d7cc7a496945cd3988de36f4f17b9c8fffa -BaseUrl https://idolranking.com
 ```
 
-Use the full SHA of the approved release. The production command builds from a Git archive of that exact commit, rather than the current working tree. It transfers only `public/build`, `public/images`, and `public/favicon.ico` to a unique mode-700 staging directory under the production home. Run `-DryRun` first, then `-Build`, review the generated manifest/assets, and only then run the production command. The remote script then:
+Use the full SHA of the approved release. The production command builds from a Git archive of that exact commit, rather than the current working tree. It transfers `public/build`, `public/images`, `public/favicon.ico`, `public/robots.txt`, and `public/ads.txt` to a unique mode-700 staging directory under the production home. Run `-DryRun` first, then `-Build`, review the generated manifest/assets, and only then run the production command. The remote script then:
 
 1. Requires a clean `main` checkout and takes a non-blocking deployment lock.
 2. Fetches only `origin/main`, verifies the requested commit is reachable from it, and proves the update is a fast-forward from the current production commit.
 3. Enters Laravel maintenance mode, applies `git merge --ff-only`, installs Composer dependencies using PHP 8.4, and refreshes Laravel caches using PHP 8.4.
 4. Copies release-owned assets without `--delete`. After syncing, it explicitly applies mode 755 to directories and 644 to regular files inside only `public_html/build` and `public_html/images/flags` using `find -P` (symlink targets are not followed), then verifies those final modes. This ensures newly copied flag SVGs remain readable despite restrictive staging permissions. `rsync --chmod` is retained only as a transfer hint; it is not trusted as the final permission check. The Vite manifest is published atomically after its files, and the production `.env` checksum is verified.
-5. Opens the application only after filesystem checks pass, then verifies the homepage and both ranking pages, `/fan-garden` (404), every CSS path in the deployed manifest (HTTP 200, `Content-Type: text/css`), and all seven language flag SVGs (HTTP 200, `Content-Type: image/svg+xml`). A failed page-health check re-enters maintenance mode. An asset-only HTTP failure is reported as a failed deployment but does not take an otherwise healthy application back offline.
+5. Opens the application only after filesystem checks pass, then verifies the homepage and both ranking pages, `/fan-garden` (302 redirect), every CSS path in the deployed manifest (HTTP 200, `Content-Type: text/css`), and all seven language flag SVGs (HTTP 200, `Content-Type: image/svg+xml`). A failed page-health check re-enters maintenance mode. An asset-only HTTP failure is reported as a failed deployment but does not take an otherwise healthy application back offline.
 
 If a failure happens before application files change, the script attempts to clear maintenance mode. If asset publication or permission validation fails after the code/cache setup, it clears maintenance mode only while it still owns the deployment lock and only after verifying the requested clean Git commit, unchanged `.env`, and healthy homepage/ranking routes. If any guard or health check fails, the site remains in maintenance mode for manual inspection. Other failures after code changes also remain fail-closed; the script never guesses at a rollback. Private staging assets are retained outside the public root for review and are not automatically removed.
 
@@ -132,9 +144,9 @@ The standalone initial-release and resumed-recovery workflows are historical one
 
 ### Public files and uploads
 
-The production `public_html/index.php` and `.htaccess` are never copied. `APP_PUBLIC_PATH` points Laravel at `public_html`, so Vite assets go to `public_html/build`. App-owned images and the favicon are synchronized additively. No `--delete` option is used.
+The production `public_html/index.php` and `.htaccess` are never copied. `APP_PUBLIC_PATH` points Laravel at `public_html`, so Vite assets go to `public_html/build`. App-owned images and the favicon are synchronized additively; robots.txt and ads.txt are published as reviewed public files. No `--delete` option is used.
 
-`robots.txt` is not synchronized because production may have site-specific crawling rules. Review it separately when SEO settings change. `public_html/storage`, storage links, uploads, private moderator evidence, server-specific configuration, and all other public-root files are untouched. User-upload synchronization is deliberately not part of an ordinary code deployment.
+`robots.txt` and `ads.txt` are required release-owned public files and are published from the reviewed commit. A pre-existing `ads.txt` symlink is accepted only when it points to the application's own `public/ads.txt`; other symlink targets stop the release. `public_html/storage`, storage links, uploads, private moderator evidence, server-specific configuration, and all other public-root files are untouched. User-upload synchronization is deliberately not part of an ordinary code deployment.
 
 ## Explicit SQL patch mode
 
@@ -155,7 +167,7 @@ Example (replace the placeholders with the reviewed patch, checksum, and actual 
   -Sha256 <64-CHAR-SHA256> `
   -TargetDatabase <DATABASE_NAME> `
   -DatabaseUser <DATABASE_USER> `
-  -BaseUrl https://orchid-oryx-674671.hostingersite.com `
+  -BaseUrl https://idolranking.com `
   -Approved `
   -DatabaseConfirmation 'APPLY PATCH YYYYMMDD_001_reviewed_patch.sql TO <DATABASE_NAME> WITH <UPPERCASE_SHA256>'
 ```
@@ -173,7 +185,7 @@ This is a separate destructive tool and is never called by `deploy.ps1`. Supply 
   -Sha256 <64-CHAR-SHA256> `
   -TargetDatabase <DATABASE_NAME> `
   -DatabaseUser <DATABASE_ADMIN_USER> `
-  -BaseUrl https://orchid-oryx-674671.hostingersite.com `
+  -BaseUrl https://idolranking.com `
   -ExpectedTableCount 37 `
   -BackupReference <VERIFIED_BACKUP_REFERENCE_OR_APPROVED-NO-BACKUP> `
   -ConfirmSha256 <SAME-64-CHAR-SHA256> `

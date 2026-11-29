@@ -5,6 +5,10 @@
 
     RewriteEngine On
 
+    # Use the non-www HTTPS host before Laravel or other rewrite rules.
+    RewriteCond %{HTTP_HOST} ^www\.idolranking\.com$ [NC]
+    RewriteRule ^ https://idolranking.com%{REQUEST_URI} [R=301,L,NE]
+
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]

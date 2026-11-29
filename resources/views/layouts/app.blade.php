@@ -4,8 +4,10 @@
     @php
         $publicSettings = \App\Support\SiteSettings::all();
         $pageSeo = $seo ?? [];
-        $seoTitle = $pageSeo['title'] ?? ($publicSettings['social_title'] ?? null) ?? ($publicSettings['site_title'] ?? 'IDOL RANKING');
-        $seoDescription = $pageSeo['description'] ?? ($publicSettings['social_description'] ?? null) ?? ($publicSettings['site_description'] ?? '');
+        $seoTitle = collect([$pageSeo['title'] ?? null, $publicSettings['social_title'] ?? null, $publicSettings['site_title'] ?? null])
+            ->first(fn ($value) => is_string($value) && trim($value) !== '') ?? __('seo.title');
+        $seoDescription = collect([$pageSeo['description'] ?? null, $publicSettings['social_description'] ?? null, $publicSettings['site_description'] ?? null])
+            ->first(fn ($value) => is_string($value) && trim($value) !== '') ?? __('seo.description');
         $seoImage = $pageSeo['image'] ?? ($publicSettings['social_image_path'] ?? null);
         $seoImageUrl = \App\Support\ManagedImageStorage::publicUrl($seoImage);
         $canonicalUrl = $pageSeo['url'] ?? request()->url();
@@ -30,6 +32,9 @@
     @if($seoDescription)<meta property="og:description" content="{{ $seoDescription }}">@endif
     <meta property="og:image" content="{{ $seoImageUrl }}">
     <meta property="og:url" content="{{ $canonicalUrl }}">
+    @if(!str_contains(strtolower($pageSeo['robots'] ?? ''), 'noindex'))
+        <x-structured-data :data="$structuredData ?? (request()->routeIs('home') ? \App\Support\StructuredData::homepage($seoTitle, $seoDescription, route('home')) : null)" />
+    @endif
     <link rel="icon" href="{{ asset($publicSettings['favicon_path'] ?? 'favicon.ico') }}">
     {!! $publicSettings['head_code'] ?? '' !!}
     @if($publicSettings['custom_css'] ?? null)<style>{!! $publicSettings['custom_css'] !!}</style>@endif

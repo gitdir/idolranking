@@ -55,7 +55,7 @@ class IdolDetailTest extends TestCase
     public function test_missing_fixture_idol_is_not_served_and_database_detail_uses_empty_states(): void
     {
         $this->database();
-        $this->get('/idol/1')->assertNotFound();
+        $this->get('/idol/1')->assertRedirect(route('home'));
 
         $this->get('/idol/101')->assertOk()
             ->assertSee('Test Idol')->assertSee('No votes have been recorded this month.')
@@ -165,8 +165,8 @@ class IdolDetailTest extends TestCase
     public function test_unavailable_demo_idols_return_not_found(): void
     {
         $this->database();
-        $this->get('/idol/99999')->assertNotFound();
-        $this->get('/idol/not-an-id')->assertNotFound();
+        $this->get('/idol/99999')->assertRedirect(route('home'));
+        $this->get('/idol/not-an-id')->assertRedirect(route('home'));
     }
 
     public function test_detail_displays_platform_icons_for_validated_social_links(): void

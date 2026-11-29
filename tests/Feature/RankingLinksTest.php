@@ -78,9 +78,9 @@ class RankingLinksTest extends TestCase
         $this->get('/ranking/idol')->assertOk()
             ->assertSee('No active idols are available for this ranking yet.')
             ->assertDontSee('Jungkook')->assertDontSee('golden_army');
-        $this->get('/idol/1')->assertNotFound();
-        $this->get('/fan-post/1')->assertNotFound();
-        $this->get('/member/demoMemberA1/fan-posts')->assertNotFound();
+        $this->get('/idol/1')->assertRedirect(route('home'));
+        $this->get('/fan-post/1')->assertRedirect(route('home'));
+        $this->get('/member/demoMemberA1/fan-posts')->assertRedirect(route('home'));
     }
 
     public function test_home_ranking_and_top_voters_render_only_real_active_records(): void
@@ -341,8 +341,8 @@ class RankingLinksTest extends TestCase
         DB::table('idols')->where('idx', 11)->update(['status' => 'inactive']);
 
         $this->get('/ranking/idol')->assertOk()->assertDontSee('Canonical English');
-        $this->get('/idol/11')->assertNotFound();
-        $this->get('/fan-post/21')->assertNotFound();
+        $this->get('/idol/11')->assertRedirect(route('home'));
+        $this->get('/fan-post/21')->assertRedirect(route('home'));
     }
 
     public function test_real_top_voter_avatar_and_nickname_link_to_the_member_page(): void

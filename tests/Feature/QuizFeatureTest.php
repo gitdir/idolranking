@@ -628,7 +628,7 @@ class QuizFeatureTest extends TestCase
         $this->assertSame(1, DB::table('heart_histories')->where('operation_key', 'quiz_creator:'.$this->quizIdx.':2')->count());
         $this->assertSame(1, DB::table('quiz_weekly_settlement_rewards')->where('quiz_idx', $this->quizIdx)->count());
         $this->assertSame(13, (int) DB::table('members')->where('idx', 1)->value('heart_balance'));
-        $this->withSession(['member_idx' => 2])->get(route('quizzes.show', $this->quizIdx))->assertNotFound();
+        $this->withSession(['member_idx' => 2])->get(route('quizzes.show', $this->quizIdx))->assertRedirect(route('home'));
         $this->withSession(['member_idx' => 2])->post(route('quizzes.answer', $this->quizIdx), [
             'question_order' => 1, 'selected_choice_order' => 2,
         ])->assertNotFound();

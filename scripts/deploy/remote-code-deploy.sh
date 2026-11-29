@@ -24,8 +24,8 @@ ASSET_STAGE=$5
 MODE=$6
 base_url=${BASE_URL%/}
 
-EXPECTED_APP='/home/u624668418/domains/orchid-oryx-674671.hostingersite.com/idolranking'
-EXPECTED_PUBLIC='/home/u624668418/domains/orchid-oryx-674671.hostingersite.com/public_html'
+EXPECTED_APP='/home/u624668418/domains/idolranking.com/idolranking'
+EXPECTED_PUBLIC='/home/u624668418/domains/idolranking.com/public_html'
 PHP='/opt/alt/php84/usr/bin/php'
 COMPOSER='/usr/local/bin/composer'
 
@@ -100,8 +100,8 @@ stage_root=${ASSET_STAGE%/build}
 stage_mode=$(stat -c '%a' "$stage_root" 2>/dev/null || true)
 [[ "$stage_mode" == '700' ]] || fail 'Private staging directory permissions are not 700.'
 [[ -f "$ASSET_STAGE/manifest.json" ]] || fail 'Staged Vite manifest is missing.'
-[[ -d "$stage_root/images" && -f "$stage_root/favicon.ico" ]] \
-    || fail 'Staged application images or favicon are missing.'
+[[ -d "$stage_root/images" && -f "$stage_root/favicon.ico" && -f "$stage_root/robots.txt" && -f "$stage_root/ads.txt" ]] \
+    || fail 'Staged public assets are missing.'
 for flag in us kr jp es id br cn; do
     [[ -f "$stage_root/images/flags/$flag.svg" ]] \
         || fail "Staged language flag is missing: $flag.svg."
@@ -323,6 +323,17 @@ if ! install -m 644 "$stage_root/favicon.ico" "$PUBLIC_DIR/.idolranking-favicon.
     || ! mv -f -- "$PUBLIC_DIR/.idolranking-favicon.$$.tmp" "$PUBLIC_DIR/favicon.ico"; then
     asset_failure 'Could not publish the staged favicon.'
 fi
+for public_file in robots.txt ads.txt; do
+    if [[ -L "$PUBLIC_DIR/$public_file" ]]; then
+        [[ "$(readlink -f -- "$PUBLIC_DIR/$public_file")" == "$APP_DIR/public/$public_file" ]] \
+            || asset_failure "The public $public_file symlink has an unexpected target."
+        continue
+    fi
+    if ! install -m 644 "$stage_root/$public_file" "$PUBLIC_DIR/.idolranking-$public_file.$$.tmp" \
+        || ! mv -f -- "$PUBLIC_DIR/.idolranking-$public_file.$$.tmp" "$PUBLIC_DIR/$public_file"; then
+        asset_failure "Could not publish $public_file."
+    fi
+done
 if ! install -m 644 "$ASSET_STAGE/manifest.json" "$PUBLIC_DIR/build/.manifest.$$.tmp" \
     || ! mv -f -- "$PUBLIC_DIR/build/.manifest.$$.tmp" "$PUBLIC_DIR/build/manifest.json"; then
     asset_failure 'Could not publish the Vite manifest.'
@@ -402,8 +413,8 @@ check_2xx 'group rankings' "$base_url/ranking/group"
 
 garden_code=$(curl --silent --show-error --max-time 30 --output /dev/null --write-out '%{http_code}' "$base_url/fan-garden") \
     || smoke_fail 'Fan Garden smoke test request failed.'
-[[ "$garden_code" == '404' ]] || smoke_fail "Fan Garden should return 404, but returned HTTP $garden_code."
-log 'Smoke test passed: /fan-garden remains HTTP 404.'
+[[ "$garden_code" == '302' ]] || smoke_fail "Fan Garden should redirect to the homepage, but returned HTTP $garden_code."
+log 'Smoke test passed: /fan-garden redirects (HTTP 302).'
 
 for flag in us kr jp es id br cn; do
     flag_path="$PUBLIC_DIR/images/flags/$flag.svg"

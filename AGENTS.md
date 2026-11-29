@@ -46,8 +46,8 @@ Verified production layout (recheck before acting; these values are configuratio
 
 - Hostinger Linux with Apache/PHP-FPM and Laravel 13.
 - MariaDB 11.8.9 (local development uses MySQL 8.4; review SQL compatibility).
-- Laravel checkout: `/home/u624668418/domains/orchid-oryx-674671.hostingersite.com/idolranking`.
-- Apache document root: `/home/u624668418/domains/orchid-oryx-674671.hostingersite.com/public_html`.
+- Laravel checkout: `/home/u624668418/domains/idolranking.com/idolranking`.
+- Apache document root: `/home/u624668418/domains/idolranking.com/public_html`.
 - `APP_PUBLIC_PATH` points to `public_html`; `public_html/index.php` bootstraps the separate checkout. Preserve that file and server-specific `.htaccess`.
 - PHP 8.4 executable: `/opt/alt/php84/usr/bin/php`; Composer: `/usr/local/bin/composer`. Node/npm are not installed on production; build Vite assets locally.
 - SSH uses Windows OpenSSH on port `65002`. Existing scripts currently use a dedicated key and pinned `known_hosts`. For server administration, prefer SSH username/password **only if the server supports it**; do not break the existing working key-based deployment path. Always verify the server host key and never store credentials in Git.

@@ -487,11 +487,11 @@ class MyPageTest extends TestCase
                 'status' => 'active',
                 'deleted_at' => null,
             ], $changes));
-            $this->get('/member/memberCodeB2/fan-posts')->assertNotFound();
+            $this->get('/member/memberCodeB2/fan-posts')->assertRedirect(route('home'));
         }
-        $this->get('/member/unknownCode1/fan-posts')->assertNotFound()->assertSee('Member Not Found');
-        $this->get('/member/1/fan-posts')->assertNotFound()->assertSee('Member Not Found');
-        $this->get('/member/demoMemberA1/fan-posts')->assertNotFound();
+        $this->get('/member/unknownCode1/fan-posts')->assertRedirect(route('home'));
+        $this->get('/member/1/fan-posts')->assertRedirect(route('home'));
+        $this->get('/member/demoMemberA1/fan-posts')->assertRedirect(route('home'));
     }
 
     public function test_member_fan_post_sorting_uses_like_and_published_comment_counts(): void

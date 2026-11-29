@@ -51,6 +51,9 @@ class RankingController extends Controller
                 'title' => $rankingTitle.' | IDOL RANKING',
                 'url' => route('ranking.'.$type, $canonicalParameters),
             ],
+            'structuredData' => \App\Support\StructuredData::ranking(
+                $rankingTitle, route('ranking.'.$type, $canonicalParameters), $idols, $type
+            ),
         ]);
     }
 

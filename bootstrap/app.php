@@ -14,6 +14,7 @@ use App\Http\Middleware\CaptureReferral;
 use App\Http\Middleware\BlockRestrictedIp;
 use App\Http\Middleware\TrackVisitor;
 use App\Http\Middleware\SetPublicLocale;
+use App\Http\Middleware\RedirectMissingPublicPages;
 
 $app = Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -23,6 +24,7 @@ $app = Application::configure(basePath: dirname(__DIR__))
     )
     ->withCommands([CreateDummyMembers::class, AutoVoteForDummyMembers::class, BoostFanPostViews::class, PublishQueuedFanPosts::class, SettleQuizWeeklyRanking::class])
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->append(RedirectMissingPublicPages::class);
         // Comment text is source content for later translation and must remain byte-for-byte as submitted.
         $middleware->trimStrings(except: [
             fn ($request) => $request->is('fan-post/*/comments'),

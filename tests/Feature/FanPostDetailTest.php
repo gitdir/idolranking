@@ -1052,7 +1052,7 @@ class FanPostDetailTest extends TestCase
     public function test_shared_cards_link_content_and_known_member_authors_but_not_statistics(): void
     {
         $this->database();
-        $this->get('/fan-post/1')->assertNotFound();
+        $this->get('/fan-post/1')->assertRedirect(route('home'));
 
         foreach (range(1, 14) as $idx) {
             DB::table('fan_posts')->insert([
@@ -1096,7 +1096,7 @@ class FanPostDetailTest extends TestCase
         $this->database();
 
         foreach ([1, 8, 14] as $idx) {
-            $this->get(route('fan-post.show', ['idx' => $idx]))->assertNotFound();
+            $this->get(route('fan-post.show', ['idx' => $idx]))->assertRedirect(route('home'));
         }
     }
 
@@ -1158,8 +1158,8 @@ class FanPostDetailTest extends TestCase
         foreach (['/', '/idol/1'] as $url) {
             $this->get($url)->assertOk()->assertDontSee('fan-post-card--current');
         }
-        $this->get('/fan-post/99999')->assertNotFound();
-        $this->get('/fan-post/not-an-idx')->assertNotFound();
+        $this->get('/fan-post/99999')->assertRedirect(route('home'));
+        $this->get('/fan-post/not-an-idx')->assertRedirect(route('home'));
         foreach (range(1, 14) as $idx) {
             DB::table('fan_posts')->insert([
                 'idx' => $idx, 'idol_idx' => 1, 'member_idx' => 1, 'actor_member_idx' => 1,
@@ -2076,30 +2076,27 @@ class FanPostDetailTest extends TestCase
             );
     }
 
-    public function test_missing_deleted_and_inactive_fan_posts_keep_their_404_behavior(): void
+    public function test_missing_deleted_and_inactive_fan_posts_redirect_to_home(): void
     {
         $this->database();
         $this->createCommentReportFixture(1, ['title' => 'Deleted hidden post', 'status' => 'hidden']);
         DB::table('fan_posts')->where('idx', 50)->update(['deleted_at' => now()]);
-        $this->get('/fan-post/50')->assertNotFound()
-            ->assertSee('We can’t find this page')
-            ->assertSee('name="robots" content="noindex, nofollow"', false);
-        $this->get('/fan-post/999999')->assertNotFound()
-            ->assertSee('We can’t find this page');
+        $this->get('/fan-post/50')->assertRedirect(route('home'));
+        $this->get('/fan-post/999999')->assertRedirect(route('home'));
 
         DB::table('fan_posts')->where('idx', 50)->update(['deleted_at' => null]);
         DB::table('members')->where('idx', 1)->update(['status' => 'suspended']);
-        $this->get('/fan-post/50')->assertNotFound();
+        $this->get('/fan-post/50')->assertRedirect(route('home'));
     }
 
-    public function test_queued_and_cancelled_fan_post_detail_urls_return_404(): void
+    public function test_queued_and_cancelled_fan_post_detail_urls_redirect_to_home(): void
     {
         $this->database();
         $this->createCommentReportFixture(1, ['title' => 'Private queued post', 'status' => 'queued']);
-        $this->get('/fan-post/50')->assertNotFound();
+        $this->get('/fan-post/50')->assertRedirect(route('home'));
 
         DB::table('fan_posts')->where('idx', 50)->update(['status' => 'cancelled']);
-        $this->get('/fan-post/50')->assertNotFound();
+        $this->get('/fan-post/50')->assertRedirect(route('home'));
     }
 
     public function test_author_can_edit_fan_post_text_without_changing_image_or_likes(): void
@@ -2258,7 +2255,7 @@ class FanPostDetailTest extends TestCase
             ->assertRedirect(route('fan-posts.index'));
         $this->assertNotNull(DB::table('fan_posts')->where('idx', 50)->value('deleted_at'));
         $this->assertSame(2, DB::table('fan_post_likes')->where('fan_post_idx', 50)->count());
-        $this->get('/fan-post/50')->assertNotFound();
+        $this->get('/fan-post/50')->assertRedirect(route('home'));
         $this->get(route('fan-posts.index'))->assertOk()->assertDontSee('First image');
         $remaining = $ranking->representativeImages(1, 'profile.jpg');
         $this->assertCount(1, $remaining);
@@ -2296,7 +2293,7 @@ class FanPostDetailTest extends TestCase
             'actor_member_idx' => 2, 'action' => 'fan_post_deleted',
             'target_type' => 'fan_post', 'target_idx' => 50,
         ]);
-        $this->get('/fan-post/50')->assertNotFound();
+        $this->get('/fan-post/50')->assertRedirect(route('home'));
     }
 
     public function test_only_the_fan_post_author_can_edit_or_delete(): void
@@ -2311,20 +2308,14 @@ class FanPostDetailTest extends TestCase
         $this->assertNull(DB::table('fan_posts')->where('idx', 50)->value('deleted_at'));
     }
 
-    public function test_unknown_url_renders_localized_custom_404_without_redirecting(): void
+    public function test_unknown_public_urls_redirect_to_home_for_each_locale(): void
     {
         $this->database();
 
         $this->withSession(['locale' => 'en'])->get('/this-page-does-not-exist')
-            ->assertNotFound()
-            ->assertSee('We can’t find this page')
-            ->assertSee('Go Home')
-            ->assertSee('href="'.route('home').'"', false)
-            ->assertSee('name="robots" content="noindex, nofollow"', false);
+            ->assertRedirect(route('home'));
 
         $this->withSession(['locale' => 'ko'])->get('/also-not-a-real-page')
-            ->assertNotFound()
-            ->assertSee('페이지를 찾을 수 없습니다')
-            ->assertSee('홈으로 이동');
+            ->assertRedirect(route('home'));
     }
 }

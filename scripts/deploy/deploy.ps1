@@ -34,8 +34,8 @@ $ScpExe = (Get-Command scp.exe -ErrorAction Stop).Source
 $GitExe = (Get-Command git.exe -ErrorAction Stop).Source
 $NpmExe = if (-not $DryRun) { (Get-Command npm.cmd -ErrorAction Stop).Source } else { $null }
 $Target = 'u624668418@145.79.26.175'
-$RemoteApp = '/home/u624668418/domains/orchid-oryx-674671.hostingersite.com/idolranking'
-$RemotePublic = '/home/u624668418/domains/orchid-oryx-674671.hostingersite.com/public_html'
+$RemoteApp = '/home/u624668418/domains/idolranking.com/idolranking'
+$RemotePublic = '/home/u624668418/domains/idolranking.com/public_html'
 $RemoteHome = '/home/u624668418'
 $RemoteScript = Join-Path $PSScriptRoot 'remote-code-deploy.sh'
 
@@ -211,7 +211,7 @@ try {
     if (-not (Test-Path -LiteralPath (Join-Path $sourceRoot 'package-lock.json') -PathType Leaf)) {
         throw 'The requested commit does not contain package-lock.json.'
     }
-    foreach ($assetPath in @('public\images', 'public\favicon.ico')) {
+    foreach ($assetPath in @('public\images', 'public\favicon.ico', 'public\robots.txt', 'public\ads.txt')) {
         if (-not (Test-Path -LiteralPath (Join-Path $sourceRoot $assetPath))) {
             throw "The requested commit is missing required public assets: $assetPath"
         }
@@ -270,8 +270,8 @@ try {
     $assetCount = @(Get-ChildItem -LiteralPath $buildRoot -File -Recurse).Count
     $assetBytes = (Get-ChildItem -LiteralPath $buildRoot -File -Recurse | Measure-Object -Property Length -Sum).Sum
     Write-Host "Vite output verified: $assetCount files, $assetBytes bytes, $($manifestFiles.Count) referenced files."
-    Write-Host 'Only build/, images/, and favicon.ico are release-owned public assets.'
-    Write-Host 'robots.txt, index.php, .htaccess, public_html/storage, and uploads are excluded.'
+    Write-Host 'Only build/, images/, favicon.ico, robots.txt, and ads.txt are release-owned public assets.'
+    Write-Host 'index.php, .htaccess, public_html/storage, and uploads are excluded.'
 
     if ($Build) {
         Write-Host "Isolated build completed for $($Commit.ToLowerInvariant()); production was not contacted or changed."
@@ -298,7 +298,7 @@ try {
         '-o', 'ConnectTimeout=12'
     )
     Write-Host 'Transferring release-owned assets to a private staging directory.'
-    & $ScpExe @scpOptions (Join-Path $sourceRoot 'public\build') (Join-Path $sourceRoot 'public\images') (Join-Path $sourceRoot 'public\favicon.ico') "${Target}:$stageRoot/"
+    & $ScpExe @scpOptions (Join-Path $sourceRoot 'public\build') (Join-Path $sourceRoot 'public\images') (Join-Path $sourceRoot 'public\favicon.ico') (Join-Path $sourceRoot 'public\robots.txt') (Join-Path $sourceRoot 'public\ads.txt') "${Target}:$stageRoot/"
     if ($LASTEXITCODE -ne 0) {
         throw "Asset staging failed. Partial files, if any, remain outside the public root at $stageRoot."
     }

@@ -20,6 +20,19 @@
             </form>
         </div>
     </div>
+    <div class="admin-mobile-actions">
+        <a class="admin-action-button" href="{{ route('home') }}">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z"/></svg>
+            <span>홈</span>
+        </a>
+        <form method="post" action="{{ route('logout') }}">
+            @csrf
+            <button class="admin-action-button" type="submit">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5m4-4 4-4-4-4m-8 4h12"/></svg>
+                <span>로그아웃</span>
+            </button>
+        </form>
+    </div>
     <button class="admin-nav-toggle" type="button" data-admin-nav-open aria-controls="admin-sidebar" aria-expanded="false" aria-label="관리자 메뉴 열기">
         <span></span><span></span><span></span>
     </button>

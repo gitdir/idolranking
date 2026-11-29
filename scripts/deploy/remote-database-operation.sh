@@ -26,8 +26,8 @@ EXPECTED_SHA=${7^^}
 EXPECTED_TABLES=$8
 BACKUP_REFERENCE=$9
 BASE_URL=${10}
-APP_DIR='/home/u624668418/domains/orchid-oryx-674671.hostingersite.com/idolranking'
-PUBLIC_DIR='/home/u624668418/domains/orchid-oryx-674671.hostingersite.com/public_html'
+APP_DIR='/home/u624668418/domains/idolranking.com/idolranking'
+PUBLIC_DIR='/home/u624668418/domains/idolranking.com/public_html'
 PHP='/opt/alt/php84/usr/bin/php'
 
 [[ "$MODE" == 'patch' || "$MODE" == 'patch-tunnel' || "$MODE" == 'replace' ]] || fail 'Unknown database operation mode.'
@@ -130,8 +130,8 @@ smoke_tests() {
     check_2xx 'group rankings' "$base_url/ranking/group"
     garden_code=$(curl --silent --show-error --max-time 30 --output /dev/null --write-out '%{http_code}' "$base_url/fan-garden") \
         || smoke_fail 'Fan Garden smoke test request failed.'
-    [[ "$garden_code" == '404' ]] || smoke_fail "Fan Garden should return 404, got HTTP $garden_code."
-    log 'Smoke test passed: /fan-garden remains HTTP 404.'
+    [[ "$garden_code" == '302' ]] || smoke_fail "Fan Garden should redirect to the homepage, got HTTP $garden_code."
+    log 'Smoke test passed: /fan-garden redirects (HTTP 302).'
     asset_path=$("$PHP" -r '$manifest=json_decode(file_get_contents($argv[1]), true, 512, JSON_THROW_ON_ERROR); foreach ($manifest as $entry) { if (isset($entry["file"])) { echo $entry["file"]; exit(0); } } exit(1);' "$PUBLIC_DIR/build/manifest.json") \
         || smoke_fail 'Could not read the published Vite manifest.'
     [[ "$asset_path" == assets/* && "$asset_path" != *'..'* ]] || smoke_fail 'Unsafe asset path in the Vite manifest.'

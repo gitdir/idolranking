@@ -174,6 +174,11 @@ class IdolController extends Controller
                 'url' => route('idol.show', ['idx' => $idx]),
                 'type' => 'profile',
             ],
+            'structuredData' => \App\Support\StructuredData::idol(
+                $idol, $name, $description, route('idol.show', ['idx' => $idx]),
+                ($popularImages[0]['url'] ?? $imageUrl) !== ManagedImageStorage::defaultUrl()
+                    ? ($popularImages[0]['url'] ?? $imageUrl) : null
+            ),
         ]);
     }
 }

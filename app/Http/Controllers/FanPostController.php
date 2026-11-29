@@ -600,6 +600,11 @@ class FanPostController extends Controller
                 'url' => route('fan-post.show', ['idx' => $idx]),
                 'type' => 'article',
             ],
+            'structuredData' => \App\Support\StructuredData::fanPost(
+                $record, route('fan-post.show', ['idx' => $idx]),
+                $record->media_type === 'image' && \App\Support\ManagedImageStorage::isAvailable($record->image_path)
+                    ? \App\Support\ManagedImageStorage::publicUrl($record->image_path) : null
+            ),
         ]);
 
         if ($viewCookieValue !== null) {

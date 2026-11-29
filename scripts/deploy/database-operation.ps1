@@ -224,7 +224,7 @@ $remoteCommand = "printf '%s' '$encodedScript' | base64 -d | bash -s -- $dbArgs"
 
 if ($UseSshTunnel) {
     $mysqlExe = (Get-Command mysql.exe -ErrorAction Stop).Source
-    $phpCode = '<?php require "/home/u624668418/domains/orchid-oryx-674671.hostingersite.com/idolranking/vendor/autoload.php"; $app=require "/home/u624668418/domains/orchid-oryx-674671.hostingersite.com/idolranking/bootstrap/app.php"; $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap(); $c=config("database.connections.".config("database.default")); echo json_encode(["host"=>$c["host"],"port"=>(int)$c["port"],"database"=>$c["database"],"username"=>$c["username"]]);'
+    $phpCode = '<?php require "/home/u624668418/domains/idolranking.com/idolranking/vendor/autoload.php"; $app=require "/home/u624668418/domains/idolranking.com/idolranking/bootstrap/app.php"; $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap(); $c=config("database.connections.".config("database.default")); echo json_encode(["host"=>$c["host"],"port"=>(int)$c["port"],"database"=>$c["database"],"username"=>$c["username"]]);'
     $encodedPhp = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($phpCode))
     $endpointPhpPath = "$RemoteHome/.idolranking-db-endpoint-$runId.php"
     $endpointCommand = "umask 077; printf '%s' '$encodedPhp' | base64 -d > '$endpointPhpPath' && /opt/alt/php84/usr/bin/php '$endpointPhpPath'; endpoint_status=`$?; rm -f -- '$endpointPhpPath'; exit `$endpoint_status"
