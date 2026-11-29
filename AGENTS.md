@@ -10,6 +10,12 @@ Community sources using Browser require Node.js 20+, the `playwright` npm depend
 
 IdolRanking is a Laravel-based idol ranking and global fan community web application.
 
+### Scheduler and database connection budget
+
+Hostinger should run exactly one Cron entry for `php artisan schedule:run` every minute, using the current `/home/u624668418/domains/idolranking.com/idolranking` checkout. `routes/console.php` runs the six per-minute commands sequentially through `Artisan::call()` in one named, non-overlapping callback. Keep individual command settings, locks, and idempotency checks inside those commands. A failed command must not prevent the remaining commands from running. Daily and weekly events retain their separate schedules.
+
+The production MySQL account has a confirmed `max_connections_per_hour=500` limit. Six separate per-minute command processes could consume roughly 360 new connections per hour before visitor traffic; the shared-process design normally needs about 60 per hour for the minute tasks. This is an estimate, not a measured production count. Do not add per-minute subprocesses, duplicate Cron entries, or persistent PDO connections without reviewing this budget. Check the Hostinger Cron UI directly when auditing registrations; `crontab` is not available in the SSH shell.
+
 ### Fresh Codex session entry point
 
 At the start of every new session, read `docs/PROJECT_RECOVERY.md`, `docs/PROJECT_OVERVIEW.md`, `sql/README.md`, and `scripts/deploy/README.md` when deployment is in scope. Then inspect the actual Git branch/status, `.env.example` (never print `.env`), lockfiles, installed PHP/Composer/Node tools, SQL snapshots, and relevant scripts. Do not assume dependencies, databases, SSH access, or a successful production release merely because documentation describes them. Report missing tools and configuration, then guide or perform only the reversible setup steps authorized by the request. Never expose or commit secrets, overwrite existing local data, execute production SQL, or deploy without explicit authorization.

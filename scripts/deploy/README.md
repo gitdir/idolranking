@@ -108,6 +108,12 @@ Use the run ID printed in the failed deployment's exact protected staging path (
 
 ## Standard code deployment
 
+### Laravel Scheduler and MySQL connection limit
+
+Keep one Hostinger Cron Job running `cd /home/u624668418/domains/idolranking.com/idolranking && /opt/alt/php84/usr/bin/php artisan schedule:run` every minute. Inspect the hPanel Cron Jobs list for duplicate entries and old temporary-domain paths; the SSH shell has no `crontab` command. The six per-minute commands run in order inside one named `minute-automation` Scheduler callback using `Artisan::call()`. The callback holds a `withoutOverlapping()` lock, continues after individual command failures, and reuses the Laravel application's database connection. The command implementations retain their own ON/OFF settings, intervals, and duplicate protection. Daily retention and weekly jobs remain separate events.
+
+The production database account has a confirmed 500-new-connections-per-hour limit. Six separate PHP subprocesses each minute could use roughly 360 connections/hour even with optional features disabled. The shared-process callback is expected to use about 60 connections/hour, plus occasional daily/weekly tasks, manual actions, deployment checks, and visitor requests. These figures are architectural estimates; verify actual usage in Hostinger after release. Do not configure persistent PDO connections to work around the limit.
+
 The PowerShell entry point is intentionally code-only. SQL files are never discovered or applied by it.
 
 ```powershell

@@ -75,6 +75,7 @@ Thumbs.db
 !/sql/patches/20261129_002_add_instagram_shortcode.sql
 !/sql/patches/20261129_003_track_fan_post_auto_language.sql
 !/sql/patches/20261129_004_create_youtube_collection.sql
+!/sql/patches/20261129_005_allow_system_site_setting_updates.sql
 !/sql/schema/instagram_collection.sql
 !/sql/schema/youtube_collection.sql
 !/sql/patches/20261029_001_add_vote_country_snapshot.sql

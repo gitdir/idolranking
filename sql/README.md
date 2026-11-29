@@ -27,6 +27,8 @@ Patch `20261129_003_track_fan_post_auto_language.sql` records whether a Fan Post
 
 Patch `20261129_004_create_youtube_collection.sql` adds disabled YouTube Data API settings, resolved channel IDs, permanent video import IDs, and collection history. It uses existing YouTube Fan Posts and leaves existing posts unchanged. Apply it before enabling the YouTube admin tab or Scheduler collection. The API key is entered in the admin tab and encrypted at rest.
 
+Patch `20261129_005_allow_system_site_setting_updates.sql` makes `site_settings.updated_by_member_idx` nullable for automated system updates. Existing administrator member IDs, the index, and the foreign key remain unchanged. Apply it before relying on automatic dummy voting to record its last execution minute.
+
 Patch `20261128_003_create_community_scraping.sql` adds soft-deleted community sources, persisted Seoul-day collection schedules, and permanent import history. Apply it before enabling the administrator's scraping controls. The global and source switches default to OFF; no source is seeded.
 
 Patch `20261128_004_add_scrape_collection_method.sql` adds the per-source `http` or `browser` collection method. Existing sources remain `http`. Apply the patch before selecting Browser in the administrator UI.

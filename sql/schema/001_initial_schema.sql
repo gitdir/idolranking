@@ -549,7 +549,7 @@ CREATE TABLE blocked_ips (
 CREATE TABLE site_settings (
     setting_key VARCHAR(100) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
     setting_value MEDIUMTEXT NULL,
-    updated_by_member_idx BIGINT UNSIGNED NOT NULL,
+    updated_by_member_idx BIGINT UNSIGNED NULL DEFAULT NULL,
     updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     PRIMARY KEY (setting_key),
     KEY idx_site_settings_updated_by (updated_by_member_idx, updated_at),

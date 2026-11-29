@@ -379,7 +379,7 @@ CREATE TABLE `password_reset_tokens` (
 CREATE TABLE `site_settings` (
   `setting_key` varchar(100) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `setting_value` mediumtext,
-  `updated_by_member_idx` bigint unsigned NOT NULL,
+  `updated_by_member_idx` bigint unsigned DEFAULT NULL,
   `updated_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
   PRIMARY KEY (`setting_key`),
   KEY `idx_site_settings_updated_by` (`updated_by_member_idx`,`updated_at`),
