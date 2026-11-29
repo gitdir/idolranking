@@ -316,6 +316,18 @@ fi
 if ! chmod 755 -- "$PUBLIC_DIR/images"; then
     asset_failure 'Could not set the public images directory mode.'
 fi
+ranking_background_dir="$PUBLIC_DIR/images/ranking-backgrounds"
+if [[ -L "$ranking_background_dir" || ! -d "$ranking_background_dir" ]] \
+    || ! chmod 755 -- "$ranking_background_dir"; then
+    asset_failure 'Could not set the ranking background directory mode.'
+fi
+for background in bg01.png bg02.png bg03.png bg04.png; do
+    background_path="$ranking_background_dir/$background"
+    if [[ -L "$background_path" || ! -f "$background_path" ]] \
+        || ! chmod 644 -- "$background_path"; then
+        asset_failure "Could not set the ranking background image mode: $background."
+    fi
+done
 if ! normalize_language_flag_permissions; then
     asset_failure 'Could not set or verify public language-flag filesystem permissions.'
 fi
