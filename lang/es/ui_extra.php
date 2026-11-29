@@ -1,6 +1,7 @@
 <?php
 
 return array (
+  'post_language_auto_detect' => 'Detección automática',
   'fan_post_category_other' => 'Otros',
   'homepage_boy_group_ranking' => 'Clasificación de grupos masculinos',
   'homepage_girl_group_ranking' => 'Clasificación de grupos femeninos',

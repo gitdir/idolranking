@@ -116,7 +116,7 @@ class IdolController extends Controller
             ->all();
         $posts = $fanPostList->forIdol((int) $idol->idx, $sort);
         $imageUrl = ManagedImageStorage::publicUrl($idol->image_path);
-        $popularImages = $publicRanking->representativeImages((int) $idol->idx, $imageUrl, $rankIndex === 0 ? 3 : 1);
+        $popularImages = $publicRanking->representativeImageEntries((int) $idol->idx, $imageUrl, $rankIndex === 0 ? 3 : 1);
         $currentMember = $request->attributes->get('activityMember');
         $profileImageReportable = is_string($idol->image_path)
             && str_starts_with($idol->image_path, 'storage/')

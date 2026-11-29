@@ -12,6 +12,7 @@ import './my-page';
 import './fan-post-recommendation';
 import './fan-post-report';
 import './idol-image-report';
+import './idol-detail-images';
 import './fan-post-comments';
 import './fan-post-translation';
 import './fan-post-comment-translation';

@@ -12,6 +12,25 @@ use Tests\TestCase;
 
 class CommunityScrapingTest extends TestCase
 {
+    public function test_imported_community_post_detects_language_from_its_body(): void
+    {
+        $this->database();
+        $scraper = new class extends CommunityScraper {
+            protected function get(string $url, int $limit): string
+            {
+                if (str_ends_with($url, '/board')) return '<a class="post" href="/video">Story</a>';
+                return '<h1>Community story</h1><article>This is a longer English sentence about music and the artists performing today. Fans enjoyed the performance together. <a class="video" href="https://www.youtube.com/shorts/AbCdEfGhI12">Video</a></article>';
+            }
+        };
+        $this->app->instance(CommunityScraper::class, $scraper);
+
+        $this->assertSame(0, Artisan::call('fan-posts:collect-communities', ['--source' => '1', '--now' => true]));
+        $post = DB::table('fan_posts')->first();
+        $this->assertNotNull($post);
+        $this->assertSame('en', $post->language_code);
+        $this->assertStringContainsString('Fans enjoyed the performance together.', $post->content);
+    }
+
     private function database(): void
     {
         if (! in_array('sqlite', \PDO::getAvailableDrivers(), true)) $this->markTestSkipped('pdo_sqlite is required.');
@@ -20,7 +39,7 @@ class CommunityScrapingTest extends TestCase
         DB::statement('CREATE TABLE scrape_days (idx INTEGER PRIMARY KEY AUTOINCREMENT, source_idx INTEGER, collect_date TEXT, scheduled_at TEXT, finished_at TEXT, fan_post_idx INTEGER, status TEXT, failure_reason TEXT, UNIQUE(source_idx, collect_date))');
         DB::statement('CREATE TABLE scrape_imports (idx INTEGER PRIMARY KEY AUTOINCREMENT, source_idx INTEGER, original_url TEXT, normalized_identifier TEXT UNIQUE, collected_at TEXT, status TEXT, fan_post_idx INTEGER, dummy_member_idx INTEGER, failure_reason TEXT)');
         DB::statement('CREATE TABLE members (idx INTEGER PRIMARY KEY, member_code TEXT, email TEXT, nickname TEXT, country_code TEXT, profile_image_path TEXT, heart_balance INTEGER DEFAULT 0, member_level INTEGER, is_dummy INTEGER, status TEXT, deleted_at TEXT)');
-        DB::statement('CREATE TABLE fan_posts (idx INTEGER PRIMARY KEY AUTOINCREMENT, idol_idx INTEGER, member_idx INTEGER, actor_member_idx INTEGER, title TEXT, content TEXT, language_code TEXT, media_type TEXT, image_path TEXT, youtube_video_id TEXT, status TEXT, published_at TEXT, view_count INTEGER, created_at TEXT, updated_at TEXT, deleted_at TEXT)');
+        DB::statement('CREATE TABLE fan_posts (idx INTEGER PRIMARY KEY AUTOINCREMENT, idol_idx INTEGER, member_idx INTEGER, actor_member_idx INTEGER, title TEXT, content TEXT, language_code TEXT, language_is_auto INTEGER DEFAULT 0, media_type TEXT, image_path TEXT, youtube_video_id TEXT, status TEXT, published_at TEXT, view_count INTEGER, created_at TEXT, updated_at TEXT, deleted_at TEXT)');
         DB::table('site_settings')->insert(['setting_key' => 'scraping_enabled', 'setting_value' => '1']);
         DB::table('members')->insert(['idx' => 7, 'member_level' => 1, 'is_dummy' => 1, 'status' => 'active']);
         DB::table('scrape_sources')->insert([

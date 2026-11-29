@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'post_language_auto_detect' => 'Auto Detect',
     'fan_post_category_other' => 'Other',
     'homepage_boy_group_ranking' => 'Boy Group Ranking',
     'homepage_girl_group_ranking' => 'Girl Group Ranking',

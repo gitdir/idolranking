@@ -17,6 +17,7 @@
         <a href="{{ route('admin.scraping.index') }}">스크래핑</a>
         <a href="{{ route('admin.settings.edit', 'custom-code') }}" @if ($section === 'custom-code') aria-current="page" @endif>추가 코드 설정</a>
         <a href="{{ route('admin.instagram.index') }}">인스타그램</a>
+        <a href="{{ route('admin.youtube.index') }}">유튜브</a>
     </nav>
 
     @if (session('admin_success'))

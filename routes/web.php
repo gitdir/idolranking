@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Admin\ScrapingController as AdminScrapingController;
 use App\Http\Controllers\Admin\InstagramSettingsController as AdminInstagramSettingsController;
+use App\Http\Controllers\Admin\YoutubeSettingsController as AdminYoutubeSettingsController;
 use Illuminate\Http\Request;
 use App\Http\Controllers\RankingController;
 use App\Http\Controllers\LocaleController;
@@ -236,6 +237,7 @@ Route::prefix('admin')->name('admin.')->middleware(RequireAdmin::class)->group(f
     Route::patch('/members/{idx}/status', [AdminMemberController::class, 'updateStatus'])->whereNumber('idx')->name('members.status');
     Route::get('/activity-logs', AdminActivityLogController::class)->name('activity-logs.index');
     Route::get('/fan-posts', AdminFanPostController::class)->name('fan-posts.index');
+    Route::delete('/fan-posts/{idx}', [AdminFanPostController::class, 'destroy'])->whereNumber('idx')->name('fan-posts.destroy');
     Route::get('/fan-post-distribution', [AdminFanPostDistributionController::class, 'index'])->name('fan-post-distribution.index');
     Route::put('/fan-post-distribution/settings', [AdminFanPostDistributionController::class, 'updateSettings'])->name('fan-post-distribution.settings');
     Route::get('/fan-post-distribution/{idx}/preview', [AdminFanPostDistributionController::class, 'preview'])->whereNumber('idx')->name('fan-post-distribution.preview');
@@ -264,6 +266,9 @@ Route::prefix('admin')->name('admin.')->middleware(RequireAdmin::class)->group(f
     Route::get('/settings/instagram', [AdminInstagramSettingsController::class, 'index'])->name('instagram.index');
     Route::put('/settings/instagram', [AdminInstagramSettingsController::class, 'update'])->name('instagram.update');
     Route::post('/settings/instagram/collect', [AdminInstagramSettingsController::class, 'collectNow'])->name('instagram.collect');
+    Route::get('/settings/youtube', [AdminYoutubeSettingsController::class, 'index'])->name('youtube.index');
+    Route::put('/settings/youtube', [AdminYoutubeSettingsController::class, 'update'])->name('youtube.update');
+    Route::post('/settings/youtube/collect', [AdminYoutubeSettingsController::class, 'collectNow'])->name('youtube.collect');
     Route::put('/settings/scraping/global', [AdminScrapingController::class, 'global'])->name('scraping.global');
     Route::post('/settings/scraping/sources', [AdminScrapingController::class, 'save'])->name('scraping.sources.store');
     Route::put('/settings/scraping/sources/{idx}', [AdminScrapingController::class, 'save'])->whereNumber('idx')->name('scraping.sources.update');

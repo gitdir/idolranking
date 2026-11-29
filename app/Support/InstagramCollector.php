@@ -114,18 +114,21 @@ class InstagramCollector
                 $imagePath = null; // A missing thumbnail must not prevent the original video embed.
             }
         }
+        $caption = trim(strip_tags((string) ($item['caption'] ?? '')));
+        $languageCode = app(AutomaticFanPostLanguageDetector::class)->detect($caption);
         try {
-            $inserted = DB::transaction(function () use ($idol, $username, $item, $id, $shortcode, $permalink, $type, $imagePath): bool {
+            $inserted = DB::transaction(function () use ($idol, $username, $item, $id, $shortcode, $permalink, $type, $imagePath, $caption, $languageCode): bool {
                 if (DB::table('instagram_imports')->where('instagram_media_id', $id)
                     ->orWhere('shortcode', $shortcode)->exists()) return false;
-                $member = $this->dummyAuthor((int) $idol->idx);
+                $member = AutomatedFanPostAuthor::forIdol((int) $idol->idx);
                 if ($member === null) throw new RuntimeException('활성 더미 회원이 없습니다.');
                 $now = now('UTC');
-                $caption = trim(strip_tags((string) ($item['caption'] ?? '')));
                 $title = mb_substr('Instagram · '.$idol->name.' · '.substr((string) ($item['timestamp'] ?? ''), 0, 10), 0, 100);
                 $postIdx = DB::table('fan_posts')->insertGetId([
                     'idol_idx' => $idol->idx, 'member_idx' => $member->idx, 'actor_member_idx' => $member->idx,
-                    'media_type' => $type === 'VIDEO' || $imagePath === null ? 'text' : 'image', 'language_code' => null,
+                    'media_type' => $type === 'VIDEO' || $imagePath === null ? 'text' : 'image',
+                    'language_code' => $languageCode,
+                    'language_is_auto' => 1,
                     'title' => $title, 'content' => mb_substr($caption !== '' ? $caption : 'Instagram 게시물', 0, 2000),
                     'image_path' => $imagePath, 'youtube_video_id' => null,
                     'status' => 'published', 'published_at' => $now, 'view_count' => 0,
@@ -145,6 +148,7 @@ class InstagramCollector
             throw $exception;
         }
         if (! $inserted && $imagePath !== null) Storage::disk('public')->delete(substr($imagePath, strlen('storage/')));
+        if ($inserted && $type !== 'VIDEO' && $imagePath !== null) FanPostThumbnail::generate($imagePath);
         return $inserted;
     }
 
@@ -153,19 +157,6 @@ class InstagramCollector
         $path = parse_url($permalink, PHP_URL_PATH);
         return is_string($path) && preg_match('~^/(?:p|reel|tv)/([A-Za-z0-9_-]+)/?$~', $path, $matches)
             ? $matches[1] : null;
-    }
-
-    private function dummyAuthor(int $idolIdx): ?object
-    {
-        $eligible = fn () => DB::table('members')->where('is_dummy', 1)->where('member_level', 1)
-            ->where('status', 'active')->whereNull('deleted_at');
-        $member = $eligible()->where(fn ($query) => $query
-            ->where('favorite_idol_1_idx', $idolIdx)
-            ->orWhere('favorite_idol_2_idx', $idolIdx)
-            ->orWhere('favorite_idol_3_idx', $idolIdx))
-            ->inRandomOrder()->first(['idx']);
-        if ($member !== null) return $member;
-        return $eligible()->inRandomOrder()->first(['idx']);
     }
 
     protected function downloadImage(string $url): array

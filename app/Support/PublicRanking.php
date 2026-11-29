@@ -119,6 +119,11 @@ final class PublicRanking
 
     public function popularImages(int $idolIdx, int $limit = 3): array
     {
+        return array_column($this->popularImageEntries($idolIdx, $limit), 'url');
+    }
+
+    private function popularImageEntries(int $idolIdx, int $limit): array
+    {
         $monthStart = now('UTC')->startOfMonth();
         $nextMonthStart = $monthStart->copy()->addMonth();
         $monthly = $this->eligibleImagePosts($idolIdx)
@@ -138,7 +143,11 @@ final class PublicRanking
             ->orderByDesc('recommendations')->orderByRaw('COALESCE(p.published_at, p.created_at) DESC')->orderByDesc('p.idx')
             ->limit(max(0, $limit))->get();
 
-        return $posts->map(fn (object $post): string => $this->imageUrl($post))
+        return $posts->map(fn (object $post): array => [
+            'url' => $this->imageUrl($post),
+            'original_url' => $post->media_type === 'youtube'
+                ? $this->imageUrl($post) : ManagedImageStorage::publicUrl($post->image_path),
+        ])
             ->filter()->values()->all();
     }
 
@@ -149,7 +158,7 @@ final class PublicRanking
 
     private function eligibleImagePostsForIdols(array $idolIds): Builder
     {
-        return DB::table('fan_posts as p')
+        $query = DB::table('fan_posts as p')
             ->join('members as m', 'm.idx', '=', 'p.member_idx')
             ->join('idols as i', 'i.idx', '=', 'p.idol_idx')
             ->whereIn('p.idol_idx', $idolIds)->where('p.status', 'published')->whereNull('p.deleted_at')
@@ -161,6 +170,12 @@ final class PublicRanking
                     ->orWhere(fn ($videos) => $videos->where('p.media_type', 'youtube')->whereNotNull('p.youtube_video_id')->where('p.youtube_video_id', '<>', ''));
             })
             ->select(['p.media_type', 'p.image_path', 'p.youtube_video_id']);
+        if (\Illuminate\Support\Facades\Schema::hasTable('youtube_imports')) {
+            $query->whereNotExists(fn ($subquery) => $subquery->selectRaw('1')
+                ->from('youtube_imports as imported_youtube')
+                ->whereColumn('imported_youtube.fan_post_idx', 'p.idx'));
+        }
+        return $query;
     }
 
     /** Load one preferred image per ranked idol in two batch queries, avoiding per-card lookups. */
@@ -206,7 +221,7 @@ final class PublicRanking
     {
         return $post->media_type === 'youtube'
             ? 'https://i.ytimg.com/vi/'.$post->youtube_video_id.'/hqdefault.jpg'
-            : ManagedImageStorage::publicUrl($post->image_path);
+            : FanPostThumbnail::url($post->image_path);
     }
 
     /** Keep the existing eligible Fan Post ordering; fall back only when none qualify. */
@@ -217,6 +232,16 @@ final class PublicRanking
         return $images !== [] ? $images : [
             $profileImageUrl ?: ManagedImageStorage::defaultUrl(),
         ];
+    }
+
+    /** Detail pages need the original URL separately for the image popup. */
+    public function representativeImageEntries(int $idolIdx, ?string $profileImageUrl, int $limit = 3): array
+    {
+        $images = $this->popularImageEntries($idolIdx, $limit);
+        if ($images !== []) return $images;
+
+        $url = $profileImageUrl ?: ManagedImageStorage::defaultUrl();
+        return [['url' => $url, 'original_url' => $url]];
     }
 
     public function topVoters(int $idolIdx, CarbonInterface $month): array

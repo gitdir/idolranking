@@ -89,7 +89,7 @@ class IdolDetailTest extends TestCase
         $this->withSession(['member_idx' => 1])->get('/idol/101')->assertOk()
             ->assertSee('data-idol-image-report-open', false)
             ->assertSee(route('idol.profile-image.report', 101), false)
-            ->assertSee(__('ui.report_profile_image'));
+            ->assertSee(__('ui.report'));
     }
 
     public function test_vote_trend_aggregates_the_latest_thirty_days_and_isolates_the_current_idol(): void
@@ -219,8 +219,8 @@ class IdolDetailTest extends TestCase
 
         $response = $this->get('/idol/101')->assertOk()->assertSee('src="'.$fanPostImage.'"', false);
         $images = $response->viewData('idol')['popular_images'];
-        $this->assertSame([$fanPostImage], $images);
-        $this->assertNotContains($profileImage, $images);
+        $this->assertSame([['url' => $fanPostImage, 'original_url' => $fanPostImage]], $images);
+        $this->assertNotContains($profileImage, array_column($images, 'original_url'));
     }
 
     public function test_representative_images_prefer_monthly_likes_fall_back_to_lifetime_and_respect_rank_limit(): void
@@ -260,16 +260,16 @@ class IdolDetailTest extends TestCase
 
             $rankOne = $this->get('/idol/101')->assertOk()->viewData('idol')['popular_images'];
             $this->assertSame(['monthly-first.jpg', 'monthly-second.jpg'], array_map(
-                fn (string $url) => basename(parse_url($url, PHP_URL_PATH)), $rankOne
+                fn (array $image) => basename(parse_url($image['original_url'], PHP_URL_PATH)), $rankOne
             )); // Missing third monthly slot is not filled with a lifetime image.
 
             $rankTwo = $this->get('/idol/103')->assertOk()->viewData('idol')['popular_images'];
             $this->assertCount(1, $rankTwo);
-            $this->assertStringEndsWith('rank-two-first.jpg', $rankTwo[0]);
+            $this->assertStringEndsWith('rank-two-first.jpg', $rankTwo[0]['original_url']);
 
             DB::table('fan_post_likes')->whereIn('fan_post_idx', [1005, 1006])->delete();
             $lifetimeFallback = $this->get('/idol/101')->assertOk()->viewData('idol')['popular_images'];
-            $this->assertStringEndsWith('lifetime-first.jpg', $lifetimeFallback[0]);
+            $this->assertStringEndsWith('lifetime-first.jpg', $lifetimeFallback[0]['original_url']);
         } finally {
             Carbon::setTestNow();
         }

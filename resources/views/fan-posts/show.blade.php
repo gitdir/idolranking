@@ -25,16 +25,18 @@
                 @if ($isOwnPost)
                     <div class="fan-detail-owner-actions">
                         <a class="fan-detail-report" href="{{ route('fan-post.edit', ['idx' => $post['idx']]) }}">{{ __('ui.edit') }}</a>
+                        @unless ($isAdmin)
                         <form method="post" action="{{ route('fan-post.destroy', ['idx' => $post['idx']]) }}"
                             data-confirm="{{ __('ui.confirm_delete_fan_post') }}" onsubmit="return confirm(this.dataset.confirm)">
                             @csrf
                             @method('DELETE')
-                            <button class="fan-detail-report fan-detail-owner-delete" type="submit">{{ __('ui.delete_fan_post') }}</button>
+                            <button class="fan-detail-report fan-detail-owner-delete" type="submit">{{ __('ui.delete') }}</button>
                         </form>
+                        @endunless
                     </div>
                 @endif
-                @php($showTranslationControl = \App\Support\FanPostLanguages::canonicalCode($post['language_code'] ?? null) !== null
-                    && \App\Support\FanPostLanguages::canonicalCode($post['language_code'] ?? null) !== app()->getLocale())
+                @php($showTranslationControl = \App\Support\FanPostLanguages::isValid($post['language_code'] ?? null)
+                    && !\App\Support\FanPostLanguages::matchesUiLocale($post['language_code'] ?? null, app()->getLocale()))
                 @if ($showTranslationControl)
                     <div class="fan-post-title-translation" data-fan-post-translation
                         data-endpoint="{{ route('fan-post.translation', ['idx' => $post['idx']]) }}"
@@ -72,7 +74,7 @@
                         <span><svg aria-hidden="true"><use href="#icon-recommend"/></svg><span><span data-monthly-recommendation-count>{{ number_format($post['monthly_recommendations']) }}</span> (<span data-recommendation-count>{{ number_format($post['recommendations']) }}</span>)</span> <span>{{ __('ui.recommendations_label') }}</span></span>
                         <span><svg aria-hidden="true"><use href="#icon-comment"/></svg><span data-fan-post-comment-count>{{ $comments->total() }}</span> <span>{{ __('ui.comments') }}</span></span>
                     </div>
-                    <div class="fan-detail-actions">
+                    <div @class(['fan-detail-actions', 'fan-detail-actions--admin' => $isAdmin])>
                         <button class="fan-detail-recommend" type="button"
                             data-fan-post-recommend data-endpoint="{{ route('fan-post.recommendation', $post['idx']) }}"
                             data-signed-in="{{ request()->attributes->get('currentMember') ? 'true' : 'false' }}"
@@ -89,6 +91,14 @@
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17V10a5 5 0 0 1 10 0v7M5 17h14v4H5zM12 1v2M4.2 3.7l1.5 1.5M19.8 3.7l-1.5 1.5M1 10h2m18 0h2"/></svg>
                             <span>{{ __('ui.report') }}</span>
                         </button>
+                        @if ($isAdmin)
+                            <form method="post" action="{{ route('admin.fan-posts.destroy', ['idx' => $post['idx']]) }}"
+                                data-confirm="{{ __('ui.confirm_delete_fan_post') }}" onsubmit="return confirm(this.dataset.confirm)">
+                                @csrf
+                                @method('DELETE')
+                                <button class="fan-detail-report fan-detail-admin-delete" type="submit" title="{{ __('ui.delete_fan_post') }}">{{ __('ui.delete') }}</button>
+                            </form>
+                        @endif
                     </div>
                 </div>
                 <p class="fan-detail-report-success" data-fan-post-report-success role="status" hidden></p>

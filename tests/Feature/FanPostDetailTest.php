@@ -28,7 +28,7 @@ class FanPostDetailTest extends TestCase
         DB::statement("CREATE TABLE idol_localizations (idx INTEGER PRIMARY KEY AUTOINCREMENT, idol_idx INTEGER NOT NULL, language_code TEXT NOT NULL, localized_name TEXT, description TEXT, agency TEXT, position TEXT, genre TEXT, leader TEXT, created_at TEXT, updated_at TEXT, UNIQUE(idol_idx, language_code))");
         DB::statement('CREATE TABLE idol_group_members (individual_idx INTEGER, group_idx INTEGER, PRIMARY KEY (individual_idx, group_idx))');
         DB::statement('CREATE TABLE idol_votes (idx INTEGER PRIMARY KEY AUTOINCREMENT, member_idx INTEGER, idol_idx INTEGER, heart_amount INTEGER, request_key TEXT, created_at TEXT)');
-        DB::statement("CREATE TABLE fan_posts (idx INTEGER PRIMARY KEY AUTOINCREMENT, idol_idx INTEGER, member_idx INTEGER, actor_member_idx INTEGER, title TEXT, media_type TEXT DEFAULT 'text', language_code TEXT, image_path TEXT, youtube_video_id TEXT, content TEXT, view_count INTEGER DEFAULT 0, status TEXT DEFAULT 'published', queued_at TEXT, published_at TEXT, deleted_at TEXT, created_at TEXT, updated_at TEXT)");
+        DB::statement("CREATE TABLE fan_posts (idx INTEGER PRIMARY KEY AUTOINCREMENT, idol_idx INTEGER, member_idx INTEGER, actor_member_idx INTEGER, title TEXT, media_type TEXT DEFAULT 'text', language_code TEXT, language_is_auto INTEGER DEFAULT 0, image_path TEXT, youtube_video_id TEXT, content TEXT, view_count INTEGER DEFAULT 0, status TEXT DEFAULT 'published', queued_at TEXT, published_at TEXT, deleted_at TEXT, created_at TEXT, updated_at TEXT)");
         DB::statement('CREATE TABLE fan_post_tags (idx INTEGER PRIMARY KEY AUTOINCREMENT, fan_post_idx INTEGER, tag TEXT, created_at TEXT)');
         DB::statement('CREATE TABLE fan_post_likes (fan_post_idx INTEGER, member_idx INTEGER, actor_member_idx INTEGER, created_at TEXT, PRIMARY KEY (fan_post_idx, member_idx))');
         DB::statement("CREATE TABLE fan_post_comments (idx INTEGER PRIMARY KEY AUTOINCREMENT, fan_post_idx INTEGER, member_idx INTEGER, actor_member_idx INTEGER, request_key TEXT, content TEXT, language_code TEXT, status TEXT DEFAULT 'published', deleted_at TEXT, created_at TEXT, updated_at TEXT, UNIQUE (actor_member_idx, request_key))");
@@ -118,7 +118,7 @@ class FanPostDetailTest extends TestCase
         $post = DB::table('fan_posts')->first();
         $this->assertSame(3, (int) $post->member_idx);
         $this->assertSame(2, (int) $post->actor_member_idx);
-        $this->assertSame('ko', $post->language_code);
+        $this->assertSame('en', $post->language_code);
         $this->assertDatabaseHas('heart_histories', [
             'member_idx' => 3, 'actor_member_idx' => 2, 'amount' => 30,
             'operation_key' => 'fan_post_reward:'.$post->idx,
@@ -427,6 +427,50 @@ class FanPostDetailTest extends TestCase
             'idol_category' => 'boy',
         ])->assertSessionHasErrors('idol_idx');
         $this->assertSame(0, DB::table('fan_posts')->count());
+    }
+
+    public function test_auto_detection_and_explicit_language_survive_creation_and_editing(): void
+    {
+        $this->database();
+        Config::set('services.google_translate.api_key', 'test-key');
+        Http::fake();
+        $english = 'This is a longer English sentence about music and the artists performing today. Fans enjoyed the performance together.';
+        $this->withSession(['member_idx' => 1])->get('/fan-post/create')->assertOk()
+            ->assertSee('value="auto"', false);
+
+        $this->withSession(['member_idx' => 1])->post('/fan-post', [
+            'idol_category' => 'other', 'title' => 'Auto language post',
+            'media_type' => 'text', 'content' => $english,
+        ])->assertRedirect();
+        $auto = DB::table('fan_posts')->where('title', 'Auto language post')->first();
+        $this->assertSame('en', $auto->language_code);
+        $this->get('/fan-posts')->assertOk()->assertSee('fan-post-card-language-badge', false);
+
+        $this->withSession(['member_idx' => 1])->post('/fan-post', [
+            'idol_category' => 'other', 'title' => 'Explicit language post',
+            'media_type' => 'text', 'content' => $english, 'language_code' => 'pt-BR',
+        ])->assertRedirect();
+        $explicit = DB::table('fan_posts')->where('title', 'Explicit language post')->first();
+        $this->assertSame('pt', $explicit->language_code);
+
+        $this->withSession(['member_idx' => 1])->post('/fan-post', [
+            'idol_category' => 'other', 'title' => 'Chinese language post',
+            'media_type' => 'text', 'content' => $english, 'language_code' => 'zh-CN',
+        ])->assertRedirect();
+        $this->assertSame('zh', DB::table('fan_posts')->where('title', 'Chinese language post')->value('language_code'));
+
+        $this->withSession(['member_idx' => 1])->put('/fan-post/'.$explicit->idx, [
+            'title' => 'Explicit language post', 'content' => 'Updated English body with many clear words about today and tomorrow.',
+        ])->assertRedirect();
+        $this->assertSame('pt', DB::table('fan_posts')->where('idx', $explicit->idx)->value('language_code'));
+
+        $this->withSession(['member_idx' => 1])->put('/fan-post/'.$auto->idx, [
+            'title' => 'Auto language post',
+            'content' => '오늘 무대에서 정말 멋진 공연을 보여줬어요. 많은 팬들이 함께 노래를 부르며 즐거운 시간을 보냈습니다.',
+        ])->assertRedirect();
+        $this->assertSame('ko', DB::table('fan_posts')->where('idx', $auto->idx)->value('language_code'));
+        $this->assertSame(1, (int) DB::table('fan_posts')->where('idx', $auto->idx)->value('language_is_auto'));
+        Http::assertNothingSent();
     }
 
     public function test_authenticated_member_can_create_a_youtube_fan_post(): void
@@ -2223,6 +2267,32 @@ class FanPostDetailTest extends TestCase
         $this->withSession(['member_idx' => 1])->delete('/fan-post/51')->assertRedirect(route('fan-posts.index'));
         $this->assertSame(['profile.jpg'], $ranking->representativeImages(1, 'profile.jpg'));
         $this->assertSame([\App\Support\ManagedImageStorage::defaultUrl()], $ranking->representativeImages(1, null));
+    }
+
+    public function test_admin_sees_delete_next_to_report_and_can_soft_delete_another_members_post(): void
+    {
+        $this->database();
+        $this->insertOtherMember(2);
+        DB::table('members')->where('idx', 2)->update(['member_level' => 10]);
+        $this->insertPublicViewPost(50);
+
+        $adminDeleteUrl = route('admin.fan-posts.destroy', ['idx' => 50]);
+        $this->get('/fan-post/50')->assertOk()->assertDontSee($adminDeleteUrl);
+        $this->withSession(['member_idx' => 1])->get('/fan-post/50')
+            ->assertOk()->assertDontSee($adminDeleteUrl);
+        $this->withSession(['member_idx' => 1])->delete($adminDeleteUrl)->assertForbidden();
+        $this->withSession(['member_idx' => 2])->get('/fan-post/50')
+            ->assertOk()->assertSee($adminDeleteUrl)
+            ->assertSeeInOrder(['data-fan-post-report-open', $adminDeleteUrl]);
+
+        $this->withSession(['member_idx' => 2])->delete($adminDeleteUrl)
+            ->assertRedirect(route('fan-posts.index'));
+        $this->assertNotNull(DB::table('fan_posts')->where('idx', 50)->value('deleted_at'));
+        $this->assertDatabaseHas('admin_activity_logs', [
+            'actor_member_idx' => 2, 'action' => 'fan_post_deleted',
+            'target_type' => 'fan_post', 'target_idx' => 50,
+        ]);
+        $this->get('/fan-post/50')->assertNotFound();
     }
 
     public function test_only_the_fan_post_author_can_edit_or_delete(): void

@@ -23,6 +23,10 @@ Patch `20261129_001_create_instagram_collection.sql` adds disabled Instagram Gra
 
 Patch `20261129_002_add_instagram_shortcode.sql` adds a unique shortcode key to the Instagram import ledger. Apply it after `_001`; existing ledger rows remain intact and can be recognized by their Meta media ID.
 
+Patch `20261129_003_track_fan_post_auto_language.sql` records whether a Fan Post language was selected manually or detected from its body. It marks existing Instagram and community imports as automatic without changing their language codes or content. Apply it after the Instagram and community import tables exist.
+
+Patch `20261129_004_create_youtube_collection.sql` adds disabled YouTube Data API settings, resolved channel IDs, permanent video import IDs, and collection history. It uses existing YouTube Fan Posts and leaves existing posts unchanged. Apply it before enabling the YouTube admin tab or Scheduler collection. The API key is entered in the admin tab and encrypted at rest.
+
 Patch `20261128_003_create_community_scraping.sql` adds soft-deleted community sources, persisted Seoul-day collection schedules, and permanent import history. Apply it before enabling the administrator's scraping controls. The global and source switches default to OFF; no source is seeded.
 
 Patch `20261128_004_add_scrape_collection_method.sql` adds the per-source `http` or `browser` collection method. Existing sources remain `http`. Apply the patch before selecting Browser in the administrator UI.

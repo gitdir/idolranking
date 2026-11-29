@@ -37,4 +37,13 @@ final class FanPostLanguages
     {
         return self::canonicalCode($languageCode) !== null;
     }
+
+    public static function matchesUiLocale(?string $languageCode, string $locale): bool
+    {
+        $source = self::canonicalCode($languageCode);
+        $target = self::canonicalCode($locale);
+        if ($source === null || $target === null) return false;
+
+        return LanguageDetector::storageCode($source) === LanguageDetector::storageCode($target);
+    }
 }

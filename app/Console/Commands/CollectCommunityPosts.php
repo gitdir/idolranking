@@ -3,6 +3,8 @@
 namespace App\Console\Commands;
 
 use App\Support\CommunityScraper;
+use App\Support\AutomaticFanPostLanguageDetector;
+use App\Support\FanPostThumbnail;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -86,6 +88,7 @@ class CollectCommunityPosts extends Command
                     if ($updated) $this->recordFailure($source, $today->toDateString(), 'skipped', $reason);
                     continue;
                 }
+                $languageCode = app(AutomaticFanPostLanguageDetector::class)->detect($post['content']);
                 $imagePath = null;
                 if ($post['media_type'] === 'image') {
                     $extension = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/gif' => 'gif', 'image/webp' => 'webp'][$post['mime']];
@@ -98,7 +101,7 @@ class CollectCommunityPosts extends Command
                 }
                 $created = false;
                 try {
-                    $created = DB::transaction(function () use ($source, $day, $post, $scraper, $imagePath): bool {
+                    $created = DB::transaction(function () use ($source, $day, $post, $scraper, $imagePath, $languageCode): bool {
                         $locked = DB::table('scrape_days')->where('idx', $day->idx)->lockForUpdate()->first();
                         if ($locked->status !== 'processing') return false;
                         $identifier = $scraper->identifier($post['url']);
@@ -111,7 +114,9 @@ class CollectCommunityPosts extends Command
                         $postIdx = DB::table('fan_posts')->insertGetId([
                             'idol_idx' => null, 'member_idx' => $member->idx, 'actor_member_idx' => $member->idx,
                             'title' => '[운영 편집] '.$post['title'], 'content' => $post['content'],
-                            'language_code' => null, 'media_type' => $post['media_type'],
+                            'language_code' => $languageCode,
+                            'language_is_auto' => 1,
+                            'media_type' => $post['media_type'],
                             'image_path' => $imagePath, 'youtube_video_id' => $post['youtube_video_id'] ?? null,
                             'status' => 'published', 'published_at' => $now, 'view_count' => 0,
                             'created_at' => $now, 'updated_at' => $now,
@@ -138,6 +143,7 @@ class CollectCommunityPosts extends Command
                         ->update(['status' => 'skipped', 'finished_at' => now('UTC'), 'failure_reason' => $reason]);
                     if ($updated) $this->recordFailure($source, $today->toDateString(), 'skipped', $reason);
                 }
+                if ($created && $imagePath !== null) FanPostThumbnail::generate($imagePath);
             } catch (\Throwable $exception) {
                 Log::warning('Community collection failed.', ['source_idx' => $source->idx, 'error' => $exception->getMessage()]);
                 $reason = $exception instanceof \RuntimeException

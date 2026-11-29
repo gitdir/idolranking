@@ -34,6 +34,7 @@ Schedule::call(function (): void {
 Schedule::command('fan-posts:publish-queued')->everyMinute()->name('fan-post-distribution')->withoutOverlapping();
 Schedule::command('fan-posts:collect-communities')->everyMinute()->name('community-scraping')->withoutOverlapping();
 Schedule::command('fan-posts:collect-instagram')->everyMinute()->name('instagram-collection')->withoutOverlapping();
+Schedule::command('fan-posts:collect-youtube')->everyMinute()->name('youtube-collection')->withoutOverlapping();
 
 // 매분(관리 설정에서 켠 경우): 공개된 팬포스트 전체 중 하나를 무작위로 골라 조회수를 1~5 올립니다.
 // 공개되지 않았거나 삭제된 글, 비활성 아이돌의 글은 제외하며 실제 처리 로직은 명령 클래스에 있습니다.

@@ -73,7 +73,10 @@ Thumbs.db
 !/sql/patches/20261128_004_add_scrape_collection_method.sql
 !/sql/patches/20261129_001_create_instagram_collection.sql
 !/sql/patches/20261129_002_add_instagram_shortcode.sql
+!/sql/patches/20261129_003_track_fan_post_auto_language.sql
+!/sql/patches/20261129_004_create_youtube_collection.sql
 !/sql/schema/instagram_collection.sql
+!/sql/schema/youtube_collection.sql
 !/sql/patches/20261029_001_add_vote_country_snapshot.sql
 !/sql/patches/20260927_001_add_member_code.sql
 !/sql/patches/20260927_002_add_fan_post_creation_fields.sql

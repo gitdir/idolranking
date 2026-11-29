@@ -21,7 +21,7 @@ class InstagramCollectionTest extends TestCase
         DB::statement('CREATE TABLE instagram_imports (idx INTEGER PRIMARY KEY AUTOINCREMENT, instagram_media_id TEXT UNIQUE, shortcode TEXT UNIQUE, idol_idx INTEGER, fan_post_idx INTEGER, username TEXT, media_type TEXT, permalink TEXT, source_published_at TEXT, created_at TEXT)');
         DB::statement('CREATE TABLE idols (idx INTEGER PRIMARY KEY, name TEXT, sns TEXT, sns_links TEXT, status TEXT)');
         DB::statement('CREATE TABLE members (idx INTEGER PRIMARY KEY, member_code TEXT, email TEXT, nickname TEXT, country_code TEXT, profile_image_path TEXT, heart_balance INTEGER DEFAULT 0, is_dummy INTEGER, member_level INTEGER, favorite_idol_1_idx INTEGER, favorite_idol_2_idx INTEGER, favorite_idol_3_idx INTEGER, status TEXT, deleted_at TEXT)');
-        DB::statement('CREATE TABLE fan_posts (idx INTEGER PRIMARY KEY AUTOINCREMENT, idol_idx INTEGER, member_idx INTEGER, actor_member_idx INTEGER, media_type TEXT, language_code TEXT, title TEXT, content TEXT, image_path TEXT, youtube_video_id TEXT, status TEXT, published_at TEXT, view_count INTEGER, deleted_at TEXT, created_at TEXT, updated_at TEXT)');
+        DB::statement('CREATE TABLE fan_posts (idx INTEGER PRIMARY KEY AUTOINCREMENT, idol_idx INTEGER, member_idx INTEGER, actor_member_idx INTEGER, media_type TEXT, language_code TEXT, language_is_auto INTEGER DEFAULT 0, title TEXT, content TEXT, image_path TEXT, youtube_video_id TEXT, status TEXT, published_at TEXT, view_count INTEGER, deleted_at TEXT, created_at TEXT, updated_at TEXT)');
         DB::statement('CREATE TABLE fan_post_likes (fan_post_idx INTEGER, member_idx INTEGER, created_at TEXT)');
         DB::statement('CREATE TABLE site_settings (setting_key TEXT PRIMARY KEY, setting_value TEXT)');
         DB::statement('CREATE TABLE admin_activity_logs (idx INTEGER PRIMARY KEY AUTOINCREMENT, actor_member_idx INTEGER, action TEXT, target_type TEXT, target_idx INTEGER, reason TEXT, summary TEXT, created_at TEXT)');
@@ -193,6 +193,7 @@ class InstagramCollectionTest extends TestCase
     {
         $this->database();
         Storage::fake('public');
+        $caption = 'This is a longer English sentence about music and the artists performing today. Fans enjoyed the performance together.';
         $this->app->instance(InstagramCollector::class, new class extends InstagramCollector {
             protected function downloadImage(string $url): array
             {
@@ -204,14 +205,15 @@ class InstagramCollectionTest extends TestCase
                 'id' => 'reel-1', 'media_type' => 'VIDEO',
                 'thumbnail_url' => 'https://scontent.cdninstagram.com/reel-thumbnail.jpg',
                 'permalink' => 'https://www.instagram.com/reel/Reel123/',
-                'timestamp' => '2026-11-29T12:00:00+0000', 'caption' => 'Reel caption',
+                'timestamp' => '2026-11-29T12:00:00+0000', 'caption' => $caption,
             ]]],
         ]], 200)]);
 
         $this->assertSame(0, Artisan::call('fan-posts:collect-instagram'));
         $post = DB::table('fan_posts')->first();
         $this->assertSame('text', $post->media_type);
-        $this->assertSame('Reel caption', $post->content);
+        $this->assertSame($caption, $post->content);
+        $this->assertSame('en', $post->language_code);
         $this->assertNotNull($post->image_path);
         Storage::disk('public')->assertExists(substr($post->image_path, 8));
         DB::table('fan_post_likes')->insert(['fan_post_idx' => $post->idx, 'member_idx' => 10, 'created_at' => now()]);
