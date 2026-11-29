@@ -52,6 +52,30 @@ class FanPostDetailTest extends TestCase
         ]);
     }
 
+    public function test_instagram_reel_shows_thumbnail_on_card_and_player_on_detail(): void
+    {
+        $this->database();
+        Storage::fake('public');
+        Storage::disk('public')->put('fan-posts/reel-thumb.jpg', 'thumbnail');
+        DB::statement('CREATE TABLE instagram_imports (idx INTEGER PRIMARY KEY, fan_post_idx INTEGER, media_type TEXT, shortcode TEXT, permalink TEXT)');
+        $postIdx = DB::table('fan_posts')->insertGetId([
+            'idol_idx' => 1, 'member_idx' => 1, 'actor_member_idx' => 1,
+            'title' => 'Instagram reel', 'media_type' => 'text', 'content' => 'Reel caption',
+            'image_path' => 'storage/fan-posts/reel-thumb.jpg', 'status' => 'published',
+            'published_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('instagram_imports')->insert(['idx' => 1, 'fan_post_idx' => $postIdx,
+            'media_type' => 'VIDEO', 'shortcode' => 'Reel123',
+            'permalink' => 'https://www.instagram.com/reel/Reel123/?source=graph']);
+
+        $this->get(route('fan-post.show', ['idx' => $postIdx]))->assertOk()
+            ->assertSee('https://www.instagram.com/reel/Reel123/embed/', false)
+            ->assertSee('Reel caption');
+        $this->get(route('fan-posts.index'))->assertOk()
+            ->assertSee('storage/fan-posts/reel-thumb.jpg', false)
+            ->assertSee('fan-post-video-play', false);
+    }
+
     private function createTranslatableComment(string $content = 'Original comment', ?string $language = 'en'): array
     {
         $postIdx = DB::table('fan_posts')->insertGetId([

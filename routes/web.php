@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Admin\ScrapingController as AdminScrapingController;
+use App\Http\Controllers\Admin\InstagramSettingsController as AdminInstagramSettingsController;
 use Illuminate\Http\Request;
 use App\Http\Controllers\RankingController;
 use App\Http\Controllers\LocaleController;
@@ -260,6 +261,9 @@ Route::prefix('admin')->name('admin.')->middleware(RequireAdmin::class)->group(f
     Route::patch('/ip-access/{idx}', [AdminIpAccessController::class, 'toggle'])->whereNumber('idx')->name('ip-access.toggle');
     Route::get('/settings/{section?}', [AdminSettingsController::class, 'edit'])->where('section', 'general|seo|management|custom-code')->name('settings.edit');
     Route::get('/settings/scraping', [AdminScrapingController::class, 'index'])->name('scraping.index');
+    Route::get('/settings/instagram', [AdminInstagramSettingsController::class, 'index'])->name('instagram.index');
+    Route::put('/settings/instagram', [AdminInstagramSettingsController::class, 'update'])->name('instagram.update');
+    Route::post('/settings/instagram/collect', [AdminInstagramSettingsController::class, 'collectNow'])->name('instagram.collect');
     Route::put('/settings/scraping/global', [AdminScrapingController::class, 'global'])->name('scraping.global');
     Route::post('/settings/scraping/sources', [AdminScrapingController::class, 'save'])->name('scraping.sources.store');
     Route::put('/settings/scraping/sources/{idx}', [AdminScrapingController::class, 'save'])->whereNumber('idx')->name('scraping.sources.update');

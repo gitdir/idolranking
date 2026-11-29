@@ -13,6 +13,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -428,9 +429,24 @@ class FanPostController extends Controller
         abort_unless($record->status === 'published', 404);
 
         $recommendationCounts = $this->recommendationCounts($idx);
+        $instagramImport = Schema::hasTable('instagram_imports')
+            ? DB::table('instagram_imports')->where('fan_post_idx', $idx)->first(['permalink', 'media_type', 'shortcode']) : null;
+        $instagramEmbedUrl = null;
+        $instagramParts = $instagramImport ? parse_url((string) $instagramImport->permalink) : null;
+        if ($instagramImport?->media_type === 'VIDEO'
+            && is_array($instagramParts)
+            && ($instagramParts['scheme'] ?? null) === 'https'
+            && in_array(strtolower($instagramParts['host'] ?? ''), ['instagram.com', 'www.instagram.com'], true)
+            && preg_match('/^[A-Za-z0-9_-]+$/', (string) $instagramImport->shortcode)
+            && preg_match('~^/(reel|p|tv)/'.preg_quote($instagramImport->shortcode, '~').'/?$~',
+                $instagramParts['path'] ?? '', $matches)) {
+            $instagramEmbedUrl = 'https://www.instagram.com/'.$matches[1].'/'.$instagramImport->shortcode.'/embed/';
+        }
         $post = [
             'idx' => (int) $record->idx, 'idol_idx' => $record->idol_idx === null ? null : (int) $record->idol_idx,
             'title' => $record->title, 'body' => $record->content, 'language_code' => $record->language_code,
+            'instagram_source_url' => $instagramImport?->permalink,
+            'instagram_embed_url' => $instagramEmbedUrl,
             'country_name' => \App\Support\Countries::localizedName($record->country_code, app()->getLocale()), 'media_type' => $record->media_type,
             'image_url' => \App\Support\ManagedImageStorage::publicUrl($record->image_path),
             'original_image_url' => $record->media_type === 'image' && \App\Support\ManagedImageStorage::isAvailable($record->image_path)
@@ -561,7 +577,9 @@ class FanPostController extends Controller
             'seo' => [
                 'title' => $post['title'].' | IDOL RANKING',
                 'description' => mb_substr(trim(preg_replace('/\s+/u', ' ', strip_tags($post['body'] ?? ''))), 0, 180),
-                'image' => ($post['media_type'] ?? 'image') === 'image' ? \App\Support\ManagedImageStorage::publicUrl($post['image_url'] ?? null)
+                'image' => (($post['media_type'] ?? 'image') === 'image' || $instagramEmbedUrl !== null)
+                    && \App\Support\ManagedImageStorage::isAvailable($record->image_path)
+                    ? \App\Support\ManagedImageStorage::publicUrl($record->image_path)
                     : (($post['media_type'] ?? null) === 'youtube' && ($post['youtube_video_id'] ?? null) ? 'https://i.ytimg.com/vi/'.$post['youtube_video_id'].'/hqdefault.jpg' : null),
                 'url' => route('fan-post.show', ['idx' => $idx]),
                 'type' => 'article',

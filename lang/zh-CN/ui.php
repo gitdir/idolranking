@@ -2,6 +2,7 @@
 
 return array_merge(
     array (
+  'instagram_original_post' => '查看 Instagram 原帖',
   'delete_fan_post' => '删除粉丝帖子',
   'fan_post_deleted' => '粉丝帖子已被删除。',
   'confirm_delete_fan_post' => '删除这条粉丝帖子？它将不再显示在公开列表中。',

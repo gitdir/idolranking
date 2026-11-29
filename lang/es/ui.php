@@ -2,6 +2,7 @@
 
 return array_merge(
     array (
+  'instagram_original_post' => 'Ver publicación original de Instagram',
   'delete_fan_post' => 'Eliminar publicación de fan',
   'fan_post_deleted' => 'La publicación del fan fue eliminada.',
   'confirm_delete_fan_post' => '¿Eliminar esta publicación de fan? Ya no aparecerá en los listados públicos.',

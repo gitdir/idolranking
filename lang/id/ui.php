@@ -2,6 +2,7 @@
 
 return array_merge(
     array (
+  'instagram_original_post' => 'Lihat postingan Instagram asli',
   'delete_fan_post' => 'Hapus Postingan Penggemar',
   'fan_post_deleted' => 'Unggahan penggemar tersebut telah dihapus.',
   'confirm_delete_fan_post' => 'Hapus unggahan penggemar ini? Unggahan ini tidak akan lagi muncul di daftar publik.',

@@ -7,7 +7,7 @@
         <x-fan-posts-hero />
         <div class="fan-detail-columns">
             <div class="fan-detail-main">
-                <article class="fan-detail-post">
+                <article @class(['fan-detail-post', 'fan-detail-post--instagram' => filled($post['instagram_source_url'] ?? null)])>
                 <div class="fan-detail-author">
                     <x-member-link :member-code="$post['author']['member_code'] ?? null" :label="isset($post['author']['member_code']) ? __('ui.member_view_posts_label', ['name' => $post['author']['nickname']]) : null">
                         <img src="{{ \App\Support\ManagedImageStorage::publicUrl($post['author']['image_url'] ?? null) }}" width="42" height="42" alt="">
@@ -46,7 +46,9 @@
                 @else
                     <h1 id="fan-post-translation-title" data-fan-post-title>{{ $post['title'] }}</h1>
                 @endif
-                @if (($post['media_type'] ?? (!empty($post['youtube_video_id']) ? 'youtube' : 'image')) === 'youtube')
+                @if ($post['instagram_embed_url'] ?? null)
+                    <div class="fan-detail-instagram-video"><iframe src="{{ $post['instagram_embed_url'] }}" title="{{ $post['title'] }}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>
+                @elseif (($post['media_type'] ?? (!empty($post['youtube_video_id']) ? 'youtube' : 'image')) === 'youtube')
                     <div class="fan-detail-video"><iframe src="https://www.youtube-nocookie.com/embed/{{ $post['youtube_video_id'] }}" title="{{ $post['title'] }}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe></div>
                 @elseif (($post['media_type'] ?? 'image') === 'image')
                     @if (filled($post['original_image_url'] ?? null))
@@ -58,6 +60,9 @@
                     @endif
                 @endif
                 <div id="fan-post-translation-content" class="fan-detail-comment" data-fan-post-content>{{ $post['body'] }}</div>
+                @if ($post['instagram_source_url'] ?? null)
+                    <p><a href="{{ $post['instagram_source_url'] }}" target="_blank" rel="noopener noreferrer">{{ __('ui.instagram_original_post') }}</a></p>
+                @endif
                 <ul class="fan-detail-tags" aria-label="{{ __('ui.tags_label') }}">
                     @foreach ($post['tags'] as $tag)<li>#{{ $tag }}</li>@endforeach
                 </ul>

@@ -567,7 +567,7 @@ html.drawer-open { overflow: hidden; }
 /* Home ranking cards */
 .ranking-panel { background: #fff; border: 1px solid #e8ebf1; border-radius: 16px; box-shadow: 0 8px 22px rgba(20, 35, 66, .07); padding: 18px 20px 20px; }
 .ranking-panel--pink, .ranking-panel--purple { background: #fff; }
-.ranking-panel .ranking-heading { position: relative; padding-bottom: 15px; margin-bottom: 0; color: #0b214d; }
+.ranking-panel .ranking-heading { position: relative; padding-bottom: 15px; margin-bottom: 8px; color: #0b214d; }
 .ranking-panel .ranking-heading::after { position: absolute; bottom: 0; left: 0; right: 0; height: 2px; background: linear-gradient(90deg, var(--panel-accent), transparent); content: ''; }
 .ranking-panel .view-all { color: #ff1681; }
 .ranking-panel .ranking-list { gap: 0; }
@@ -1114,6 +1114,11 @@ img.idol-ranking-badge { display: block; height: auto; aspect-ratio: 536 / 686; 
 .fan-detail-image-link { display: block; cursor: pointer; }
 .fan-detail-video { position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 7px; background: #111; }
 .fan-detail-video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.fan-detail-instagram-video { width: min(100%, 480px); aspect-ratio: 9 / 16; overflow: hidden; border-radius: 7px; background: #111; }
+.fan-detail-instagram-video iframe { display: block; width: 100%; height: 100%; border: 0; }
+.fan-detail-post--instagram .fan-detail-instagram-video { margin-inline: auto; }
+.fan-detail-post--instagram .fan-detail-image-link { display: flex; justify-content: center; }
+.fan-detail-post--instagram .fan-detail-image { width: auto; max-width: 100%; max-height: 700px; aspect-ratio: auto; margin-inline: auto; object-fit: contain; }
 .fan-detail-comment { margin: 12px 0; white-space: pre-line; color: #354e7b; font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
 .fan-detail-tags { display: flex; flex-wrap: wrap; gap: 8px 14px; list-style: none; padding: 0; margin: 0 0 14px; }
 .fan-detail-tags li { color: #9447ee; font-size: 13px; }

@@ -2,6 +2,7 @@
 
 return array_merge(
     array (
+  'instagram_original_post' => 'Instagramの元の投稿を見る',
   'delete_fan_post' => 'ファン投稿を削除',
   'fan_post_deleted' => 'そのファン投稿は削除されました。',
   'confirm_delete_fan_post' => 'このファン投稿を削除しますか？削除すると、公開リストには表示されなくなります。',

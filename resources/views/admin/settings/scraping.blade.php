@@ -11,6 +11,7 @@
         <a href="{{ route('admin.settings.edit', 'management') }}">기능 관리</a>
         <a href="{{ route('admin.scraping.index') }}" aria-current="page">스크래핑</a>
         <a href="{{ route('admin.settings.edit', 'custom-code') }}">추가 코드 설정</a>
+        <a href="{{ route('admin.instagram.index') }}">인스타그램</a>
     </nav>
 
     @if (session('admin_success')) <div class="admin-alert-success">{{ session('admin_success') }}</div> @endif

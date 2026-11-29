@@ -9,7 +9,10 @@
     $hasImageThumbnail = $cardMediaType === 'image'
         && !empty($post['image_url'])
         && $post['image_url'] !== $defaultCardImage;
-    $isTextOnly = ! $hasVideoThumbnail && ! $hasImageThumbnail;
+    $hasInstagramVideoThumbnail = $cardMediaType === 'text'
+        && !empty($post['image_url'])
+        && $post['image_url'] !== $defaultCardImage;
+    $isTextOnly = ! $hasVideoThumbnail && ! $hasImageThumbnail && ! $hasInstagramVideoThumbnail;
     $detailUrl = isset($post['fan_post_idx'])
         ? route('fan-post.show', ['idx' => $post['fan_post_idx']])
         : null;
@@ -57,7 +60,7 @@
     @if (\App\Support\FanPostLanguages::isValid($post['language_code'] ?? null))
         <span class="fan-post-card-language-badge" title="{{ $badgeLanguage }}" aria-label="{{ $badgeLanguage }}">{{ $badgeLanguage }}</span>
     @endif
-    @if($cardMediaType === 'youtube')<span class="fan-post-video-play" aria-hidden="true">▶</span>@endif
+    @if($hasVideoThumbnail || $hasInstagramVideoThumbnail)<span class="fan-post-video-play" aria-hidden="true">▶</span>@endif
     @if ($detailUrl)
         </a>
     @else

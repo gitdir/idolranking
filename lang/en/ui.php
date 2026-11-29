@@ -1,6 +1,7 @@
 <?php
 
 $translations = [
+    'instagram_original_post' => 'View original Instagram post',
     'delete_fan_post' => 'Delete Fan Post',
     'fan_post_deleted' => 'The Fan Post was deleted.',
     'confirm_delete_fan_post' => 'Delete this Fan Post? It will no longer appear in public listings.',

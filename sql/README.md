@@ -19,6 +19,10 @@ The seed preserves the `watch_ads` reward configuration (50 Hearts, daily limit 
 
 ## Existing databases and future patches
 
+Patch `20261129_001_create_instagram_collection.sql` adds disabled Instagram Graph API settings and an import ledger keyed by Meta media ID. It preserves history when a linked Fan Post is removed. Apply this patch before enabling the Instagram settings tab or scheduled collection. Existing Fan Posts and idols are unchanged.
+
+Patch `20261129_002_add_instagram_shortcode.sql` adds a unique shortcode key to the Instagram import ledger. Apply it after `_001`; existing ledger rows remain intact and can be recognized by their Meta media ID.
+
 Patch `20261128_003_create_community_scraping.sql` adds soft-deleted community sources, persisted Seoul-day collection schedules, and permanent import history. Apply it before enabling the administrator's scraping controls. The global and source switches default to OFF; no source is seeded.
 
 Patch `20261128_004_add_scrape_collection_method.sql` adds the per-source `http` or `browser` collection method. Existing sources remain `http`. Apply the patch before selecting Browser in the administrator UI.

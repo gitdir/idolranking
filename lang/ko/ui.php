@@ -1,6 +1,7 @@
 <?php
 
 $translations = [
+    'instagram_original_post' => 'Instagram 원본 게시물 보기',
     'delete_fan_post' => '팬 포스트 삭제',
     'fan_post_deleted' => '팬 포스트를 삭제했습니다.',
     'confirm_delete_fan_post' => '이 팬 포스트를 삭제할까요? 삭제 후 공개 목록에서 보이지 않습니다.',
