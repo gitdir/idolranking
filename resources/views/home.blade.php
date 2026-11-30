@@ -58,7 +58,7 @@
     </section>
 
     <style>
-        .home_horizontal_ad { display: block; width: 100%; height: 90px; }
+        .home_horizontal_ad { display: block; width: 100%; height: 90px; margin-top: 20px;}
         @media (max-width: 639px) { .home_horizontal_ad { height: 100px; } }
     </style>
     <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8090641293214380"
