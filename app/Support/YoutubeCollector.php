@@ -165,7 +165,7 @@ final class YoutubeCollector
             $thumbnails = $snippet['thumbnails'] ?? [];
             $thumbnail = $thumbnails['maxres']['url'] ?? $thumbnails['high']['url']
                 ?? $thumbnails['medium']['url'] ?? $thumbnails['default']['url'] ?? null;
-            $postIdx = DB::table('fan_posts')->insertGetId([
+            $postIdx = \App\Support\PublicIdentifier::insertFanPost([
                 'idol_idx' => $idol->idx, 'member_idx' => $author->idx, 'actor_member_idx' => $author->idx,
                 'media_type' => 'youtube', 'language_code' => $languageCode,
                 'language_is_auto' => 1, 'title' => mb_substr(trim(strip_tags((string) ($snippet['title'] ?? 'YouTube 영상'))), 0, 100),

@@ -124,7 +124,7 @@ class InstagramCollector
                 if ($member === null) throw new RuntimeException('활성 더미 회원이 없습니다.');
                 $now = now('UTC');
                 $title = mb_substr('Instagram · '.$idol->name.' · '.substr((string) ($item['timestamp'] ?? ''), 0, 10), 0, 100);
-                $postIdx = DB::table('fan_posts')->insertGetId([
+                $postIdx = \App\Support\PublicIdentifier::insertFanPost([
                     'idol_idx' => $idol->idx, 'member_idx' => $member->idx, 'actor_member_idx' => $member->idx,
                     'media_type' => $type === 'VIDEO' || $imagePath === null ? 'text' : 'image',
                     'language_code' => $languageCode,

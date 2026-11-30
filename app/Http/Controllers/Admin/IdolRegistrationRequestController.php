@@ -192,7 +192,9 @@ class IdolRegistrationRequestController extends Controller
 
             // The request row keeps the final reviewed profile, while the approved entity
             // receives the same public fields and remains linked by approved_idol_idx.
-            $idolIdx = DB::table('idols')->insertGetId([
+            $groupEnglishName = $values['group_idx'] === null ? null
+                : DB::table('idols')->where('idx', $values['group_idx'])->value('english_name');
+            $idolIdx = \App\Support\PublicIdentifier::insertIdol([
                 'type' => $registrationRequest->type,
                 'gender' => $registrationRequest->gender,
                 'name' => $values['name'],
@@ -213,7 +215,7 @@ class IdolRegistrationRequestController extends Controller
                 'view_count' => 0,
                 'created_at' => now(),
                 'updated_at' => now(),
-            ]);
+            ], $groupEnglishName);
 
             IdolDebutDates::copyRequestToIdol($idx, $idolIdx);
 

@@ -166,7 +166,7 @@ class FanPostController extends Controller
                 $activityMember = $reservation ? $randomActivities->member($reservation) : $member;
                 abort_if($activityMember === null, 422, '사용할 수 있는 활성 더미 회원이 없습니다.');
                 $createdAt = now('UTC');
-                $postIdx = DB::table('fan_posts')->insertGetId([
+                $postIdx = \App\Support\PublicIdentifier::insertFanPost([
                     'idol_idx' => $validated['idol_idx'] ?? null, 'member_idx' => $activityMember->idx,
                     'actor_member_idx' => $actor->idx, 'title' => $validated['title'],
                     'language_code' => $languageCode,

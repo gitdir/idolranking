@@ -111,7 +111,7 @@ class CollectCommunityPosts extends Command
                             ->where('status', 'active')->whereNull('deleted_at')->inRandomOrder()->first(['idx']);
                         if ($member === null) throw new \RuntimeException('활성 더미 회원이 없습니다.');
                         $now = now('UTC');
-                        $postIdx = DB::table('fan_posts')->insertGetId([
+                        $postIdx = \App\Support\PublicIdentifier::insertFanPost([
                             'idol_idx' => null, 'member_idx' => $member->idx, 'actor_member_idx' => $member->idx,
                             'title' => '[운영 편집] '.$post['title'], 'content' => $post['content'],
                             'language_code' => $languageCode,
