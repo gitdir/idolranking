@@ -10,6 +10,8 @@ class GetHeartsTest extends TestCase
 {
     private function database(): void
     {
+        config(['services.google_ad_manager.rewarded_preview' => false]);
+
         DB::statement('CREATE TABLE members (idx INTEGER PRIMARY KEY, member_code TEXT, email TEXT, nickname TEXT, country_code TEXT, profile_image_path TEXT, heart_balance INTEGER DEFAULT 0, member_level INTEGER DEFAULT 1, is_dummy INTEGER DEFAULT 0, status TEXT DEFAULT \'active\', deleted_at TEXT, updated_at TEXT)');
         DB::statement('CREATE TABLE idols (idx INTEGER PRIMARY KEY, slug TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT (\'test-\' || lower(hex(randomblob(8)))), status TEXT DEFAULT \'active\')');
         DB::statement('CREATE TABLE fan_posts (idx INTEGER PRIMARY KEY, fan_post_code TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT (\'Fp\' || hex(randomblob(5))), member_idx INTEGER, idol_idx INTEGER, status TEXT, deleted_at TEXT)');
@@ -252,7 +254,7 @@ class GetHeartsTest extends TestCase
         $this->withSession(['member_idx' => 7])->get('/get-hearts')->assertOk()
             ->assertSee('5,320')->assertSee('+171')->assertSee('1 / 1')->assertSee('2 / 20')
             ->assertSee('href="'.route('attendance').'"', false)->assertDontSee('data-watch-ad-open', false)
-            ->assertSee('No Hearts are granted from this preview.')
+            ->assertDontSee('id="watch-ad-dialog"', false)
             ->assertViewHas('activities', fn ($activities) =>
                 $activities->firstWhere('code', 'comment_create')->progress === 1
                 && $activities->firstWhere('code', 'fan_post_recommend_received')->progress === 1
@@ -475,6 +477,83 @@ class GetHeartsTest extends TestCase
         $activities = $page->viewData('activities')->keyBy('code');
         $this->assertFalse($activities['watch_ads']->is_enabled);
         $this->assertStringNotContainsString('data-watch-ad-open', $page->getContent());
+    }
+
+    public function test_local_rewarded_ad_preview_respects_settings_and_kst_usage_but_stays_off_in_production(): void
+    {
+        $this->database();
+        config([
+            'services.google_ad_manager.rewarded_preview' => true,
+            'services.google_ad_manager.rewarded_ad_unit' => '/23378428901/configured_live_unit',
+        ]);
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-11-30 15:30:00 UTC'));
+        DB::table('members')->insert([
+            'idx' => 7, 'member_code' => 'AdMember0007', 'email' => 'preview@example.test',
+            'nickname' => 'Preview Member', 'member_level' => 1, 'status' => 'active',
+        ]);
+        DB::table('heart_histories')->insert([
+            ['member_idx' => 7, 'amount' => 50, 'reason' => 'ad_reward', 'created_at' => '2026-11-30 14:59:59'],
+            ['member_idx' => 7, 'amount' => 50, 'reason' => 'ad_reward', 'created_at' => '2026-11-30 15:00:00'],
+        ]);
+        $this->get('/get-hearts')->assertOk()->assertDontSee('data-watch-ad-open', false);
+        $this->withSession(['member_idx' => 7])->get('/get-hearts')->assertOk()
+            ->assertSee('data-watch-ad-open', false)
+            ->assertSee('data-ad-unit="/22639388115/rewarded_web_example"', false)
+            ->assertDontSee('/23378428901/configured_live_unit')
+            ->assertSee('1 / 10');
+
+        DB::table('heart_reward_settings')->where('action_code', 'watch_ads')->update(['daily_limit' => 1]);
+        $this->get('/get-hearts')->assertOk()->assertDontSee('data-watch-ad-open', false);
+        DB::table('heart_reward_settings')->where('action_code', 'watch_ads')->update(['heart_amount' => 75, 'daily_limit' => 0]);
+        $this->get('/get-hearts')->assertOk()->assertSee('data-watch-ad-open', false)
+            ->assertSee('75 '. __('ui.balance_hearts'));
+
+        DB::table('heart_reward_settings')->where('action_code', 'watch_ads')->update(['is_enabled' => 0]);
+        $this->get('/get-hearts')->assertOk()->assertDontSee('data-watch-ad-open', false);
+        DB::table('heart_reward_settings')->where('action_code', 'watch_ads')->update(['is_enabled' => 1]);
+
+        $this->app->instance('env', 'production');
+        $this->get('/get-hearts')->assertOk()->assertDontSee('data-watch-ad-open', false)
+            ->assertDontSee('data-ad-unit=', false)->assertDontSee('/23378428901/configured_live_unit');
+        $this->assertSame(0, app(HeartRewardManager::class)->award(7, 'watch_ads', 'watch_ads:preview'));
+        $this->assertDatabaseCount('heart_histories', 2);
+    }
+
+    public function test_production_rewarded_ad_test_requires_flag_and_an_authenticated_admin(): void
+    {
+        $this->database();
+        $this->app->instance('env', 'production');
+        $unit = '/23378428901/idolranking_rewarded';
+        config([
+            'services.google_ad_manager.rewarded_ad_unit' => $unit,
+            'services.google_ad_manager.rewarded_production_test' => false,
+        ]);
+        DB::table('members')->insert([
+            ['idx' => 7, 'member_code' => 'AdAdmin00007', 'email' => 'admin-ad@example.test', 'nickname' => 'Ad Admin', 'member_level' => 10, 'is_dummy' => 0],
+            ['idx' => 8, 'member_code' => 'AdMember0008', 'email' => 'member-ad@example.test', 'nickname' => 'Ad Member', 'member_level' => 1, 'is_dummy' => 0],
+            ['idx' => 9, 'member_code' => 'AdDummy00009', 'email' => 'dummy-ad@example.test', 'nickname' => 'Ad Dummy', 'member_level' => 1, 'is_dummy' => 1],
+        ]);
+        DB::table('heart_reward_settings')->where('action_code', 'watch_ads')->update(['is_enabled' => 0]);
+
+        $this->withSession(['member_idx' => 7])->get('/get-hearts')->assertOk()->assertDontSee($unit);
+
+        config(['services.google_ad_manager.rewarded_production_test' => true]);
+        foreach ([null, 8, 9] as $memberIdx) {
+            $this->withSession(['member_idx' => $memberIdx])->get('/get-hearts')->assertOk()
+                ->assertDontSee('data-watch-ad-open', false)->assertDontSee($unit);
+        }
+
+        $this->withSession(['member_idx' => 7, \App\Http\Middleware\ResolveActivityMember::SESSION_KEY => 9])
+            ->get('/get-hearts')->assertOk()
+            ->assertSee('data-watch-ad-open', false)
+            ->assertSee('data-ad-unit="'.$unit.'"', false)
+            ->assertSee('data-watch-ad-diagnostics', false)
+            ->assertSee('data-watch-ad-consent', false)
+            ->assertDontSee('securepubads.g.doubleclick.net/tag/js/gpt.js')
+            ->assertDontSee('/22639388115/rewarded_web_example');
+
+        $this->assertSame(0, app(HeartRewardManager::class)->award(8, 'watch_ads', 'watch_ads:production-test'));
+        $this->assertDatabaseCount('heart_histories', 0);
     }
 
     public function test_automatic_reward_manager_rejects_admin_and_dummy_recipients(): void

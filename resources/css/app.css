@@ -2134,6 +2134,7 @@ html.watch-ad-open { overflow: hidden; }
 .watch-ad-dialog > div strong { color: #ff168a; text-align: right; }
 .watch-ad-dialog .watch-ad-notice { margin: 14px 0; font-size: 12px; }
 .watch-ad-dialog > button:last-child { width: 100%; min-height: 44px; border: 0; border-radius: 8px; background: #f1b4d1; color: #fff; font-weight: 700; }
+.watch-ad-dialog [data-watch-ad-consent]:enabled { background: #c81d69; cursor: pointer; }
 .partner-banner-reward-dialog { position: relative; width: min(420px, calc(100% - 28px)); margin: auto; padding: 30px; border: 0; border-radius: 15px; background: #fff; color: #102563; box-shadow: 0 18px 60px rgba(8, 25, 64, .25); text-align: center; }
 .partner-banner-reward-dialog::backdrop { background: var(--overlay-dim); }
 .partner-banner-reward-dialog h2 { margin: 0; font-size: 22px; }

@@ -19,6 +19,12 @@ class GetHeartsController extends Controller
     {
         $member = $request->attributes->get('activityMember');
         $actor = $request->attributes->get('currentMember');
+        $watchAdPreview = app()->environment(['local', 'testing']) && config('services.google_ad_manager.rewarded_preview')
+            && $actor !== null && $member !== null && (int) $actor->idx === (int) $member->idx
+            && (int) $actor->member_level === 1 && (int) $actor->is_dummy === 0;
+        $productionAdUnit = config('services.google_ad_manager.rewarded_ad_unit');
+        $watchAdAdminTest = app()->isProduction() && config('services.google_ad_manager.rewarded_production_test')
+            && filled($productionAdUnit) && $actor !== null && (int) $actor->member_level === 10 && (int) $actor->is_dummy === 0;
         $definitions = [
             'daily_attendance' => ['name' => __('ui.activity_daily_attendance'), 'description' => __('ui.activity_daily_attendance_desc'), 'icon' => 'calendar'],
             'watch_ads' => ['name' => __('ui.activity_watch_ads'), 'description' => __('ui.activity_watch_ads_desc'), 'icon' => 'play'],
@@ -61,7 +67,7 @@ class GetHeartsController extends Controller
                 ->count());
         }
 
-        $activities = collect($definitions)->map(function (array $display, string $code) use ($settings, $todayCounts, $member) {
+        $activities = collect($definitions)->map(function (array $display, string $code) use ($settings, $todayCounts, $member, $watchAdPreview, $watchAdAdminTest) {
             $definition = HeartRewardManager::ACTIONS[$code];
             $setting = $settings->get($code);
             $limit = $code === 'daily_attendance' ? 1
@@ -74,7 +80,9 @@ class GetHeartsController extends Controller
                 'min_heart_amount' => max(0, (int) ($setting?->min_heart_amount ?? $setting?->heart_amount ?? 0)),
                 'max_heart_amount' => max(0, (int) ($setting?->max_heart_amount ?? $setting?->heart_amount ?? 0)),
                 'daily_limit' => $limit,
-                'is_enabled' => $code !== 'watch_ads' && (bool) ($setting?->is_enabled ?? false),
+                'is_enabled' => $code === 'watch_ads'
+                    ? $watchAdAdminTest || ($watchAdPreview && (bool) ($setting?->is_enabled ?? false) && (int) $setting->heart_amount > 0)
+                    : (bool) ($setting?->is_enabled ?? false),
                 'progress' => $progress,
                 'progress_percent' => $limit > 0 && $progress !== null ? min(100, $progress / $limit * 100) : 0,
             ]);
@@ -185,6 +193,8 @@ class GetHeartsController extends Controller
             'member' => $member,
             'todayEarned' => $todayEarned,
             'activities' => $activities,
+            'watchAdAdminTest' => $watchAdAdminTest,
+            'watchAdUnit' => $watchAdAdminTest ? $productionAdUnit : config('services.google_ad_manager.rewarded_preview_unit'),
             'partnerBanners' => $partnerBanners,
             'seo' => [
                 'title' => 'Get Hearts | IdolRanking',

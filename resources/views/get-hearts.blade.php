@@ -55,7 +55,7 @@
                                 @default
                             @endswitch
                         </span>
-                        <span><strong>{{ $activity->name }}</strong><small>{{ $activity->description }}</small></span>
+                        <span><strong>{{ $activity->name }}</strong><small>{{ $activity->code === 'watch_ads' && $activity->is_enabled ? __('rewarded_ad.notice') : $activity->description }}</small></span>
                     </div>
                     <div class="get-hearts-reward">
                         <strong><svg class="heart-icon--large" aria-hidden="true"><use href="#icon-heart"/></svg>@if(in_array($activity->code, ['quiz_creator_reward', 'quiz_weekly_rank_rewards'], true)){{ $activity->reward_amount_label }}@elseif(in_array($activity->code, ['comment_create', 'daily_attendance', 'quiz_perfect'], true) && $activity->min_heart_amount !== $activity->max_heart_amount)+{{ number_format($activity->min_heart_amount) }}~{{ number_format($activity->max_heart_amount) }}@else+{{ number_format($activity->heart_amount) }}@endif</strong>
@@ -82,6 +82,8 @@
                         <p class="get-hearts-activity-note">@if($activity->is_enabled){{ __('ui.invite_reward_description', ['amount' => number_format($activity->heart_amount)]) }}@else {{ __('ui.activity_unavailable') }}@endif</p>
                     @elseif($activity->code === 'idol_registration_approved')
                         <p class="get-hearts-activity-note">@if($activity->is_enabled){{ __('ui.idol_registration_reward_description', ['amount' => number_format($activity->heart_amount)]) }}@else {{ __('ui.activity_unavailable') }}@endif</p>
+                    @elseif($activity->code === 'watch_ads' && $activity->is_enabled)
+                        <p class="get-hearts-activity-note">{{ __('rewarded_ad.today') }} {{ number_format($activity->progress) }}</p>
                     @elseif($activity->code !== 'quiz_weekly_rank_rewards')
                         <div class="get-hearts-progress">
                             <span class="get-hearts-unlimited">@if($activity->is_enabled)??<small>{{ __('ui.no_daily_limit') }}</small>@else<small>{{ __('ui.unavailable') }}</small>@endif</span>
@@ -103,10 +105,10 @@
                             <span class="get-hearts-status get-hearts-status--muted">{{ __('ui.unavailable') }}</span>
                         @elseif(!$member)
                             <button class="get-hearts-action" type="button" data-sign-in-open aria-haspopup="dialog" aria-controls="sign-in-modal">{{ __('ui.sign_in') }}</button>
-                        @elseif($complete)
+                        @elseif($complete && !$watchAdAdminTest)
                             <span class="get-hearts-status get-hearts-status--muted">{{ __('ui.daily_limit_reached') }}</span>
                         @else
-                            <button class="get-hearts-action" type="button" data-watch-ad-open aria-haspopup="dialog" aria-controls="watch-ad-dialog">{{ __('ui.watch_ad') }}</button>
+                            <button class="get-hearts-action" type="button" data-watch-ad-open aria-haspopup="dialog" aria-controls="watch-ad-dialog">{{ __('rewarded_ad.watch') }}</button>
                         @endif
                     @endif
                 </article>
@@ -141,16 +143,32 @@
 
     <aside class="get-hearts-notes" aria-label="{{ __('ui.heart_notes') }}"><strong>&#9432; {{ __('ui.notes') }}</strong><ul><li>{{ __('ui.automatic_activity_rewards') }}</li><li>{{ __('ui.limits_vary') }}</li><li>{{ __('ui.fraud_cancellation') }}</li></ul></aside>
 
-    @if($member)
-        <dialog id="watch-ad-dialog" class="watch-ad-dialog" aria-labelledby="watch-ad-title">
+    @php($watchAd = $activities->firstWhere('code', 'watch_ads'))
+    @if($watchAd->is_enabled && ($watchAdAdminTest || $watchAd->daily_limit === 0 || $watchAd->progress < $watchAd->daily_limit))
+        <dialog id="watch-ad-dialog" class="watch-ad-dialog" aria-labelledby="watch-ad-title"
+            data-ad-unit="{{ $watchAdUnit }}" @if($watchAdAdminTest) data-watch-ad-diagnostics @endif
+            data-loading="{{ __('rewarded_ad.loading') }}" data-unsupported="{{ __('rewarded_ad.unsupported') }}"
+            data-unavailable="{{ __('rewarded_ad.unavailable') }}" data-error="{{ __('rewarded_ad.error') }}"
+            data-completed="{{ __('rewarded_ad.completed') }}" data-closed="{{ __('rewarded_ad.closed') }}">
             <button class="watch-ad-close" type="button" data-watch-ad-close aria-label="{{ __('ui.close') }}">&times;</button>
             <span class="watch-ad-icon" aria-hidden="true">&#9654;</span>
             <h2 id="watch-ad-title">{{ __('ui.watch_ads') }}</h2>
-            <p>{{ __('ui.watch_ad_intro') }}</p>
-            <div><span>{{ __('ui.reward') }}</span><strong>{{ __('ui.heart_reward_settings') }}</strong><span>{{ __('ui.status') }}</span><strong>{{ __('ui.integration_soon') }}</strong></div>
-            <p class="watch-ad-notice">{{ __('ui.ad_preview_notice') }}</p>
-            <button type="button" disabled>{{ __('ui.watch_ad') }}</button>
+            <p>{{ __('rewarded_ad.notice') }}</p>
+            <div>
+                @if($watchAdAdminTest)
+                    <span>Google Ad Manager</span><strong>{{ $watchAdUnit }}</strong>
+                @else
+                    <span>{{ __('ui.heart_reward_settings') }}</span><strong>{{ number_format($watchAd->heart_amount) }} {{ __('ui.balance_hearts') }}</strong>
+                    <span>{{ __('rewarded_ad.today') }}</span>
+                    <strong>{{ number_format($watchAd->progress) }} / {{ $watchAd->daily_limit > 0 ? number_format($watchAd->daily_limit) : __('ui.no_daily_limit') }}</strong>
+                @endif
+            </div>
+            <p class="watch-ad-notice" role="status" data-watch-ad-status></p>
+            <button type="button" data-watch-ad-consent>{{ __('rewarded_ad.watch') }}</button>
         </dialog>
+    @endif
+
+    @if($member)
 
         @if($partnerBanners->contains(fn ($banner) => $banner->claim_url !== null || $banner->completed_today))
         <dialog id="partner-banner-reward-dialog" class="partner-banner-reward-dialog" aria-labelledby="partner-banner-reward-title">

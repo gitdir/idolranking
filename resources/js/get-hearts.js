@@ -1,18 +1,4 @@
-const dialog = document.querySelector('#watch-ad-dialog');
-
-if (dialog) {
-    let returnFocus;
-    document.querySelector('[data-watch-ad-open]')?.addEventListener('click', (event) => {
-        returnFocus = event.currentTarget;
-        dialog.showModal();
-        document.documentElement.classList.add('watch-ad-open');
-    });
-    dialog.querySelector('[data-watch-ad-close]')?.addEventListener('click', () => dialog.close());
-    dialog.addEventListener('close', () => {
-        document.documentElement.classList.remove('watch-ad-open');
-        returnFocus?.focus();
-    });
-}
+import './rewarded-ad-preview';
 
 const partnerRewardDialog = document.querySelector('#partner-banner-reward-dialog');
 const partnerClaimButton = partnerRewardDialog?.querySelector('[data-partner-banner-claim]');
