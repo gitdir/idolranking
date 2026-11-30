@@ -125,6 +125,22 @@
                 </section>
             </div>
         </div>
+        @production
+            @if ($idol['type'] === 'individual')
+                <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8090641293214380"
+                        crossorigin="anonymous"></script>
+                <!-- 아이돌랭킹-가로형 -->
+                <ins class="adsbygoogle"
+                     style="display:block; margin-top:20px"
+                     data-ad-client="ca-pub-8090641293214380"
+                     data-ad-slot="7068967960"
+                     data-ad-format="auto"
+                     data-full-width-responsive="true"></ins>
+                <script>
+                    (window.adsbygoogle = window.adsbygoogle || []).push({});
+                </script>
+            @endif
+        @endproduction
         <x-fan-post-list :posts="$posts" :empty-message="__('ui.be_first_fan_post')">
             <x-slot:heading>
                 <div class="idol-detail-fan-post-heading">

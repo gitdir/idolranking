@@ -175,6 +175,20 @@
             <aside class="fan-detail-sidebar">
                 <x-fan-post-sidebar-list :posts="$morePosts" :title="__('ui.more_posts_author')" heading-id="more-posts-title" />
                 <x-fan-post-sidebar-list :posts="$trendingPosts" :title="__('ui.trending_fan_posts')" heading-id="trending-posts-title" :see-all-url="route('fan-posts.index')" />
+                @production
+                    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8090641293214380"
+                            crossorigin="anonymous"></script>
+                    <!-- 아이돌랭킹-사각형 -->
+                    <ins class="adsbygoogle"
+                         style="display:block"
+                         data-ad-client="ca-pub-8090641293214380"
+                         data-ad-slot="9860451136"
+                         data-ad-format="auto"
+                         data-full-width-responsive="true"></ins>
+                    <script>
+                        (window.adsbygoogle = window.adsbygoogle || []).push({});
+                    </script>
+                @endproduction
             </aside>
         </div>
         <x-fan-post-list :posts="$posts" :current-fan-post-idx="$post['idx']" heading-id="detail-fan-posts-title" :empty-message="__('ui.no_fan_posts')">
