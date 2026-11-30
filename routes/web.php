@@ -51,26 +51,47 @@ Route::post('/language', [LocaleController::class, 'update'])->name('language.up
 Route::get('/sitemap.xml', SitemapController::class)->name('sitemap');
 
 Route::get('/', function (Request $request, PublicFanPostList $fanPosts) {
-    $fanPostSort = $request->string('sort')->toString();
+    $fanPostSort = $request->query('sort');
     if (!in_array($fanPostSort, PublicFanPostList::SORTS, true)) {
         $fanPostSort = 'latest';
     }
-    $pageNumber = max(1, $request->integer('fan_posts_page', 1));
-    $page = $fanPosts->paginate($fanPostSort, 21, page: $pageNumber);
-    $nextFanPostPage = $page->hasMorePages() ? $page->currentPage() + 1 : null;
-    // lastItem() is the number of posts already delivered across the homepage batches.
-    $moreFanPostsUrl = $nextFanPostPage === null ? null : route('fan-posts.index', [
+    $pageNumber = 1;
+    $offset = 0;
+    $remaining = null;
+    if ($request->query('fan_posts_page') !== null) {
+        $pageNumber = filter_var($request->query('fan_posts_page'), FILTER_VALIDATE_INT, [
+            'options' => ['min_range' => 2, 'max_range' => 1 + PublicFanPostList::HOME_ADDITIONAL_LIMIT],
+        ]);
+        $token = $request->query('fan_posts_window');
+        abort_unless($pageNumber !== false && is_string($token) && strlen($token) <= 4096, 422);
+        try {
+            $window = json_decode(\Illuminate\Support\Facades\Crypt::decryptString($token), true, flags: JSON_THROW_ON_ERROR);
+        } catch (\Illuminate\Contracts\Encryption\DecryptException | \JsonException) {
+            abort(422);
+        }
+        abort_unless(($window['sort'] ?? null) === $fanPostSort && ($window['page'] ?? null) === $pageNumber, 422);
+        $offset = $window['loaded'];
+        $remaining = $window['remaining'];
+    }
+    [$posts, $remaining] = $fanPosts->homepageBatch($fanPostSort, $remaining);
+    $loaded = $offset + count($posts);
+    $nextFanPostPage = $remaining !== [] && $pageNumber <= PublicFanPostList::HOME_ADDITIONAL_LIMIT ? $pageNumber + 1 : null;
+    $fanPostWindow = $nextFanPostPage === null ? null : \Illuminate\Support\Facades\Crypt::encryptString(json_encode([
+        'sort' => $fanPostSort, 'page' => $nextFanPostPage, 'loaded' => $loaded, 'remaining' => $remaining,
+    ], JSON_THROW_ON_ERROR));
+    $moreFanPostsUrl = $remaining === [] ? null : route('fan-posts.index', [
         'sort' => $fanPostSort,
-        'page' => intdiv($page->lastItem(), PublicFanPostList::LISTING_PER_PAGE) + 1,
+        'page' => intdiv($loaded, PublicFanPostList::LISTING_PER_PAGE) + 1,
     ]);
     if ($request->query('fan_posts_page') !== null) {
         return response()->json([
             'html' => view('components.fan-post-cards', [
-                'posts' => $page->items(),
+                'posts' => $posts,
                 'detailQuery' => ['list' => 'all', 'sort' => $fanPostSort],
-                'detailOffset' => ($page->firstItem() ?? 1) - 1,
+                'detailOffset' => $offset,
             ])->render(),
             'next' => $nextFanPostPage,
+            'window' => $fanPostWindow,
             'moreUrl' => $moreFanPostsUrl,
         ]);
     }
@@ -86,8 +107,9 @@ Route::get('/', function (Request $request, PublicFanPostList $fanPosts) {
     return view('home', [
         'publicRankings' => $publicRankings,
         'rankingImages' => $rankingImages,
-        'posts' => $page->items(),
+        'posts' => $posts,
         'nextFanPostPage' => $nextFanPostPage,
+        'fanPostWindow' => $fanPostWindow,
         'moreFanPostsUrl' => $moreFanPostsUrl,
         'fanPostSort' => $fanPostSort,
     ]);

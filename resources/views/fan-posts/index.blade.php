@@ -5,7 +5,7 @@
 @section('content')
 <div class="public-fan-posts-page">
     <x-fan-posts-hero />
-    <x-fan-post-list :posts="$fanPosts" heading-id="public-fan-posts-title" :empty-message="__('ui.no_fan_posts')"
+    <x-fan-post-list :posts="$fanPosts" heading-id="public-fan-posts-title" layout="global" :empty-message="__('ui.no_fan_posts')"
         :detail-query="array_filter(['list' => 'all', 'category' => $category, 'sort' => $sort, 'posts_page' => $fanPosts->currentPage()])">
         <x-slot:heading>
             <div class="member-post-list-heading public-fan-posts-heading">

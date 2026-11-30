@@ -126,7 +126,7 @@
             </div>
         </div>
         @production
-            @if ($posts !== [])
+            @if ($posts->total() > 0)
                 <style>
                     .idol-detail-horizontal-ad { display: block; width: 100%; height: 90px; margin-top: 20px; }
                     @media (max-width: 639px) { .idol-detail-horizontal-ad { height: 100px; } }
@@ -142,9 +142,9 @@
                 </script>
             @endif
         @endproduction
-        <x-fan-post-list :posts="$posts" :empty-message="__('ui.be_first_fan_post')"
+        <x-fan-post-list :posts="$posts" layout="idol-detail" :empty-message="__('ui.be_first_fan_post')"
             :detail-query="['list' => $idol['type'] === 'group' ? 'group' : 'idol', 'list_key' => $idol['slug'], 'sort' => $fanPostSort]"
-            :detail-offset="0">
+            :detail-offset="($posts->firstItem() ?? 1) - 1">
             <x-slot:heading>
                 <div class="idol-detail-fan-post-heading">
                     <h2 id="fan-posts-title">{{ __('ui.fan_posts') }}</h2>
@@ -168,5 +168,6 @@
                 </div>
             </x-slot:heading>
         </x-fan-post-list>
+        <x-number-pagination :paginator="$posts" />
     </div>
 @endsection

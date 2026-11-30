@@ -498,8 +498,8 @@ class IdolDetailTest extends TestCase
         $this->database();
 
         $this->withSession(['member_idx' => 1])->get(\App\Support\PublicUrl::idol(101))->assertOk()
-            ->assertViewHas('posts', fn (array $posts): bool =>
-                array_column($posts, 'fan_post_idx') === [1002, 1001]
+            ->assertViewHas('posts', fn ($posts): bool =>
+                array_column($posts->items(), 'fan_post_idx') === [1002, 1001]
                 && $posts[0][5] === 1
             )
             ->assertSee(\App\Support\PublicUrl::fanPost((int) 1002), false)
@@ -508,13 +508,50 @@ class IdolDetailTest extends TestCase
             ->assertDontSee('Inactive author post');
 
         $this->get(\App\Support\PublicUrl::idol(101).'?sort=liked')->assertOk()
-            ->assertViewHas('posts', fn (array $posts): bool => $posts[0]['fan_post_idx'] === 1001);
+            ->assertViewHas('posts', fn ($posts): bool => $posts[0]['fan_post_idx'] === 1001);
 
         $this->get(\App\Support\PublicUrl::idol(102))->assertOk()
-            ->assertViewHas('posts', fn (array $posts): bool =>
+            ->assertViewHas('posts', fn ($posts): bool =>
                 count($posts) === 1 && $posts[0]['fan_post_idx'] === 2001
             )
             ->assertSee('Published Group post')
             ->assertDontSee('Be the first to create a Fan Post for this idol!');
+    }
+
+    public function test_idol_and_group_fan_post_lists_paginate_24_posts_with_the_selected_sort(): void
+    {
+        $this->database();
+        foreach ([101 => 'idol', 102 => 'group'] as $idx => $type) {
+            $slug = 'pagination-'.$type;
+            DB::table('idols')->where('idx', $idx)->update(['slug' => $slug]);
+            $firstPostIdx = $idx * 100;
+            foreach (range($firstPostIdx, $firstPostIdx + 29) as $postIdx) {
+                DB::table('fan_posts')->insert([
+                    'idx' => $postIdx, 'idol_idx' => $idx, 'member_idx' => 1, 'media_type' => 'text',
+                    'content' => 'Fan post '.$postIdx, 'status' => 'published', 'created_at' => '2026-10-01 10:00:00',
+                ]);
+            }
+            $url = PublicUrl::idol($idx);
+            $first = $this->get($url.'?sort=liked')->assertOk()
+                ->assertSee('fan-posts--idol-detail', false)
+                ->assertSee(e($url.'?sort=liked&page=2#fan-posts-title'), false)
+                ->assertDontSee('data-fan-post-loader', false)
+                ->viewData('posts');
+            $this->assertCount(24, $first);
+            $this->assertSame(24, $first->perPage());
+            $second = $this->get($url.'?sort=liked&page=2')->assertOk()
+                ->assertSee('<link rel="canonical" href="'.$url.'">', false)
+                ->assertViewHas('fanPostSort', 'liked');
+            $posts = $second->viewData('posts');
+            $this->assertSame(2, $posts->currentPage());
+            $this->assertSame(25, $posts->firstItem());
+            $this->assertSame([], array_intersect(array_column($first->items(), 'fan_post_idx'), array_column($posts->items(), 'fan_post_idx')));
+            $this->assertSame($posts->total(), count($first) + count($posts));
+            foreach ([0, 4] as $offset) {
+                $second->assertSee(e(PublicUrl::fanPost($posts[$offset], [
+                    'list' => $type, 'list_key' => $slug, 'sort' => 'liked', 'posts_page' => 2,
+                ])), false);
+            }
+        }
     }
 }

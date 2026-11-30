@@ -6,7 +6,6 @@ if (loader && grid && more && typeof IntersectionObserver === 'function') {
     const moreLink = more.querySelector('a');
     const spinner = loader.firstElementChild;
     let loading = false;
-    let successfulLoads = 0;
     const observer = new IntersectionObserver(async (entries) => {
         if (!entries[0].isIntersecting || loading) return;
         loading = true;
@@ -14,30 +13,29 @@ if (loader && grid && more && typeof IntersectionObserver === 'function') {
         try {
             const url = new URL(window.location.href);
             url.searchParams.set('fan_posts_page', loader.dataset.nextPage);
+            url.searchParams.set('fan_posts_window', loader.dataset.window);
             url.searchParams.set('sort', loader.dataset.sort);
             const response = await fetch(url, { headers: { Accept: 'application/json' } });
             if (!response.ok) throw new Error('Failed to load fan posts');
             const result = await response.json();
             grid.insertAdjacentHTML('beforeend', result.html);
-            successfulLoads++;
-
             if (result.next === null) {
                 observer.disconnect();
                 loader.remove();
-                more.remove();
+                if (result.moreUrl) {
+                    moreLink.href = result.moreUrl;
+                    more.hidden = false;
+                } else {
+                    more.remove();
+                }
                 return;
             }
 
             moreLink.href = result.moreUrl;
-            if (successfulLoads === 2) {
-                observer.disconnect();
-                loader.remove();
-                more.hidden = false;
-            } else {
-                loader.dataset.nextPage = result.next;
-                observer.unobserve(loader);
-                observer.observe(loader);
-            }
+            loader.dataset.nextPage = result.next;
+            loader.dataset.window = result.window;
+            observer.unobserve(loader);
+            observer.observe(loader);
         } catch {
             observer.disconnect();
             loader.textContent = 'Could not load more posts. Tap to retry.';

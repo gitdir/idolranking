@@ -5,7 +5,8 @@
         <x-member-fan-post-summary :member="$memberSummary" />
 
         <x-fan-post-list :posts="$fanPosts" heading-id="member-fan-posts-title" layout="member" :empty-message="__('ui.no_fan_posts')"
-            :detail-query="['list' => 'member', 'list_key' => $member_code, 'sort' => $sort, 'posts_page' => $fanPosts->currentPage()]">
+            :detail-query="['list' => 'member', 'list_key' => $member_code, 'sort' => $sort]"
+            :detail-offset="($fanPosts->firstItem() ?? 1) - 1">
             <x-slot:heading>
                 <div class="member-post-list-heading">
                     <div>

@@ -1287,20 +1287,23 @@ class FanPostDetailTest extends TestCase
         $group = ['list' => 'group', 'list_key' => 'demo-group', 'sort' => 'latest'];
         $member = ['list' => 'member', 'list_key' => 'memberCodeA1', 'sort' => 'latest'];
         $global = ['list' => 'all', 'category' => 'boy', 'sort' => 'latest', 'posts_page' => 2];
-        $this->get('/')->assertOk()->assertSee(e($url(164, $all + ['posts_page' => 1])), false);
-        $second = $this->getJson('/?fan_posts_page=2')->assertOk()->json('html');
-        $this->assertStringContainsString(e($url(137, $all + ['posts_page' => 1])), $second);
-        $this->assertStringContainsString(e($url(136, $all + ['posts_page' => 2])), $second);
-        $third = $this->getJson('/?fan_posts_page=3')->assertOk()->json('html');
-        $this->assertStringContainsString(e($url(108, $all + ['posts_page' => 3])), $third);
+        $home = $this->get('/')->assertOk()->assertSee(e($url(164, $all + ['posts_page' => 1])), false);
+        $second = $this->getJson(route('home', ['fan_posts_page' => 2, 'fan_posts_window' => $home->viewData('fanPostWindow')]))->assertOk();
+        $this->assertStringContainsString(e($url(141, $all + ['posts_page' => 1])), $second->json('html'));
+        $this->assertStringContainsString(e($url(140, $all + ['posts_page' => 2])), $second->json('html'));
+        $third = $this->getJson(route('home', ['fan_posts_page' => 3, 'fan_posts_window' => $second->json('window')]))->assertOk();
+        $fourth = $this->getJson(route('home', ['fan_posts_page' => 4, 'fan_posts_window' => $third->json('window')]))->assertOk();
+        $this->assertStringContainsString(e($url(111, $all + ['posts_page' => 3])), $fourth->json('html'));
         $this->get('/fan-posts?category=boy&page=2')->assertOk()->assertSee(e($url(136, $global)), false);
-        $this->get('/idol/demo-idol')->assertOk()->assertSee(e($url(136, $idol + ['posts_page' => 2])), false);
+        $this->get('/idol/demo-idol?page=2')->assertOk()->assertSee(e($url(136, $idol + ['posts_page' => 2])), false);
         $this->get('/group/demo-group')->assertOk()->assertSee(e($url(90, $group + ['posts_page' => 1])), false);
         $this->get('/member/memberCodeA1/fan-posts?page=2')->assertOk()
-            ->assertSee(e($url(136, $member + ['posts_page' => 2])), false);
+            ->assertViewHas('fanPosts', fn ($posts) => $posts->perPage() === 28)
+            ->assertSee(e($url(136, $member + ['posts_page' => 2])), false)
+            ->assertSee(e($url(116, $member + ['posts_page' => 3])), false);
 
         $this->get($url(136, $global))->assertOk()
-            ->assertViewHas('posts', fn ($posts) => $posts->currentPage() === 2 && $posts->perPage() === 28 && $posts->total() === 65)
+            ->assertViewHas('posts', fn ($posts) => $posts->currentPage() === 2 && $posts->perPage() === 24 && $posts->total() === 65)
             ->assertSee(e($url(135, $global)), false)
             ->assertSee(e($url(136, array_replace($global, ['posts_page' => 3]))).'#detail-fan-posts-title', false)
             ->assertSee('name="posts_page" value="2"', false)

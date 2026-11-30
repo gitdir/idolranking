@@ -10,6 +10,8 @@ use Illuminate\Support\Facades\DB;
 
 class MemberFanPostController extends Controller
 {
+    private const FAN_POSTS_PER_PAGE = 28;
+
     public function mine(Request $request): RedirectResponse
     {
         $member = $request->attributes->get('currentMember');
@@ -37,7 +39,7 @@ class MemberFanPostController extends Controller
             $sort = 'latest';
         }
 
-        $fanPosts = $fanPostList->paginate($sort, memberIdx: (int) $member->idx)->withQueryString();
+        $fanPosts = $fanPostList->paginate($sort, self::FAN_POSTS_PER_PAGE, memberIdx: (int) $member->idx)->withQueryString();
 
 
         $publishedPosts = DB::table('fan_posts as p')

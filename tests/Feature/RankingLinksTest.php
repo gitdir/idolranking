@@ -125,27 +125,59 @@ class RankingLinksTest extends TestCase
 
         foreach (['latest', 'liked', 'monthly_liked', 'commented'] as $sort) {
             $initial = $this->get(route('home', ['sort' => $sort]))->assertOk();
-            $this->assertCount(21, $initial->viewData('posts'));
+            $this->assertCount(18, $initial->viewData('posts'));
             $this->assertSame(route('fan-posts.index', ['sort' => $sort, 'page' => 1]), $initial->viewData('moreFanPostsUrl'));
 
-            $second = $this->getJson(route('home', ['sort' => $sort, 'fan_posts_page' => 2]))->assertOk()
-                ->assertJsonPath('next', 3)->json('html');
-            $third = $this->getJson(route('home', ['sort' => $sort, 'fan_posts_page' => 3]))->assertOk()
-                ->assertJsonPath('next', 4);
+            $seen = array_column($initial->viewData('posts'), 'fan_post_code');
+            $window = $initial->viewData('fanPostWindow');
+            foreach ([2, 3, 4] as $batch) {
+                $fragment = $this->getJson(route('home', [
+                    'sort' => $sort, 'fan_posts_page' => $batch, 'fan_posts_window' => $window,
+                ]))->assertOk()->assertJsonPath('next', $batch < 4 ? $batch + 1 : null);
+                preg_match_all('~<a class="fan-post-image-link[^"]*" href="[^"]*/fan-post/([A-Za-z0-9]{12})\?~', $fragment->json('html'), $matches);
+                $this->assertCount(12, $matches[1]);
+                array_push($seen, ...$matches[1]);
+                $window = $fragment->json('window');
+            }
+
             $more = route('fan-posts.index', ['sort' => $sort, 'page' => 3]);
-            $third->assertJsonPath('moreUrl', $more);
-
+            $fragment->assertJsonPath('moreUrl', $more)->assertJsonPath('window', null);
+            $this->assertCount(54, array_unique($seen));
+            $pageOne = $this->get(route('fan-posts.index', ['sort' => $sort]))->assertOk()->viewData('fanPosts');
+            $pageTwo = $this->get(route('fan-posts.index', ['sort' => $sort, 'page' => 2]))->assertOk()->viewData('fanPosts');
             $listing = $this->get($more)->assertOk()->viewData('fanPosts');
-            $this->assertSame(57, $listing->firstItem());
-            $firstUnseen = \App\Support\PublicUrl::fanPost($listing->items()[7]);
-            $seen = implode('', array_map(\App\Support\PublicUrl::fanPost(...), $initial->viewData('posts')))
-                .$second.$third->json('html');
-            $this->assertStringContainsString(\App\Support\PublicUrl::fanPost($listing->items()[6]), $seen);
-            $this->assertStringNotContainsString($firstUnseen, $seen);
+            $this->assertSame(49, $listing->firstItem());
+            $this->assertSame(array_slice(array_column([...$pageOne->items(), ...$pageTwo->items(), ...$listing->items()], 'fan_post_code'), 0, 54), $seen);
+            $this->assertNotContains($listing->items()[6]['fan_post_code'], $seen);
 
-            $this->getJson(route('home', ['sort' => $sort, 'fan_posts_page' => 4]))->assertOk()
-                ->assertJsonPath('next', null)->assertJsonPath('moreUrl', null);
+            $this->getJson(route('home', ['sort' => $sort, 'fan_posts_page' => 5, 'fan_posts_window' => $initial->viewData('fanPostWindow')]))
+                ->assertUnprocessable();
         }
+    }
+
+    public function test_home_fan_post_batches_keep_order_when_posts_change_and_stop_at_exhaustion(): void
+    {
+        $this->database();
+        $this->addRealRecords();
+        foreach (range(100, 124) as $idx) {
+            DB::table('fan_posts')->insert([
+                'idx' => $idx, 'member_idx' => 1, 'idol_idx' => 11, 'title' => 'Post '.$idx,
+                'content' => 'Body '.$idx, 'status' => 'published', 'created_at' => now()->addSeconds($idx),
+            ]);
+        }
+        $initial = $this->get('/')->assertOk();
+        $this->assertCount(18, $initial->viewData('posts'));
+        $last = $initial->viewData('posts')[17]['fan_post_idx'];
+        $token = $initial->viewData('fanPostWindow');
+        $this->getJson(route('home', ['sort' => 'liked', 'fan_posts_page' => 2, 'fan_posts_window' => $token]))
+            ->assertUnprocessable();
+        DB::table('fan_posts')->where('idx', $last)->update(['status' => 'hidden']);
+        DB::table('fan_posts')->where('idx', 100)->update(['created_at' => now()->addDay()]);
+        $fragment = $this->getJson(route('home', ['fan_posts_page' => 2, 'fan_posts_window' => $token]))
+            ->assertOk()->assertJsonPath('next', null)->assertJsonPath('moreUrl', null);
+        preg_match_all('~<a class="fan-post-image-link[^"]*" href="[^"]*/fan-post/([A-Za-z0-9]{12})\?~', $fragment->json('html'), $matches);
+        $this->assertSame(DB::table('fan_posts')->whereIn('idx', [21, ...range(100, $last - 1)])
+            ->orderByDesc('idx')->pluck('fan_post_code')->all(), $matches[1]);
     }
 
     public function test_shared_navigation_highlights_the_current_route_independently_of_referrer(): void

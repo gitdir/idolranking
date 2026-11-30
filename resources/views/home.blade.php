@@ -72,7 +72,7 @@
             (adsbygoogle = window.adsbygoogle || []).push({});
         </script>
     @endproduction
-    <x-fan-post-list :posts="$posts" heading-id="home-fan-posts-title" :empty-message="__('ui.no_fan_posts')"
+    <x-fan-post-list :posts="$posts" heading-id="home-fan-posts-title" layout="home" :empty-message="__('ui.no_fan_posts')"
         :detail-query="['list' => 'all', 'sort' => $fanPostSort]" :detail-offset="0">
         <x-slot:heading>
             <div class="member-post-list-heading public-fan-posts-heading">
@@ -98,7 +98,7 @@
         </x-slot:heading>
     </x-fan-post-list>
     @if ($nextFanPostPage)
-        <div class="home-fan-post-loader" data-fan-post-loader data-next-page="{{ $nextFanPostPage }}" data-sort="{{ $fanPostSort }}" aria-live="polite" hidden>
+        <div class="home-fan-post-loader" data-fan-post-loader data-next-page="{{ $nextFanPostPage }}" data-window="{{ $fanPostWindow }}" data-sort="{{ $fanPostSort }}" aria-live="polite" hidden>
             <span class="home-fan-post-spinner" role="status" aria-label="Loading"></span>
         </div>
         <p class="home-fan-post-more" data-fan-post-more>

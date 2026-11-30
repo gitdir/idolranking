@@ -53,14 +53,14 @@ class PublicFanPostTest extends TestCase
             ->assertSee('/member/MemberCode01/fan-posts', false)
             ->assertSee('YouTube video thumbnail', false)
             ->assertSee('/fan-posts?page=2', false);
-        $this->assertCount(28, $firstPage->viewData('fanPosts'));
+        $this->assertCount(24, $firstPage->viewData('fanPosts'));
         $secondPage = $this->get('/fan-posts?page=2')->assertOk();
-        $this->assertCount(1, $secondPage->viewData('fanPosts'));
+        $this->assertCount(5, $secondPage->viewData('fanPosts'));
         $this->get('/fan-posts?sort=liked')->assertOk()->assertSee('sort=liked&amp;page=2', false);
         $this->get('/fan-posts?sort=commented')->assertOk()->assertSeeInOrder(['Public post 2', 'Public post 21']);
 
         $homepagePosts = $this->get('/?sort=commented')->assertOk()->viewData('posts');
-        $this->assertCount(21, $homepagePosts);
+        $this->assertCount(18, $homepagePosts);
         $this->assertSame(2, $homepagePosts[0]['fan_post_idx']);
         $this->assertSame('MemberCode01', $homepagePosts[0]['member_code']);
     }

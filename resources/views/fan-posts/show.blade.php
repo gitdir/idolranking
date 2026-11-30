@@ -191,7 +191,7 @@
                 @endproduction
             </aside>
         </div>
-        <x-fan-post-list :posts="$posts" :current-fan-post-idx="$post['idx']" heading-id="detail-fan-posts-title" :empty-message="__('ui.no_fan_posts')"
+        <x-fan-post-list :posts="$posts" :current-fan-post-idx="$post['idx']" heading-id="detail-fan-posts-title" layout="detail" :empty-message="__('ui.no_fan_posts')"
             :detail-query="$listQuery + ['posts_page' => $posts->currentPage()]">
             <x-slot:heading>
                 <div class="member-post-list-heading public-fan-posts-heading">

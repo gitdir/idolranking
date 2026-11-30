@@ -8,9 +8,31 @@ use Illuminate\Support\Facades\DB;
 
 final class PublicFanPostList
 {
-    public const LISTING_PER_PAGE = 28;
+    public const LISTING_PER_PAGE = 24;
+    public const HOME_INITIAL_SIZE = 18;
+    public const HOME_BATCH_SIZE = 12;
+    public const HOME_ADDITIONAL_LIMIT = 3;
     public const SORTS = ['latest', 'monthly_liked', 'liked', 'commented'];
     public const CATEGORIES = ['boy', 'boy_group', 'girl', 'girl_group', 'other'];
+
+    public function homepageBatch(string $sort, ?array $remaining = null): array
+    {
+        $query = $this->query($sort);
+        if ($remaining === null) {
+            // One extra post indicates that the paginated listing has more to show.
+            $rows = $query->limit(self::HOME_INITIAL_SIZE + self::HOME_BATCH_SIZE * self::HOME_ADDITIONAL_LIMIT + 1)->get();
+            $size = self::HOME_INITIAL_SIZE;
+        } else {
+            $available = $query->whereIn('p.idx', $remaining)->get()->keyBy('idx');
+            $rows = collect($remaining)->map(fn ($idx) => $available->get($idx))->filter()->values();
+            $size = self::HOME_BATCH_SIZE;
+        }
+
+        return [
+            $rows->take($size)->map(fn (object $post): array => $this->card($post))->all(),
+            $rows->slice($size)->pluck('idx')->values()->all(),
+        ];
+    }
 
     public function forIdol(int $idolIdx, string $sort): array
     {

@@ -30,8 +30,8 @@ class IdolController extends Controller
         abort_if($idol === null, 404);
         $idx = (int) $idol->idx;
 
-        $sort = $request->string('sort')->toString();
-        if (! in_array($sort, ['latest', 'monthly_liked', 'liked', 'commented'], true)) {
+        $sort = $request->query('sort');
+        if (! in_array($sort, PublicFanPostList::SORTS, true)) {
             $sort = 'latest';
         }
 
@@ -124,7 +124,11 @@ class IdolController extends Controller
         $voters = collect($publicRanking->topVoters((int) $idol->idx, \App\Support\BusinessTime::now()->startOfMonth()))
             ->map(fn (array $voter): array => $voter + ['votes' => $voter['hearts']])
             ->all();
-        $posts = $fanPostList->forIdol((int) $idol->idx, $sort);
+        $page = filter_var($request->query('page'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 1;
+        $posts = $fanPostList->paginate($sort, page: $page, idolIdx: $idx, clampPage: true)
+            ->withPath(\App\Support\PublicUrl::idol($idol))
+            ->appends($sort === 'latest' ? [] : ['sort' => $sort])
+            ->fragment('fan-posts-title');
         $imageUrl = ManagedImageStorage::publicUrl($idol->image_path);
         $popularImages = $publicRanking->representativeImageEntries((int) $idol->idx, $imageUrl, $rankIndex === 0 ? 3 : 1);
         $currentMember = $request->attributes->get('activityMember');

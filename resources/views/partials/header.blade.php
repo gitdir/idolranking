@@ -138,7 +138,7 @@
                                     {{ __('ui.my_page') }}
                                 </a>
                                 @if ($isHeaderAdmin)
-                                    <a href="{{ route('admin.index') }}">
+                                    <a href="{{ route('admin.index') }}" target="_blank">
                                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 8 3v6c0 5-3.5 8-8 11-4.5-3-8-6-8-11V5l8-3Z"/><path d="m9 12 2 2 4-4"/></svg>
                                         {{ __('ui.admin_page') }}
                                     </a>
@@ -215,7 +215,7 @@
                                 <span translate="no">{{ __('ui.my_page') }}</span>
                             </a>
                             @if ($isHeaderAdmin)
-                                <a class="header-account-action" href="{{ route('admin.index') }}" role="menuitem">
+                                <a class="header-account-action" href="{{ route('admin.index') }}" target="_blank" role="menuitem">
                                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 8 3v6c0 5-3.5 8-8 11-4.5-3-8-6-8-11V5l8-3Z"/><path d="m9 12 2 2 4-4"/></svg>
                                     <span translate="no">{{ __('ui.admin_page') }}</span>
                                 </a>
