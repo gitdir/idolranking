@@ -16,6 +16,7 @@ class MemberAccessLogController extends Controller
             : 'all';
         $memberSearch = trim($request->string('member')->toString());
         $ipSearch = trim($request->string('ip')->toString());
+        $isExactIp = filter_var($ipSearch, FILTER_VALIDATE_IP) !== false;
         if ($request->query->has('country')) {
             // Discard the retired filter from legacy bookmarks and generated links.
             $request->query->remove('country');
@@ -45,7 +46,9 @@ class MemberAccessLogController extends Controller
                 $inner->where('member.nickname', 'like', '%'.$memberSearch.'%')
                     ->orWhere('member.email', 'like', '%'.$memberSearch.'%');
             }))
-            ->when($ipSearch !== '', fn ($query) => $query->where('log.ip_address', 'like', '%'.$ipSearch.'%'))
+            ->when($ipSearch !== '', fn ($query) => $isExactIp
+                ? $query->where('log.ip_address', $ipSearch)
+                : $query->where('log.ip_address', 'like', '%'.$ipSearch.'%'))
             ->when($utcStart, fn ($query) => $query->where('log.created_at', '>=', $utcStart))
             ->when($utcEnd, fn ($query) => $query->where('log.created_at', '<', $utcEnd))
             ->select('log.idx', 'log.member_idx', 'log.ip_address', 'log.is_bot',

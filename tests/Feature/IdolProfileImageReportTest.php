@@ -105,7 +105,7 @@ class IdolProfileImageReportTest extends TestCase
         $reportIdx = $this->report();
 
         $this->withSession(['member_idx' => 1])->get(route('admin.idol-profile-image-reports.index'))
-            ->assertOk()->assertSee('프로필 이미지 권리 신고')->assertSee('Reporter');
+            ->assertOk()->assertSee('이미지 권리 신고')->assertSee('Reporter');
         $this->withSession(['member_idx' => 1])->patch(route('admin.idol-profile-image-reports.status', $reportIdx), [
             'status' => 'reviewing', 'moderation_note' => '증빙 확인 중',
         ])->assertRedirect();

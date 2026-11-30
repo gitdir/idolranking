@@ -12,6 +12,8 @@
     </header>
 
     <form class="admin-request-filters admin-access-log-filters" method="get">
+        <input type="hidden" name="sort" value="{{ $sort }}">
+        <input type="hidden" name="direction" value="{{ $direction }}">
         <label>
             <span class="admin-sr-only">로그인 구분</span>
             <select name="login_state">
@@ -25,7 +27,12 @@
         <label><span class="admin-sr-only">IP 검색</span><input name="ip" value="{{ $ipSearch }}" placeholder="IP 검색"></label>
         <label><span class="admin-sr-only">시작일</span><input type="date" name="start_date" value="{{ $startDate }}" aria-label="시작일"></label>
         <label><span class="admin-sr-only">종료일</span><input type="date" name="end_date" value="{{ $endDate }}" aria-label="종료일"></label>
-        <button type="submit">검색</button>
+        <div>
+            <button type="submit">검색</button>
+            @if ($ipSearch !== '')
+                <a class="admin-text-link" href="{{ request()->fullUrlWithoutQuery(['ip', 'page']) }}">IP 검색 초기화</a>
+            @endif
+        </div>
     </form>
 
     <section class="admin-request-table-card">
@@ -47,7 +54,7 @@
                         <td><span class="admin-access-badge {{ $log->is_bot ? 'is-bot' : ($log->member_idx ? 'is-member' : 'is-guest') }}">{{ $log->is_bot ? '봇' : ($log->member_idx ? '로그인 회원' : '비로그인 방문자') }}</span></td>
                         <td>@if($log->member_idx)<a class="admin-text-link" href="{{ route('admin.members.show', $log->member_idx) }}">@if($log->nickname)<x-admin-dummy-name :nickname="$log->nickname" />@else 탈퇴/비활성 회원@endif</a>@else - @endif</td>
                         <td>{{ $log->member_idx ? ($log->email ?: '-') : '-' }}</td>
-                        <td>@if($log->ip_address)<a class="admin-ip-link" href="{{ route('admin.ip-access.index', ['ip_address' => $log->ip_address]) }}" title="IP 접근 제한 화면에서 확인">{{ $log->ip_address }}</a>@else <span>-</span> @endif</td>
+                        <td>@if($log->ip_address)<a class="admin-ip-link" href="{{ route('admin.member-access-logs.index', [...request()->query(), 'ip' => $log->ip_address, 'page' => 1]) }}" title="이 IP의 접속 로그 검색">{{ $log->ip_address }}</a>@else <span>-</span> @endif</td>
                         <td><code>{{ $log->request_path }}</code></td>
                         <td><span class="admin-user-agent" title="{{ $log->user_agent }}">{{ $log->user_agent ?: '-' }}</span></td>
                     </tr>

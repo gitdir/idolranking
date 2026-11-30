@@ -1,9 +1,9 @@
 @extends('layouts.admin')
 
-@section('title', '프로필 이미지 권리 신고 검토')
+@section('title', '이미지 권리 신고 검토')
 
 @section('content')
-<header class="admin-page-heading"><div><h1>프로필 이미지 권리 신고 검토</h1><p>{{ $report->english_name ?: $report->idol_name }} · 신고 #{{ $report->idx }}</p></div><a href="{{ route('admin.idol-profile-image-reports.index') }}">신고 목록</a></header>
+<header class="admin-page-heading"><div><h1>이미지 권리 신고 검토</h1><p>{{ $report->english_name ?: $report->idol_name }} · 신고 #{{ $report->idx }}</p></div><a href="{{ route('admin.idol-profile-image-reports.index') }}">신고 목록</a></header>
 @if (session('admin_success'))<div class="admin-alert-success">{{ session('admin_success') }}</div>@endif
 @if ($errors->any())<div class="admin-alert-error">{{ $errors->first() }}</div>@endif
 <section class="admin-request-table-card admin-image-report-detail">
