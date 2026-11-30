@@ -482,14 +482,17 @@ class IdolDetailTest extends TestCase
         foreach ([101, 102] as $idx) {
             $response = $this->get(PublicUrl::idol($idx))->assertOk()
                 ->assertSeeInOrder([$slot, 'id="fan-posts-title"', 'class="fan-post-grid"'], false);
-            $this->assertSame(1, substr_count($response->getContent(), $slot));
+            $response->assertSeeInOrder(['</main>', 'class="page-width public-footer-ad"', $slot, '<footer'], false);
+            $this->assertSame(2, substr_count($response->getContent(), $slot));
             $this->assertSame(1, substr_count($response->getContent(), $loader));
         }
 
         DB::table('fan_posts')->whereIn('idol_idx', [101, 102])->update(['status' => 'hidden']);
         foreach ([101, 102] as $idx) {
-            $this->get(PublicUrl::idol($idx))->assertOk()
-                ->assertDontSee($slot, false)->assertDontSee($loader, false);
+            $response = $this->get(PublicUrl::idol($idx))->assertOk()
+                ->assertSeeInOrder(['</main>', 'class="page-width public-footer-ad"', $slot, '<footer'], false);
+            $this->assertSame(1, substr_count($response->getContent(), $slot));
+            $this->assertSame(1, substr_count($response->getContent(), $loader));
         }
     }
 

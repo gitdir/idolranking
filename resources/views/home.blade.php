@@ -62,15 +62,11 @@
             .home_horizontal_ad { display: block; width: 100%; height: 90px; margin-top: 20px;}
             @media (max-width: 639px) { .home_horizontal_ad { height: 100px; } }
         </style>
-        <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8090641293214380"
-                crossorigin="anonymous"></script>
         <!-- 아이돌랭킹-가로형 -->
         <ins class="adsbygoogle home_horizontal_ad"
+             data-adsense-slot
              data-ad-client="ca-pub-8090641293214380"
              data-ad-slot="7068967960"></ins>
-        <script>
-            (adsbygoogle = window.adsbygoogle || []).push({});
-        </script>
     @endproduction
     <x-fan-post-list :posts="$posts" heading-id="home-fan-posts-title" layout="home" :empty-message="__('ui.no_fan_posts')"
         :detail-query="['list' => 'all', 'sort' => $fanPostSort]" :detail-offset="0">

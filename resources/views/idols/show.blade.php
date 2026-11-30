@@ -127,19 +127,7 @@
         </div>
         @production
             @if ($posts->total() > 0)
-                <style>
-                    .idol-detail-horizontal-ad { display: block; width: 100%; height: 90px; margin-top: 20px; }
-                    @media (max-width: 639px) { .idol-detail-horizontal-ad { height: 100px; } }
-                </style>
-                <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8090641293214380"
-                        crossorigin="anonymous"></script>
-                <!-- 아이돌랭킹-가로형 -->
-                <ins class="adsbygoogle idol-detail-horizontal-ad"
-                     data-ad-client="ca-pub-8090641293214380"
-                     data-ad-slot="7068967960"></ins>
-                <script>
-                    (window.adsbygoogle = window.adsbygoogle || []).push({});
-                </script>
+                <x-idol-detail-horizontal-ad />
             @endif
         @endproduction
         <x-fan-post-list :posts="$posts" layout="idol-detail" :empty-message="__('ui.be_first_fan_post')"

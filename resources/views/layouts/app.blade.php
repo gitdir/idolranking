@@ -98,6 +98,16 @@
     <main id="main-content" class="page-width main-content">
         @yield('content')
     </main>
+    @production
+        @unless(request()->routeIs('register', 'password.*', 'auth.*') || View::hasSection('omit-public-ads'))
+            <div class="page-width public-footer-ad">
+                <x-idol-detail-horizontal-ad />
+            </div>
+            @push('public-ads')
+                @include('partials.adsense')
+            @endpush
+        @endunless
+    @endproduction
     @include('partials.footer')
     <button class="back-to-top" type="button" aria-label="Scroll to top" data-back-to-top hidden>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 14 7-7 7 7"/></svg>
@@ -116,5 +126,6 @@
     <x-idol-image-report-modal />
     <x-global-notification />
     {!! $publicSettings['body_end_code'] ?? '' !!}
+    @stack('public-ads')
 </body>
 </html>

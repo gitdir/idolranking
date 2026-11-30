@@ -424,6 +424,8 @@ html.drawer-open { overflow: hidden; }
 .drawer-logout-actions button[type="submit"] { background: var(--pink); color: #fff; }
 
 .main-content { padding-top: 12px; padding-bottom: 48px; }
+.public-footer-ad { margin-bottom: 24px; }
+.public-footer-ad .idol-detail-horizontal-ad { margin-top: 0; }
 .site-footer { border-top: 1px solid #edf0f8; background: #f8f9ff; color: #10265d; }
 .back-to-top { position: fixed; z-index: 90; right: max(24px, env(safe-area-inset-right)); bottom: max(24px, env(safe-area-inset-bottom)); display: grid; width: 52px; height: 52px; place-items: center; padding: 0; border: 0; border-radius: 50%; background: #ed5ba6; color: #fff; box-shadow: 0 5px 18px rgb(139 29 87 / 25%); cursor: pointer; }
 .back-to-top[hidden] { display: none; }
@@ -1095,6 +1097,10 @@ img.idol-ranking-badge { display: block; height: auto; aspect-ratio: 536 / 686; 
 .trend-point { fill: #fff; stroke: #ff348c; stroke-width: 2; }
 .trend-point:hover, .trend-point:focus { fill: #ff348c; stroke: #0b214d; outline: none; }
 .idol-detail > .fan-posts { margin-top: 28px; }
+.idol-detail-horizontal-ad { display: block; width: 100%; height: 90px; margin-top: 20px; }
+@media (max-width: 639px) {
+    .idol-detail-horizontal-ad { height: 100px; }
+}
 .idol-detail-fan-post-heading { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-bottom: 14px; }
 .idol-detail #fan-posts-title { scroll-margin-top: 84px; }
 .idol-detail-fan-post-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
@@ -1279,6 +1285,7 @@ html.fan-post-report-open { overflow: hidden; }
 .fan-detail-related img { box-sizing: border-box; border: 1px solid #f2f2f2; }
 .fan-detail-related span { font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
 .fan-post-detail > .fan-posts { margin-top: 36px; }
+.fan-detail-list-ad { display: none; }
 @media (max-width: 959px) {
     .fan-detail-columns { grid-template-columns: minmax(0, 1fr); gap: 28px; }
     .fan-detail-main, .fan-detail-sidebar { display: contents; }
@@ -1286,6 +1293,9 @@ html.fan-post-report-open { overflow: hidden; }
     .fan-detail-comments { order: 3; }
     .fan-detail-sidebar > :nth-child(1) { order: 4; }
     .fan-detail-sidebar > :nth-child(2) { order: 5; }
+    .fan-detail-sidebar-ad { display: none; }
+    .fan-detail-list-ad { display: block; }
+    .fan-detail-list-ad + .fan-posts { margin-top: 28px; }
     .fan-post-detail .fan-post-grid { --fan-post-columns: 3; }
 }
 @media (max-width: 639px) {
