@@ -3,6 +3,9 @@ import './image-fallback';
 import './social-links';
 import './country-select';
 import './idol-debut-dates';
+if (document.querySelector('[data-admin-rich-text]')) {
+    import('./admin-rich-text-editor').then(({ mountAdminRichTextEditors }) => mountAdminRichTextEditors());
+}
 
 document.querySelectorAll('[data-admin-heart-grant-form]').forEach((form) => {
     const submitButton = form.querySelector('button[type="submit"]');

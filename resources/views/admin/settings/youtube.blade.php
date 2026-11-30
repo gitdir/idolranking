@@ -13,6 +13,8 @@
         <a href="{{ route('admin.settings.edit', 'custom-code') }}">추가 코드 설정</a>
         <a href="{{ route('admin.instagram.index') }}">인스타그램</a>
         <a href="{{ route('admin.youtube.index') }}" aria-current="page">유튜브</a>
+        <a href="{{ route('admin.legal.edit', 'privacy') }}">개인정보 처리방침</a>
+        <a href="{{ route('admin.legal.edit', 'terms') }}">이용약관</a>
     </nav>
 
     @if (session('admin_success')) <div class="admin-alert-success">{{ session('admin_success') }}</div> @endif
@@ -22,8 +24,8 @@
     @else
         <div class="admin-instagram-summary" aria-label="유튜브 수집 현황">
             <div><span>자동 수집</span><strong class="{{ $settings?->is_enabled ? 'is-active' : '' }}">{{ $settings?->is_enabled ? '사용 중' : '중지' }}</strong></div>
-            <div><span>다음 조회</span><strong>{{ $settings?->next_run_at ? \Illuminate\Support\Carbon::parse($settings->next_run_at, 'UTC')->timezone('Asia/Seoul')->format('m.d H:i') : '미정' }}</strong></div>
-            <div><span>마지막 조회 성공</span><strong>{{ $settings?->last_success_at ? \Illuminate\Support\Carbon::parse($settings->last_success_at, 'UTC')->timezone('Asia/Seoul')->format('m.d H:i') : '없음' }}</strong></div>
+            <div><span>다음 조회</span><strong>{{ $settings?->next_run_at ? \Illuminate\Support\Carbon::parse($settings->next_run_at, 'UTC')->timezone(\App\Support\BusinessTime::ZONE)->format('m.d H:i') : '미정' }}</strong></div>
+            <div><span>마지막 조회 성공</span><strong>{{ $settings?->last_success_at ? \Illuminate\Support\Carbon::parse($settings->last_success_at, 'UTC')->timezone(\App\Support\BusinessTime::ZONE)->format('m.d H:i') : '없음' }}</strong></div>
         </div>
 
         <form class="admin-instagram-card admin-instagram-form" method="post" action="{{ route('admin.youtube.update') }}">
@@ -58,7 +60,7 @@
             <div class="admin-table-scroll"><table><thead><tr><th>아이돌·그룹</th><th>상태</th><th>결과</th><th>실행 시각</th><th>팬포스트</th></tr></thead><tbody>
                 @forelse ($recent as $item)
                     <tr><td>{{ $item->idol_name ?? '삭제됨' }}</td><td>{{ ['success' => '성공', 'skipped' => '건너뜀', 'failed' => '실패'][$item->status] ?? $item->status }}</td>
-                        <td>{{ $item->message }}</td><td>{{ \Illuminate\Support\Carbon::parse($item->created_at, 'UTC')->timezone('Asia/Seoul')->format('Y-m-d H:i') }}</td>
+                        <td>{{ $item->message }}</td><td>{{ \Illuminate\Support\Carbon::parse($item->created_at, 'UTC')->timezone(\App\Support\BusinessTime::ZONE)->format('Y-m-d H:i') }}</td>
                         <td>@if ($item->fan_post_idx) <a href="{{ route('fan-post.show', $item->fan_post_idx) }}" target="_blank" rel="noopener noreferrer">팬포스트 보기</a> @else - @endif</td></tr>
                 @empty <tr><td colspan="5">수집 내역이 없습니다.</td></tr> @endforelse
             </tbody></table></div>

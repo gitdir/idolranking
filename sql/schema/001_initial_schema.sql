@@ -21,7 +21,7 @@ CREATE TABLE members (
     status VARCHAR(16) NOT NULL DEFAULT 'active' COMMENT 'active, suspended, inactive',
     country_code CHAR(2) NULL COMMENT '사용자 선택 ISO 3166-1 alpha-2 대문자 코드; 탈퇴 시 NULL 가능',
     profile_image_path VARCHAR(1024) NULL COMMENT '회원 프로필 이미지 공개 저장 경로',
-    heart_balance BIGINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '현재 하트 잔액; 하트 이력 합계와 일치해야 함',
+    heart_balance BIGINT NOT NULL DEFAULT 0 COMMENT '현재 하트 잔액; 하트 이력 합계와 일치해야 함',
     email_verified_at DATETIME(6) NULL COMMENT '현재 이메일 확인 완료 시각',
     last_login_at DATETIME(6) NULL COMMENT '최근 정상 로그인 시각',
     password_changed_at DATETIME(6) NULL COMMENT '최초 비밀번호 설정 또는 최근 변경 시각',
@@ -174,7 +174,7 @@ CREATE TABLE heart_histories (
     idx BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '하트 증감 이력 ID',
     member_idx BIGINT UNSIGNED NOT NULL COMMENT '하트 잔액 대상 회원',
     amount BIGINT NOT NULL COMMENT '양수 지급, 음수 차감, 0은 활성화된 0하트 액션 기록',
-    balance_after BIGINT UNSIGNED NOT NULL COMMENT '해당 처리 직후 잔액',
+    balance_after BIGINT NOT NULL COMMENT '해당 처리 직후 잔액',
     reason VARCHAR(32) NOT NULL COMMENT 'Configured rewards, vote spending, admin adjustment, or reward reversal',
     vote_idx BIGINT UNSIGNED NULL COMMENT 'vote일 때만 연결되는 투표 ID',
     comment_idx BIGINT UNSIGNED NULL COMMENT '댓글 보상 및 보상 회수 대상 댓글 ID',
@@ -508,7 +508,8 @@ CREATE TABLE member_access_logs (
     member_idx BIGINT UNSIGNED NULL COMMENT 'Authenticated member; NULL for anonymous visitors',
     visitor_id CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL COMMENT 'Random first-party visitor identifier; NULL for detected bots',
     is_bot TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '1 when excluded from analytics by User-Agent detection',
-    ip_address VARCHAR(45) CHARACTER SET ascii COLLATE ascii_bin NULL COMMENT 'NULL for privacy-conscious visitor tracking; legacy values are retained until log expiry',
+    ip_address VARCHAR(45) CHARACTER SET ascii COLLATE ascii_bin NULL COMMENT 'Resolved visitor IPv4/IPv6; NULL when unavailable; historical NULL values unchanged',
+    country_code CHAR(2) CHARACTER SET ascii COLLATE ascii_bin NULL COMMENT 'ISO 3166-1 alpha-2 country resolved from visitor IP at access time; unknown is NULL',
     request_path VARCHAR(1024) NOT NULL COMMENT 'Request path only; query strings are excluded',
     user_agent VARCHAR(1024) NULL,
     created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
@@ -516,6 +517,7 @@ CREATE TABLE member_access_logs (
     KEY idx_member_access_created_at_idx (created_at, idx),
     KEY idx_member_access_member_idx_created_at_idx (member_idx, created_at, idx),
     KEY idx_member_access_ip_created_at_idx (ip_address, created_at, idx),
+    KEY idx_member_access_country_created_at_idx (country_code, created_at, idx),
     KEY idx_member_access_bot_created_at_idx (is_bot, created_at, idx)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Recent public page access records with limited retention';
 
@@ -556,6 +558,17 @@ CREATE TABLE site_settings (
     CONSTRAINT fk_site_settings_updated_by_member_idx FOREIGN KEY (updated_by_member_idx) REFERENCES members (idx)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
+CREATE TABLE legal_documents (
+    document_type VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    locale VARCHAR(5) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    content_html LONGTEXT NOT NULL,
+    updated_by_member_idx BIGINT UNSIGNED NULL,
+    updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    PRIMARY KEY (document_type, locale),
+    KEY idx_legal_documents_updated_by (updated_by_member_idx),
+    CONSTRAINT fk_legal_documents_updated_by_member_idx FOREIGN KEY (updated_by_member_idx) REFERENCES members (idx)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
 ALTER TABLE members
     ADD COLUMN referred_by_member_idx BIGINT UNSIGNED NULL COMMENT 'Inviting member for this account, if registered through a referral',
     ADD KEY idx_members_referred_by_member_idx (referred_by_member_idx);
@@ -586,6 +599,7 @@ CREATE TABLE daily_check_ins (
     check_in_date DATE NOT NULL COMMENT 'UTC calendar date used for the daily uniqueness rule',
     created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    deleted_at DATETIME(6) NULL COMMENT '관리자 삭제 시각',
     PRIMARY KEY (idx),
     UNIQUE KEY uq_daily_check_ins_member_idx_check_in_date (member_idx, check_in_date),
     KEY idx_daily_check_ins_check_in_date_idx (check_in_date, idx),

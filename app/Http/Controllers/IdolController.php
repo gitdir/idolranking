@@ -111,7 +111,7 @@ class IdolController extends Controller
         }
         $addTextField($profile, 'Description', $description);
 
-        $voters = collect($publicRanking->topVoters((int) $idol->idx, now('UTC')->startOfMonth()))
+        $voters = collect($publicRanking->topVoters((int) $idol->idx, \App\Support\BusinessTime::now()->startOfMonth()))
             ->map(fn (array $voter): array => $voter + ['votes' => $voter['hearts']])
             ->all();
         $posts = $fanPostList->forIdol((int) $idol->idx, $sort);
@@ -129,18 +129,25 @@ class IdolController extends Controller
                 ->where('image_path_hash', hash('sha256', $idol->image_path))
                 ->exists();
 
-        $trendEnd = now('UTC')->startOfDay();
+        $trendEnd = now(\App\Support\BusinessTime::ZONE)->startOfDay();
         $trendStart = $trendEnd->copy()->subDays(29);
+        [$trendStartUtc] = \App\Support\BusinessTime::day($trendStart);
+        [, $trendEndUtc] = \App\Support\BusinessTime::day($trendEnd);
         $trendRows = DB::table('idol_votes as v')->join('members as m', 'm.idx', '=', 'v.member_idx')
-            ->where('v.idol_idx', $idol->idx)->where('v.created_at', '>=', $trendStart)
-            ->where('v.created_at', '<', $trendEnd->copy()->addDay())
+            ->where('v.idol_idx', $idol->idx)->where('v.created_at', '>=', $trendStartUtc)
+            ->where('v.created_at', '<', $trendEndUtc)
             ->where('m.member_level', '>', 0)->where('m.status', 'active')->whereNull('m.deleted_at')
-            ->selectRaw('DATE(v.created_at) as vote_date, SUM(v.heart_amount) as votes')
-            ->groupBy('vote_date')->pluck('votes', 'vote_date');
+            ->selectRaw('SUBSTR(v.created_at, 1, 13) as vote_hour, SUM(v.heart_amount) as votes')
+            ->groupBy('vote_hour')->pluck('votes', 'vote_hour');
+        $dailyVotes = [];
+        foreach ($trendRows as $utcHour => $votes) {
+            $key = \Illuminate\Support\Carbon::parse($utcHour.':00:00', 'UTC')->setTimezone(\App\Support\BusinessTime::ZONE)->toDateString();
+            $dailyVotes[$key] = ($dailyVotes[$key] ?? 0) + (int) $votes;
+        }
         $trend = [];
         for ($day = $trendStart->copy(); $day->lte($trendEnd); $day->addDay()) {
             $date = $day->toDateString();
-            $trend[] = ['date' => $date, 'votes' => (int) ($trendRows[$date] ?? 0)];
+            $trend[] = ['date' => $date, 'votes' => (int) ($dailyVotes[$date] ?? 0)];
         }
 
         return view('idols.show', [

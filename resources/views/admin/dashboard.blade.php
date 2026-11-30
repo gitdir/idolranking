@@ -87,7 +87,7 @@
         @if ($activities)
             <ol>
                 @foreach ($activities as $activity)
-                    <li class="admin-activity-{{ $activity['type'] }}"><i aria-hidden="true"></i><div><strong>{{ $activity['title'] }}</strong><span>{{ $activity['description'] }}</span></div><time datetime="{{ $activity['created_at'] }}">{{ \Illuminate\Support\Carbon::parse($activity['created_at'])->format('Y-m-d H:i') }}</time></li>
+                    <li class="admin-activity-{{ $activity['type'] }}"><i aria-hidden="true"></i><div><strong>{{ $activity['title'] }}</strong><span>{{ $activity['description'] }}</span></div><time datetime="{{ \Illuminate\Support\Carbon::parse($activity['created_at'], 'UTC')->toIso8601String() }}">{{ \App\Support\BusinessTime::display($activity['created_at']) }}</time></li>
                 @endforeach
             </ol>
         @else

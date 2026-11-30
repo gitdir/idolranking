@@ -89,10 +89,55 @@ class GoogleAuthController extends Controller
             return $this->login($request, $linkedMember->idx);
         }
 
-        if (DB::table('members')->where('email', $email)->exists()) {
-            $this->recordLogin($request, null, 'failed', 'email_account_not_linked');
+        $existingMember = DB::table('members')->where('email', $email)->first([
+            'idx', 'member_level', 'is_dummy', 'status', 'deleted_at', 'email_verified_at',
+        ]);
+        if ($existingMember !== null) {
+            // Only a previously verified, ordinary account can be linked by email ownership.
+            // Administrator and operator-managed accounts require their existing login method.
+            if ($existingMember->member_level <= 0 || $existingMember->status !== 'active'
+                || $existingMember->deleted_at !== null || $existingMember->email_verified_at === null
+                || $existingMember->member_level >= 10 || $existingMember->is_dummy) {
+                $this->recordLogin($request, $existingMember->idx, 'failed', 'google_link_not_allowed');
 
-            return $this->authenticationError($request, 'An account already uses this email. Sign in with your email and password first.');
+                return $this->authenticationError($request, 'This account cannot be linked with Google. Sign in with your existing method.');
+            }
+
+            try {
+                $memberIdx = DB::transaction(function () use ($email, $providerId) {
+                    $member = DB::table('members')->where('email', $email)->lockForUpdate()->first([
+                        'idx', 'member_level', 'is_dummy', 'status', 'deleted_at', 'email_verified_at',
+                    ]);
+                    if ($member === null || $member->member_level <= 0 || $member->member_level >= 10
+                        || $member->is_dummy || $member->status !== 'active' || $member->deleted_at !== null
+                        || $member->email_verified_at === null) {
+                        return null;
+                    }
+
+                    DB::table('member_social_accounts')->insert([
+                        'member_idx' => $member->idx,
+                        'provider' => 'google',
+                        'provider_user_id' => $providerId,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+
+                    return (int) $member->idx;
+                });
+            } catch (QueryException $exception) {
+                if ((string) $exception->getCode() !== '23000') {
+                    throw $exception;
+                }
+                $memberIdx = null;
+            }
+
+            if ($memberIdx === null) {
+                $this->recordLogin($request, $existingMember->idx, 'failed', 'google_link_conflict');
+
+                return $this->authenticationError($request, 'This account is already linked or unavailable. Sign in with your existing method.');
+            }
+
+            return $this->login($request, $memberIdx);
         }
 
         $request->session()->put(self::SIGNUP_SESSION_KEY, [

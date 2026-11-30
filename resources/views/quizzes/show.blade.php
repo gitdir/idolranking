@@ -18,7 +18,7 @@
         ['group', 'female'] => __('quiz.idol_category_girl_group'),
         default => __('quiz.idol_category_all'),
     };
-    $registeredAt = \Illuminate\Support\Carbon::parse($quiz->created_at);
+    $registeredAt = \Illuminate\Support\Carbon::parse($quiz->created_at, 'UTC')->timezone(\App\Support\BusinessTime::ZONE);
 @endphp
 <section class="quiz-page quiz-detail-page" data-quiz-detail>
     <header class="quiz-list-hero quiz-detail-hero" aria-labelledby="quiz-detail-hero-title">

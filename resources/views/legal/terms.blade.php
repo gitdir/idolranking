@@ -12,23 +12,7 @@
     </header>
 
     <article class="terms-document-card">
-        @foreach (__('legal.terms_sections') as $index => $section)
-            <section class="terms-document-section" aria-labelledby="terms-section-{{ $index }}">
-                <h2 id="terms-section-{{ $index }}">{{ $section['title'] }}</h2>
-                <div class="legal-section-body">
-                    @foreach ($section['paragraphs'] ?? [] as $paragraph)
-                        <p>{{ $paragraph }}</p>
-                    @endforeach
-                    @if (!empty($section['items']))
-                        <ul>
-                            @foreach ($section['items'] as $item)
-                                <li>{{ $item }}</li>
-                            @endforeach
-                        </ul>
-                    @endif
-                </div>
-            </section>
-        @endforeach
+        <div class="legal-section-body sun-editor-editable">{!! $legalHtml !!}</div>
     </article>
 </div>
 @endsection

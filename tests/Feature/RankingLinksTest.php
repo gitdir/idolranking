@@ -169,26 +169,26 @@ class RankingLinksTest extends TestCase
                 && $idols[2]['idx'] === 15 && $idols[2]['representative_image_url'] === $fanPostImage);
     }
 
-    public function test_monthly_rankings_and_top_voters_use_utc_half_open_boundaries_without_resetting_history(): void
+    public function test_monthly_rankings_and_top_voters_use_kst_half_open_boundaries_without_resetting_history(): void
     {
         $this->database();
         $this->addRealRecords();
         DB::table('idol_votes')->delete();
         DB::table('members')->where('idx', 1)->update(['heart_balance' => 321]);
-        Carbon::setTestNow('2026-10-31 23:59:59 UTC');
+        Carbon::setTestNow('2026-10-31 14:59:59 UTC');
         DB::table('idol_votes')->insert([
-            ['idx' => 10, 'member_idx' => 1, 'idol_idx' => 11, 'heart_amount' => 10, 'created_at' => '2026-10-01 00:00:00'],
-            ['idx' => 11, 'member_idx' => 1, 'idol_idx' => 11, 'heart_amount' => 900, 'created_at' => '2026-09-30 23:59:59'],
-            ['idx' => 12, 'member_idx' => 1, 'idol_idx' => 11, 'heart_amount' => 1000, 'created_at' => '2026-11-01 00:00:00'],
-            ['idx' => 13, 'member_idx' => 2, 'idol_idx' => 11, 'heart_amount' => 5, 'created_at' => '2026-10-31 23:59:59'],
+            ['idx' => 10, 'member_idx' => 1, 'idol_idx' => 11, 'heart_amount' => 10, 'created_at' => '2026-09-30 15:00:00'],
+            ['idx' => 11, 'member_idx' => 1, 'idol_idx' => 11, 'heart_amount' => 900, 'created_at' => '2026-09-30 14:59:59'],
+            ['idx' => 12, 'member_idx' => 1, 'idol_idx' => 11, 'heart_amount' => 1000, 'created_at' => '2026-10-31 15:00:00'],
+            ['idx' => 13, 'member_idx' => 2, 'idol_idx' => 11, 'heart_amount' => 5, 'created_at' => '2026-10-31 14:59:59'],
             ['idx' => 14, 'member_idx' => 1, 'idol_idx' => 12, 'heart_amount' => 7, 'created_at' => '2026-10-15 12:00:00'],
-            ['idx' => 15, 'member_idx' => 1, 'idol_idx' => 13, 'heart_amount' => 8, 'created_at' => '2026-10-31 23:59:59'],
-            ['idx' => 16, 'member_idx' => 1, 'idol_idx' => 14, 'heart_amount' => 4, 'created_at' => '2026-10-01 00:00:00'],
+            ['idx' => 15, 'member_idx' => 1, 'idol_idx' => 13, 'heart_amount' => 8, 'created_at' => '2026-10-31 14:59:59'],
+            ['idx' => 16, 'member_idx' => 1, 'idol_idx' => 14, 'heart_amount' => 4, 'created_at' => '2026-09-30 15:00:00'],
         ]);
 
         try {
             $rankings = app(\App\Support\PublicRanking::class);
-            $month = Carbon::parse('2026-10-01 00:00:00', 'UTC');
+            $month = Carbon::parse('2026-09-30 15:00:00', 'UTC');
             $this->assertSame(15, $rankings->ranking('individual', 'male', $month)[0]['hearts']);
             $this->assertSame(7, $rankings->ranking('individual', 'female', $month)[0]['hearts']);
             $this->assertSame(8, $rankings->ranking('group', 'male', $month)[0]['hearts']);
@@ -197,7 +197,7 @@ class RankingLinksTest extends TestCase
             $this->assertSame([10, 5], array_column($voters, 'hearts'));
             $this->assertSame(['KR', 'JP'], array_column($voters, 'country_code'));
 
-            Carbon::setTestNow('2026-11-01 00:00:00 UTC');
+            Carbon::setTestNow('2026-10-31 15:00:00 UTC');
             $this->assertSame(1000, $rankings->category('boy')[0]['hearts']);
             $this->assertSame(1000, $rankings->topVoters(11, Carbon::now('UTC'))[0]['hearts']);
             $this->assertSame(1934, (int) DB::table('idol_votes')->sum('heart_amount'));

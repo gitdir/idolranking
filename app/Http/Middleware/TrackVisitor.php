@@ -4,6 +4,9 @@ namespace App\Http\Middleware;
 
 use App\Support\BotUserAgentDetector;
 use App\Support\DatabaseAvailability;
+use App\Support\ClientIp;
+use App\Support\AccessCountryLocator;
+use App\Support\VisitorStatistics;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Http\Request;
@@ -13,7 +16,7 @@ use Illuminate\Support\Facades\Schema;
 
 class TrackVisitor
 {
-    public function __construct(private readonly BotUserAgentDetector $botDetector)
+    public function __construct(private readonly BotUserAgentDetector $botDetector, private readonly AccessCountryLocator $countryLocator)
     {
     }
 
@@ -24,7 +27,7 @@ class TrackVisitor
 
         if ($databaseAvailable && $this->shouldTrack($request, $response)) {
             $now = CarbonImmutable::now('UTC');
-            $date = $now->toDateString();
+            $date = VisitorStatistics::dateKey($now);
             $isBot = $this->botDetector->isBot($request->userAgent());
             $isEligibleVisitor = $this->isEligibleVisitor($request, $isBot);
             [$visitorId, $isNewVisitor] = $isEligibleVisitor ? $this->visitorId($request) : [null, false];
@@ -33,14 +36,14 @@ class TrackVisitor
                 // Bots remain crawlable but never contribute to PV or UV analytics.
                 if ($isEligibleVisitor && Schema::hasTable('visitor_daily_stats')) {
                     DB::transaction(function () use ($date, $visitorId, $now): void {
-                        // Every qualifying public HTML request contributes one PV in the UTC day bucket.
+                        // UTC timestamps stay unchanged; the daily key follows KST midnight.
                         DB::table('visitor_daily_stats')->upsert(
                             [['stat_date' => $date, 'page_views' => 1, 'unique_visitors' => 0]],
                             ['stat_date'],
                             ['page_views' => DB::raw('page_views + 1')]
                         );
 
-                        // UV is independent of PV and is deduplicated by visitor identifier per UTC day.
+                        // UV is deduplicated by visitor identifier per KST day.
                         if (Schema::hasTable('visitor_daily_uniques')) {
                             $isFirstVisitToday = DB::table('visitor_daily_uniques')->insertOrIgnore([
                                 'stat_date' => $date,
@@ -57,16 +60,17 @@ class TrackVisitor
 
                 if (Schema::hasTable('member_access_logs')) {
                     $member = $request->attributes->get('currentMember');
+                    $ip = ClientIp::fromRequest($request);
                     DB::table('member_access_logs')->insert([
                         'member_idx' => $member?->idx,
                         'visitor_id' => $visitorId,
                         'is_bot' => (int) $isBot,
-                        // Visitor analytics and access logs do not retain raw IP addresses.
-                        'ip_address' => null,
+                        'ip_address' => $ip,
+                        'country_code' => $this->countryLocator->countryCode($ip),
                         // Query strings are intentionally excluded because they may contain sensitive values.
                         'request_path' => mb_substr('/'.ltrim($request->path(), '/'), 0, 1024),
                         'user_agent' => mb_substr((string) $request->userAgent(), 0, 1024) ?: null,
-                        'created_at' => now(),
+                        'created_at' => $now,
                     ]);
                 }
             } catch (\Throwable $exception) {

@@ -12,15 +12,17 @@
         ['admin.partner-banners.index', '파트너 배너 관리', 'document'],
         ['admin.members.index', '회원 관리', 'people', [], [
             ['admin.members.index', '회원 목록'],
-            ['admin.member-access-logs.index', '회원 접속 로그'],
         ]],
         ['admin.hearts.index', '하트 관리', 'heart', [], [
             ['admin.hearts.index', '회원 하트 내역'],
             ['admin.hearts.settings', '하트 지급 설정'],
         ]],
         ['admin.restricted-nicknames.index', '닉네임 금지어 관리', 'block'],
-        ['admin.ip-access.index', 'IP 접근 제한', 'shield'],
-        ['admin.activity-logs.index', '관리자 활동 로그', 'clock'],
+        ['admin.member-access-logs.index', '로그 관리', 'clock', [], [
+            ['admin.member-access-logs.index', '접속 로그'],
+            ['admin.activity-logs.index', '관리자 활동 로그'],
+            ['admin.ip-access.index', 'IP 접근 제한'],
+        ]],
         ['admin.settings.edit', '관리 설정', 'settings', ['section' => 'general']],
     ];
     $adminRoutePatterns = [
@@ -34,8 +36,8 @@
         'admin.fan-post-reports.index' => ['admin.fan-post-reports.*'],
         'admin.idol-profile-image-reports.index' => ['admin.idol-profile-image-reports.*'],
         'admin.partner-banners.index' => ['admin.partner-banners.*'],
-        'admin.members.index' => ['admin.members.*', 'admin.member-access-logs.*'],
-        'admin.member-access-logs.index' => ['admin.member-access-logs.*'],
+        'admin.members.index' => ['admin.members.*'],
+        'admin.member-access-logs.index' => ['admin.member-access-logs.*', 'admin.activity-logs.*', 'admin.ip-access.*'],
         'admin.hearts.index' => ['admin.hearts.index', 'admin.hearts.show', 'admin.hearts.settings*'],
         'admin.hearts.settings' => ['admin.hearts.settings*'],
         'admin.restricted-nicknames.index' => ['admin.restricted-nicknames.*'],
@@ -47,6 +49,8 @@
     $activeAdminChildPatterns = [
         'admin.members.index' => ['admin.members.index', 'admin.members.show'],
         'admin.member-access-logs.index' => ['admin.member-access-logs.*'],
+        'admin.activity-logs.index' => ['admin.activity-logs.*'],
+        'admin.ip-access.index' => ['admin.ip-access.*'],
         'admin.hearts.index' => ['admin.hearts.index', 'admin.hearts.show'],
         'admin.hearts.settings' => ['admin.hearts.settings*'],
     ];
@@ -67,7 +71,7 @@
                 @endphp
                 <div class="admin-sidebar-group" data-sidebar-group data-open="{{ $groupIsOpen ? 'true' : 'false' }}" @if($groupIsOpen) data-active="true" @endif>
                     <button type="button" class="admin-sidebar-group-title" data-sidebar-group-toggle aria-expanded="{{ $groupIsOpen ? 'true' : 'false' }}" aria-controls="admin-sidebar-submenu-{{ str_replace('.', '-', $routeName) }}">
-                        <svg viewBox="0 0 24 24" aria-hidden="true">@if($icon === 'heart')<path d="M12 21S3 15.5 3 9.5A5 5 0 0 1 12 6a5 5 0 0 1 9 3.5C21 15.5 12 21 12 21Z"/>@else<circle cx="8" cy="8" r="4"/><circle cx="17" cy="9" r="3"/><path d="M2 21c.5-5 2.5-7 6-7s5.5 2 6 7m1-6c4 0 6 2 7 6"/>@endif</svg>
+                        <svg viewBox="0 0 24 24" aria-hidden="true">@if($icon === 'heart')<path d="M12 21S3 15.5 3 9.5A5 5 0 0 1 12 6a5 5 0 0 1 9 3.5C21 15.5 12 21 12 21Z"/>@elseif($icon === 'clock')<circle cx="12" cy="12" r="9"/><path d="M12 7v6l4 2"/>@else<circle cx="8" cy="8" r="4"/><circle cx="17" cy="9" r="3"/><path d="M2 21c.5-5 2.5-7 6-7s5.5 2 6 7m1-6c4 0 6 2 7 6"/>@endif</svg>
                         <span>{{ $label }}</span>
                         <svg class="admin-sidebar-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
                     </button>

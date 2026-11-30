@@ -28,7 +28,7 @@
             <tbody>
             @forelse ($reports as $report)
                 <tr>
-                    @php($receivedAt = \Illuminate\Support\Carbon::parse($report->created_at, 'UTC')->timezone('Asia/Seoul'))
+                    @php($receivedAt = \Illuminate\Support\Carbon::parse($report->created_at, 'UTC')->timezone(\App\Support\BusinessTime::ZONE))
                     <td><time datetime="{{ $receivedAt->toIso8601String() }}" title="Asia/Seoul (KST)">{{ $receivedAt->format('Y-m-d H:i') }}</time></td>
                     <td>
                         <a class="admin-record-link" href="{{ route('fan-post.show', ['idx' => $report->fan_post_idx]) }}#comments">{{ $report->post_title }}</a>

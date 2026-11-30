@@ -38,7 +38,7 @@ class CollectCommunityPosts extends Command
         if (! $immediate && DB::table('site_settings')->where('setting_key', 'scraping_enabled')->value('setting_value') !== '1') {
             return self::SUCCESS;
         }
-        $today = now('Asia/Seoul')->startOfDay();
+        $today = now(\App\Support\BusinessTime::ZONE)->startOfDay();
         $sources = DB::table('scrape_sources')->where('is_enabled', 1)->whereNull('deleted_at')
             ->when($sourceIdx !== null, fn ($query) => $query->where('idx', $sourceIdx))
             ->orderBy('idx')->get();

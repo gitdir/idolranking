@@ -35,7 +35,7 @@ final class PublicFanPostList
                 'image_url' => $post->media_type === 'youtube' && $post->youtube_video_id
                     ? 'https://i.ytimg.com/vi/'.$post->youtube_video_id.'/hqdefault.jpg'
                     : ManagedImageStorage::publicUrl($post->image_path),
-                'time' => \Illuminate\Support\Carbon::parse($post->published_at)->diffForHumans(),
+                'time' => \Illuminate\Support\Carbon::parse($post->published_at, 'UTC')->timezone(\App\Support\BusinessTime::ZONE)->diffForHumans(),
             ])
             ->all();
     }
@@ -91,7 +91,7 @@ final class PublicFanPostList
 
     private function query(string $sort): Builder
     {
-        $monthStart = now('UTC')->startOfMonth();
+        [$monthStart, $nextMonthStart] = \App\Support\BusinessTime::month();
         $query = $this->baseQuery()
             ->select([
                 'p.idx', 'p.media_type', 'p.image_path', 'p.youtube_video_id',
@@ -107,7 +107,7 @@ final class PublicFanPostList
                 DB::table('fan_post_likes as l')->selectRaw('COUNT(*)')
                     ->whereColumn('l.fan_post_idx', 'p.idx')
                     ->where('l.created_at', '>=', $monthStart)
-                    ->where('l.created_at', '<', $monthStart->copy()->addMonth()),
+                    ->where('l.created_at', '<', $nextMonthStart),
                 'monthly_like_count'
             )
             ->selectSub(

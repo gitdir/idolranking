@@ -14,7 +14,7 @@ class RankingController extends Controller
         abort_unless(in_array($type, ['idol', 'group'], true), 404);
 
         $gender = in_array($request->query('gender'), ['boy', 'girl'], true) ? $request->query('gender') : 'all';
-        $currentMonth = now('UTC')->startOfMonth();
+        $currentMonth = now(\App\Support\BusinessTime::ZONE)->startOfMonth();
         $month = $this->month($request->query('month'), $currentMonth);
         $databaseGender = match ($gender) { 'boy' => 'male', 'girl' => 'female', default => null };
         $idols = $publicRanking->ranking($type === 'idol' ? 'individual' : 'group', $databaseGender, $month);
@@ -63,7 +63,7 @@ class RankingController extends Controller
             return $currentMonth;
         }
 
-        $month = Carbon::create((int) $matches[1], (int) $matches[2], 1, 0, 0, 0, 'UTC')->startOfDay();
+        $month = Carbon::create((int) $matches[1], (int) $matches[2], 1, 0, 0, 0, \App\Support\BusinessTime::ZONE)->startOfDay();
         return $month->gt($currentMonth) ? $currentMonth : $month;
     }
 }

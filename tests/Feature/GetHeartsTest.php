@@ -16,7 +16,7 @@ class GetHeartsTest extends TestCase
         DB::statement('CREATE TABLE fan_post_likes (fan_post_idx INTEGER, member_idx INTEGER)');
         DB::statement('CREATE TABLE heart_reward_settings (idx INTEGER PRIMARY KEY AUTOINCREMENT, action_code TEXT UNIQUE, heart_amount INTEGER, min_heart_amount INTEGER NULL, max_heart_amount INTEGER NULL, daily_limit INTEGER DEFAULT 0, is_enabled INTEGER DEFAULT 1, created_at TEXT, updated_at TEXT)');
         DB::statement('CREATE TABLE heart_histories (idx INTEGER PRIMARY KEY AUTOINCREMENT, member_idx INTEGER, amount INTEGER, balance_after INTEGER, reason TEXT, vote_idx INTEGER, comment_idx INTEGER, reversal_of_history_idx INTEGER, operation_key TEXT, actor_member_idx INTEGER, memo TEXT, created_at TEXT, UNIQUE (member_idx, operation_key))');
-        DB::statement('CREATE TABLE daily_check_ins (idx INTEGER PRIMARY KEY AUTOINCREMENT, member_idx INTEGER NOT NULL, actor_member_idx INTEGER NOT NULL, language_code TEXT, content TEXT NOT NULL, awarded_hearts INTEGER NOT NULL, check_in_date TEXT NOT NULL, created_at TEXT, updated_at TEXT, UNIQUE (member_idx, check_in_date))');
+        DB::statement('CREATE TABLE daily_check_ins (idx INTEGER PRIMARY KEY AUTOINCREMENT, member_idx INTEGER NOT NULL, actor_member_idx INTEGER NOT NULL, language_code TEXT, content TEXT NOT NULL, awarded_hearts INTEGER NOT NULL, check_in_date TEXT NOT NULL, created_at TEXT, updated_at TEXT, deleted_at TEXT, UNIQUE (member_idx, check_in_date))');
         DB::statement('CREATE TABLE admin_activity_logs (idx INTEGER PRIMARY KEY AUTOINCREMENT, actor_member_idx INTEGER, action TEXT, target_type TEXT, target_idx INTEGER, reason TEXT, summary TEXT, created_at TEXT)');
         DB::statement('CREATE TABLE partner_banners (idx INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, image_path TEXT, target_url TEXT, heart_reward INTEGER DEFAULT 10, reward_enabled INTEGER DEFAULT 0, is_active INTEGER DEFAULT 1, display_order INTEGER DEFAULT 0, starts_at TEXT, ends_at TEXT, created_at TEXT, updated_at TEXT)');
         DB::statement('CREATE TABLE partner_banner_clicks (idx INTEGER PRIMARY KEY AUTOINCREMENT, banner_idx INTEGER NOT NULL, member_idx INTEGER NULL, clicked_at TEXT NOT NULL)');
@@ -546,7 +546,7 @@ class GetHeartsTest extends TestCase
         $this->assertSame(1, DB::table('heart_histories')->where('member_idx', 7)->count());
     }
 
-    public function test_get_hearts_aggregates_use_the_utc_calendar_day(): void
+    public function test_get_hearts_aggregates_use_the_kst_calendar_day(): void
     {
         $this->database();
         \Illuminate\Support\Carbon::setTestNow('2026-10-17 00:30:00 UTC');
@@ -567,11 +567,37 @@ class GetHeartsTest extends TestCase
             ]);
 
             $response = $this->withSession(['member_idx' => 7])->get('/get-hearts')->assertOk();
-            $response->assertViewHas('todayEarned', 25)
+            $response->assertViewHas('todayEarned', 105)
                 ->assertViewHas('activities', fn ($activities) =>
-                    $activities->firstWhere('code', 'fan_post_create')->progress === 1
+                    $activities->firstWhere('code', 'fan_post_create')->progress === 2
                     && $activities->firstWhere('code', 'daily_attendance')->progress === 1
                 );
+        } finally {
+            \Illuminate\Support\Carbon::setTestNow();
+        }
+    }
+
+    public function test_legacy_utc_date_key_cannot_repeat_attendance_in_the_same_kst_day(): void
+    {
+        $this->database();
+        \Illuminate\Support\Carbon::setTestNow('2026-11-29 16:00:00 UTC');
+
+        try {
+            DB::table('members')->insert([
+                'idx' => 7, 'member_code' => 'HeartMember7', 'email' => 'heart@example.test',
+                'nickname' => 'heart_fan', 'heart_balance' => 100, 'member_level' => 1,
+                'is_dummy' => 0, 'status' => 'active',
+            ]);
+            DB::table('daily_check_ins')->insert([
+                'member_idx' => 7, 'actor_member_idx' => 7, 'content' => 'Previous UTC key',
+                'awarded_hearts' => 100, 'check_in_date' => '2026-11-29',
+                'created_at' => '2026-11-29 15:30:00',
+            ]);
+
+            $this->withSession(['member_idx' => 7])->postJson('/get-hearts/daily-check-in', [
+                'content' => 'Another post', 'language_code' => 'en',
+            ])->assertStatus(409)->assertJsonPath('already_claimed', true);
+            $this->assertSame(1, DB::table('daily_check_ins')->count());
         } finally {
             \Illuminate\Support\Carbon::setTestNow();
         }

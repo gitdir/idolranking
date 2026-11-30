@@ -31,12 +31,12 @@
         <dl>
             <div><dt>신청 번호</dt><dd>#{{ $registrationRequest->idx }}</dd></div>
             <div><dt>신청 상태</dt><dd><span class="admin-status-badge admin-status-{{ $registrationRequest->status }}">{{ $statusLabels[$registrationRequest->status] ?? $registrationRequest->status }}</span></dd></div>
-            <div><dt>신청일</dt><dd>{{ \Illuminate\Support\Carbon::parse($registrationRequest->created_at)->format('Y-m-d H:i') }}</dd></div>
+            <div><dt>신청일</dt><dd>{{ \Illuminate\Support\Carbon::parse($registrationRequest->created_at, 'UTC')->timezone(\App\Support\BusinessTime::ZONE)->format('Y-m-d H:i') }}</dd></div>
             <div><dt>신청자</dt><dd>{{ $registrationRequest->applicant_name ?: '회원' }}</dd></div>
             <div><dt>신청자 이메일</dt><dd>{{ $registrationRequest->applicant_email ?: '-' }}</dd></div>
             <div><dt>유형</dt><dd>{{ $typeLabel }}</dd></div>
             @if (!$isPending)
-                <div><dt>처리일</dt><dd>{{ $registrationRequest->reviewed_at ? \Illuminate\Support\Carbon::parse($registrationRequest->reviewed_at)->format('Y-m-d H:i') : '-' }}</dd></div>
+                <div><dt>처리일</dt><dd>{{ $registrationRequest->reviewed_at ? \Illuminate\Support\Carbon::parse($registrationRequest->reviewed_at, 'UTC')->timezone(\App\Support\BusinessTime::ZONE)->format('Y-m-d H:i') : '-' }}</dd></div>
                 <div><dt>처리 관리자</dt><dd>{{ $registrationRequest->reviewer_name ?: '-' }}</dd></div>
             @endif
             @if ($registrationRequest->status === 'approved')

@@ -4,6 +4,16 @@ namespace App\Support;
 
 final class Countries
 {
+    public static function flagEmoji(?string $countryCode): ?string
+    {
+        $code = strtoupper((string) $countryCode);
+        if (!preg_match('/^[A-Z]{2}$/', $code) || !in_array($code, self::codes(), true)) {
+            return null;
+        }
+
+        return mb_chr(0x1F1E6 + ord($code[0]) - 65).mb_chr(0x1F1E6 + ord($code[1]) - 65);
+    }
+
     public static function localizedName(?string $countryCode, string $locale): ?string
     {
         static $countries = null;

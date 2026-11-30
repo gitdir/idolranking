@@ -167,10 +167,10 @@ class HeartVoteController extends Controller
         bool $duplicate,
     ): array
     {
-        $monthStart = now('UTC')->startOfMonth();
+        [$monthStart, $nextMonthStart] = \App\Support\BusinessTime::month();
         $monthlyTotal = (int) DB::table('idol_votes')->where('idol_idx', $idolIdx)
             ->where('created_at', '>=', $monthStart)
-            ->where('created_at', '<', $monthStart->copy()->addMonth())
+            ->where('created_at', '<', $nextMonthStart)
             ->sum('heart_amount');
 
         return [

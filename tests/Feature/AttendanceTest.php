@@ -19,7 +19,7 @@ class AttendanceTest extends TestCase
         DB::statement("CREATE TABLE idols (idx INTEGER PRIMARY KEY, status TEXT DEFAULT 'active')");
         DB::statement("CREATE TABLE fan_posts (idx INTEGER PRIMARY KEY, member_idx INTEGER, idol_idx INTEGER, status TEXT, deleted_at TEXT)");
         DB::statement('CREATE TABLE fan_post_likes (fan_post_idx INTEGER, member_idx INTEGER, created_at TEXT)');
-        DB::statement('CREATE TABLE daily_check_ins (idx INTEGER PRIMARY KEY AUTOINCREMENT, member_idx INTEGER NOT NULL, actor_member_idx INTEGER NOT NULL, language_code TEXT, content TEXT NOT NULL, awarded_hearts INTEGER NOT NULL, check_in_date TEXT NOT NULL, created_at TEXT, updated_at TEXT, UNIQUE (member_idx, check_in_date))');
+        DB::statement('CREATE TABLE daily_check_ins (idx INTEGER PRIMARY KEY AUTOINCREMENT, member_idx INTEGER NOT NULL, actor_member_idx INTEGER NOT NULL, language_code TEXT, content TEXT NOT NULL, awarded_hearts INTEGER NOT NULL, check_in_date TEXT NOT NULL, created_at TEXT, updated_at TEXT, deleted_at TEXT, UNIQUE (member_idx, check_in_date))');
         DB::statement('CREATE TABLE daily_check_in_translations (idx INTEGER PRIMARY KEY AUTOINCREMENT, daily_check_in_idx INTEGER NOT NULL, source_language_code TEXT NOT NULL, target_language_code TEXT NOT NULL, translated_content TEXT NOT NULL, source_hash TEXT NOT NULL, created_at TEXT, updated_at TEXT, UNIQUE (daily_check_in_idx, source_language_code, target_language_code))');
         DB::statement('CREATE TABLE heart_reward_settings (idx INTEGER PRIMARY KEY AUTOINCREMENT, action_code TEXT UNIQUE, heart_amount INTEGER, min_heart_amount INTEGER, max_heart_amount INTEGER, daily_limit INTEGER, is_enabled INTEGER)');
         DB::statement('CREATE TABLE heart_histories (idx INTEGER PRIMARY KEY AUTOINCREMENT, member_idx INTEGER, amount INTEGER, balance_after INTEGER, reason TEXT, vote_idx INTEGER, comment_idx INTEGER, reversal_of_history_idx INTEGER, operation_key TEXT UNIQUE, actor_member_idx INTEGER, memo TEXT, created_at TEXT)');
@@ -55,6 +55,38 @@ class AttendanceTest extends TestCase
         ]);
 
         return $checkInIdx;
+    }
+
+    public function test_admin_deletion_reverses_exact_reward_and_allows_negative_balance_once(): void
+    {
+        DB::table('members')->insert(['idx' => 3, 'member_code' => 'AdminCheckIn3', 'email' => 'admin@example.test',
+            'nickname' => 'admin', 'country_code' => 'KR', 'member_level' => 10, 'status' => 'active']);
+        $idx = $this->addCheckIn(1, 'Remove this check-in');
+        DB::table('members')->where('idx', 1)->update(['heart_balance' => 0]);
+
+        $this->withSession(['member_idx' => 1])->delete(route('admin.attendance.destroy', $idx))->assertForbidden();
+        $this->withSession(['member_idx' => 3])->delete(route('admin.attendance.destroy', $idx))->assertRedirect(route('attendance'));
+        $this->assertSame(-17, (int) DB::table('members')->where('idx', 1)->value('heart_balance'));
+        $this->assertDatabaseHas('heart_histories', ['member_idx' => 1, 'amount' => -17,
+            'balance_after' => -17, 'reason' => 'daily_attendance_reversal']);
+        $this->assertNotNull(DB::table('daily_check_ins')->where('idx', $idx)->value('deleted_at'));
+        $this->get(route('attendance'))->assertDontSee('Remove this check-in');
+        $this->withSession(['member_idx' => 3])->delete(route('admin.attendance.destroy', $idx))->assertNotFound();
+        $this->assertSame(2, DB::table('heart_histories')->count());
+    }
+
+    public function test_reversal_uses_original_reward_for_sufficient_insufficient_and_already_negative_balances(): void
+    {
+        DB::table('members')->insert(['idx' => 3, 'member_code' => 'AdminCheckIn3', 'email' => 'admin@example.test',
+            'nickname' => 'admin', 'country_code' => 'KR', 'member_level' => 10, 'status' => 'active']);
+        foreach ([30 => 13, 5 => -12, -4 => -21] as $before => $expected) {
+            $idx = $this->addCheckIn(1, 'Reward to reverse '.$before, 'en', '2026-10-'.(16 + count(DB::table('daily_check_ins')->get())));
+            DB::table('members')->where('idx', 1)->update(['heart_balance' => $before]);
+            $this->withSession(['member_idx' => 3])->delete(route('admin.attendance.destroy', $idx))->assertRedirect(route('attendance'));
+            $this->assertSame($expected, (int) DB::table('members')->where('idx', 1)->value('heart_balance'));
+            $original = DB::table('heart_histories')->where('operation_key', 'daily_attendance:1:'.DB::table('daily_check_ins')->where('idx', $idx)->value('check_in_date'))->first();
+            $this->assertDatabaseHas('heart_histories', ['reversal_of_history_idx' => $original->idx, 'amount' => -17, 'balance_after' => $expected]);
+        }
     }
 
     public function test_public_feed_hides_unavailable_members_and_paginates_newest_first(): void

@@ -41,21 +41,23 @@ class GetHeartsController extends Controller
         $todayCounts = collect();
         $todayEarned = 0;
         if ($member !== null) {
-            $utcNow = now('UTC');
-            $today = [$utcNow->copy()->startOfDay(), $utcNow->copy()->endOfDay()];
+            [$todayStart, $tomorrowStart] = \App\Support\BusinessTime::day();
             $todayEarned = (int) DB::table('heart_histories')->where('member_idx', $member->idx)
-                ->where('amount', '>', 0)->whereBetween('created_at', $today)->sum('amount');
+                ->where('amount', '>', 0)->where('created_at', '>=', $todayStart)->where('created_at', '<', $tomorrowStart)->sum('amount');
             $reasons = collect(array_keys($definitions))->map(
                 fn (string $code) => HeartRewardManager::ACTIONS[$code]['reason']
             );
             // One positive history row represents one completed reward activity.
             $todayCounts = DB::table('heart_histories')->where('member_idx', $member->idx)
-                ->whereBetween('created_at', $today)->whereIn('reason', $reasons)
+                ->where('created_at', '>=', $todayStart)->where('created_at', '<', $tomorrowStart)->whereIn('reason', $reasons)
                 ->select('reason', DB::raw('COUNT(*) as reward_count'))->groupBy('reason')
                 ->pluck('reward_count', 'reason');
             // Check-in completion is tracked independently from rewards, including for ineligible accounts.
             $todayCounts->put('daily_attendance', DB::table('daily_check_ins')
-                ->where('member_idx', $member->idx)->where('check_in_date', $utcNow->toDateString())->count());
+                ->where('member_idx', $member->idx)
+                ->where(fn ($query) => $query->where('check_in_date', \App\Support\BusinessTime::today())
+                    ->orWhere(fn ($legacy) => $legacy->where('created_at', '>=', $todayStart)->where('created_at', '<', $tomorrowStart)))
+                ->count());
         }
 
         $activities = collect($definitions)->map(function (array $display, string $code) use ($settings, $todayCounts, $member) {
@@ -158,17 +160,18 @@ class GetHeartsController extends Controller
         $rewardEligibleMember = $member !== null && (int) $member->member_level === 1
             && ((int) $member->is_dummy === 0 || ((bool) $request->attributes->get('activityDummyMode') && (int) $member->is_dummy === 1));
 
-        $claimableBannerKeys = !$rewardEligibleMember ? collect() : $partnerBanners
-            ->filter(fn ($banner) => (bool) $banner->reward_enabled && (int) $banner->heart_reward > 0)
-            ->map(fn ($banner) => 'partner_banner:'.$banner->idx.':'.$member->idx.':'.$now->format('Ymd'));
-        $completedBannerKeys = $claimableBannerKeys->isEmpty() ? [] : DB::table('heart_histories')
+        [$bannerDayStart, $bannerNextDayStart] = \App\Support\BusinessTime::day();
+        $completedBannerKeys = !$rewardEligibleMember ? collect() : DB::table('heart_histories')
             ->where('member_idx', $member->idx)->where('reason', HeartRewardManager::PARTNER_BANNER_REASON)
-            ->where('amount', '>', 0)->whereIn('operation_key', $claimableBannerKeys)->pluck('operation_key')->all();
+            ->where('amount', '>', 0)->where('created_at', '>=', $bannerDayStart)
+            ->where('created_at', '<', $bannerNextDayStart)->pluck('operation_key');
 
-        $partnerBanners = $partnerBanners->map(function ($banner) use ($member, $rewardEligibleMember, $completedBannerKeys, $now) {
-            $operationKey = !$rewardEligibleMember ? null : 'partner_banner:'.$banner->idx.':'.$member->idx.':'.$now->format('Ymd');
+        $partnerBanners = $partnerBanners->map(function ($banner) use ($member, $rewardEligibleMember, $completedBannerKeys) {
+            $operationPrefix = !$rewardEligibleMember ? null : 'partner_banner:'.$banner->idx.':'.$member->idx.':';
             $banner->image_url = \App\Support\ManagedImageStorage::publicUrl($banner->image_path);
-            $banner->completed_today = $operationKey !== null && in_array($operationKey, $completedBannerKeys, true);
+            $banner->completed_today = $operationPrefix !== null && $completedBannerKeys->contains(
+                fn ($key) => is_string($key) && str_starts_with($key, $operationPrefix)
+            );
             $banner->show_reward_badge = (bool) $banner->reward_enabled && (int) $banner->heart_reward > 0;
             $banner->claim_url = $rewardEligibleMember && (bool) $banner->reward_enabled && (int) $banner->heart_reward > 0
                 && !$banner->completed_today ? route('get-hearts.partner-banners.claim', $banner->idx) : null;
@@ -205,13 +208,12 @@ class GetHeartsController extends Controller
             'language_code.in' => __('messages.daily_language_invalid'),
         ]);
 
-        $todayStart = now('UTC')->startOfDay();
-        $today = $todayStart->toDateString();
-        $todayRange = [$todayStart, $todayStart->copy()->endOfDay()];
+        $today = \App\Support\BusinessTime::today();
+        [$todayStart, $tomorrowStart] = \App\Support\BusinessTime::day();
         $operationKey = 'daily_attendance:'.$member->idx.':'.$today;
         $activityDummyMode = (bool) $request->attributes->get('activityDummyMode', false);
 
-        $result = DB::transaction(function () use ($member, $actor, $heartRewards, $operationKey, $today, $validated, $activityDummyMode) {
+        $result = DB::transaction(function () use ($member, $actor, $heartRewards, $operationKey, $today, $todayStart, $tomorrowStart, $validated, $activityDummyMode) {
             // Serialize same-member submissions before checking either unique daily record.
             $lockedMember = DB::table('members')->where('idx', $member->idx)
                 ->where('member_level', '>', 0)->where('status', 'active')->whereNull('deleted_at')
@@ -220,7 +222,10 @@ class GetHeartsController extends Controller
                 return ['status' => 'unavailable'];
             }
 
-            if (DB::table('daily_check_ins')->where('member_idx', $member->idx)->where('check_in_date', $today)->exists()
+            if (DB::table('daily_check_ins')->where('member_idx', $member->idx)
+                    ->where(fn ($query) => $query->where('check_in_date', $today)
+                        ->orWhere(fn ($legacy) => $legacy->where('created_at', '>=', $todayStart)->where('created_at', '<', $tomorrowStart)))
+                    ->exists()
                 || DB::table('heart_histories')->where('member_idx', $member->idx)->where('operation_key', $operationKey)->exists()) {
                 return ['status' => 'already_claimed'];
             }
@@ -283,7 +288,7 @@ class GetHeartsController extends Controller
         $progress = DB::table('daily_check_ins')->where('member_idx', $member->idx)
             ->where('check_in_date', $today)->count();
         $todayEarned = (int) DB::table('heart_histories')->where('member_idx', $member->idx)
-            ->where('amount', '>', 0)->whereBetween('created_at', $todayRange)->sum('amount');
+            ->where('amount', '>', 0)->where('created_at', '>=', $todayStart)->where('created_at', '<', $tomorrowStart)->sum('amount');
         $heartBalance = (int) DB::table('members')->where('idx', $member->idx)->value('heart_balance');
 
         if ($result['status'] === 'unavailable') {
@@ -297,6 +302,7 @@ class GetHeartsController extends Controller
         $savedCheckIn = DB::table('daily_check_ins as check_in')
             ->join('members as member', 'member.idx', '=', 'check_in.member_idx')
             ->where('check_in.member_idx', $member->idx)->where('check_in.check_in_date', $today)
+            ->whereNull('check_in.deleted_at')
             ->where('member.member_level', '>', 0)->where('member.status', 'active')->whereNull('member.deleted_at')
             ->first([
                 'check_in.idx', 'check_in.content', 'check_in.language_code', 'check_in.created_at',
@@ -366,10 +372,10 @@ class GetHeartsController extends Controller
         }
 
         $alreadyClaimed = $result['status'] === 'already_claimed';
-        $utcNow = now('UTC');
+        [$todayStart, $tomorrowStart] = \App\Support\BusinessTime::day();
         $todayEarned = (int) DB::table('heart_histories')->where('member_idx', $member->idx)
             ->where('amount', '>', 0)
-            ->whereBetween('created_at', [$utcNow->copy()->startOfDay(), $utcNow->copy()->endOfDay()])
+            ->where('created_at', '>=', $todayStart)->where('created_at', '<', $tomorrowStart)
             ->sum('amount');
 
         return response()->json([

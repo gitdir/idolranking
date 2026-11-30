@@ -21,7 +21,7 @@ class CreateWeeklyDummyMember extends Command
             return self::SUCCESS;
         }
 
-        $week = now('Asia/Seoul')->startOfWeek()->toDateString();
+        $week = now(\App\Support\BusinessTime::ZONE)->startOfWeek()->toDateString();
         $countryCodes = Countries::codes();
         if ($countryCodes === []) {
             $this->error('No supported countries are available.');

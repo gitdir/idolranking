@@ -1,5 +1,24 @@
 # IdolRanking deployment scripts
 
+## Access-log GeoLite2 Country database
+
+Access-country detection reads a local `GeoLite2-Country.mmdb` file. Hostinger's documented CDN headers provide IP forwarding but do not provide a verified country code for this application. The Laravel code makes no GeoIP network requests. The default private path is `storage/app/private/geoip/GeoLite2-Country.mmdb` in the Laravel checkout; set `GEOLITE2_COUNTRY_DB` to another absolute private path only when necessary. Never place this database under `public_html` or commit it. The PHP user must be able to read it. Without the file, newly recorded countries are NULL and the admin page shows `확인 불가`.
+
+Create a free MaxMind GeoLite account and license key, then obtain the **GeoLite2 Country MMDB** from the MaxMind portal. Extract the `.mmdb` file and place it at the private path above. For updates, use MaxMind `geoipupdate` with its account ID, license key, and `GeoLite2-Country` edition in a private `GeoIP.conf`, or download a fresh MMDB through the account portal. Copy a validated new file to a temporary name in the same directory and rename it into place so requests do not read a partial file. Update regularly; MaxMind requires outdated GeoLite releases to be removed within 30 days of a new release. Keep account credentials outside Git and web directories. No new application cron or queue worker is needed.
+
+The optional `TRUSTED_PROXY_IPS` setting accepts only verified ingress IPs/CIDRs. Leave it blank when Apache's `REMOTE_ADDR` already identifies the visitor. Do not trust an arbitrary `X-Forwarded-For` or country header. Access country uses the same resolved IP as IP restriction and is saved only at access time; historical NULL countries are not inferred later.
+
+## Google sign-in configuration
+
+Google OAuth uses Laravel Socialite and the existing `member_social_accounts` table. Configure `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_REDIRECT_URI` in the application `.env` only. In Google Cloud Console, create a Web application OAuth client and register these exact authorized redirect URIs for the environments in use:
+
+- Local: `http://idolranking.test/auth/google/callback`
+- Production: `https://idolranking.com/auth/google/callback`
+
+The entry URL is `/auth/google`; the callback is `/auth/google/callback`. The requested scopes are `openid`, `email`, and `profile`. Local testing requires the `idolranking.test` host to resolve to the local Apache site, file-backed sessions to work, and the local callback URI to match the Google client configuration exactly. Production must use the non-www HTTPS callback and refresh Laravel's configuration cache after changing `.env`. Do not place client credentials in this repository or expose them in logs.
+
+Google's verified email can link a previously verified, active ordinary member. Unverified, suspended, withdrawn, dummy, and administrator accounts are not automatically linked. New Google members complete nickname and country selection before registration.
+
 ## idolranking.com 도메인 이전 점검 (2026-11-29)
 
 2026-11-29 운영 `.env`의 임시 호스트 URL·경로와 Laravel 캐시를 수정해 `ViteManifestNotFoundException`을 해소했습니다. `https://idolranking.com/`은 200, `https://www.idolranking.com/`은 비-www HTTPS로 301 응답합니다. 현재 Laravel 경로는 `/home/u624668418/domains/idolranking.com/idolranking`, 공개 디렉터리는 `/home/u624668418/domains/idolranking.com/public_html`입니다. Hostinger cron에는 이전 임시 호스트의 `artisan` 경로가 남아 있으므로 hPanel에서 새 Laravel 경로로 수정해야 합니다.

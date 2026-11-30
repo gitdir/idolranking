@@ -27,10 +27,10 @@
                         </div>
                         <div>
                             <dt>{{ __('ui.total_fan_posts') }}</dt>
-                            <dd><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.5"/><path d="m4 17 5-5 4 4 3-3 5 5"/></svg>{{ number_format($idol['fan_posts']) }}</dd>
+                            <dd><a href="#fan-posts-title" aria-label="{{ __('ui.fan_posts_count_aria', ['amount' => number_format($idol['fan_posts'])]) }}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.5"/><path d="m4 17 5-5 4 4 3-3 5 5"/></svg>{{ number_format($idol['fan_posts']) }}</a></dd>
                         </div>
                     </dl>
-                    <button class="idol-ranking-vote idol-detail-vote" type="button" data-heart-vote-open data-vote-target-id="{{ $idol['idx'] }}" data-vote-name="{{ $idol['name'] }}" data-vote-meta="{{ $idol['group'] }}" data-vote-image="{{ \App\Support\ManagedImageStorage::publicUrl($idol['image_url'] ?? null) }}" data-vote-total="{{ $idol['monthly_votes'] }}" data-vote-posts="{{ $idol['fan_posts'] }}" data-vote-month="{{ now()->format('Y-m') }}" aria-label="{{ __('ui.vote_for_idol', ['name' => $idol['name']]) }}" aria-haspopup="dialog" aria-controls="heart-vote-modal"><svg aria-hidden="true"><use href="#icon-heart"/></svg>{{ __('ui.vote_for_idol', ['name' => $idol['name']]) }}</button>
+                    <button class="idol-ranking-vote idol-detail-vote" type="button" data-heart-vote-open data-vote-target-id="{{ $idol['idx'] }}" data-vote-name="{{ $idol['name'] }}" data-vote-meta="{{ $idol['group'] }}" data-vote-image="{{ \App\Support\ManagedImageStorage::publicUrl($idol['image_url'] ?? null) }}" data-vote-total="{{ $idol['monthly_votes'] }}" data-vote-posts="{{ $idol['fan_posts'] }}" data-vote-month="{{ \App\Support\BusinessTime::now()->format('Y-m') }}" aria-label="{{ __('ui.vote_for_idol', ['name' => $idol['name']]) }}" aria-haspopup="dialog" aria-controls="heart-vote-modal"><svg aria-hidden="true"><use href="#icon-heart"/></svg>{{ __('ui.vote_for_idol', ['name' => $idol['name']]) }}</button>
                 </div>
                 <section class="idol-detail-box idol-profile" aria-labelledby="profile-title">
                     <div class="idol-profile-heading"><h2 id="profile-title">{{ __('ui.profile') }}</h2>

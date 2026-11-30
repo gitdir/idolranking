@@ -18,7 +18,7 @@ class ScrapingController extends Controller
         $ready = $this->ready();
         $sources = $ready ? DB::table('scrape_sources')->whereNull('deleted_at')->orderBy('idx')->get() : collect();
         $nextSchedules = $ready ? DB::table('scrape_days')->where('status', 'pending')
-            ->where('collect_date', '>=', now('Asia/Seoul')->toDateString())
+            ->where('collect_date', '>=', now(\App\Support\BusinessTime::ZONE)->toDateString())
             ->selectRaw('source_idx, MIN(scheduled_at) as scheduled_at')->groupBy('source_idx')->pluck('scheduled_at', 'source_idx') : collect();
         $lastSuccesses = $ready ? DB::table('scrape_days')->where('status', 'imported')
             ->selectRaw('source_idx, MAX(finished_at) as finished_at')->groupBy('source_idx')->pluck('finished_at', 'source_idx') : collect();
@@ -28,7 +28,7 @@ class ScrapingController extends Controller
             ->orderByDesc('i.idx')->limit(30)->get(['i.*', 's.name as source_name']) : collect();
         $summary = [
             'communities' => $sources->count(),
-            'today' => $ready ? DB::table('scrape_days')->where('collect_date', now('Asia/Seoul')->toDateString())->where('status', 'imported')->count() : 0,
+            'today' => $ready ? DB::table('scrape_days')->where('collect_date', now(\App\Support\BusinessTime::ZONE)->toDateString())->where('status', 'imported')->count() : 0,
             'total' => $ready ? DB::table('scrape_imports')->where('status', 'imported')->count() : 0,
         ];
 
@@ -119,7 +119,7 @@ class ScrapingController extends Controller
             return $this->collectionFeedback($request, '이 커뮤니티의 수집 사용 설정이 꺼져 있습니다.', 'error');
         }
 
-        $today = now('Asia/Seoul')->toDateString();
+        $today = now(\App\Support\BusinessTime::ZONE)->toDateString();
         $day = DB::table('scrape_days')->where('source_idx', $idx)->where('collect_date', $today)->first();
         if ($day?->status === 'imported') {
             return $this->collectionFeedback($request, '오늘 수집이 이미 완료되었습니다.', 'skipped');
@@ -135,7 +135,7 @@ class ScrapingController extends Controller
         $source = DB::table('scrape_sources')->where('idx', $idx)->whereNull('deleted_at')->first();
         abort_if($source === null, 404);
         if (! $source->is_enabled) return back()->withErrors(['scraping' => '이 커뮤니티의 수집 사용 설정이 꺼져 있습니다.']);
-        if (DB::table('scrape_days')->where('source_idx', $idx)->where('collect_date', now('Asia/Seoul')->toDateString())
+        if (DB::table('scrape_days')->where('source_idx', $idx)->where('collect_date', now(\App\Support\BusinessTime::ZONE)->toDateString())
             ->where('status', 'imported')->exists()) {
             return back()->with('admin_success', '오늘 수집이 이미 완료되었습니다.');
         }
@@ -152,7 +152,7 @@ class ScrapingController extends Controller
 
     private function collectionResult(Request $request, int $idx, int $exitCode)
     {
-        $today = now('Asia/Seoul')->toDateString();
+        $today = now(\App\Support\BusinessTime::ZONE)->toDateString();
         $day = DB::table('scrape_days')->where('source_idx', $idx)->where('collect_date', $today)->first();
         if ($day?->status === 'imported') {
             return $this->collectionFeedback($request, '팬포스트 1건을 수집해 바로 등록했습니다.', 'success');

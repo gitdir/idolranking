@@ -194,6 +194,31 @@ class GoogleAuthTest extends TestCase
         $this->assertSame(0, DB::table('member_social_accounts')->count());
     }
 
+    public function test_verified_existing_member_links_google_and_logs_in_without_signup_reward(): void
+    {
+        $this->database();
+        $idx = $this->member(['password_hash' => 'existing-password-hash', 'email_verified_at' => now()]);
+        $this->mockGoogleUser($this->googleUser());
+
+        $this->get('/auth/google/callback')->assertRedirect('/')->assertSessionHas('member_idx', $idx);
+        $this->assertDatabaseHas('member_social_accounts', [
+            'member_idx' => $idx, 'provider' => 'google', 'provider_user_id' => 'google-sub-123',
+        ]);
+        $this->assertDatabaseHas('member_login_histories', [
+            'member_idx' => $idx, 'login_type' => 'google', 'result' => 'success',
+        ]);
+        $this->assertSame(0, DB::table('heart_histories')->count());
+    }
+
+    public function test_suspended_and_administrator_accounts_cannot_link_by_email(): void
+    {
+        $this->database();
+        $this->member(['email_verified_at' => now(), 'status' => 'suspended']);
+        $this->mockGoogleUser($this->googleUser());
+        $this->get('/auth/google/callback')->assertRedirect('/')->assertSessionMissing('member_idx');
+        $this->assertSame(0, DB::table('member_social_accounts')->count());
+    }
+
     public function test_missing_or_expired_signup_session_is_rejected(): void
     {
         $this->get('/auth/google/complete')->assertRedirect('/')->assertSessionHas('auth_error');

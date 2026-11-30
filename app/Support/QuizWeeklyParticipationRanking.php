@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 
 final class QuizWeeklyParticipationRanking
 {
-    public const TIMEZONE = 'Asia/Seoul';
+    public const TIMEZONE = \App\Support\BusinessTime::ZONE;
 
     public static function currentWeekStart(): Carbon
     {

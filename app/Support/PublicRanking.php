@@ -20,7 +20,7 @@ final class PublicRanking
             default => abort(404),
         };
 
-        return $this->ranking($type, $gender, now('UTC')->startOfMonth());
+        return $this->ranking($type, $gender, BusinessTime::now()->startOfMonth());
     }
 
     public function memberFanPostLikesPercentile(int $memberIdx): ?int
@@ -62,8 +62,7 @@ final class PublicRanking
 
     public function ranking(string $type, ?string $gender, CarbonInterface $month): array
     {
-        $monthStart = $month->copy()->setTimezone('UTC')->startOfMonth();
-        $nextMonthStart = $monthStart->copy()->addMonth();
+        [$monthStart, $nextMonthStart] = BusinessTime::month($month);
         $votes = DB::table('idol_votes as iv')->join('members as vm', 'vm.idx', '=', 'iv.member_idx')
             ->selectRaw('iv.idol_idx, SUM(iv.heart_amount) hearts')
             ->where('iv.created_at', '>=', $monthStart)->where('iv.created_at', '<', $nextMonthStart)
@@ -80,8 +79,8 @@ final class PublicRanking
             ->orderByDesc(DB::raw('COALESCE(v.hearts, 0)'))->orderBy('i.idx')
             ->get(['i.idx','i.name','i.english_name','i.content','i.gender','i.image_path', DB::raw('COALESCE(v.hearts,0) hearts'), DB::raw('COALESCE(p.posts,0) posts')]);
 
-        // Keep unranked zero-vote items stable during the UTC day while changing their order daily.
-        $dailySeed = now('UTC')->toDateString();
+        // Keep unranked zero-vote items stable during the KST day.
+        $dailySeed = BusinessTime::today();
         $rows = $rows->sort(function (object $left, object $right) use ($dailySeed): int {
             $leftHearts = (int) $left->hearts;
             $rightHearts = (int) $right->hearts;
@@ -124,8 +123,7 @@ final class PublicRanking
 
     private function popularImageEntries(int $idolIdx, int $limit): array
     {
-        $monthStart = now('UTC')->startOfMonth();
-        $nextMonthStart = $monthStart->copy()->addMonth();
+        [$monthStart, $nextMonthStart] = BusinessTime::month();
         $monthly = $this->eligibleImagePosts($idolIdx)
             ->whereExists(fn ($query) => $query->selectRaw('1')->from('fan_post_likes as l')
                 ->whereColumn('l.fan_post_idx', 'p.idx')
@@ -246,8 +244,7 @@ final class PublicRanking
 
     public function topVoters(int $idolIdx, CarbonInterface $month): array
     {
-        $monthStart = $month->copy()->setTimezone('UTC')->startOfMonth();
-        $nextMonthStart = $monthStart->copy()->addMonth();
+        [$monthStart, $nextMonthStart] = BusinessTime::month($month);
         return DB::table('idol_votes as v')->join('members as m', 'm.idx', '=', 'v.member_idx')
             ->where('v.idol_idx', $idolIdx)->where('m.member_level', '>', 0)
             ->where('m.status', 'active')->whereNull('m.deleted_at')

@@ -13,6 +13,8 @@
         <a href="{{ route('admin.settings.edit', 'custom-code') }}">추가 코드 설정</a>
         <a href="{{ route('admin.instagram.index') }}">인스타그램</a>
         <a href="{{ route('admin.youtube.index') }}">유튜브</a>
+        <a href="{{ route('admin.legal.edit', 'privacy') }}">개인정보 처리방침</a>
+        <a href="{{ route('admin.legal.edit', 'terms') }}">이용약관</a>
     </nav>
 
     @if (session('admin_success')) <div class="admin-alert-success">{{ session('admin_success') }}</div> @endif
@@ -44,8 +46,8 @@
                         <td><strong>{{ $source->name }}</strong></td>
                         <td class="admin-scraping-url" title="{{ $source->listing_url }}"><a href="{{ $source->listing_url }}" target="_blank" rel="noopener noreferrer">{{ $source->listing_url }}</a></td>
                         <td><span class="admin-scraping-status {{ $source->is_enabled ? 'is-active' : 'is-inactive' }}">{{ $source->is_enabled ? '사용 중' : '중지' }}</span></td>
-                        <td>{{ isset($nextSchedules[$source->idx]) ? \Illuminate\Support\Carbon::parse($nextSchedules[$source->idx], 'UTC')->timezone('Asia/Seoul')->format('m.d H:i') : '미정' }}</td>
-                        <td>{{ isset($lastSuccesses[$source->idx]) ? \Illuminate\Support\Carbon::parse($lastSuccesses[$source->idx], 'UTC')->timezone('Asia/Seoul')->format('m.d H:i') : '없음' }}</td>
+                        <td>{{ isset($nextSchedules[$source->idx]) ? \Illuminate\Support\Carbon::parse($nextSchedules[$source->idx], 'UTC')->timezone(\App\Support\BusinessTime::ZONE)->format('m.d H:i') : '미정' }}</td>
+                        <td>{{ isset($lastSuccesses[$source->idx]) ? \Illuminate\Support\Carbon::parse($lastSuccesses[$source->idx], 'UTC')->timezone(\App\Support\BusinessTime::ZONE)->format('m.d H:i') : '없음' }}</td>
                         <td>{{ number_format($totals[$source->idx] ?? 0) }}건</td>
                         <td><div class="admin-scraping-actions">
                             <button class="admin-scraping-button" type="button" data-scraping-edit="{{ $source->idx }}" aria-controls="scraping-edit-{{ $source->idx }}" aria-expanded="{{ old('_scraping_source_idx') === (string) $source->idx ? 'true' : 'false' }}">수정</button>
@@ -97,7 +99,7 @@
                 <tbody>
                 @forelse ($imports as $import)
                     <tr>
-                        <td>{{ \Illuminate\Support\Carbon::parse($import->collected_at, 'UTC')->timezone('Asia/Seoul')->format('Y-m-d H:i') }}</td>
+                        <td>{{ \Illuminate\Support\Carbon::parse($import->collected_at, 'UTC')->timezone(\App\Support\BusinessTime::ZONE)->format('Y-m-d H:i') }}</td>
                         <td>{{ $import->source_name ?? '삭제된 커뮤니티' }}</td>
                         <td><span class="admin-scraping-status {{ $import->status === 'imported' ? 'is-active' : ($import->status === 'failed' ? 'is-failed' : 'is-inactive') }}">{{ ['imported' => '등록', 'skipped' => '건너뜀', 'failed' => '실패'][$import->status] ?? $import->status }}</span></td>
                         <td class="admin-scraping-url" title="{{ $import->original_url }}">{{ $import->original_url }}</td>

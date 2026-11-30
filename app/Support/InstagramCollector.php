@@ -115,7 +115,7 @@ class InstagramCollector
             }
         }
         $caption = trim(strip_tags((string) ($item['caption'] ?? '')));
-        $languageCode = app(AutomaticFanPostLanguageDetector::class)->detect($caption);
+        $languageCode = app(AutomaticFanPostLanguageDetector::class)->detect($caption) ?? 'ko';
         try {
             $inserted = DB::transaction(function () use ($idol, $username, $item, $id, $shortcode, $permalink, $type, $imagePath, $caption, $languageCode): bool {
                 if (DB::table('instagram_imports')->where('instagram_media_id', $id)

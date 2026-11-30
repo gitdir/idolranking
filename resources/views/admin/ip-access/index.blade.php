@@ -1,7 +1,7 @@
 @extends('layouts.admin')
 @section('title','IP 접근 제한')
 @section('content')
-<header class="admin-page-heading"><div><h1>IP 접근 제한</h1><p>단일 IP 주소의 서비스 접근을 차단하거나 해제합니다.</p></div></header>
+<header class="admin-page-heading"><div><nav class="admin-page-breadcrumb" aria-label="현재 위치">로그 관리 <span aria-hidden="true">/</span> IP 접근 제한</nav><h1>IP 접근 제한</h1><p>단일 IP 주소의 서비스 접근을 차단하거나 해제합니다.</p></div></header>
 @if(session('admin_success'))<div class="admin-alert-success">{{ session('admin_success') }}</div>@endif
 @if($errors->any())<div class="admin-alert-error">{{ $errors->first() }}</div>@endif
 <form class="admin-compact-filter" method="post" action="{{ route('admin.ip-access.store') }}">@csrf<input name="ip_address" value="{{ old('ip_address', $prefillIp) }}" required placeholder="IP 주소"><input name="reason" required maxlength="1000" placeholder="차단 사유"><input type="datetime-local" name="expires_at" aria-label="만료일"><button>차단</button></form>

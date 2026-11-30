@@ -58,10 +58,10 @@ class SearchController extends Controller
 
     private function entityQuery(string $type, string $keyword): Builder
     {
-        $monthStart = now('UTC')->startOfMonth();
+        [$monthStart, $nextMonthStart] = \App\Support\BusinessTime::month();
         $votes = DB::table('idol_votes as iv')->join('members as vm', 'vm.idx', '=', 'iv.member_idx')
             ->selectRaw('iv.idol_idx, SUM(iv.heart_amount) hearts')
-            ->where('iv.created_at', '>=', $monthStart)->where('iv.created_at', '<', $monthStart->copy()->addMonth())
+            ->where('iv.created_at', '>=', $monthStart)->where('iv.created_at', '<', $nextMonthStart)
             ->where('vm.member_level', '>', 0)->where('vm.status', 'active')->whereNull('vm.deleted_at')
             ->groupBy('iv.idol_idx');
         $posts = DB::table('fan_posts as fp')->join('members as pm', 'pm.idx', '=', 'fp.member_idx')

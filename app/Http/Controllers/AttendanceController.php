@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Support\Countries;
+use App\Support\AdminActivityLogger;
 use App\Support\FanPostLanguages;
 use App\Support\ManagedImageStorage;
 use Illuminate\Http\Request;
@@ -16,18 +17,25 @@ class AttendanceController extends Controller
     public function index(Request $request)
     {
         $member = $request->attributes->get('activityMember');
-        $today = now('UTC')->toDateString();
+        $today = \App\Support\BusinessTime::today();
+        [$todayStart, $tomorrowStart] = \App\Support\BusinessTime::day();
         $todayCheckIn = $member === null ? null : DB::table('daily_check_ins')
-            ->where('member_idx', $member->idx)->where('check_in_date', $today)
-            ->first(['content', 'language_code', 'awarded_hearts']);
+            ->where('member_idx', $member->idx)
+            ->where(fn ($query) => $query->where('check_in_date', $today)
+                ->orWhere(fn ($legacy) => $legacy->where('created_at', '>=', $todayStart)->where('created_at', '<', $tomorrowStart)))
+            ->orderByDesc('created_at')->first(['content', 'language_code', 'awarded_hearts', 'deleted_at', 'check_in_date']);
         if ($todayCheckIn !== null) {
+            if ($todayCheckIn->deleted_at !== null) {
+                $todayCheckIn->content = '';
+                $todayCheckIn->reward_awarded = false;
+            }
             $reward = DB::table('heart_histories')
                 ->where('member_idx', $member->idx)
                 ->where('reason', 'daily_attendance')
-                ->where('operation_key', 'daily_attendance:'.$member->idx.':'.$today)
+                ->where('operation_key', 'daily_attendance:'.$member->idx.':'.$todayCheckIn->check_in_date)
                 ->first(['amount']);
-            $todayCheckIn->reward_awarded = $reward !== null;
-            if ($reward !== null) {
+            $todayCheckIn->reward_awarded = $reward !== null && $todayCheckIn->deleted_at === null;
+            if ($reward !== null && $todayCheckIn->deleted_at === null) {
                 $todayCheckIn->awarded_hearts = (int) $reward->amount;
             }
         }
@@ -83,6 +91,52 @@ class AttendanceController extends Controller
                 'url' => route('attendance'),
             ],
         ]);
+    }
+
+    public function destroy(Request $request, string $idx)
+    {
+        $adminIdx = (int) $request->attributes->get('currentMember')->idx;
+        DB::transaction(function () use ($idx, $adminIdx): void {
+            $ownerIdx = DB::table('daily_check_ins')->where('idx', $idx)->value('member_idx');
+            abort_if($ownerIdx === null, 404);
+
+            // Match the lock order used by check-in rewards and other Heart operations.
+            $member = DB::table('members')->where('idx', $ownerIdx)->lockForUpdate()
+                ->first(['idx', 'heart_balance']);
+            abort_if($member === null, 404);
+            $checkIn = DB::table('daily_check_ins')->where('idx', $idx)->lockForUpdate()
+                ->first(['idx', 'member_idx', 'check_in_date', 'awarded_hearts', 'deleted_at']);
+            abort_if($checkIn === null || $checkIn->deleted_at !== null, 404);
+
+            $reward = DB::table('heart_histories')
+                ->where('member_idx', $member->idx)->where('reason', 'daily_attendance')
+                ->where('operation_key', 'daily_attendance:'.$member->idx.':'.$checkIn->check_in_date)
+                ->first(['idx', 'amount']);
+            abort_if($reward === null && (int) $checkIn->awarded_hearts > 0, 409);
+
+            if ($reward !== null) {
+                abort_if(DB::table('heart_histories')->where('reversal_of_history_idx', $reward->idx)->exists(), 409);
+                $balance = (int) $member->heart_balance - (int) $reward->amount;
+                DB::table('members')->where('idx', $member->idx)
+                    ->update(['heart_balance' => $balance, 'updated_at' => now('UTC')]);
+                DB::table('heart_histories')->insert([
+                    'member_idx' => $member->idx, 'amount' => -(int) $reward->amount,
+                    'balance_after' => $balance, 'reason' => 'daily_attendance_reversal',
+                    'vote_idx' => null, 'comment_idx' => null,
+                    'reversal_of_history_idx' => $reward->idx,
+                    'operation_key' => 'daily_attendance_reversal:'.$checkIn->idx,
+                    'actor_member_idx' => $adminIdx, 'memo' => 'Administrator deleted Daily Check-in',
+                    'created_at' => now('UTC'),
+                ]);
+            }
+
+            DB::table('daily_check_ins')->where('idx', $idx)
+                ->update(['deleted_at' => now('UTC'), 'updated_at' => now('UTC')]);
+            AdminActivityLogger::record($adminIdx, 'daily_check_in_deleted', 'daily_check_in', (int) $idx,
+                null, '출석 글 삭제 및 하트 '.number_format((int) ($reward->amount ?? 0)).'개 회수');
+        });
+
+        return redirect()->route('attendance')->with('attendance_deleted', '출석 게시글을 삭제하고 지급된 하트를 회수했습니다.');
     }
 
     public function translation(Request $request, string $idx)
@@ -200,6 +254,7 @@ class AttendanceController extends Controller
     {
         return DB::table('daily_check_ins as check_in')
             ->join('members as member', 'member.idx', '=', 'check_in.member_idx')
+            ->whereNull('check_in.deleted_at')
             ->where('member.member_level', '>', 0)->where('member.status', 'active')->whereNull('member.deleted_at');
     }
 

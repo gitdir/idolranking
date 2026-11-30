@@ -32,6 +32,8 @@ param(
     [string]$KnownHostsPath = (Join-Path $env:USERPROFILE '.ssh\known_hosts'),
 
     [switch]$Approved,
+    [switch]$NonInteractiveApproved,
+    [Security.SecureString]$DatabasePassword,
     [switch]$UseSshTunnel,
     [string]$DatabaseConfirmation,
     [string]$ConfirmSha256,
@@ -198,8 +200,8 @@ $sshOptions = @('-tt') + $commonSshOptions
 Write-Host "Mode: $Mode"
 Write-Host "Target database: $TargetDatabase"
 Write-Host "Input SHA-256 verified: $expectedSha"
-Write-Host 'Database passwords are requested by the MariaDB client and are not passed as command arguments.'
-$typedApproval = Read-Host "Type exactly to continue: $approvalPhrase"
+Write-Host 'Database passwords are never passed as process arguments.'
+$typedApproval = if ($NonInteractiveApproved) { $DatabaseConfirmation } else { Read-Host "Type exactly to continue: $approvalPhrase" }
 if ($typedApproval -cne $approvalPhrase) { throw 'Typed approval did not match; no production connection was made.' }
 & $SshExe @commonSshOptions $Target $mkdirCommand
 if ($LASTEXITCODE -ne 0) { throw 'Could not create the private SQL staging directory.' }
@@ -306,7 +308,7 @@ if ($UseSshTunnel) {
     }
 
     try {
-        $passwordSecure = Read-Host 'Production database password (entered locally; not passed as a process argument)' -AsSecureString
+        $passwordSecure = if ($null -ne $DatabasePassword) { $DatabasePassword } else { Read-Host 'Production database password (entered locally; not passed as a process argument)' -AsSecureString }
         $passwordPtr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($passwordSecure)
         try { $passwordPlain = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($passwordPtr) }
         finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($passwordPtr) }

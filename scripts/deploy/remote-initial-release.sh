@@ -491,7 +491,7 @@ check_http homepage "$base/"
 check_http idol-ranking "$base/ranking/idol"
 check_http group-ranking "$base/ranking/group"
 garden=$(curl --silent --show-error --max-time 30 --output /dev/null --write-out '%{http_code}' "$base/fan-garden")
-[[ "$garden" == 404 ]] || fail "/fan-garden returned HTTP $garden instead of 404."
+[[ "$garden" == 302 ]] || fail "/fan-garden returned HTTP $garden instead of 302."
 for entry in resources/css/app.css resources/css/admin.css resources/js/app.js resources/js/admin.js; do
     asset=$("$PHP" -r '$m=json_decode(file_get_contents($argv[1]),true,512,JSON_THROW_ON_ERROR); echo $m[$argv[2]]["file"];' "$PUBLIC_DIR/build/manifest.json" "$entry")
     if [[ "$entry" != *.css ]]; then

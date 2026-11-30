@@ -10,6 +10,10 @@ Community sources using Browser require Node.js 20+, the `playwright` npm depend
 
 IdolRanking is a Laravel-based idol ranking and global fan community web application.
 
+### Business timezone
+
+All service day, week, and month boundaries use `Asia/Seoul`. Keep application and raw database timestamps in UTC; convert KST half-open periods to UTC before querying timestamp columns. Date keys for attendance, UV/PV, and daily rewards use the KST calendar date. Display service timestamps in KST. Use `App\Support\BusinessTime` for business periods and `VisitorStatistics` for visitor aggregates. Do not change scheduler intervals or reinterpret existing historical date keys without a reviewed correction plan; old UTC-keyed rows can overlap a KST day during transition, so reward checks must also guard against duplicate claims in the KST timestamp interval.
+
 ### Scheduler and database connection budget
 
 Hostinger should run exactly one Cron entry for `php artisan schedule:run` every minute, using the current `/home/u624668418/domains/idolranking.com/idolranking` checkout. `routes/console.php` runs the six per-minute commands sequentially through `Artisan::call()` in one named, non-overlapping callback. Keep individual command settings, locks, and idempotency checks inside those commands. A failed command must not prevent the remaining commands from running. Daily and weekly events retain their separate schedules.

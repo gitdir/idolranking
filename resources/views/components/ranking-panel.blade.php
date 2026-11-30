@@ -29,13 +29,13 @@
                         <div class="ranking-row-stats">
                             <p class="ranking-stat heart-total"><svg aria-hidden="true"><use href="#icon-heart"/></svg><span class="sr-only">{{ __('ui.hearts_aria') }}</span><span data-vote-total-display="{{ $member['idx'] }}">{{ number_format($member[1]) }}</span></p>
                             @if (($member[2] ?? 0) > 0)
-                                <span class="ranking-stat ranking-row-posts" aria-label="{{ __('ui.fan_posts_count_aria', ['amount' => number_format($member[2])]) }}">
+                                <a class="ranking-stat ranking-row-posts" href="{{ $detailUrl }}#fan-posts-title" aria-label="{{ __('ui.fan_posts_count_aria', ['amount' => number_format($member[2])]) }}">
                                     <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.5"/><path d="m4 17 5-5 4 4 3-3 5 5"/></svg><span>{{ number_format($member[2]) }}</span>
-                                </span>
+                                </a>
                             @endif
                         </div>
                 </div>
-                <button type="button" class="heart-vote" data-heart-vote-open data-vote-target-id="{{ $member['idx'] }}" data-vote-name="{{ $member[0] }}" data-vote-meta="{{ $member['group'] }}" data-vote-image="{{ $voteImage }}" data-vote-total="{{ $member[1] }}" data-vote-posts="{{ $member[2] ?? 0 }}" data-vote-month="{{ now()->format('Y-m') }}" aria-label="{{ __('ui.vote_hearts_for', ['name' => $member[0]]) }}" aria-haspopup="dialog" aria-controls="heart-vote-modal">
+                <button type="button" class="heart-vote" data-heart-vote-open data-vote-target-id="{{ $member['idx'] }}" data-vote-name="{{ $member[0] }}" data-vote-meta="{{ $member['group'] }}" data-vote-image="{{ $voteImage }}" data-vote-total="{{ $member[1] }}" data-vote-posts="{{ $member[2] ?? 0 }}" data-vote-month="{{ \App\Support\BusinessTime::now()->format('Y-m') }}" aria-label="{{ __('ui.vote_hearts_for', ['name' => $member[0]]) }}" aria-haspopup="dialog" aria-controls="heart-vote-modal">
                     <svg aria-hidden="true"><use href="#icon-heart"/></svg>
                 </button>
             </li>

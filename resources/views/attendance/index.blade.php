@@ -4,6 +4,9 @@
 
 @section('content')
 <div class="attendance-page">
+    @if (session('attendance_deleted'))
+        <p class="attendance-admin-result" role="status">{{ session('attendance_deleted') }}</p>
+    @endif
     <header class="attendance-hero">
         <span class="attendance-hero-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4m8-4v4M3 9h18m-13 5 2 2 4-4"/></svg></span>
         <div>

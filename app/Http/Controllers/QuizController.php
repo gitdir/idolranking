@@ -21,7 +21,7 @@ class QuizController extends Controller
     public function index(Request $request, QuizWeeklyParticipationRanking $weeklyRanking, HeartRewardManager $heartRewards)
     {
         $member = $this->quizCreator($request, false);
-        $today = now(config('app.timezone'))->toDateString();
+        $today = \App\Support\BusinessTime::today();
         $requestedSearch = $request->query('q', '');
         $search = is_string($requestedSearch) ? mb_substr(trim($requestedSearch), 0, 100) : '';
         $requestedQuestionCount = $request->query('questions', 0);
@@ -120,7 +120,7 @@ class QuizController extends Controller
         $weekStart = QuizWeeklyParticipationRanking::currentWeekStart();
         $weekEnd = $weekStart->copy()->addWeek();
         $weeklyQuizRanking = $weeklyRanking->rankQuizzes($weekStart, $weekEnd);
-        $monthStart = now('Asia/Seoul')->startOfMonth();
+        $monthStart = now(\App\Support\BusinessTime::ZONE)->startOfMonth();
         $monthEnd = $monthStart->copy()->addMonth();
         $monthlyQuizRanking = $weeklyRanking->rankQuizzes($monthStart, $monthEnd);
         $weeklyQuizRewards = collect([1, 2, 3])->mapWithKeys(fn (int $rank): array => [
@@ -581,7 +581,7 @@ class QuizController extends Controller
         $sessionRetryToken = session('quiz_retry_tokens.'.$idx);
         $ownerRetryToken = $isOwner && is_string($ownerRetryToken) && is_string($sessionRetryToken)
             && hash_equals($sessionRetryToken, $ownerRetryToken) ? $ownerRetryToken : null;
-        $today = now(config('app.timezone'))->toDateString();
+        $today = \App\Support\BusinessTime::today();
         if (! $randomDummyMode) {
             $attempt = $member === null ? null : DB::table('quiz_attempts')
             ->where('quiz_idx', $idx)->where('member_idx', $member->idx)->where('attempt_date', $today)
@@ -815,7 +815,7 @@ class QuizController extends Controller
             && hash_equals((string) session('quiz_retry_tokens.'.$idx), $ownerRetryToken);
         abort_if($ownerRetryToken !== null && ! $ownerRetryAllowed, 409, __('quiz.attempt_unavailable'));
 
-        $today = now(config('app.timezone'))->toDateString();
+        $today = \App\Support\BusinessTime::today();
         DB::transaction(function () use ($request, $idx, $quiz, $member, $actor, $isOwner, $ownerRetryAllowed, $randomMode, $requestKey, $reservation, $randomActivities, $today, $answerSelections, $rewards): void {
             $reservation = $reservation ? $randomActivities->lockReservation($reservation) : null;
             if ($reservation?->replay) return;
@@ -961,7 +961,7 @@ class QuizController extends Controller
                 ->lockForUpdate()->first(['idx']);
             abort_if($member === null, 422, __('quiz.random_dummy_no_eligible'));
 
-            $today = now(config('app.timezone'))->toDateString();
+            $today = \App\Support\BusinessTime::today();
             $attempt = DB::table('quiz_attempts')->where('quiz_idx', $quizIdx)->where('member_idx', $member->idx)
                 ->where('attempt_date', $today)->orderByDesc('idx')->lockForUpdate()->first();
             if ($attempt !== null && $attempt->status === 'completed'
@@ -974,7 +974,7 @@ class QuizController extends Controller
 
     private function eligibleQuizParticipantDummy(int $quizIdx, int $creatorIdx): ?object
     {
-        $today = now(config('app.timezone'))->toDateString();
+        $today = \App\Support\BusinessTime::today();
 
         return DB::table('members as dummy')->where('dummy.member_level', 1)->where('dummy.is_dummy', 1)
             ->where('dummy.status', 'active')->whereNull('dummy.deleted_at')
@@ -1021,8 +1021,7 @@ class QuizController extends Controller
     private function todayQuizCreationCount(int $memberIdx): int
     {
         // Stored timestamps are UTC; quota days are bounded by Asia/Seoul midnight.
-        $startUtc = now('Asia/Seoul')->startOfDay()->utc();
-        $endUtc = $startUtc->copy()->addDay();
+        [$startUtc, $endUtc] = \App\Support\BusinessTime::day();
 
         return (int) DB::table('quiz_creation_histories')->where('member_idx', $memberIdx)
             ->where('created_at', '>=', $startUtc)->where('created_at', '<', $endUtc)->count();
@@ -1030,8 +1029,7 @@ class QuizController extends Controller
 
     private function eligibleQuizCreatorDummy(): ?object
     {
-        $startUtc = now('Asia/Seoul')->startOfDay()->utc();
-        $endUtc = $startUtc->copy()->addDay();
+        [$startUtc, $endUtc] = \App\Support\BusinessTime::day();
 
         return DB::table('members as dummy')->where('dummy.member_level', 1)->where('dummy.is_dummy', 1)
             ->where('dummy.status', 'active')->whereNull('dummy.deleted_at')

@@ -42,7 +42,7 @@
                             <td class="admin-name-cell"><a class="admin-record-link" href="{{ route('admin.idol-requests.show', $requestRow->idx) }}">{{ $requestRow->name }}</a></td>
                             <td>{{ $requestRow->english_name }}</td>
                             <td><strong>{{ $requestRow->applicant ?: '회원' }}</strong><small>{{ $requestRow->applicant_email }}</small></td>
-                            <td><time datetime="{{ \Illuminate\Support\Carbon::parse($requestRow->created_at)->toIso8601String() }}">{{ \Illuminate\Support\Carbon::parse($requestRow->created_at)->format('Y-m-d H:i') }}</time></td>
+                            <td><time datetime="{{ \Illuminate\Support\Carbon::parse($requestRow->created_at)->toIso8601String() }}">{{ \Illuminate\Support\Carbon::parse($requestRow->created_at, 'UTC')->timezone(\App\Support\BusinessTime::ZONE)->format('Y-m-d H:i') }}</time></td>
                             <td><span class="admin-status-badge admin-status-{{ $statusClass }}">{{ ['pending' => '대기', 'approved' => '승인', 'rejected' => '반려'][$requestRow->status] ?? $requestRow->status }}</span></td>
                         </tr>
                     @empty

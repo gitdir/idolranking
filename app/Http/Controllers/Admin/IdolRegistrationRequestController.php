@@ -47,10 +47,10 @@ class IdolRegistrationRequestController extends Controller
                 ->where('request.gender', str_starts_with($type, 'boy') ? 'male' : 'female');
         }
         if ($this->validDate($request->query('start_date'))) {
-            $query->whereDate('request.created_at', '>=', $request->query('start_date'));
+            $query->where('request.created_at', '>=', \App\Support\VisitorStatistics::utcRange($request->query('start_date'), $request->query('start_date'))[0]);
         }
         if ($this->validDate($request->query('end_date'))) {
-            $query->whereDate('request.created_at', '<=', $request->query('end_date'));
+            $query->where('request.created_at', '<', \App\Support\VisitorStatistics::utcRange($request->query('end_date'), $request->query('end_date'))[1]);
         }
 
         $sortColumns=['name'=>'request.name','english_name'=>'request.english_name','created_at'=>'request.created_at','status'=>'request.status'];

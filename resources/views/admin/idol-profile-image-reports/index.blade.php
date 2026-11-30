@@ -22,7 +22,7 @@
             <tbody>
             @forelse ($reports as $report)
                 <tr>
-                    <td>{{ \Illuminate\Support\Carbon::parse($report->created_at, 'UTC')->timezone('Asia/Seoul')->format('Y-m-d H:i') }}</td>
+                    <td>{{ \Illuminate\Support\Carbon::parse($report->created_at, 'UTC')->timezone(\App\Support\BusinessTime::ZONE)->format('Y-m-d H:i') }}</td>
                     <td><a class="admin-record-link" href="{{ route('admin.idol-profile-image-reports.show', $report->idx) }}">{{ $report->english_name ?: $report->idol_name }}</a><small>{{ $report->idol_type === 'group' ? '그룹' : '개인 아이돌' }} #{{ $report->idol_idx }}</small></td>
                     <td><a href="{{ route('admin.idol-profile-image-reports.evidence', $report->idx) }}" target="_blank" rel="noopener noreferrer">이미지 확인</a></td>
                     <td><x-admin-dummy-name :nickname="$report->reporter_nickname" /></td>

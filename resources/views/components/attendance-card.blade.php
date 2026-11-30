@@ -4,7 +4,7 @@
     $sourceLanguage = \App\Support\FanPostLanguages::canonicalCode($sourceLanguage);
     $canTranslate = $sourceLanguage && $sourceLanguage !== app()->getLocale();
     $badgeLanguage = strtoupper((string) $sourceLanguage);
-    $createdAt = \Illuminate\Support\Carbon::parse($checkIn['created_at'], 'UTC')->timezone(config('app.timezone'));
+    $createdAt = \Illuminate\Support\Carbon::parse($checkIn['created_at'], 'UTC')->timezone(\App\Support\BusinessTime::ZONE);
 @endphp
 <article id="attendance-card-{{ $checkIn['idx'] }}" class="attendance-card" data-attendance-card
     data-check-in-id="{{ $checkIn['idx'] }}" @if($canTranslate)
@@ -28,6 +28,13 @@
     <p class="attendance-card-translation-status" data-attendance-translation-status role="status" aria-live="polite" hidden></p>
     <footer class="attendance-card-footer">
         <time datetime="{{ $createdAt->toIso8601String() }}">{{ $createdAt->locale(app()->getLocale())->diffForHumans() }}</time>
+        @if (($admin = request()->attributes->get('currentMember')) && (int) $admin->member_level === 10 && (int) $admin->is_dummy === 0)
+            <form method="post" action="{{ route('admin.attendance.destroy', ['idx' => $checkIn['idx']]) }}" onsubmit="return confirm('이 출석 게시글을 삭제하고 지급된 하트를 회수하시겠습니까?')">
+                @csrf
+                @method('DELETE')
+                <button class="attendance-admin-delete" type="submit">삭제</button>
+            </form>
+        @endif
         @if ($checkIn['reward_awarded'])
             <strong class="attendance-card-reward"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-heart"/></svg>+{{ number_format($checkIn['awarded_hearts']) }}</strong>
         @endif

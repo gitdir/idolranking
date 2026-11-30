@@ -72,11 +72,11 @@
         <div class="admin-partner-banner-fields">
             <label>
                 시작 일시 (선택)
-                <input type="datetime-local" name="starts_at" value="{{ old('starts_at', !empty($banner?->starts_at) ? \Illuminate\Support\Carbon::parse($banner->starts_at)->format('Y-m-d\\TH:i') : '') }}">
+                <input type="datetime-local" name="starts_at" value="{{ old('starts_at', !empty($banner?->starts_at) ? \App\Support\BusinessTime::display($banner->starts_at, 'Y-m-d\\TH:i') : '') }}">
             </label>
             <label>
                 종료 일시 (선택)
-                <input type="datetime-local" name="ends_at" value="{{ old('ends_at', !empty($banner?->ends_at) ? \Illuminate\Support\Carbon::parse($banner->ends_at)->format('Y-m-d\\TH:i') : '') }}">
+                <input type="datetime-local" name="ends_at" value="{{ old('ends_at', !empty($banner?->ends_at) ? \App\Support\BusinessTime::display($banner->ends_at, 'Y-m-d\\TH:i') : '') }}">
             </label>
         </div>
 

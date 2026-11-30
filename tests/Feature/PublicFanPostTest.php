@@ -108,9 +108,9 @@ class PublicFanPostTest extends TestCase
         $this->assertSame(2, $posts->take('liked', 21)[0][4]);
     }
 
-    public function test_monthly_like_counts_include_utc_month_start_and_exclude_adjacent_months(): void
+    public function test_monthly_like_counts_include_kst_month_start_and_exclude_adjacent_months(): void
     {
-        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-10-31 23:59:59', 'UTC'));
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-10-31 14:59:59', 'UTC'));
         $this->database();
         DB::table('fan_posts')->insert([
             ['idx' => 30, 'idol_idx' => 1, 'member_idx' => 1, 'media_type' => 'image', 'image_path' => 'month-top.jpg', 'content' => 'Month top', 'status' => 'published'],
@@ -118,11 +118,11 @@ class PublicFanPostTest extends TestCase
             ['idx' => 32, 'idol_idx' => 1, 'member_idx' => 1, 'media_type' => 'image', 'image_path' => 'adjacent.jpg', 'content' => 'Adjacent months', 'status' => 'published'],
         ]);
         DB::table('fan_post_likes')->insert([
-            ['fan_post_idx' => 30, 'member_idx' => 2, 'created_at' => '2026-10-01 00:00:00'],
-            ['fan_post_idx' => 30, 'member_idx' => 3, 'created_at' => '2026-10-31 23:59:59'],
-            ['fan_post_idx' => 31, 'member_idx' => 2, 'created_at' => '2026-10-01 00:00:00'],
-            ['fan_post_idx' => 32, 'member_idx' => 2, 'created_at' => '2026-09-30 23:59:59'],
-            ['fan_post_idx' => 32, 'member_idx' => 3, 'created_at' => '2026-11-01 00:00:00'],
+            ['fan_post_idx' => 30, 'member_idx' => 2, 'created_at' => '2026-09-30 15:00:00'],
+            ['fan_post_idx' => 30, 'member_idx' => 3, 'created_at' => '2026-10-31 14:59:59'],
+            ['fan_post_idx' => 31, 'member_idx' => 2, 'created_at' => '2026-09-30 15:00:00'],
+            ['fan_post_idx' => 32, 'member_idx' => 2, 'created_at' => '2026-09-30 14:59:59'],
+            ['fan_post_idx' => 32, 'member_idx' => 3, 'created_at' => '2026-10-31 15:00:00'],
         ]);
 
         $posts = collect(app(\App\Support\PublicFanPostList::class)->take('monthly_liked', 50));

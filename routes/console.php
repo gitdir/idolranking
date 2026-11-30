@@ -28,16 +28,16 @@ Schedule::call(function (): void {
             ->where('created_at', '<', now()->subDays((int) config('tracking.access_log_retention_days', 90)))
             ->delete();
     }
-})->dailyAt('03:20')->name('member-access-log-retention')->withoutOverlapping();
+})->dailyAt('03:20')->timezone(\App\Support\BusinessTime::ZONE)->name('member-access-log-retention')->withoutOverlapping();
 
 Schedule::command('dummy-members:create-weekly')->mondays()->at('04:00')
-    ->timezone('Asia/Seoul')->name('dummy-member-weekly-creation')->withoutOverlapping();
+    ->timezone(\App\Support\BusinessTime::ZONE)->name('dummy-member-weekly-creation')->withoutOverlapping();
 
 // 매주 월요일 00:05 (한국 시간): 지난주의 참여 완료 수 기준 상위 3개 퀴즈를 정산합니다.
 // 각 퀴즈 제작자에게 보상 설정에 따른 하트를 지급하고 결과를 기록합니다.
 // 실제 처리 로직은 app/Console/Commands/SettleQuizWeeklyRanking.php에 있습니다.
 Schedule::command('quizzes:settle-weekly-ranking')->mondays()->at('00:05')
-    ->timezone('Asia/Seoul')->name('quiz-weekly-ranking-settlement')->withoutOverlapping();
+    ->timezone(\App\Support\BusinessTime::ZONE)->name('quiz-weekly-ranking-settlement')->withoutOverlapping();
 
 // One scheduler process runs all minute tasks in order, sharing its Laravel DB connection.
 // Run quick local work first so bounded external collection cannot delay voting or publishing.

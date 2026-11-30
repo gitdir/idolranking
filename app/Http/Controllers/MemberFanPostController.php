@@ -36,7 +36,7 @@ class MemberFanPostController extends Controller
             $sort = 'latest';
         }
 
-        $monthStart = now('UTC')->startOfMonth();
+        [$monthStart, $nextMonthStart] = \App\Support\BusinessTime::month();
         $query = DB::table('fan_posts as p')
             ->leftJoin('idols as i', 'i.idx', '=', 'p.idol_idx')
             ->where('p.member_idx', $member->idx)
@@ -54,7 +54,7 @@ class MemberFanPostController extends Controller
                 DB::table('fan_post_likes as l')->selectRaw('COUNT(*)')
                     ->whereColumn('l.fan_post_idx', 'p.idx')
                     ->where('l.created_at', '>=', $monthStart)
-                    ->where('l.created_at', '<', $monthStart->copy()->addMonth()),
+                    ->where('l.created_at', '<', $nextMonthStart),
                 'monthly_like_count'
             )
             ->selectSub(

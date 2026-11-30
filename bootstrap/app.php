@@ -24,6 +24,8 @@ $app = Application::configure(basePath: dirname(__DIR__))
     )
     ->withCommands([CreateDummyMembers::class, AutoVoteForDummyMembers::class, BoostFanPostViews::class, PublishQueuedFanPosts::class, SettleQuizWeeklyRanking::class])
     ->withMiddleware(function (Middleware $middleware): void {
+        // Only explicitly configured ingress addresses may supply X-Forwarded-For.
+        $middleware->trustProxies(headers: \Illuminate\Http\Request::HEADER_X_FORWARDED_FOR);
         $middleware->append(RedirectMissingPublicPages::class);
         // Comment text is source content for later translation and must remain byte-for-byte as submitted.
         $middleware->trimStrings(except: [

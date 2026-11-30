@@ -132,12 +132,12 @@ class MyPageController extends Controller
             ->where('p.member_idx', $member->idx)
             ->where('p.status', 'published')
             ->whereNull('p.deleted_at');
-        $monthStart = now('UTC')->startOfMonth();
+        [$monthStart, $nextMonthStart] = \App\Support\BusinessTime::month();
         $posts = $activeTab === 'posts' ? (clone $publishedPosts)
                 ->select(['p.idx', 'p.media_type', 'p.image_path', 'p.youtube_video_id', 'p.content', 'p.view_count', 'p.language_code'])
                 ->selectSub(DB::table('fan_post_likes as l')->selectRaw('COUNT(*)')->whereColumn('l.fan_post_idx', 'p.idx'), 'likes')
                 ->selectSub(DB::table('fan_post_likes as l')->selectRaw('COUNT(*)')->whereColumn('l.fan_post_idx', 'p.idx')
-                    ->where('l.created_at', '>=', $monthStart)->where('l.created_at', '<', $monthStart->copy()->addMonth()), 'monthly_likes')
+                    ->where('l.created_at', '>=', $monthStart)->where('l.created_at', '<', $nextMonthStart), 'monthly_likes')
                 ->selectSub(DB::table('fan_post_comments as c')->selectRaw('COUNT(*)')->whereColumn('c.fan_post_idx', 'p.idx')
                     ->where('c.status', 'published')->whereNull('c.deleted_at'), 'comments')
                 ->orderByRaw('COALESCE(p.published_at, p.created_at) DESC')->orderByDesc('p.idx')->limit(10)->get()

@@ -11,22 +11,7 @@
         <p class="legal-document-effective-date"><strong>{{ __('legal.effective_date_label') }}</strong> {{ __('legal.effective_date_placeholder') }}</p>
     </header>
 
-    @foreach (__('legal.privacy_sections') as $index => $section)
-        <section aria-labelledby="privacy-section-{{ $index }}">
-            <h2 id="privacy-section-{{ $index }}">{{ $section['title'] }}</h2>
-            <div class="legal-section-body">
-                @foreach ($section['paragraphs'] ?? [] as $paragraph)
-                    <p>{{ $paragraph }}</p>
-                @endforeach
-                @if (!empty($section['items']))
-                    <ul>
-                        @foreach ($section['items'] as $item)
-                            <li>{{ $item }}</li>
-                        @endforeach
-                    </ul>
-                @endif
-            </div>
-        </section>
-    @endforeach
+    <div class="legal-section-body sun-editor-editable">{!! $legalHtml !!}</div>
+    {{-- The stored HTML is sanitized before saving; existing translations remain the fallback. --}}
 </article>
 @endsection

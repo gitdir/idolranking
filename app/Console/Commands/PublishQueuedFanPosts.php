@@ -15,7 +15,7 @@ class PublishQueuedFanPosts extends Command
     public function handle(): int
     {
         $settings = FanPostDistributionSettings::current();
-        $timezone = 'Asia/Seoul';
+        $timezone = \App\Support\BusinessTime::ZONE;
         $publishedCount = 0;
 
         while ($publishedCount < $settings['max_posts']) {

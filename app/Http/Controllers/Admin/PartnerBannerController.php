@@ -193,7 +193,8 @@ class PartnerBannerController extends Controller
 
     private function formatDate(?string $value): ?string
     {
-        return $value === null || trim($value) === '' ? null : Carbon::parse($value)->format('Y-m-d H:i:s');
+        return $value === null || trim($value) === '' ? null
+            : Carbon::parse($value, \App\Support\BusinessTime::ZONE)->utc()->format('Y-m-d H:i:s');
     }
 
     private function storeImage(Request $request): string

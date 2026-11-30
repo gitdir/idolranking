@@ -18,6 +18,8 @@
         <a href="{{ route('admin.settings.edit', 'custom-code') }}" @if ($section === 'custom-code') aria-current="page" @endif>추가 코드 설정</a>
         <a href="{{ route('admin.instagram.index') }}">인스타그램</a>
         <a href="{{ route('admin.youtube.index') }}">유튜브</a>
+        <a href="{{ route('admin.legal.edit', 'privacy') }}">개인정보 처리방침</a>
+        <a href="{{ route('admin.legal.edit', 'terms') }}">이용약관</a>
     </nav>
 
     @if (session('admin_success'))

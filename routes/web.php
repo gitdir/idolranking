@@ -37,6 +37,7 @@ use App\Http\Controllers\Admin\HeartController as AdminHeartController;
 use App\Http\Controllers\Admin\RestrictedNicknameController as AdminRestrictedNicknameController;
 use App\Http\Controllers\Admin\IpAccessController as AdminIpAccessController;
 use App\Http\Controllers\Admin\SettingsController as AdminSettingsController;
+use App\Http\Controllers\Admin\LegalDocumentController as AdminLegalDocumentController;
 use App\Http\Controllers\Admin\FanPostController as AdminFanPostController;
 use App\Http\Controllers\Admin\FanPostDistributionController as AdminFanPostDistributionController;
 use App\Http\Controllers\Admin\MemberAccessLogController as AdminMemberAccessLogController;
@@ -72,6 +73,7 @@ Route::get('/', function (Request $request, PublicFanPostList $fanPosts) {
 })->name('home');
 
 Route::get('/privacy', fn () => view('legal.privacy', [
+    'legalHtml' => \App\Support\LegalDocuments::content('privacy', app()->getLocale()),
     'seo' => [
         'title' => __('legal.privacy_seo_title'),
         'description' => __('legal.privacy_seo_description'),
@@ -80,6 +82,7 @@ Route::get('/privacy', fn () => view('legal.privacy', [
 ]))->name('privacy');
 
 Route::get('/terms', fn () => view('legal.terms', [
+    'legalHtml' => \App\Support\LegalDocuments::content('terms', app()->getLocale()),
     'seo' => [
         'title' => __('legal.terms_seo_title'),
         'description' => __('legal.terms_seo_description'),
@@ -204,6 +207,7 @@ foreach ([
 }
 
 Route::prefix('admin')->name('admin.')->middleware(RequireAdmin::class)->group(function () {
+    Route::delete('/attendance/{idx}', [AttendanceController::class, 'destroy'])->whereNumber('idx')->name('attendance.destroy');
     Route::get('/', AdminDashboardController::class)->name('index');
     Route::post('/acting-dummy-member', [ActingDummyMemberController::class, 'update'])->name('acting-dummy-member');
     Route::post('/acting-dummy-mode', [ActingDummyMemberController::class, 'toggleActivityMode'])->name('acting-dummy-mode');
@@ -265,6 +269,8 @@ Route::prefix('admin')->name('admin.')->middleware(RequireAdmin::class)->group(f
     Route::post('/ip-access', [AdminIpAccessController::class, 'store'])->name('ip-access.store');
     Route::patch('/ip-access/{idx}', [AdminIpAccessController::class, 'toggle'])->whereNumber('idx')->name('ip-access.toggle');
     Route::get('/settings/{section?}', [AdminSettingsController::class, 'edit'])->where('section', 'general|seo|management|custom-code')->name('settings.edit');
+    Route::get('/settings/legal/{type}', [AdminLegalDocumentController::class, 'edit'])->where('type', 'privacy|terms')->name('legal.edit');
+    Route::put('/settings/legal/{type}', [AdminLegalDocumentController::class, 'update'])->where('type', 'privacy|terms')->name('legal.update');
     Route::get('/settings/scraping', [AdminScrapingController::class, 'index'])->name('scraping.index');
     Route::get('/settings/instagram', [AdminInstagramSettingsController::class, 'index'])->name('instagram.index');
     Route::put('/settings/instagram', [AdminInstagramSettingsController::class, 'update'])->name('instagram.update');

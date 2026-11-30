@@ -19,6 +19,10 @@ The seed preserves the `watch_ads` reward configuration (50 Hearts, daily limit 
 
 ## Existing databases and future patches
 
+Patch `20261130_002_add_access_log_country.sql` adds a nullable ISO country snapshot and a country/date index to `member_access_logs`. Existing rows remain unchanged with NULL country values. Apply it before deploying access-country lookup code. The country is resolved locally when each new access log is written; member profile country is unrelated.
+
+Patch `20261130_001_create_legal_documents.sql` adds per-language Privacy Policy and Terms of Service HTML with update actor and timestamp. It creates no rows, so existing translated legal documents remain visible until an administrator saves a replacement. Apply this patch before using the legal settings editor; public routes retain their translation fallback if the table is absent.
+
 Patch `20261129_001_create_instagram_collection.sql` adds disabled Instagram Graph API settings and an import ledger keyed by Meta media ID. It preserves history when a linked Fan Post is removed. Apply this patch before enabling the Instagram settings tab or scheduled collection. Existing Fan Posts and idols are unchanged.
 
 Patch `20261129_002_add_instagram_shortcode.sql` adds a unique shortcode key to the Instagram import ledger. Apply it after `_001`; existing ledger rows remain intact and can be recognized by their Meta media ID.

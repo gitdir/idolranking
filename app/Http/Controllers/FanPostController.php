@@ -466,7 +466,7 @@ class FanPostController extends Controller
                 ? \App\Support\ManagedImageStorage::publicUrl($record->image_path)
                 : null,
             'youtube_video_id' => $record->youtube_video_id, 'views' => (int) $record->view_count,
-            'time' => \Illuminate\Support\Carbon::parse($record->published_at)->diffForHumans(),
+            'time' => \Illuminate\Support\Carbon::parse($record->published_at, 'UTC')->timezone(\App\Support\BusinessTime::ZONE)->diffForHumans(),
             'recommendations' => $recommendationCounts['lifetime'],
             'monthly_recommendations' => $recommendationCounts['monthly'],
             'tags' => DB::table('fan_post_tags')->where('fan_post_idx', $idx)->orderBy('idx')->pluck('tag')->all(),
@@ -503,7 +503,7 @@ class FanPostController extends Controller
                     'image_url' => $item->media_type === 'youtube' && $item->youtube_video_id
                         ? 'https://i.ytimg.com/vi/'.$item->youtube_video_id.'/hqdefault.jpg'
                         : \App\Support\ManagedImageStorage::publicUrl($item->image_path),
-                    'time' => \Illuminate\Support\Carbon::parse($item->published_at)->diffForHumans(),
+                    'time' => \Illuminate\Support\Carbon::parse($item->published_at, 'UTC')->timezone(\App\Support\BusinessTime::ZONE)->diffForHumans(),
                 ])->all();
         $fanPostSort = $request->string('sort')->toString();
         if (!in_array($fanPostSort, ['latest', 'monthly_liked', 'liked', 'commented'], true)) {
@@ -541,7 +541,7 @@ class FanPostController extends Controller
                 'body' => $comment->content,
                 'language_code' => $comment->language_code,
                 'rewarded_hearts' => $comment->reward_history_idx === null ? null : (int) $comment->reward_amount,
-                'time' => \Illuminate\Support\Carbon::parse($comment->created_at)->diffForHumans(),
+                'time' => \Illuminate\Support\Carbon::parse($comment->created_at, 'UTC')->timezone(\App\Support\BusinessTime::ZONE)->diffForHumans(),
                 'can_delete' => $member !== null && (int) $comment->member_idx === (int) $member->idx,
                 'can_report' => $member === null || (int) $comment->member_idx !== (int) $member->idx,
                 'report_url' => route('fan-post.comments.report', ['idx' => $idx, 'commentIdx' => $comment->idx]),
@@ -1524,13 +1524,13 @@ class FanPostController extends Controller
 
     private function recommendationCounts(int|string $postIdx): array
     {
-        $monthStart = now('UTC')->startOfMonth();
+        [$monthStart, $nextMonthStart] = \App\Support\BusinessTime::month();
 
         return [
             'lifetime' => DB::table('fan_post_likes')->where('fan_post_idx', $postIdx)->count(),
             'monthly' => DB::table('fan_post_likes')->where('fan_post_idx', $postIdx)
                 ->where('created_at', '>=', $monthStart)
-                ->where('created_at', '<', $monthStart->copy()->addMonth())
+                ->where('created_at', '<', $nextMonthStart)
                 ->count(),
         ];
     }

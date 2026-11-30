@@ -16,6 +16,7 @@
         "vite": "^7.0.7"
     },
     "dependencies": {
-        "playwright": "^1.65.1"
+        "playwright": "^1.65.1",
+        "suneditor": "^3.4.3"
     }
 }

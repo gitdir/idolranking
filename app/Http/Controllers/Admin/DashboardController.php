@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Support\VisitorStatistics;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -14,44 +15,26 @@ class DashboardController extends Controller
     public function __invoke(Request $request): View
     {
         [$start, $end] = $this->resolveDateRange($request);
-        $between = [$start, $end];
-
-        $trafficCounts = Schema::hasTable('visitor_daily_stats')
-            ? DB::table('visitor_daily_stats')
-                ->whereBetween('stat_date', [$start->toDateString(), $end->toDateString()])
-                ->get(['stat_date', 'page_views'])
-                ->keyBy('stat_date')
-            : collect();
-        $dailyUniqueCounts = Schema::hasTable('visitor_daily_uniques')
-            ? DB::table('visitor_daily_uniques')
-                ->whereBetween('stat_date', [$start->toDateString(), $end->toDateString()])
-                ->selectRaw('stat_date, COUNT(*) AS unique_visitors')
-                ->groupBy('stat_date')
-                ->pluck('unique_visitors', 'stat_date')
-            : collect();
-        $trafficDaily = $this->fillTrafficDates($start, $end, $trafficCounts->all(), $dailyUniqueCounts->all());
+        [$utcStart, $utcEnd] = VisitorStatistics::utcRange($start->toDateString(), $end->toDateString());
+        $withinPeriod = fn ($query) => $query->where('created_at', '>=', $utcStart)->where('created_at', '<', $utcEnd);
+        $trafficDaily = VisitorStatistics::daily($start->toDateString(), $end->toDateString());
         // Period UV is a distinct visitor count across the whole range, not a sum of daily UV.
-        $periodUniqueVisitors = Schema::hasTable('visitor_daily_uniques')
-            ? DB::table('visitor_daily_uniques')
-                ->whereBetween('stat_date', [$start->toDateString(), $end->toDateString()])
-                ->distinct()
-                ->count('visitor_id')
-            : 0;
+        $periodUniqueVisitors = VisitorStatistics::periodUniqueVisitors($start->toDateString(), $end->toDateString());
         $metrics = [
             'page_views' => array_sum(array_column($trafficDaily, 'pv')),
             'unique_visitors' => $periodUniqueVisitors,
-            'new_members' => DB::table('members')->where('is_dummy', 0)->whereBetween('created_at', $between)->count(),
-            'fan_posts' => DB::table('fan_posts')->where('status', 'published')->whereNull('deleted_at')->whereBetween('created_at', $between)->count(),
-            'comments' => DB::table('fan_post_comments')->where('status', 'published')->whereNull('deleted_at')->whereBetween('created_at', $between)->count(),
-            'votes' => DB::table('idol_votes')->whereBetween('created_at', $between)->count(),
-            'hearts_earned' => (int) DB::table('heart_histories')->where('amount', '>', 0)->whereBetween('created_at', $between)->sum('amount'),
-            'hearts_used' => abs((int) DB::table('heart_histories')->where('amount', '<', 0)->whereBetween('created_at', $between)->sum('amount')),
+            'new_members' => $withinPeriod(DB::table('members')->where('is_dummy', 0))->count(),
+            'fan_posts' => $withinPeriod(DB::table('fan_posts')->where('status', 'published')->whereNull('deleted_at'))->count(),
+            'comments' => $withinPeriod(DB::table('fan_post_comments')->where('status', 'published')->whereNull('deleted_at'))->count(),
+            'votes' => $withinPeriod(DB::table('idol_votes'))->count(),
+            'hearts_earned' => (int) $withinPeriod(DB::table('heart_histories')->where('amount', '>', 0))->sum('amount'),
+            'hearts_used' => abs((int) $withinPeriod(DB::table('heart_histories')->where('amount', '<', 0))->sum('amount')),
         ];
 
         $heartSummary = [
             'current_balance' => (int) DB::table('members')->where('member_level', '>', 0)->where('status', 'active')->whereNull('deleted_at')->sum('heart_balance'),
-            'members_earned' => DB::table('heart_histories')->where('amount', '>', 0)->whereBetween('created_at', $between)->distinct()->count('member_idx'),
-            'members_used' => DB::table('heart_histories')->where('amount', '<', 0)->whereBetween('created_at', $between)->distinct()->count('member_idx'),
+            'members_earned' => $withinPeriod(DB::table('heart_histories')->where('amount', '>', 0))->distinct()->count('member_idx'),
+            'members_used' => $withinPeriod(DB::table('heart_histories')->where('amount', '<', 0))->distinct()->count('member_idx'),
         ];
 
         $attention = [
@@ -77,7 +60,7 @@ class DashboardController extends Controller
 
     private function resolveDateRange(Request $request): array
     {
-        $now = CarbonImmutable::now('UTC');
+        $now = CarbonImmutable::now(VisitorStatistics::TIMEZONE);
         $defaultStart = $now->subDays(6)->startOfDay();
         $defaultEnd = $now->endOfDay();
         $start = $this->parseDate($request->query('start_date'))?->startOfDay();
@@ -97,28 +80,12 @@ class DashboardController extends Controller
         }
 
         try {
-            $date = CarbonImmutable::createFromFormat('!Y-m-d', $value, 'UTC');
+            $date = CarbonImmutable::createFromFormat('!Y-m-d', $value, VisitorStatistics::TIMEZONE);
         } catch (\Throwable) {
             return null;
         }
 
         return $date->format('Y-m-d') === $value ? $date : null;
-    }
-
-    private function fillTrafficDates(CarbonImmutable $start, CarbonImmutable $end, array $trafficCounts, array $dailyUniqueCounts): array
-    {
-        $daily = [];
-
-        for ($date = $start->startOfDay(); $date <= $end; $date = $date->addDay()) {
-            $dateKey = $date->toDateString();
-            $daily[] = [
-                'date' => $dateKey,
-                'pv' => (int) ($trafficCounts[$dateKey]->page_views ?? 0),
-                'uv' => (int) ($dailyUniqueCounts[$dateKey] ?? 0),
-            ];
-        }
-
-        return $daily;
     }
 
     private function recentActivity(): array

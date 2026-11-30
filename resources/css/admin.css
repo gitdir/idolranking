@@ -216,7 +216,9 @@ td.admin-table-empty, .admin-management-table td.admin-table-empty, .admin-distr
 .admin-preserve-text { white-space: pre-wrap; }
 .admin-muted { color: #8392ae; font-size: 12px; }
 .admin-sort-link { display: inline-flex; align-items: center; gap: 4px; color: inherit; font-weight: inherit; }
-.admin-access-log-filters { grid-template-columns: minmax(150px, .8fr) minmax(190px, 1.4fr) minmax(150px, 1fr) minmax(140px, .9fr) minmax(140px, .9fr) 100px; }
+.admin-access-log-filters { grid-template-columns: minmax(135px, .8fr) minmax(170px, 1.2fr) minmax(130px, .9fr) minmax(145px, 1fr) minmax(125px, .9fr) minmax(125px, .9fr) 90px; }
+.admin-access-ip { display: grid; gap: 2px; }
+.admin-access-country { color: #7185ad; font-size: 12px; white-space: nowrap; }
 .admin-access-log-table { min-width: 1180px !important; }
 .admin-access-log-table code { color: #26477f; font-family: Consolas, "Courier New", monospace; font-size: 12px; white-space: nowrap; }
 .admin-access-badge { display: inline-flex; align-items: center; min-height: 28px; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; }
@@ -366,8 +368,14 @@ td.admin-table-empty, .admin-management-table td.admin-table-empty, .admin-distr
 .admin-settings-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .admin-secondary-button { display: inline-flex; min-height: 36px; align-items: center; justify-content: center; padding: 7px 18px; border: 1px solid #d5deed; border-radius: 6px; background: #fff; color: #385487; font-weight: 700; text-decoration: none; }
 .admin-page-heading > a.admin-primary-button { display: inline-flex; align-items: center; text-decoration: none; white-space: nowrap; }
+.admin-page-breadcrumb { margin-bottom: 5px; color: #7186ae; font-size: 12px; }
+.admin-page-breadcrumb span { margin-inline: 5px; }
 .admin-settings-form h2 { margin: 8px 0 -4px; font-size: 18px; }
 .admin-settings-save { justify-self: start; min-height: 42px; padding: 9px 22px; border: 0; border-radius: 7px; background: #7045ec; color: #fff; font-weight: 700; cursor: pointer; }
+.admin-legal-settings form { display: grid; gap: 14px; max-width: 1000px; padding: 20px; border: 1px solid #dfe6f1; border-radius: 10px; background: #fff; }
+.admin-legal-settings select { width: min(100%, 280px); min-height: 40px; border: 1px solid #dfe6f1; border-radius: 6px; color: #23365c; }
+.admin-legal-updated { margin: 0; color: #6078a8; font-size: 13px; }
+.admin-legal-settings .sun-editor { min-width: 0; max-width: 100%; }
 .admin-code-warning { padding: 12px 14px; border-radius: 7px; background: #fff4df; color: #9b6200; font-size: 13px; }
 .admin-code-input { font-family: Consolas, "Courier New", monospace; line-height: 1.55; }
 .admin-setting-preview { display: block; width: min(320px, 100%); max-height: 180px; border: 1px solid #e1e7f1; border-radius: 7px; object-fit: contain; }
@@ -397,7 +405,7 @@ td.admin-table-empty, .admin-management-table td.admin-table-empty, .admin-distr
 }
 @media (max-width: 760px) {
     .admin-topbar { padding-inline: 14px; }
-    .admin-brand strong { font-size: 18px; }
+    .admin-brand strong { display: none; }
     .admin-brand > svg { width: 34px; }
     .admin-brand i, .admin-brand em { display: none; }
     .admin-account span { display: none; }

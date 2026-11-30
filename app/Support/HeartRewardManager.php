@@ -140,11 +140,11 @@ final class HeartRewardManager
 
         $dailyLimit = max(0, (int) $setting->daily_limit);
         // Zero means unlimited. Account/request rewards are made one-time by their stable operation key.
-        // Daily Check-in uniqueness is enforced by its UTC date key/table row, not a history timestamp window.
+        // Daily Check-in uniqueness is enforced by its KST date key/table row.
         if ($actionCode !== 'daily_attendance' && $definition['limit_type'] === 'daily' && $dailyLimit > 0) {
-            $utcNow = now('UTC');
+            [$startUtc, $endUtc] = BusinessTime::day();
             $count = DB::table('heart_histories')->where('member_idx', $memberIdx)->where('reason', $definition['reason'])
-                ->whereBetween('created_at', [$utcNow->copy()->startOfDay(), $utcNow->copy()->endOfDay()])->count();
+                ->where('created_at', '>=', $startUtc)->where('created_at', '<', $endUtc)->count();
             if ($count >= $dailyLimit) return 0;
         }
         if ($actionCode === 'comment_create' && ! $this->eligibleCommentReward($memberIdx, $references)) return 0;
@@ -221,10 +221,11 @@ final class HeartRewardManager
     public function awardPartnerBanner(int $memberIdx, int $bannerIdx, int $actorIdx): array
     {
         $now = now('UTC');
-        $operationKey = 'partner_banner:'.$bannerIdx.':'.$memberIdx.':'.$now->format('Ymd');
+        $operationKey = 'partner_banner:'.$bannerIdx.':'.$memberIdx.':'.BusinessTime::today();
+        [$dayStart, $nextDayStart] = BusinessTime::day();
 
         try {
-        return DB::transaction(function () use ($memberIdx, $bannerIdx, $actorIdx, $now, $operationKey): array {
+        return DB::transaction(function () use ($memberIdx, $bannerIdx, $actorIdx, $now, $operationKey, $dayStart, $nextDayStart): array {
                 $member = $this->lockRewardMember($memberIdx, $actorIdx);
                 if ($member === null) {
                     return ['status' => 'ineligible'];
@@ -243,7 +244,9 @@ final class HeartRewardManager
                 }
 
                 if (DB::table('heart_histories')->where('member_idx', $memberIdx)
-                    ->where('operation_key', $operationKey)->exists()) {
+                    ->where('reason', self::PARTNER_BANNER_REASON)
+                    ->where('operation_key', 'like', 'partner_banner:'.$bannerIdx.':'.$memberIdx.':%')
+                    ->where('created_at', '>=', $dayStart)->where('created_at', '<', $nextDayStart)->exists()) {
                     return ['status' => 'already_claimed', 'heart_balance' => (int) $member->heart_balance];
                 }
 

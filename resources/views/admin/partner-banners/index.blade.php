@@ -46,8 +46,8 @@
                             </td>
                             <td>{{ number_format($banner->total_valid_clicks) }}</td>
                             <td class="admin-partner-banner-period">
-                                {{ $banner->starts_at ? \Illuminate\Support\Carbon::parse($banner->starts_at)->format('Y.m.d H:i') : '시작일 제한 없음' }}
-                                <br>~ {{ $banner->ends_at ? \Illuminate\Support\Carbon::parse($banner->ends_at)->format('Y.m.d H:i') : '종료일 제한 없음' }}
+                                {{ $banner->starts_at ? \App\Support\BusinessTime::display($banner->starts_at, 'Y.m.d H:i') : '시작일 제한 없음' }}
+                                <br>~ {{ $banner->ends_at ? \App\Support\BusinessTime::display($banner->ends_at, 'Y.m.d H:i') : '종료일 제한 없음' }}
                             </td>
                             <td>
                                 @php

@@ -114,7 +114,7 @@ CREATE TABLE `members` (
   `status` varchar(16) NOT NULL DEFAULT 'active' COMMENT 'active, suspended, inactive',
   `country_code` char(2) DEFAULT NULL COMMENT '사용자 선택 ISO 3166-1 alpha-2 대문자 코드; 탈퇴 시 NULL 가능',
   `profile_image_path` varchar(1024) DEFAULT NULL COMMENT '회원 프로필 이미지 공개 저장 경로',
-  `heart_balance` bigint unsigned NOT NULL DEFAULT '0' COMMENT '현재 하트 잔액; 하트 이력 합계와 일치해야 함',
+  `heart_balance` bigint NOT NULL DEFAULT '0' COMMENT '현재 하트 잔액; 하트 이력 합계와 일치해야 함',
   `email_verified_at` datetime(6) DEFAULT NULL COMMENT '현재 이메일 확인 완료 시각',
   `last_login_at` datetime(6) DEFAULT NULL COMMENT '최근 정상 로그인 시각',
   `password_changed_at` datetime(6) DEFAULT NULL COMMENT '최초 비밀번호 설정 또는 최근 변경 시각',
@@ -309,7 +309,8 @@ CREATE TABLE `member_access_logs` (
   `member_idx` bigint unsigned DEFAULT NULL COMMENT 'Authenticated member; NULL for anonymous visitors',
   `visitor_id` char(64) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'Random first-party visitor identifier; NULL for detected bots',
   `is_bot` tinyint unsigned NOT NULL DEFAULT '0',
-  `ip_address` varchar(45) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'NULL for privacy-conscious visitor tracking; legacy values are retained until log expiry',
+  `ip_address` varchar(45) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'Resolved visitor IPv4/IPv6; NULL when unavailable; historical NULL values unchanged',
+  `country_code` char(2) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'ISO 3166-1 alpha-2 country resolved from visitor IP at access time; unknown is NULL',
   `request_path` varchar(1024) NOT NULL COMMENT 'Request path only; query strings are excluded',
   `user_agent` varchar(1024) DEFAULT NULL,
   `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
@@ -317,6 +318,7 @@ CREATE TABLE `member_access_logs` (
   KEY `idx_member_access_created_at_idx` (`created_at`,`idx`),
   KEY `idx_member_access_member_idx_created_at_idx` (`member_idx`,`created_at`,`idx`),
   KEY `idx_member_access_ip_created_at_idx` (`ip_address`,`created_at`,`idx`),
+  KEY `idx_member_access_country_created_at_idx` (`country_code`,`created_at`,`idx`),
   KEY `idx_member_access_bot_created_at_idx` (`is_bot`,`created_at`,`idx`),
   CONSTRAINT `fk_member_access_member_idx` FOREIGN KEY (`member_idx`) REFERENCES `members` (`idx`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Recent public page access records with limited retention';
@@ -609,7 +611,7 @@ CREATE TABLE `heart_histories` (
   `idx` bigint unsigned NOT NULL AUTO_INCREMENT COMMENT '하트 증감 이력 ID',
   `member_idx` bigint unsigned NOT NULL COMMENT '하트 잔액 대상 회원',
   `amount` bigint NOT NULL COMMENT '양수 지급, 음수 차감; 0 금지',
-  `balance_after` bigint unsigned NOT NULL COMMENT '해당 처리 직후 잔액',
+  `balance_after` bigint NOT NULL COMMENT '해당 처리 직후 잔액',
   `reason` varchar(32) NOT NULL COMMENT 'signup_reward/ad_reward/event_reward/comment_reward/vote/admin_adjustment/comment_reward_reversal',
   `vote_idx` bigint unsigned DEFAULT NULL COMMENT 'vote일 때만 연결되는 투표 ID',
   `comment_idx` bigint unsigned DEFAULT NULL COMMENT '댓글 보상 및 보상 회수 대상 댓글 ID',
@@ -644,6 +646,7 @@ CREATE TABLE `daily_check_ins` (
   `check_in_date` date NOT NULL COMMENT 'UTC calendar date used for the daily uniqueness rule',
   `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
   `updated_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  `deleted_at` datetime(6) DEFAULT NULL COMMENT '관리자 삭제 시각',
   PRIMARY KEY (`idx`),
   UNIQUE KEY `uq_daily_check_ins_member_idx_check_in_date` (`member_idx`,`check_in_date`),
   KEY `idx_daily_check_ins_check_in_date_idx` (`check_in_date`,`idx`),
@@ -949,4 +952,15 @@ CREATE TABLE youtube_collection_histories (
     KEY idx_youtube_histories_created (created_at),
     CONSTRAINT fk_youtube_histories_idol_idx FOREIGN KEY (idol_idx) REFERENCES idols (idx) ON DELETE SET NULL,
     CONSTRAINT fk_youtube_histories_fan_post_idx FOREIGN KEY (fan_post_idx) REFERENCES fan_posts (idx) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE legal_documents (
+    document_type VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    locale VARCHAR(5) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    content_html LONGTEXT NOT NULL,
+    updated_by_member_idx BIGINT UNSIGNED NULL,
+    updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    PRIMARY KEY (document_type, locale),
+    KEY idx_legal_documents_updated_by (updated_by_member_idx),
+    CONSTRAINT fk_legal_documents_updated_by_member_idx FOREIGN KEY (updated_by_member_idx) REFERENCES members (idx)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
