@@ -25,5 +25,6 @@
             </tbody>
         </table>
     </div>
+    <x-admin-pagination :paginator="$rules" />
 </section>
 @endsection

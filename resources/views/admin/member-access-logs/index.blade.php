@@ -58,49 +58,6 @@
                 </tbody>
             </table>
         </div>
-        @if ($logs->hasPages())
-            @php
-                $currentPage = $logs->currentPage();
-                $lastPage = $logs->lastPage();
-                $windowStart = max(1, $currentPage - 2);
-                $windowEnd = min($lastPage, $currentPage + 2);
-                $pageNumbers = collect([1, $lastPage])
-                    ->merge(range($windowStart, $windowEnd))
-                    ->unique()
-                    ->sort()
-                    ->values();
-                $previousPageNumber = null;
-            @endphp
-
-            <footer class="admin-table-footer admin-access-pagination">
-                <nav aria-label="접속 로그 페이지 이동">
-                    @if ($logs->onFirstPage())
-                        <span aria-disabled="true" aria-label="이전 페이지">&lsaquo;</span>
-                    @else
-                        <a href="{{ $logs->previousPageUrl() }}" rel="prev" aria-label="이전 페이지">&lsaquo;</a>
-                    @endif
-
-                    @foreach ($pageNumbers as $pageNumber)
-                        @if ($previousPageNumber !== null && $pageNumber > $previousPageNumber + 1)
-                            <span class="admin-pagination-ellipsis" aria-hidden="true">&hellip;</span>
-                        @endif
-
-                        @if ($pageNumber === $currentPage)
-                            <strong aria-current="page">{{ $pageNumber }}</strong>
-                        @else
-                            <a href="{{ $logs->url($pageNumber) }}" aria-label="{{ $pageNumber }}페이지로 이동">{{ $pageNumber }}</a>
-                        @endif
-
-                        @php($previousPageNumber = $pageNumber)
-                    @endforeach
-
-                    @if ($logs->hasMorePages())
-                        <a href="{{ $logs->nextPageUrl() }}" rel="next" aria-label="다음 페이지">&rsaquo;</a>
-                    @else
-                        <span aria-disabled="true" aria-label="다음 페이지">&rsaquo;</span>
-                    @endif
-                </nav>
-            </footer>
-        @endif
+        <x-admin-pagination :paginator="$logs" />
     </section>
 @endsection

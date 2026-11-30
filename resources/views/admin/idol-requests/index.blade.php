@@ -51,13 +51,6 @@
                 </tbody>
             </table>
         </div>
-        <footer class="admin-table-footer">
-            <p>전체 {{ number_format($requests->total()) }}건 중 {{ $requests->firstItem() ?? 0 }}–{{ $requests->lastItem() ?? 0 }}건 표시</p>
-            <nav aria-label="페이지 이동">
-                @if ($requests->onFirstPage())<span aria-disabled="true">‹</span>@else<a href="{{ $requests->previousPageUrl() }}" aria-label="이전 페이지">‹</a>@endif
-                <strong aria-current="page">{{ $requests->currentPage() }}</strong>
-                @if ($requests->hasMorePages())<a href="{{ $requests->nextPageUrl() }}" aria-label="다음 페이지">›</a>@else<span aria-disabled="true">›</span>@endif
-            </nav>
-        </footer>
+        <x-admin-pagination :paginator="$requests" :show-summary="true" />
     </section>
 @endsection

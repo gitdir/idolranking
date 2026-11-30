@@ -37,7 +37,9 @@
                     @else ◇
                     @endif
                 </span>
-                <div><p>{{ $label }}</p><strong>{{ $value === null ? '집계 안 함' : number_format($value) }}</strong>@if ($note)<small>{{ $note }}</small>@endif</div>
+                <p>{{ $label }}</p>
+                <x-admin-stat-value :value="$value" />
+                @if ($note)<small>{{ $note }}</small>@endif
             </article>
         @endforeach
     </section>
@@ -60,11 +62,11 @@
         <section class="admin-dashboard-card admin-heart-overview">
             <header><div><h2>하트 현황</h2><p>{{ $periodLabel }}의 하트 잔액과 이용 내역입니다.</p></div><a href="{{ route('admin.hearts.index') }}">하트 관리</a></header>
             <div class="admin-heart-summary">
-                <div><span>획득 하트</span><strong>{{ number_format($metrics['hearts_earned']) }}</strong></div>
-                <div><span>사용 하트</span><strong>{{ number_format($metrics['hearts_used']) }}</strong></div>
-                <div><span>현재 전체 하트 잔액</span><strong>{{ number_format($heartSummary['current_balance']) }}</strong></div>
-                <div><span>하트 획득 회원</span><strong>{{ number_format($heartSummary['members_earned']) }}</strong></div>
-                <div><span>하트 사용 회원</span><strong>{{ number_format($heartSummary['members_used']) }}</strong></div>
+                <div><span>획득 하트</span><x-admin-stat-value :value="$metrics['hearts_earned']" /></div>
+                <div><span>사용 하트</span><x-admin-stat-value :value="$metrics['hearts_used']" /></div>
+                <div><span>현재 전체 하트 잔액</span><x-admin-stat-value :value="$heartSummary['current_balance']" /></div>
+                <div><span>하트 획득 회원</span><x-admin-stat-value :value="$heartSummary['members_earned']" /></div>
+                <div><span>하트 사용 회원</span><x-admin-stat-value :value="$heartSummary['members_used']" /></div>
             </div>
             <p class="admin-data-source">기존 하트 이용 내역과 현재 회원 잔액을 기준으로 집계합니다.</p>
         </section>
@@ -72,12 +74,12 @@
         <section class="admin-dashboard-card admin-attention-card">
             <header><div><h2>확인 필요</h2><p>현재 처리가 필요한 운영 항목입니다.</p></div></header>
             <div class="admin-attention-list">
-                <a href="{{ route('admin.idol-requests.index') }}"><span>대기 중인 아이돌 등록 신청</span><strong>{{ number_format($attention['idol_requests']) }}</strong></a>
-                <a href="{{ route('admin.fan-post-reports.index') }}"><span>대기 중인 팬포스트 신고</span><strong>{{ number_format($attention['fan_post_reports']) }}</strong></a>
-                <a href="{{ route('admin.fan-post-reports.index', ['status' => 'pending', 'reason' => 'copyright']) }}"><span>대기 중인 권리 침해 신고</span><strong>{{ number_format($attention['rights_reports']) }}</strong></a>
-                <a href="{{ route('admin.fan-post-comment-reports.index', ['status' => 'pending']) }}"><span>대기 중인 댓글 신고</span><strong>{{ number_format($attention['fan_post_comment_reports']) }}</strong></a>
-                <a href="{{ route('admin.members.index') }}"><span>정지 회원</span><strong>{{ number_format($attention['suspended_members']) }}</strong></a>
-                <a href="{{ route('admin.ip-access.index') }}"><span>현재 차단된 IP</span><strong>{{ $attention['blocked_ips'] === null ? '집계 안 함' : number_format($attention['blocked_ips']) }}</strong></a>
+                <a href="{{ route('admin.idol-requests.index') }}"><span>대기 중인 아이돌 등록 신청</span><x-admin-stat-value :value="$attention['idol_requests']" /></a>
+                <a href="{{ route('admin.fan-post-reports.index') }}"><span>대기 중인 팬포스트 신고</span><x-admin-stat-value :value="$attention['fan_post_reports']" /></a>
+                <a href="{{ route('admin.fan-post-reports.index', ['status' => 'pending', 'reason' => 'copyright']) }}"><span>대기 중인 권리 침해 신고</span><x-admin-stat-value :value="$attention['rights_reports']" /></a>
+                <a href="{{ route('admin.fan-post-comment-reports.index', ['status' => 'pending']) }}"><span>대기 중인 댓글 신고</span><x-admin-stat-value :value="$attention['fan_post_comment_reports']" /></a>
+                <a href="{{ route('admin.members.index') }}"><span>정지 회원</span><x-admin-stat-value :value="$attention['suspended_members']" /></a>
+                <a href="{{ route('admin.ip-access.index') }}"><span>현재 차단된 IP</span><x-admin-stat-value :value="$attention['blocked_ips']" /></a>
             </div>
         </section>
     </div>

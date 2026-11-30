@@ -15,7 +15,7 @@ class ActivityLogController extends Controller
         $logs = DB::table('admin_activity_logs as log')
             ->join('members as admin', 'admin.idx', '=', 'log.actor_member_idx')
             ->orderBy($allowed[$sort],$direction)->orderByDesc('log.idx')
-            ->select('log.*', 'admin.nickname as admin_nickname')->paginate(30);
+            ->select('log.*', 'admin.nickname as admin_nickname')->paginate(30)->withQueryString();
 
         return view('admin.activity-logs.index', compact('logs','sort','direction'));
     }

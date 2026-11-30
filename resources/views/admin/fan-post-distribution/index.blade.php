@@ -36,5 +36,5 @@
 @empty
 <tr><td colspan="6" class="admin-table-empty">대기 중인 게시물이 없습니다.</td></tr>
 @endforelse
-</tbody></table></div><div class="admin-native-pagination">{{ $posts->links() }}</div></section>
+</tbody></table></div><x-admin-pagination :paginator="$posts" /></section>
 @endsection

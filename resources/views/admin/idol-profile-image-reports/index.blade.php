@@ -36,6 +36,6 @@
             </tbody>
         </table>
     </div>
-    <div class="admin-native-pagination">{{ $reports->links() }}</div>
+    <x-admin-pagination :paginator="$reports" />
 </section>
 @endsection

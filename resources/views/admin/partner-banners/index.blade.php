@@ -74,7 +74,7 @@
                 </tbody>
             </table>
         </div>
-        <div class="admin-native-pagination">{{ $banners->links() }}</div>
+        <x-admin-pagination :paginator="$banners" />
     </section>
 @endsection
 
