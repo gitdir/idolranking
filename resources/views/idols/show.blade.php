@@ -98,9 +98,9 @@
                     <ol class="top-voters-list">
                         @foreach (array_slice($voters, 0, 5) as $voter)
                             <li>
-                                <span class="voter-rank {{ $loop->iteration <= 3 ? 'idol-ranking-badge--'.$loop->iteration : '' }}" aria-label="{{ __('ui.rank_aria', ['rank' => $loop->iteration]) }}">{{ $loop->iteration }}</span>
+                                <x-voter-rank :rank="$loop->iteration" />
                                 <x-member-link :member-code="$voter['member_code'] ?? null" :label="isset($voter['member_code']) ? __('ui.member_view_posts_label', ['name' => $voter['nickname']]) : null">
-                                    <img class="top-voter-avatar" src="{{ \App\Support\ManagedImageStorage::publicUrl($voter['image_url'] ?? null) }}" width="44" height="44" alt="{{ __('ui.profile_image_alt', ['name' => $voter['nickname']]) }}">
+                                    <img class="top-voter-avatar" src="{{ \App\Support\ManagedImageStorage::publicUrl($voter['image_url'] ?? null) }}" width="40" height="40" alt="{{ __('ui.profile_image_alt', ['name' => $voter['nickname']]) }}">
                                 </x-member-link>
                                 <div class="voter-info">
                                     <div class="voter-name"><h3 translate="no"><x-country-flag :code="$voter['country_code'] ?? null" /><span class="voter-name-label"><x-member-link :member-code="$voter['member_code'] ?? null">{{ $voter['nickname'] }}</x-member-link></span></h3><span class="voter-heart-count"><svg class="ranking-voter-heart-icon heart-icon--small" aria-hidden="true"><use href="#icon-heart"/></svg>{{ number_format($voter['votes']) }} <span class="sr-only">{{ __('ui.monthly_votes_aria') }}</span></span></div>

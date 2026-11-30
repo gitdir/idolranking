@@ -917,11 +917,10 @@ a.fan-post-image-link, a.post-statistics, .post-preview a { cursor: pointer; tex
 .ranking-top-voters h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; margin: 0 0 6px; font-size: 20px; font-weight: 700; line-height: 1.3; }
 .ranking-top-voters h2 span { color: var(--muted); font-size: 13px; font-weight: 400; }
 .ranking-top-voters ol { margin: 0; padding: 0; list-style: none; }
-.ranking-voter { display: grid; grid-template-columns: 26px 40px minmax(0, 1fr); align-items: center; gap: 10px; min-height: 65px; padding: 7px 0; }
+.ranking-voter, .top-voters-list > li { display: grid; grid-template-columns: 26px 40px minmax(0, 1fr); align-items: center; gap: 10px; min-height: 65px; padding: 7px 0; }
 .ranking-voter + .ranking-voter { border-top: 1px solid #edf1f6; }
 .ranking-voter:last-child { padding-bottom: 0; }
-.ranking-voter .idol-ranking-badge { position: static; width: 26px; height: 26px; font-size: 15px; }
-.ranking-voter-avatar { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; }
+.ranking-voter-avatar, .top-voters-list .top-voter-avatar { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; }
 .member-identity-link, .ranking-voter-avatar-link, .ranking-voter-name-link { color: inherit; text-decoration: none; cursor: pointer; }
 .post-author-avatar-link, .member-post-avatar-link { display: block; flex-shrink: 0; line-height: 0; }
 .post-author-name-link { display: inline-flex; align-items: center; gap: 3px; flex: 0 1 auto; min-width: 0; overflow: visible; }
@@ -934,7 +933,7 @@ a.fan-post-image-link, a.post-statistics, .post-preview a { cursor: pointer; tex
 .ranking-voter-heading h3 > .ranking-voter-name-link { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ranking-voter-heart-count { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 4px; white-space: nowrap; color: var(--pink); font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .ranking-voter-heart-icon { display: block; }
-.ranking-voter-info p { margin: 3px 0 4px; overflow: hidden; color: var(--muted); font-size: 12px; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+.ranking-voter-info p, .voter-info p { margin: 3px 0 4px; overflow: hidden; color: var(--muted); font-size: 12px; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
 .ranking-voter progress { display: block; appearance: none; width: 100%; height: 4px; border: 0; border-radius: 999px; overflow: hidden; background: #ebeff4; color: #ff83bd; }
 .ranking-voter progress::-webkit-progress-bar { background: #ebeff4; border-radius: 999px; }
 .ranking-voter progress::-webkit-progress-value { background: #ff83bd; border-radius: 999px; }
@@ -1005,7 +1004,10 @@ img.idol-ranking-badge { display: block; height: auto; aspect-ratio: 536 / 686; 
 .idol-detail-heading { display: flex; align-items: baseline; gap: 12px; margin-bottom: 18px; }
 .idol-detail-heading h1 { margin: 0; font-size: 26px; line-height: 1.2; font-weight: 600; overflow-wrap: anywhere; }
 .idol-detail-heading > span { color: var(--muted); font-size: 14px; }
-.idol-detail-columns { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+.idol-detail-columns { display: grid; grid-template-columns: minmax(0, 55fr) minmax(0, 45fr); gap: 20px; align-items: start; }
+@media (min-width: 960px) and (max-width: 1099px) {
+    .idol-detail-columns { gap: 16px; }
+}
 .idol-detail-main, .idol-detail-sidebar { min-width: 0; }
 .idol-detail-images { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; }
 .idol-detail-images--first { position: relative; width: calc(100% * var(--image-count) / 3); grid-template-columns: repeat(var(--image-count), minmax(0, 1fr)); gap: 0; overflow: hidden; border-radius: 8px; box-shadow: 0 0 9px rgba(212, 175, 55, .5); }
@@ -1047,21 +1049,19 @@ img.idol-ranking-badge { display: block; height: auto; aspect-ratio: 536 / 686; 
 .idol-profile tbody tr:first-child th, .idol-profile tbody tr:first-child td { border-top: 1px solid #e9eff7; }
 .idol-profile tbody tr:last-child th, .idol-profile tbody tr:last-child td { border-bottom: 1px solid #e9eff7; }
 .idol-detail-sidebar { display: grid; gap: 24px; }
-.top-voters h2 { font-size: 22px; }
+.idol-detail-box.top-voters { padding: 16px; }
+.top-voters h2 { margin-bottom: 6px; font-size: 20px; }
 .top-voters h2 > span { display: inline-block; font-size: 12px; color: var(--muted); font-weight: 400; margin-left: 5px; }
 .top-voters-list { list-style: none; margin: 0; padding: 0; }
-.top-voters-list > li { display: grid; grid-template-columns: 28px 44px minmax(0, 1fr); gap: 12px; align-items: center; padding-block: 15px; border-bottom: 1px solid #edf1f7; }
-.top-voters-list > li:first-child { padding-top: 0; }
+.top-voters-list > li { border-bottom: 1px solid #edf1f7; }
 .top-voters-list > li:last-child { padding-bottom: 0; border-bottom: 0; }
-.voter-rank { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; font-size: 14px; font-weight: 700; }
-.top-voters-list .top-voter-avatar { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; }
+.voter-rank { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; font-size: 14px; font-weight: 700; }
 .voter-info { min-width: 0; }
 .voter-name { display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 4px 8px; min-width: 0; }
-.voter-name h3 { display: inline-flex; flex: 1 1 auto; min-width: 0; align-items: center; gap: 3px; margin: 0; overflow: hidden; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.voter-name h3 { display: inline-flex; flex: 1 1 auto; min-width: 0; align-items: center; gap: 3px; margin: 0; overflow: hidden; font-size: 14px; font-weight: 700; white-space: nowrap; }
 .voter-name-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.voter-name > .voter-heart-count { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 4px; white-space: nowrap; font-size: 13px; font-weight: 700; color: var(--pink); font-variant-numeric: tabular-nums; }
-.voter-info p { margin: 5px 0 8px; font-size: 12px; line-height: 1.4; color: var(--muted); overflow-wrap: anywhere; }
-.voter-info progress { display: block; width: 100%; height: 5px; border: 0; border-radius: 5px; overflow: hidden; appearance: none; background: #eef2f7; color: #ff90bf; }
+.voter-name > .voter-heart-count { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 4px; white-space: nowrap; font-size: 14px; font-weight: 700; color: var(--pink); font-variant-numeric: tabular-nums; }
+.voter-info progress { display: block; width: 100%; height: 4px; border: 0; border-radius: 5px; overflow: hidden; appearance: none; background: #eef2f7; color: #ff90bf; }
 .voter-info progress::-webkit-progress-bar { background: #eef2f7; border-radius: 5px; }
 .voter-info progress::-webkit-progress-value { background: #ff90bf; border-radius: 5px; }
 .voter-info progress::-moz-progress-bar { background: #ff90bf; border-radius: 5px; }
@@ -1094,9 +1094,7 @@ img.idol-ranking-badge { display: block; height: auto; aspect-ratio: 536 / 686; 
     .idol-detail-metrics dt { font-size: 10px; }
     .idol-profile th, .idol-profile td { padding: 8px; }
     .idol-profile-label-column { width: 110px; }
-    .top-voters-list > li { grid-template-columns: 24px 36px minmax(0, 1fr); gap: 8px; }
-    .voter-rank { width: 24px; height: 24px; }
-    .top-voters-list .top-voter-avatar { width: 36px; height: 36px; }
+    .top-voters-list > li { gap: 8px; }
     .idol-detail .fan-post-grid { --fan-post-columns: 2; }
     .idol-detail-fan-post-heading { align-items: flex-start; flex-direction: column; gap: 10px; }
     .idol-detail-fan-post-actions { width: 100%; min-width: 0; flex-wrap: wrap; }
