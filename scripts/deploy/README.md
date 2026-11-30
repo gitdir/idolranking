@@ -129,6 +129,25 @@ Use the run ID printed in the failed deployment's exact protected staging path (
   -Approved
 ```
 
+## 보상형 웹 광고 보류 및 재개
+
+2026-11-30 기준 보상형 웹 광고의 운영 관리자 테스트를 중지했다. 운영 코드 `df547d1`과 광고 단위 `/23378428901/idolranking_rewarded`를 유지하고, 운영 `.env`의 `GAM_REWARDED_PRODUCTION_TEST=false`만 변경한 뒤 기존 PHP 8.4로 설정 캐시를 갱신했다. `HeartRewardManager`의 `watch_ads` 지급 차단, 관리자 보상 설정, DB는 그대로다. 홈·CORTIS 상세의 가로형 슬롯 `7068967960`과 팬포스트 상세의 사각형 슬롯 `9860451136`은 전후 운영 HTML에서 각각 슬롯과 로더가 한 번씩 출력됐다. 배너의 실제 광고 충전은 이 확인 범위에 포함되지 않았다.
+
+### 이어받을 구현과 확인 결과
+
+- `GetHeartsController`, `resources/views/get-hearts.blade.php`, `resources/js/rewarded-ad-preview.js`가 기존 카드와 모달을 사용한다. 동의 후에만 GPT를 로드하고 `OutOfPageFormat.REWARDED` 슬롯을 요청한다. 미지원, 미충전, 네트워크 오류, 중도 닫기, 중복 클릭을 처리한다. 운영 테스트는 플래그가 켜진 경우 실제 레벨 10 관리자에게만 표시되며, 더미 활동 중에도 실제 관리자 권한을 사용한다.
+- 기존 로컬 Chrome 확인에서 공식 샘플 `/22639388115/rewarded_web_example`이 실제 송출됐다. 동의 전 광고 요청은 없었고, GPT 및 광고 요청은 HTTP 200이었다. `rewardedSlotReady`, `rewardedSlotGranted`, `rewardedSlotVideoCompleted`, `rewardedSlotClosed`가 발생했고 잔액과 보상 이력은 유지됐다. `GetHeartsTest` 25개와 Vite 빌드도 통과했다.
+- 운영 광고 단위의 브라우저 테스트에서는 `slotRenderEnded`가 `isEmpty: true`를 반환했다. 이는 해당 요청에 광고가 채워지지 않았다는 결과다. Ad Exchange 자격, 해당 단위의 타기팅과 적격 수요는 미확인이다.
+- 다른 PC에서 로컬 동작을 확인할 때는 `.env.example`을 참고해 로컬 `.env`에 `GAM_REWARDED_PREVIEW=true`를 설정하고 `php artisan config:clear`를 실행한다. 로컬 관리자 보상 설정에서 `watch_ads`가 활성화된 상태의 일반 회원으로 Get Hearts를 연다. 실제 샘플 검증은 이미 완료했으며 재개 시 소스 변경이 있거나 로컬 환경을 점검할 때 다시 실행한다.
+
+### 재개 순서
+
+1. Ad Manager에서 해당 광고 단위의 웹 보상형 인벤토리, Ad Exchange 자격 및 주문 항목 타기팅·적격 수요를 확인한다. 비인스트림 동영상 광고 차단 여부도 확인한다. 적격 수요가 확인되면 운영 `GAM_REWARDED_AD_UNIT` 값을 유지하고 운영 송출을 확인할 때만 `GAM_REWARDED_PRODUCTION_TEST=true`로 켠다. 운영 Laravel 디렉터리에서 `/opt/alt/php84/usr/bin/php artisan config:cache`를 실행한다. 관리자 브라우저 Console에서 `[Rewarded ad test]`를 필터링해 요청, 충전, 준비, 완료, 닫기를 확인한 뒤 테스트 플래그를 끈다.
+2. Google이 문서화한 웹 SSV의 HTTPS GET 콜백에서 발신자 인증 방식, 고유 거래 ID, 재시도·타임스탬프 규칙, 서버 발급 참여 ID를 인증된 콜백으로 돌려받는 방법을 확인한다. 공개 도움말에서 이 세부 규격은 확인되지 않았다. 현재 콜백 엔드포인트는 없다. 모바일 규격이나 브라우저 완료 이벤트를 지급 근거로 사용하지 않는다.
+3. 규격이 확인되면 참여 ID를 로그인 회원·세션과 광고 단위에 연결하고, 검증된 거래로만 기존 Heart 거래를 실행한다. `watch_ads` 활성 상태·보상액·KST 일일 한도와 한도 `0`의 무제한 동작을 기존 설정에서 읽는다. 회원 행 잠금과 고유 `operation_key`로 동시 지급 및 중복 콜백을 차단한다. 서버에서 지급을 확정한 뒤 화면의 잔액과 참여 횟수를 갱신한다. 변조·재전송·동시 요청·KST 자정 경계를 테스트한 후에만 지급을 활성화한다.
+
+공식 자료는 [Ad Manager 웹 보상형 광고 및 SSV 안내](https://support.google.com/admanager/answer/9116812)와 [GPT 보상형 광고 예제](https://developers.google.com/publisher-tag/samples/display-rewarded-ad)를 참조한다.
+
 ## Standard code deployment
 
 ### Laravel Scheduler and MySQL connection limit

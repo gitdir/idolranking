@@ -39,6 +39,11 @@
 - 서비스의 일·주·월 경계는 `Asia/Seoul`이며 원시 DB 타임스탬프와 앱 기본 시간대는 UTC다. KST 반열린 기간을 UTC로 변환해 조회하고 날짜 키·표시 시각은 KST를 사용한다. `BusinessTime` 및 `VisitorStatistics`를 재사용한다. 과거 UTC 날짜 키를 임의로 재해석하거나 중복 보상을 지급하지 않는다.
 - UV/PV는 성공한 공개 HTML 탐색만 집계한다. 리디렉션·제외 봇 기록에는 집계 visitor ID가 없다. 새 쿠키 급증 등 기존 자동화 제외 규칙과 파일 캐시, 검증된 ingress 주소만 신뢰하는 프록시 정책을 유지한다. 접속 로그 IP를 보존하고 GeoIP 조회·국가 표시/필터는 사용하지 않는다. 과거 국가 값과 회원 국가·투표 국가 데이터는 보존한다. 과거 집계는 `visitors:rebuild --dry-run`으로 검토한 후에만 변경하며 `--allow-incomplete`에는 명시적 승인이 필요하다.
 
+## 보상형 웹 광고
+
+- Google Ad Manager 보상형 웹 광고 개발은 적격 광고 수요가 확인될 때까지 보류한다. 운영의 `GAM_REWARDED_PRODUCTION_TEST=false`와 `watch_ads` 지급 차단을 유지한다. 기존 관리자 테스트, 로컬 샘플, 광고 단위 및 Heart 설정을 보존한다.
+- 실제 지급 전 공식 **웹** SSV로 콜백 발신자, 고유 거래, 서버 발급 참여 ID와 로그인 회원의 연결을 검증한다. GPT 브라우저 이벤트와 모바일 SDK의 SSV 규격을 지급 근거로 사용하지 않는다. 완료한 검증, 운영 미충전 결과 및 재개 절차는 [배포 문서](scripts/deploy/README.md#보상형-웹-광고-보류-및-재개)에 기록한다.
+
 ## 스케줄러·스크래핑
 
 - Hostinger Cron은 현재 Laravel checkout에서 매분 `php artisan schedule:run` **한 개**만 등록한다. `routes/console.php`의 분당 6개 명령은 한 프로세스에서 순차 `Artisan::call()`로 실행하며 공통 비중첩 잠금과 각 명령의 ON/OFF·간격·개별 잠금·멱등성을 유지한다. 하나의 실패가 다른 명령을 막지 않는다. 일·주간 일정은 유지한다. 운영 DB 계정은 `max_connections_per_hour=500`; 별도 분당 PHP 프로세스, 중복 Cron 또는 영속 PDO를 추가하지 않는다. Cron 등록 확인은 Hostinger UI에서 수행한다.
