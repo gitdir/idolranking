@@ -52,12 +52,88 @@ class FanPostDetailTest extends TestCase
         ]);
     }
 
+    private function fanPostJsonLd(int $idx): ?array
+    {
+        $url = \App\Support\PublicUrl::fanPost($idx);
+        $html = $this->get($url)->assertOk()->getContent();
+        preg_match_all('~<script type="application/ld\+json">(.*?)</script>~s', $html, $matches);
+        foreach ($matches[1] as $json) {
+            $data = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
+            if (($data['@type'] ?? null) === 'SocialMediaPosting') {
+                $this->assertSame($url, $data['url']);
+                $this->assertArrayNotHasKey('comment', $data);
+
+                return $data;
+            }
+        }
+
+        return null;
+    }
+
+    public function test_manual_post_structured_data_uses_body_or_actual_image(): void
+    {
+        $this->database();
+        Storage::fake('public');
+        $this->createCommentReportFixture(1, ['content' => "Visible <3 & caption\nSecond line"]);
+
+        $data = $this->fanPostJsonLd(50);
+        $this->assertSame('Visible <3 & caption Second line', $data['text']);
+        $this->assertArrayNotHasKey('articleBody', $data);
+        $this->assertArrayNotHasKey('image', $data);
+
+        DB::table('fan_posts')->where('idx', 50)->update([
+            'media_type' => 'image', 'content' => "\u{00A0} ", 'image_path' => 'storage/fan-posts/manual.jpg',
+        ]);
+        Storage::disk('public')->put('fan-posts/manual.jpg', 'post image');
+        $data = $this->fanPostJsonLd(50);
+        $this->assertSame(asset('storage/fan-posts/manual.jpg'), $data['image']);
+        $this->assertArrayNotHasKey('text', $data);
+
+        Storage::disk('public')->delete('fan-posts/manual.jpg');
+        $this->assertNull($this->fanPostJsonLd(50));
+        DB::table('fan_posts')->where('idx', 50)->update(['image_path' => 'images/no-image.png']);
+        $this->assertNull($this->fanPostJsonLd(50));
+    }
+
+    public function test_media_only_youtube_import_uses_verified_source_video_metadata(): void
+    {
+        $this->database();
+        $this->createCommentReportFixture(1, [
+            'media_type' => 'youtube', 'content' => null, 'youtube_video_id' => 'aBc123_Ab-d',
+            'title' => 'Original music video title',
+        ]);
+        $this->assertNull($this->fanPostJsonLd(50));
+
+        DB::statement('CREATE TABLE youtube_imports (video_id TEXT PRIMARY KEY, thumbnail_url TEXT, source_published_at TEXT)');
+        DB::table('youtube_imports')->insert([
+            'video_id' => 'aBc123_Ab-d', 'thumbnail_url' => 'https://i.ytimg.com/vi/aBc123_Ab-d/hqdefault.jpg',
+            'source_published_at' => '2026-10-02 09:30:00',
+        ]);
+        $data = $this->fanPostJsonLd(50);
+        $this->assertArrayNotHasKey('text', $data);
+        $this->assertArrayNotHasKey('image', $data);
+        $this->assertSame([
+            '@type' => 'VideoObject',
+            'name' => 'Original music video title',
+            'thumbnailUrl' => 'https://i.ytimg.com/vi/aBc123_Ab-d/hqdefault.jpg',
+            'uploadDate' => '2026-10-02T09:30:00+00:00',
+            'embedUrl' => 'https://www.youtube-nocookie.com/embed/aBc123_Ab-d',
+        ], $data['video']);
+
+        DB::table('youtube_imports')->update(['thumbnail_url' => '/relative-thumbnail.jpg']);
+        $this->assertNull($this->fanPostJsonLd(50));
+        DB::table('fan_posts')->where('idx', 50)->update(['content' => 'The visible YouTube caption']);
+        $data = $this->fanPostJsonLd(50);
+        $this->assertSame('The visible YouTube caption', $data['text']);
+        $this->assertArrayNotHasKey('video', $data);
+    }
+
     public function test_instagram_reel_shows_thumbnail_on_card_and_player_on_detail(): void
     {
         $this->database();
         Storage::fake('public');
         Storage::disk('public')->put('fan-posts/reel-thumb.jpg', 'thumbnail');
-        DB::statement('CREATE TABLE instagram_imports (idx INTEGER PRIMARY KEY, fan_post_idx INTEGER, media_type TEXT, shortcode TEXT, permalink TEXT)');
+        DB::statement('CREATE TABLE instagram_imports (idx INTEGER PRIMARY KEY, fan_post_idx INTEGER, media_type TEXT, shortcode TEXT, permalink TEXT, source_published_at TEXT)');
         $postIdx = DB::table('fan_posts')->insertGetId([
             'idol_idx' => 1, 'member_idx' => 1, 'actor_member_idx' => 1,
             'title' => 'Instagram reel', 'media_type' => 'text', 'content' => 'Reel caption',
@@ -66,7 +142,7 @@ class FanPostDetailTest extends TestCase
         ]);
         DB::table('instagram_imports')->insert(['idx' => 1, 'fan_post_idx' => $postIdx,
             'media_type' => 'VIDEO', 'shortcode' => 'Reel123',
-            'permalink' => 'https://www.instagram.com/reel/Reel123/?source=graph']);
+            'permalink' => 'https://www.instagram.com/reel/Reel123/?source=graph', 'source_published_at' => '2026-10-01 08:00:00']);
 
         $this->get(\App\Support\PublicUrl::fanPost((int) $postIdx))->assertOk()
             ->assertSee('https://www.instagram.com/reel/Reel123/embed/', false)
@@ -74,6 +150,19 @@ class FanPostDetailTest extends TestCase
         $this->get(route('fan-posts.index'))->assertOk()
             ->assertSee('storage/fan-posts/reel-thumb.jpg', false)
             ->assertSee('fan-post-video-play', false);
+        $data = $this->fanPostJsonLd($postIdx);
+        $this->assertSame('Reel caption', $data['text']);
+        $this->assertArrayNotHasKey('image', $data);
+        $this->assertSame('https://www.instagram.com/reel/Reel123/embed/', $data['video']['embedUrl']);
+        $this->assertSame(asset('storage/fan-posts/reel-thumb.jpg'), $data['video']['thumbnailUrl']);
+        $this->assertSame('2026-10-01T08:00:00+00:00', $data['video']['uploadDate']);
+
+        DB::table('fan_posts')->where('idx', $postIdx)->update([
+            'content' => \App\Support\InstagramCollector::EMPTY_CAPTION_FALLBACK,
+        ]);
+        $this->assertArrayNotHasKey('text', $this->fanPostJsonLd($postIdx));
+        Storage::disk('public')->delete('fan-posts/reel-thumb.jpg');
+        $this->assertNull($this->fanPostJsonLd($postIdx));
     }
 
     private function createTranslatableComment(string $content = 'Original comment', ?string $language = 'en'): array

@@ -466,7 +466,7 @@ class FanPostController extends Controller
 
         $recommendationCounts = $this->recommendationCounts($idx);
         $instagramImport = Schema::hasTable('instagram_imports')
-            ? DB::table('instagram_imports')->where('fan_post_idx', $idx)->first(['permalink', 'media_type', 'shortcode']) : null;
+            ? DB::table('instagram_imports')->where('fan_post_idx', $idx)->first(['permalink', 'media_type', 'shortcode', 'source_published_at']) : null;
         $instagramEmbedUrl = null;
         $instagramParts = $instagramImport ? parse_url((string) $instagramImport->permalink) : null;
         if ($instagramImport?->media_type === 'VIDEO'
@@ -605,6 +605,22 @@ class FanPostController extends Controller
         }
 
         $currentMember = $request->attributes->get('currentMember');
+        $structuredVideo = null;
+        if ($instagramEmbedUrl !== null) {
+            $structuredVideo = \App\Support\StructuredData::fanPostVideo(
+                $post['title'], $instagramEmbedUrl, $post['image_url'], $instagramImport->source_published_at
+            );
+        } elseif ($record->media_type === 'youtube' && preg_match('/^[A-Za-z0-9_-]{11}$/', (string) $record->youtube_video_id)
+            && Schema::hasTable('youtube_imports')) {
+            $youtubeImport = DB::table('youtube_imports')->where('video_id', $record->youtube_video_id)
+                ->first(['thumbnail_url', 'source_published_at']);
+            if ($youtubeImport !== null) {
+                $structuredVideo = \App\Support\StructuredData::fanPostVideo(
+                    $post['title'], 'https://www.youtube-nocookie.com/embed/'.$record->youtube_video_id,
+                    $youtubeImport->thumbnail_url, $youtubeImport->source_published_at
+                );
+            }
+        }
         $response = response()->view('fan-posts.show', [
             'post' => $post, 'posts' => $posts, 'morePosts' => $morePosts,
             'trendingPosts' => $trendingPosts,
@@ -627,8 +643,8 @@ class FanPostController extends Controller
             ],
             'structuredData' => \App\Support\StructuredData::fanPost(
                 $record, \App\Support\PublicUrl::fanPost($record),
-                $record->media_type === 'image' && \App\Support\ManagedImageStorage::isAvailable($record->image_path)
-                    ? \App\Support\ManagedImageStorage::publicUrl($record->image_path) : null
+                $instagramEmbedUrl === null ? $post['original_image_url'] : null,
+                $structuredVideo, $instagramImport !== null
             ),
         ]);
 

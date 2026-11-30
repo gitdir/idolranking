@@ -36,18 +36,56 @@ final class StructuredData
         ];
     }
 
-    public static function fanPost(object $post, string $url, ?string $image): array
+    public static function fanPost(object $post, string $url, ?string $image, ?array $video, bool $instagramImport): ?array
     {
         $language = FanPostLanguages::canonicalCode($post->language_code);
+        // The detail view escapes the stored body and renders it as plain text.
+        $text = trim(preg_replace('/[\s\p{Z}]+/u', ' ', $post->content ?? '') ?? '');
+        if ($instagramImport && $text === InstagramCollector::EMPTY_CAPTION_FALLBACK) {
+            $text = '';
+        }
+        $image = self::publicImage($image);
+        if ($text === '' && $image === null && $video === null) {
+            return null;
+        }
 
         return array_filter([
             '@context' => 'https://schema.org', '@type' => 'SocialMediaPosting', '@id' => $url,
-            'url' => $url, 'headline' => $post->title, 'articleBody' => self::plainText($post->content),
+            'url' => $url, 'headline' => $post->title, 'text' => $text,
             'datePublished' => \Illuminate\Support\Carbon::parse($post->published_at, 'UTC')->toIso8601String(),
-            'inLanguage' => $language, 'image' => $image,
+            'inLanguage' => $language, 'image' => $image, 'video' => $video,
             'author' => ['@type' => 'Person', 'name' => $post->nickname,
                 'url' => route('member.fan-posts', ['member_code' => $post->member_code])],
         ], fn ($value) => $value !== null && $value !== '');
+    }
+
+    public static function fanPostVideo(string $name, string $embedUrl, ?string $thumbnail, ?string $sourcePublishedAt): ?array
+    {
+        $thumbnail = self::publicImage($thumbnail);
+        if (blank($name) || $thumbnail === null || blank($sourcePublishedAt)) {
+            return null;
+        }
+
+        return [
+            '@type' => 'VideoObject', 'name' => $name, 'thumbnailUrl' => $thumbnail,
+            'uploadDate' => \Illuminate\Support\Carbon::parse($sourcePublishedAt, 'UTC')->toIso8601String(),
+            'embedUrl' => $embedUrl,
+        ];
+    }
+
+    private static function publicImage(?string $url): ?string
+    {
+        if ($url === null || filter_var($url, FILTER_VALIDATE_URL) === false) {
+            return null;
+        }
+        $parts = parse_url($url);
+        if (!in_array(strtolower($parts['scheme'] ?? ''), ['http', 'https'], true)
+            || isset($parts['user']) || isset($parts['pass'])
+            || ltrim($parts['path'] ?? '', '/') === ManagedImageStorage::DEFAULT_IMAGE_PATH) {
+            return null;
+        }
+
+        return $url;
     }
 
     private static function plainText(?string $text): ?string

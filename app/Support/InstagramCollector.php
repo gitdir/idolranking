@@ -11,6 +11,8 @@ use RuntimeException;
 
 class InstagramCollector
 {
+    public const EMPTY_CAPTION_FALLBACK = 'Instagram 게시물';
+
     public static function username(?string $links, ?string $legacy = null): ?string
     {
         foreach (SocialLinks::inputUrls($links, $legacy) as $url) {
@@ -129,7 +131,7 @@ class InstagramCollector
                     'media_type' => $type === 'VIDEO' || $imagePath === null ? 'text' : 'image',
                     'language_code' => $languageCode,
                     'language_is_auto' => 1,
-                    'title' => $title, 'content' => mb_substr($caption !== '' ? $caption : 'Instagram 게시물', 0, 2000),
+                    'title' => $title, 'content' => mb_substr($caption !== '' ? $caption : self::EMPTY_CAPTION_FALLBACK, 0, 2000),
                     'image_path' => $imagePath, 'youtube_video_id' => null,
                     'status' => 'published', 'published_at' => $now, 'view_count' => 0,
                     'created_at' => $now, 'updated_at' => $now,
