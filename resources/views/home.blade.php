@@ -81,4 +81,9 @@
             </div>
         </x-slot:heading>
     </x-fan-post-list>
+    @if ($nextFanPostPage)
+        <div class="home-fan-post-loader" data-fan-post-loader data-next-page="{{ $nextFanPostPage }}" data-sort="{{ $fanPostSort }}" aria-live="polite">
+            <span class="home-fan-post-spinner" role="status" aria-label="Loading"></span>
+        </div>
+    @endif
 @endsection

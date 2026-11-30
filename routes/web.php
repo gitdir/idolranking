@@ -51,11 +51,19 @@ Route::post('/language', [LocaleController::class, 'update'])->name('language.up
 Route::get('/sitemap.xml', SitemapController::class)->name('sitemap');
 
 Route::get('/', function (Request $request, PublicFanPostList $fanPosts) {
-    $rankings = app(PublicRanking::class);
     $fanPostSort = $request->string('sort')->toString();
     if (!in_array($fanPostSort, ['latest', 'monthly_liked', 'liked', 'commented'], true)) {
         $fanPostSort = 'latest';
     }
+    $pageNumber = max(1, $request->integer('fan_posts_page', 1));
+    $page = $fanPosts->paginate($fanPostSort, 21, page: $pageNumber);
+    if ($request->query('fan_posts_page') !== null) {
+        return response()->json([
+            'html' => view('components.fan-post-cards', ['posts' => $page->items()])->render(),
+            'next' => $page->hasMorePages() ? $page->currentPage() + 1 : null,
+        ]);
+    }
+    $rankings = app(PublicRanking::class);
     $publicRankings = collect(['boy', 'girl', 'boy-group', 'girl-group'])
         ->mapWithKeys(fn ($category) => [$category => $rankings->category($category)])->all();
     $rankingImages = collect($publicRankings)->mapWithKeys(fn (array $rows, string $category) => [
@@ -67,7 +75,8 @@ Route::get('/', function (Request $request, PublicFanPostList $fanPosts) {
     return view('home', [
         'publicRankings' => $publicRankings,
         'rankingImages' => $rankingImages,
-        'posts' => $fanPosts->take($fanPostSort, 21),
+        'posts' => $page->items(),
+        'nextFanPostPage' => $page->hasMorePages() ? 2 : null,
         'fanPostSort' => $fanPostSort,
     ]);
 })->name('home');

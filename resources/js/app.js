@@ -18,6 +18,7 @@ import './fan-post-translation';
 import './fan-post-comment-translation';
 import './fan-post-create';
 import './fan-post-masonry';
+import './home-fan-post-scroll';
 import './idol-registration-request';
 import './social-links';
 import './get-hearts';

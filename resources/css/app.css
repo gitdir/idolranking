@@ -601,6 +601,9 @@ html.drawer-open { overflow: hidden; }
 @media (max-width: 1279px) { .ranking-panel { padding-inline: 12px; } }
 
 .fan-posts { margin-top: 20px; }
+.home-fan-post-loader { display: flex; justify-content: center; min-height: 72px; padding: 22px; cursor: pointer; }
+.home-fan-post-spinner { display: block; width: 30px; height: 30px; border: 3px solid #fbd3e8; border-top-color: #ed5ba6; border-radius: 50%; animation: home-fan-post-spin .75s linear infinite; }
+@keyframes home-fan-post-spin { to { transform: rotate(360deg); } }
 .fan-posts > h2 { font-size: 28px; line-height: 1.3; font-weight: 700; margin: 0 0 9px; letter-spacing: -.6px; }
 .fan-post-grid { --fan-post-columns: 7; display: grid; grid-template-columns: repeat(var(--fan-post-columns), minmax(0, 1fr)); grid-auto-rows: 1px; align-items: start; gap: 0 12px; }
 .fan-post-card { width: 100%; min-width: 0; margin: 0; border: 1px solid #e0e8f3; border-radius: 6px; overflow: hidden; background: white; }

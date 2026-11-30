@@ -41,7 +41,7 @@ final class PublicFanPostList
             ->all();
     }
 
-    public function paginate(string $sort, int $perPage = 20, ?string $category = null): LengthAwarePaginator
+    public function paginate(string $sort, int $perPage = 20, ?string $category = null, ?int $page = null): LengthAwarePaginator
     {
         $query = $this->query($sort);
         if ($category === 'other') {
@@ -53,7 +53,7 @@ final class PublicFanPostList
             };
             $query->where('i.type', $type)->where('i.gender', $gender);
         }
-        $posts = $query->paginate($perPage)->withQueryString();
+        $posts = $query->paginate($perPage, ['*'], 'page', $page)->withQueryString();
         $posts->through(fn (object $post): array => $this->card($post));
 
         return $posts;

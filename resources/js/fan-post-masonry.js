@@ -1,7 +1,7 @@
 const grids = document.querySelectorAll('.fan-post-grid');
 
 grids.forEach((grid) => {
-    const cards = [...grid.querySelectorAll(':scope > .fan-post-card')];
+    let cards = [...grid.querySelectorAll(':scope > .fan-post-card')];
     if (!cards.length) return;
 
     let frame;
@@ -19,5 +19,10 @@ grids.forEach((grid) => {
     const observer = new ResizeObserver(layout);
     observer.observe(grid);
     cards.forEach((card) => observer.observe(card));
+    new MutationObserver(() => {
+        cards = [...grid.querySelectorAll(':scope > .fan-post-card')];
+        cards.forEach((card) => observer.observe(card));
+        layout();
+    }).observe(grid, { childList: true });
     layout();
 });
