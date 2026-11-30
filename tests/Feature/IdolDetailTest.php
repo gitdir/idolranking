@@ -468,6 +468,31 @@ class IdolDetailTest extends TestCase
         return $labels;
     }
 
+    public function test_horizontal_ad_is_shown_once_above_public_fan_posts_on_production_details(): void
+    {
+        $this->database();
+        $slot = 'data-ad-slot="7068967960"';
+        $loader = 'pagead2.googlesyndication.com/pagead/js/adsbygoogle.js';
+
+        foreach ([101, 102] as $idx) {
+            $this->get(PublicUrl::idol($idx))->assertOk()->assertDontSee($slot, false);
+        }
+
+        $this->app->instance('env', 'production');
+        foreach ([101, 102] as $idx) {
+            $response = $this->get(PublicUrl::idol($idx))->assertOk()
+                ->assertSeeInOrder([$slot, 'id="fan-posts-title"', 'class="fan-post-grid"'], false);
+            $this->assertSame(1, substr_count($response->getContent(), $slot));
+            $this->assertSame(1, substr_count($response->getContent(), $loader));
+        }
+
+        DB::table('fan_posts')->whereIn('idol_idx', [101, 102])->update(['status' => 'hidden']);
+        foreach ([101, 102] as $idx) {
+            $this->get(PublicUrl::idol($idx))->assertOk()
+                ->assertDontSee($slot, false)->assertDontSee($loader, false);
+        }
+    }
+
     public function test_database_idol_and_group_details_load_only_their_public_fan_posts(): void
     {
         $this->database();

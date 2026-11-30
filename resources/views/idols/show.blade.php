@@ -126,7 +126,7 @@
             </div>
         </div>
         @production
-            @if ($idol['type'] === 'individual')
+            @if ($posts !== [])
                 <style>
                     .idol-detail-horizontal-ad { display: block; width: 100%; height: 90px; margin-top: 20px; }
                     @media (max-width: 639px) { .idol-detail-horizontal-ad { height: 100px; } }
