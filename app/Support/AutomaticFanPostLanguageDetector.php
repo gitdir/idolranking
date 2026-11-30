@@ -66,4 +66,9 @@ final class AutomaticFanPostLanguageDetector
     {
         return $this->apiCalls;
     }
+
+    public function detectOrEnglish(?string $content): string
+    {
+        return LanguageDetector::storageCode(FanPostLanguages::canonicalCode($this->detect($content))) ?? 'en';
+    }
 }

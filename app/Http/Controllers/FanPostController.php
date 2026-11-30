@@ -377,6 +377,14 @@ class FanPostController extends Controller
         $languageCode = $autoLanguage
             ? app(LanguageDetector::class)->detect($validated['content'] ?? null)
             : $post->language_code;
+        if ($languageCode === null) {
+            foreach (['youtube_imports', 'instagram_imports'] as $ledger) {
+                if (Schema::hasTable($ledger) && DB::table($ledger)->where('fan_post_idx', $idx)->exists()) {
+                    $languageCode = LanguageDetector::storageCode(FanPostLanguages::canonicalCode($post->language_code)) ?? 'en';
+                    break;
+                }
+            }
+        }
         DB::transaction(function () use ($idx, $validated, $tags, $request, $languageCode, $autoLanguage): void {
             DB::table('fan_posts')->where('idx', $idx)->update([
                 'title' => $validated['title'], 'content' => $validated['content'] ?? null,

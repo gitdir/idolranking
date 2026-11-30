@@ -8,6 +8,14 @@ Create a free MaxMind GeoLite account and license key, then obtain the **GeoLite
 
 The optional `TRUSTED_PROXY_IPS` setting accepts only verified ingress IPs/CIDRs. Leave it blank when Apache's `REMOTE_ADDR` already identifies the visitor. Do not trust an arbitrary `X-Forwarded-For` or country header. Access country uses the same resolved IP as IP restriction and is saved only at access time; historical NULL countries are not inferred later.
 
+Hostinger normally resolves visitor addresses in `REMOTE_ADDR` on managed web hosting. Confirm this for the actual site before adding proxy CIDRs. If Apache still exposes an ingress address, verify the ingress ranges and forwarding behavior with Hostinger first. Use the existing Laravel trusted proxy configuration for the verified chain. [Hostinger CDN visitor IP documentation](https://www.hostinger.com/support/hostinger-cdn-visitor-ip-addresses-in-logs-and-analytics/)
+
+## Historical visitor statistics
+
+Preview a rebuild with `php artisan visitors:rebuild YYYY-MM-DD YYYY-MM-DD --dry-run` using inclusive, completed KST dates. The command displays stored and proposed daily UV/PV and verifies log retention, PV totals and visitor IDs against UTC or KST aggregation windows. Include both affected dates when UTC-keyed UV crosses the requested range. Review the output before repeating the command without `--dry-run`. Use `--allow-incomplete` only after the operator explicitly approves replacing totals from incomplete or unverifiable logs.
+
+The rebuild uses access records with an eligible visitor ID and keeps the earliest UTC timestamp per cookie and KST day. Old access logs have no response status, so previously counted redirects and undetected automation remain in the historical source. The command updates daily aggregates and UV identities atomically and preserves access records.
+
 ## Google sign-in configuration
 
 Google OAuth uses Laravel Socialite and the existing `member_social_accounts` table. Configure `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_REDIRECT_URI` in the application `.env` only. In Google Cloud Console, create a Web application OAuth client and register these exact authorized redirect URIs for the environments in use:

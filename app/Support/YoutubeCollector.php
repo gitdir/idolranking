@@ -153,7 +153,7 @@ final class YoutubeCollector
     {
         if ($this->exists($video['id'])) return null;
         $description = trim(strip_tags((string) ($video['snippet']['description'] ?? '')));
-        $languageCode = app(AutomaticFanPostLanguageDetector::class)->detect($description) ?? 'ko';
+        $languageCode = app(AutomaticFanPostLanguageDetector::class)->detectOrEnglish($description);
         return DB::transaction(function () use ($idol, $channelId, $video, $description, $languageCode): ?int {
             $id = $video['id'];
             if ($this->exists($id)) return null;

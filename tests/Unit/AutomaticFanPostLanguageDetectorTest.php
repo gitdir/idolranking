@@ -28,12 +28,12 @@ class AutomaticFanPostLanguageDetectorTest extends TestCase
     public function test_google_fallback_uses_supported_code_and_caches_repeated_text(): void
     {
         Http::fake(['translation.googleapis.com/*' => Http::response([
-            'data' => ['detections' => [[['language' => 'en', 'isReliable' => false]]]],
+            'data' => ['detections' => [[['language' => 'es', 'isReliable' => false]]]],
         ])]);
         $detector = app(AutomaticFanPostLanguageDetector::class);
 
-        $this->assertSame('en', $detector->detect('Silhouette Tight Listen NA-sty'));
-        $this->assertSame('en', $detector->detect('Silhouette Tight Listen NA-sty'));
+        $this->assertSame('es', $detector->detectOrEnglish('Silhouette Tight Listen NA-sty'));
+        $this->assertSame('es', $detector->detectOrEnglish('Silhouette Tight Listen NA-sty'));
         $this->assertSame(1, $detector->apiCallCount());
         Http::assertSentCount(1);
     }
@@ -43,6 +43,20 @@ class AutomaticFanPostLanguageDetectorTest extends TestCase
         Http::fake();
         $this->assertNull(app(AutomaticFanPostLanguageDetector::class)->detect('🌬️💨🪽 Listen NA-sty #NAYEON'));
         Http::assertNothingSent();
+    }
+
+    public function test_social_fallback_uses_english_for_empty_failed_and_unsupported_detection(): void
+    {
+        Http::fake(['translation.googleapis.com/*' => Http::sequence()
+            ->pushStatus(403)
+            ->push(['data' => ['detections' => [[['language' => 'fil']]]]])]);
+        $detector = app(AutomaticFanPostLanguageDetector::class);
+
+        $this->assertSame('en', $detector->detectOrEnglish(''));
+        Http::assertNothingSent();
+        $this->assertSame('en', $detector->detectOrEnglish('Silhouette Tight Listen NA-sty'));
+        $this->assertSame('en', $detector->detectOrEnglish('Listen to the soundtrack'));
+        Http::assertSentCount(2);
     }
 
     public function test_failed_or_unsupported_google_response_keeps_language_null(): void

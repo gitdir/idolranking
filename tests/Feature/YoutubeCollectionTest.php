@@ -64,7 +64,7 @@ class YoutubeCollectionTest extends TestCase
                 ]]]),
                 '/youtube/v3/videos' => Http::response(['items' => array_map(fn ($id) => [
                     'id' => $id, 'snippet' => ['channelId' => $currentChannel,
-                        'title' => 'Official video', 'description' => 'This is a long English description about a new official performance video.',
+                        'title' => 'Official video', 'description' => '',
                         'publishedAt' => '2026-11-28T09:00:00Z', 'thumbnails' => ['high' => ['url' => 'https://i.ytimg.com/test.jpg', 'width' => 480, 'height' => 360]]],
                     'status' => ['privacyStatus' => 'public', 'embeddable' => true, 'uploadStatus' => 'processed'],
                 ], explode(',', $query['id']))]),
@@ -92,6 +92,31 @@ class YoutubeCollectionTest extends TestCase
         $this->assertDatabaseCount('fan_posts', 2);
         $this->assertSame('lmnopqrstuv', DB::table('fan_posts')->orderByDesc('idx')->value('youtube_video_id'));
         $this->assertDatabaseCount('youtube_imports', 2);
+    }
+
+    public function test_social_backfill_only_updates_missing_or_invalid_import_codes_without_http(): void
+    {
+        $this->database();
+        Http::fake();
+        DB::statement('CREATE TABLE instagram_imports (fan_post_idx INTEGER)');
+        DB::statement('CREATE TABLE scrape_imports (fan_post_idx INTEGER)');
+        foreach ([1 => null, 2 => 'zz', 3 => 'ko', 4 => null, 5 => null, 6 => ''] as $idx => $language) {
+            DB::table('fan_posts')->insert([
+                'idx' => $idx, 'content' => 'Original text', 'language_code' => $language,
+                'media_type' => 'youtube', 'language_is_auto' => 1,
+            ]);
+        }
+        DB::table('youtube_imports')->insert(['fan_post_idx' => 1]);
+        DB::table('instagram_imports')->insert([['fan_post_idx' => 2], ['fan_post_idx' => 3], ['fan_post_idx' => 6]]);
+        DB::table('scrape_imports')->insert(['fan_post_idx' => 4]);
+
+        $this->artisan('fan-posts:backfill-import-languages', ['--social-only' => true])
+            ->expectsOutput('YouTube/Instagram posts backfilled: 3.')->assertSuccessful();
+        $this->assertSame(['en', 'en', 'ko', null, null, 'en'], DB::table('fan_posts')->orderBy('idx')->pluck('language_code')->all());
+        $this->assertSame(['Original text'], DB::table('fan_posts')->distinct()->pluck('content')->all());
+        $this->artisan('fan-posts:backfill-import-languages', ['--social-only' => true])
+            ->expectsOutput('YouTube/Instagram posts backfilled: 0.')->assertSuccessful();
+        Http::assertNothingSent();
     }
 
     public function test_admin_key_is_encrypted_and_manual_posts_are_not_imported(): void

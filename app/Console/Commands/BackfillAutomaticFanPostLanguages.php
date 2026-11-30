@@ -3,20 +3,41 @@
 namespace App\Console\Commands;
 
 use App\Support\AutomaticFanPostLanguageDetector;
+use App\Support\FanPostLanguages;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 class BackfillAutomaticFanPostLanguages extends Command
 {
-    protected $signature = 'fan-posts:backfill-import-languages';
-    protected $description = 'Detect missing languages for imported Fan Posts without changing existing language codes';
+    protected $signature = 'fan-posts:backfill-import-languages {--social-only : Backfill YouTube and Instagram with no API calls}';
+    protected $description = 'Backfill imported Fan Post languages while preserving valid codes';
 
     public function handle(AutomaticFanPostLanguageDetector $detector): int
     {
-        $ledgers = array_values(array_filter(['instagram_imports', 'youtube_imports', 'scrape_imports'],
+        $ledgers = array_values(array_filter(['instagram_imports', 'youtube_imports'],
             fn (string $table): bool => Schema::hasTable($table)));
-        if ($ledgers === []) {
+        $socialUpdated = 0;
+        if ($ledgers !== []) {
+            $socialUpdated = DB::table('fan_posts')
+                ->where(function ($query) use ($ledgers): void {
+                    foreach ($ledgers as $table) {
+                        $query->orWhereIn('idx', DB::table($table)->select('fan_post_idx')->whereNotNull('fan_post_idx'));
+                    }
+                })
+                ->where(function ($query): void {
+                    $query->whereNull('language_code')->orWhereNotIn(
+                        DB::raw('LOWER(TRIM(language_code))'),
+                        array_keys(array_change_key_case(FanPostLanguages::all(), CASE_LOWER)),
+                    );
+                })
+                ->update(['language_code' => 'en']);
+        }
+        $this->info("YouTube/Instagram posts backfilled: {$socialUpdated}.");
+        if ($this->option('social-only')) {
+            return self::SUCCESS;
+        }
+        if (! Schema::hasTable('scrape_imports')) {
             $this->warn('자동 수집 기록 테이블이 없습니다.');
             return self::SUCCESS;
         }
@@ -25,11 +46,7 @@ class BackfillAutomaticFanPostLanguages extends Command
         $updated = 0;
         $unresolved = 0;
         DB::table('fan_posts')->whereNull('language_code')->where('language_is_auto', 1)
-            ->where(function ($query) use ($ledgers): void {
-                foreach ($ledgers as $table) {
-                    $query->orWhereIn('idx', DB::table($table)->select('fan_post_idx'));
-                }
-            })
+            ->whereIn('idx', DB::table('scrape_imports')->select('fan_post_idx'))
             ->select('idx', 'content')->orderBy('idx')
             ->chunkById(50, function ($posts) use ($detector, &$checked, &$updated, &$unresolved): void {
                 foreach ($posts as $post) {

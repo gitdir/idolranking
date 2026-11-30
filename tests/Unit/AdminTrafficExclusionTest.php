@@ -3,7 +3,6 @@
 namespace Tests\Unit;
 
 use App\Http\Middleware\TrackVisitor;
-use App\Support\BotUserAgentDetector;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use ReflectionMethod;
@@ -13,7 +12,7 @@ class AdminTrafficExclusionTest extends TestCase
 {
     public function test_admin_root_and_subpages_are_never_trackable(): void
     {
-        $middleware = new TrackVisitor(new BotUserAgentDetector());
+        $middleware = app(TrackVisitor::class);
         $shouldTrack = new ReflectionMethod($middleware, 'shouldTrack');
         $htmlResponse = new Response('', 200, ['Content-Type' => 'text/html; charset=UTF-8']);
 
@@ -27,7 +26,7 @@ class AdminTrafficExclusionTest extends TestCase
 
     public function test_only_bots_admins_and_dummy_members_are_excluded_from_visitor_aggregates(): void
     {
-        $middleware = new TrackVisitor(new BotUserAgentDetector());
+        $middleware = app(TrackVisitor::class);
         $isEligibleVisitor = new ReflectionMethod($middleware, 'isEligibleVisitor');
 
         $guest = Request::create('/ranking/boy');

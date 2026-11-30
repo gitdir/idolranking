@@ -56,4 +56,32 @@ class VisitorClientIpTest extends TestCase
         $this->visit('10.0.0.2', '203.0.113.50, 198.51.100.11');
         $this->assertSame('198.51.100.11', DB::table('member_access_logs')->orderByDesc('idx')->value('ip_address'));
     }
+
+    public function test_redirects_and_high_confidence_cookie_bursts_are_logged_without_counting(): void
+    {
+        $this->database();
+        config(['cache.stores.file' => ['driver' => 'array']]);
+        DB::statement('CREATE TABLE visitor_daily_stats (stat_date TEXT PRIMARY KEY, page_views INTEGER, unique_visitors INTEGER)');
+        DB::statement('CREATE TABLE visitor_daily_uniques (stat_date TEXT, visitor_id TEXT, created_at TEXT, PRIMARY KEY (stat_date, visitor_id))');
+        $this->travelTo(now('UTC')->startOfSecond());
+        $server = ['REMOTE_ADDR' => '8.8.8.8', 'HTTP_USER_AGENT' => 'Mozilla/5.0 Chrome/126.0.0.0'];
+        $middleware = app(TrackVisitor::class);
+        $middleware->handle(Request::create('/idol/1', server: $server), fn () => redirect('/idol/test'));
+        for ($i = 0; $i < 20; $i++) {
+            $this->travel(100)->milliseconds();
+            $middleware->handle(Request::create('/', server: $server), fn () => response('OK')->header('Content-Type', 'text/html'));
+        }
+        $cookie = str_repeat('a', 64);
+        $middleware->handle(
+            Request::create('/', cookies: [config('tracking.visitor_cookie_name') => $cookie], server: $server),
+            fn () => response('OK')->header('Content-Type', 'text/html'),
+        );
+
+        $this->assertDatabaseHas('member_access_logs', ['request_path' => '/idol/1', 'visitor_id' => null, 'is_bot' => 0]);
+        $this->assertDatabaseHas('member_access_logs', ['request_path' => '/', 'visitor_id' => null, 'is_bot' => 1]);
+        $this->assertDatabaseHas('member_access_logs', ['request_path' => '/', 'visitor_id' => $cookie, 'is_bot' => 0]);
+        $this->assertDatabaseCount('member_access_logs', 22);
+        $this->assertSame(20, (int) DB::table('visitor_daily_stats')->value('page_views'));
+        $this->assertSame(20, (int) DB::table('visitor_daily_stats')->value('unique_visitors'));
+    }
 }

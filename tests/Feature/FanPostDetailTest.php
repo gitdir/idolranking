@@ -473,6 +473,25 @@ class FanPostDetailTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_editing_an_import_keeps_its_language_badge_when_text_is_too_short_to_detect(): void
+    {
+        $this->database();
+        Http::fake();
+        $this->createCommentReportFixture(1, ['language_code' => 'es', 'language_is_auto' => 1]);
+        DB::statement('CREATE TABLE youtube_imports (fan_post_idx INTEGER)');
+        DB::table('youtube_imports')->insert(['fan_post_idx' => 50]);
+
+        $this->withSession(['member_idx' => 1])->put('/fan-post/50', [
+            'title' => 'Edited import',
+            'content' => 'Hello',
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('fan_posts', ['idx' => 50, 'language_code' => 'es', 'content' => 'Hello']);
+        $this->get('/fan-posts')->assertOk()
+            ->assertSee('class="fan-post-card-language-badge" title="ES" aria-label="ES">ES</span>', false);
+        Http::assertNothingSent();
+    }
+
     public function test_authenticated_member_can_create_a_youtube_fan_post(): void
     {
         $this->database();

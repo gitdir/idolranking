@@ -6,6 +6,8 @@ Public idol URLs use `/idol/{slug}`, public group URLs use `/group/{slug}`, and 
 
 ## 1. Project Overview
 
+YouTube and Instagram imports keep supported language detection results, including results from the existing Google Translation detection fallback. Save `en` when the source text is empty or detection yields no supported language. For existing imports, use `php artisan fan-posts:backfill-import-languages --social-only` to fill missing or unsupported codes with `en` using the import ledgers and zero API calls. Preserve valid codes, original content, and manual Fan Post behavior.
+
 Project name: IdolRanking
 
 ### Optional browser scraping runtime
@@ -17,6 +19,10 @@ IdolRanking is a Laravel-based idol ranking and global fan community web applica
 ### Business timezone
 
 All service day, week, and month boundaries use `Asia/Seoul`. Keep application and raw database timestamps in UTC; convert KST half-open periods to UTC before querying timestamp columns. Date keys for attendance, UV/PV, and daily rewards use the KST calendar date. Display service timestamps in KST. Use `App\Support\BusinessTime` for business periods and `VisitorStatistics` for visitor aggregates. Do not change scheduler intervals or reinterpret existing historical date keys without a reviewed correction plan; old UTC-keyed rows can overlap a KST day during transition, so reward checks must also guard against duplicate claims in the KST timestamp interval.
+
+### Visitor statistics
+
+UV/PV counts only successful public HTML navigation. Keep redirect and excluded bot records in the access log with no counted visitor ID. Browser-like automation exclusion requires a burst of new cookies for the same IP, User-Agent and path with repeated subsecond intervals. Use the local file cache for this check. Keep proxy trust limited to verified ingress addresses and country lookup local with GeoLite2. Correct old UTC aggregates using `visitors:rebuild` with a dry run and reviewed source coverage. Preserve access logs and only use `--allow-incomplete` with explicit approval.
 
 ### Scheduler and database connection budget
 

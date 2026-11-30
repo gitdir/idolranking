@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Support\BotUserAgentDetector;
+use App\Support\BrowserAutomationDetector;
 use App\Support\DatabaseAvailability;
 use App\Support\ClientIp;
 use App\Support\AccessCountryLocator;
@@ -16,26 +17,51 @@ use Illuminate\Support\Facades\Schema;
 
 class TrackVisitor
 {
-    public function __construct(private readonly BotUserAgentDetector $botDetector, private readonly AccessCountryLocator $countryLocator)
-    {
+    public function __construct(
+        private readonly BotUserAgentDetector $botDetector,
+        private readonly AccessCountryLocator $countryLocator,
+        private readonly BrowserAutomationDetector $automationDetector,
+    ) {
     }
 
     public function handle(Request $request, Closure $next)
     {
         $response = $next($request);
-        $databaseAvailable = DatabaseAvailability::isAvailable();
-
-        if ($databaseAvailable && $this->shouldTrack($request, $response)) {
+        if ($this->shouldTrack($request, $response) && DatabaseAvailability::isAvailable()) {
             $now = CarbonImmutable::now('UTC');
             $date = VisitorStatistics::dateKey($now);
             $isBot = $this->botDetector->isBot($request->userAgent());
-            $isEligibleVisitor = $this->isEligibleVisitor($request, $isBot);
+            $member = $request->attributes->get('currentMember');
+            $ip = ClientIp::fromRequest($request);
+            $path = '/'.ltrim($request->path(), '/');
+            $isEligibleVisitor = $response->isSuccessful() && $this->isEligibleVisitor($request, $isBot);
             [$visitorId, $isNewVisitor] = $isEligibleVisitor ? $this->visitorId($request) : [null, false];
 
+            if ($isEligibleVisitor && $member === null && $this->automationDetector->isAutomated(
+                $ip, (string) $request->userAgent(), $path, $isNewVisitor, (float) $now->format('U.u'),
+            )) {
+                $isBot = true;
+                $isEligibleVisitor = false;
+                $visitorId = null;
+                $isNewVisitor = false;
+            }
+
             try {
-                // Bots remain crawlable but never contribute to PV or UV analytics.
-                if ($isEligibleVisitor && Schema::hasTable('visitor_daily_stats')) {
-                    DB::transaction(function () use ($date, $visitorId, $now): void {
+                $accessLog = Schema::hasTable('member_access_logs') ? [
+                    'member_idx' => $member?->idx,
+                    'visitor_id' => $visitorId,
+                    'is_bot' => (int) $isBot,
+                    'ip_address' => $ip,
+                    'country_code' => $this->countryLocator->countryCode($ip),
+                    // Query strings may contain sensitive values.
+                    'request_path' => mb_substr($path, 0, 1024),
+                    'user_agent' => mb_substr((string) $request->userAgent(), 0, 1024) ?: null,
+                    'created_at' => $now,
+                ] : null;
+                $recordPv = $isEligibleVisitor && Schema::hasTable('visitor_daily_stats');
+                $recordUv = $recordPv && Schema::hasTable('visitor_daily_uniques');
+                if ($recordPv) {
+                    DB::transaction(function () use ($date, $visitorId, $now, $accessLog, $recordUv): void {
                         // UTC timestamps stay unchanged; the daily key follows KST midnight.
                         DB::table('visitor_daily_stats')->upsert(
                             [['stat_date' => $date, 'page_views' => 1, 'unique_visitors' => 0]],
@@ -44,7 +70,7 @@ class TrackVisitor
                         );
 
                         // UV is deduplicated by visitor identifier per KST day.
-                        if (Schema::hasTable('visitor_daily_uniques')) {
+                        if ($recordUv) {
                             $isFirstVisitToday = DB::table('visitor_daily_uniques')->insertOrIgnore([
                                 'stat_date' => $date,
                                 'visitor_id' => $visitorId,
@@ -55,23 +81,12 @@ class TrackVisitor
                                 DB::table('visitor_daily_stats')->where('stat_date', $date)->increment('unique_visitors');
                             }
                         }
+                        if ($accessLog !== null) {
+                            DB::table('member_access_logs')->insert($accessLog);
+                        }
                     });
-                }
-
-                if (Schema::hasTable('member_access_logs')) {
-                    $member = $request->attributes->get('currentMember');
-                    $ip = ClientIp::fromRequest($request);
-                    DB::table('member_access_logs')->insert([
-                        'member_idx' => $member?->idx,
-                        'visitor_id' => $visitorId,
-                        'is_bot' => (int) $isBot,
-                        'ip_address' => $ip,
-                        'country_code' => $this->countryLocator->countryCode($ip),
-                        // Query strings are intentionally excluded because they may contain sensitive values.
-                        'request_path' => mb_substr('/'.ltrim($request->path(), '/'), 0, 1024),
-                        'user_agent' => mb_substr((string) $request->userAgent(), 0, 1024) ?: null,
-                        'created_at' => $now,
-                    ]);
+                } elseif ($accessLog !== null) {
+                    DB::table('member_access_logs')->insert($accessLog);
                 }
             } catch (\Throwable $exception) {
                 report($exception);
