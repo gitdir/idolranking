@@ -716,6 +716,7 @@ a.fan-post-image-link, a.post-statistics, .post-preview a { cursor: pointer; tex
     .drawer-member-details > span { margin-top: 2px; color: #6f85b5; font-size: 11px; line-height: 1.35; }
     .drawer-member-nickname .country-flag { width: 20px; height: 15px; flex-basis: 20px; }
     .drawer-member-actions { display: flex; align-items: center; gap: 4px; min-width: 0; margin-top: 7px; }
+    .drawer-member-actions--admin { flex-wrap: wrap; }
     .main-nav .drawer-member-actions a, .main-nav .drawer-member-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 3px; min-width: 0; height: 28px; padding: 4px 6px; border: 1px solid #9bbcff; border-radius: 6px; background: #fff; color: #356bc9; font-size: 11px; line-height: 1; font-weight: 700; white-space: nowrap; cursor: pointer; }
     .main-nav .drawer-member-actions button { border-color: #ff78b2; color: var(--pink); }
     .drawer-member-actions svg { width: 13px; height: 13px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }

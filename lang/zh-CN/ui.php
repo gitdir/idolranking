@@ -26,6 +26,7 @@ return array_merge(
   'invite_cta_modal_before' => '邀请你的朋友，即可获得',
   'invite_cta_modal_after' => '红心！',
   'my_page' => '我的页面',
+  'admin_page' => '管理员页面',
   'log_out' => '退出登录',
   'sign_in' => '登入',
   'sign_up' => '报名',

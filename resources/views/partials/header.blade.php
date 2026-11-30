@@ -133,11 +133,17 @@
                                 @include('partials.acting-dummy-mode-toggle', ['location' => 'drawer', 'activityDummyModeEnabled' => $activityDummyModeEnabled])
                             @endif
                             <span title="{{ $headerMember->email }}">{{ $headerMember->email }}</span>
-                            <div class="drawer-member-actions">
+                            <div @class(['drawer-member-actions', 'drawer-member-actions--admin' => $isHeaderAdmin])>
                                 <a href="{{ route('my-page') }}">
                                     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c.7-4.2 3.4-6.3 8-6.3s7.3 2.1 8 6.3"/></svg>
                                     {{ __('ui.my_page') }}
                                 </a>
+                                @if ($isHeaderAdmin)
+                                    <a href="{{ route('admin.index') }}">
+                                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 8 3v6c0 5-3.5 8-8 11-4.5-3-8-6-8-11V5l8-3Z"/><path d="m9 12 2 2 4-4"/></svg>
+                                        {{ __('ui.admin_page') }}
+                                    </a>
+                                @endif
                                 <button type="button" data-drawer-logout-open aria-haspopup="dialog" aria-controls="drawer-logout-dialog">
                                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5V3H4v18h6v-2M14 8l4 4-4 4m4-4H8"/></svg>
                                     {{ __('ui.log_out') }}
@@ -209,6 +215,12 @@
                                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c.7-4.2 3.4-6.3 8-6.3s7.3 2.1 8 6.3"/></svg>
                                 <span translate="no">{{ __('ui.my_page') }}</span>
                             </a>
+                            @if ($isHeaderAdmin)
+                                <a class="header-account-action" href="{{ route('admin.index') }}" role="menuitem">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 8 3v6c0 5-3.5 8-8 11-4.5-3-8-6-8-11V5l8-3Z"/><path d="m9 12 2 2 4-4"/></svg>
+                                    <span translate="no">{{ __('ui.admin_page') }}</span>
+                                </a>
+                            @endif
                             <button class="header-account-action header-account-logout" type="submit" form="header-logout-form" role="menuitem">
                                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5V3H4v18h6v-2M14 8l4 4-4 4m4-4H8"/></svg>
                                 <span translate="no">{{ __('ui.log_out') }}</span>

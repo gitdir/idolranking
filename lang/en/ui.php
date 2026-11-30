@@ -13,6 +13,7 @@ $translations = [
     'register_idol' => 'Register Idol', 'invite_friends' => 'Invite Friends', 'invite_cta_before' => 'Invite a friend and earn', 'invite_cta_after' => '!',
     'invite_cta_modal_before' => 'Invite your friends and get', 'invite_cta_modal_after' => ' Hearts!',
     'my_page' => 'My Page', 'log_out' => 'Log Out', 'sign_in' => 'Sign In', 'sign_up' => 'Sign Up',
+    'admin_page' => 'Admin Page',
     'google_sign_in' => 'Google Sign In', 'email_sign_in' => 'Email Sign In', 'no_account' => "Don't have an account?",
     'ranking' => 'Ranking', 'all' => 'All', 'boy' => 'Boy', 'girl' => 'Girl', 'previous_month' => 'Previous month', 'next_month' => 'Next month',
     'latest' => 'Latest', 'monthly_liked' => 'This Month Likes', 'most_liked' => 'All-Time Likes', 'most_commented' => 'Most Commented', 'create_fan_post' => 'Create Fan Post',

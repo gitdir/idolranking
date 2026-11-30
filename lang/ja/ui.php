@@ -26,6 +26,7 @@ return array_merge(
   'invite_cta_modal_before' => '友達を招待して',
   'invite_cta_modal_after' => 'ハート！',
   'my_page' => '私のページ',
+  'admin_page' => '管理者ページ',
   'log_out' => 'ログアウト',
   'sign_in' => 'サインイン',
   'sign_up' => 'サインアップ',

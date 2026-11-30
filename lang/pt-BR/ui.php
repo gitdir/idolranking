@@ -26,6 +26,7 @@ return array_merge(
   'invite_cta_modal_before' => 'Convide seus amigos e divirta-se!',
   'invite_cta_modal_after' => 'Corações!',
   'my_page' => 'Minha página',
+  'admin_page' => 'Página de administração',
   'log_out' => 'Sair',
   'sign_in' => 'Entrar',
   'sign_up' => 'Inscrever-se',

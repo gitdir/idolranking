@@ -13,6 +13,7 @@ $translations = [
     'register_idol' => '아이돌 등록', 'invite_friends' => '친구 초대', 'invite_cta_before' => '친구를 초대하고', 'invite_cta_after' => '을 받으세요!',
     'invite_cta_modal_before' => '친구를 초대하고', 'invite_cta_modal_after' => '을 받으세요!',
     'my_page' => '마이 페이지', 'log_out' => '로그아웃', 'sign_in' => '로그인', 'sign_up' => '회원가입',
+    'admin_page' => '관리자 페이지',
     'google_sign_in' => 'Google 로그인', 'email_sign_in' => '이메일 로그인', 'no_account' => '계정이 없으신가요?',
     'ranking' => '랭킹', 'all' => '전체', 'boy' => '남자', 'girl' => '여자', 'previous_month' => '이전 달', 'next_month' => '다음 달',
     'latest' => '최신순', 'monthly_liked' => '이번 달 좋아요', 'most_liked' => '누적 좋아요', 'most_commented' => '댓글순', 'create_fan_post' => '팬 포스트 작성',

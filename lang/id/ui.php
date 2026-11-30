@@ -26,6 +26,7 @@ return array_merge(
   'invite_cta_modal_before' => 'Undang teman-temanmu dan dapatkan',
   'invite_cta_modal_after' => 'Hati!',
   'my_page' => 'Halaman Saya',
+  'admin_page' => 'Halaman Admin',
   'log_out' => 'Keluar',
   'sign_in' => 'Masuk',
   'sign_up' => 'Mendaftar',
