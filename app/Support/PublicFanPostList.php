@@ -9,6 +9,8 @@ use Illuminate\Support\Facades\DB;
 final class PublicFanPostList
 {
     public const LISTING_PER_PAGE = 28;
+    public const SORTS = ['latest', 'monthly_liked', 'liked', 'commented'];
+    public const CATEGORIES = ['boy', 'boy_group', 'girl', 'girl_group', 'other'];
 
     public function forIdol(int $idolIdx, string $sort): array
     {
@@ -17,12 +19,6 @@ final class PublicFanPostList
             ->get()
             ->map(fn (object $post): array => $this->card($post))
             ->all();
-    }
-
-    public function forOther(string $sort): array
-    {
-        return $this->query($sort)->whereNull('p.idol_idx')->get()
-            ->map(fn (object $post): array => $this->card($post))->all();
     }
 
     public function byAuthor(int $memberIdx, int $excludeIdx, int $limit = 3): array
@@ -43,9 +39,13 @@ final class PublicFanPostList
             ->all();
     }
 
-    public function paginate(string $sort, int $perPage = 20, ?string $category = null, ?int $page = null): LengthAwarePaginator
-    {
+    public function paginate(
+        string $sort, int $perPage = self::LISTING_PER_PAGE, ?string $category = null, ?int $page = null,
+        ?int $idolIdx = null, ?int $memberIdx = null, string $pageName = 'page', bool $clampPage = false,
+    ): LengthAwarePaginator {
         $query = $this->query($sort);
+        $query->when($idolIdx !== null, fn ($query) => $query->where('p.idol_idx', $idolIdx))
+            ->when($memberIdx !== null, fn ($query) => $query->where('p.member_idx', $memberIdx));
         if ($category === 'other') {
             $query->whereNull('p.idol_idx');
         } elseif ($category !== null) {
@@ -55,10 +55,14 @@ final class PublicFanPostList
             };
             $query->where('i.type', $type)->where('i.gender', $gender);
         }
-        $posts = $query->paginate($perPage, ['*'], 'page', $page)->withQueryString();
-        $posts->through(fn (object $post): array => $this->card($post));
+        $total = null;
+        if ($clampPage) {
+            $total = $query->getCountForPagination();
+            $page = min($page ?? 1, max(1, (int) ceil($total / $perPage)));
+        }
 
-        return $posts;
+        return $query->paginate($perPage, ['*'], $pageName, $page, $total)
+            ->through(fn (object $post): array => $this->card($post));
     }
 
     public function take(string $sort, int $limit): array

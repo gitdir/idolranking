@@ -72,7 +72,8 @@
             (adsbygoogle = window.adsbygoogle || []).push({});
         </script>
     @endproduction
-    <x-fan-post-list :posts="$posts" heading-id="home-fan-posts-title" :empty-message="__('ui.no_fan_posts')">
+    <x-fan-post-list :posts="$posts" heading-id="home-fan-posts-title" :empty-message="__('ui.no_fan_posts')"
+        :detail-query="['list' => 'all', 'sort' => $fanPostSort]" :detail-offset="0">
         <x-slot:heading>
             <div class="member-post-list-heading public-fan-posts-heading">
                 <div><h2 id="home-fan-posts-title">{{ __('ui.fan_posts') }}</h2></div>

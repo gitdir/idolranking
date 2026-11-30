@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Support\Countries;
+use App\Support\PublicFanPostList;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
@@ -18,7 +19,7 @@ class MemberFanPostController extends Controller
         ] + $request->query());
     }
 
-    public function show(Request $request, string $member_code)
+    public function show(Request $request, string $member_code, PublicFanPostList $fanPostList)
     {
         $member = DB::table('members')
             ->where('member_code', $member_code)
@@ -32,67 +33,12 @@ class MemberFanPostController extends Controller
         }
 
         $sort = $request->string('sort')->toString();
-        if (!in_array($sort, ['latest', 'monthly_liked', 'liked', 'commented'], true)) {
+        if (!in_array($sort, PublicFanPostList::SORTS, true)) {
             $sort = 'latest';
         }
 
-        [$monthStart, $nextMonthStart] = \App\Support\BusinessTime::month();
-        $query = DB::table('fan_posts as p')
-            ->leftJoin('idols as i', 'i.idx', '=', 'p.idol_idx')
-            ->where('p.member_idx', $member->idx)
-            ->where('p.status', 'published')
-            ->whereNull('p.deleted_at')
-            ->where(fn ($query) => $query->whereNull('p.idol_idx')->orWhere('i.status', 'active'))
-            ->select(['p.idx', 'p.fan_post_code', 'p.media_type', 'p.image_path', 'p.youtube_video_id', 'p.content', 'p.view_count', 'p.created_at', 'p.language_code'])
-            ->selectSub(
-                DB::table('fan_post_likes as l')
-                    ->selectRaw('COUNT(*)')
-                    ->whereColumn('l.fan_post_idx', 'p.idx'),
-                'like_count'
-            )
-            ->selectSub(
-                DB::table('fan_post_likes as l')->selectRaw('COUNT(*)')
-                    ->whereColumn('l.fan_post_idx', 'p.idx')
-                    ->where('l.created_at', '>=', $monthStart)
-                    ->where('l.created_at', '<', $nextMonthStart),
-                'monthly_like_count'
-            )
-            ->selectSub(
-                DB::table('fan_post_comments as c')
-                    ->selectRaw('COUNT(*)')
-                    ->whereColumn('c.fan_post_idx', 'p.idx')
-                    ->where('c.status', 'published')
-                    ->whereNull('c.deleted_at'),
-                'comment_count'
-            );
+        $fanPosts = $fanPostList->paginate($sort, memberIdx: (int) $member->idx)->withQueryString();
 
-        match ($sort) {
-            'monthly_liked' => $query->orderByDesc('monthly_like_count')->orderByRaw('COALESCE(p.published_at, p.created_at) DESC')->orderByDesc('p.idx'),
-            'liked' => $query->orderByDesc('like_count')->orderByRaw('COALESCE(p.published_at, p.created_at) DESC')->orderByDesc('p.idx'),
-            'commented' => $query->orderByDesc('comment_count')->orderByRaw('COALESCE(p.published_at, p.created_at) DESC')->orderByDesc('p.idx'),
-            default => $query->orderByRaw('COALESCE(p.published_at, p.created_at) DESC')->orderByDesc('p.idx'),
-        };
-
-        $fanPosts = $query->paginate(20)->withQueryString();
-        $fanPosts->through(fn ($post) => [
-            'portrait-rose',
-            $member->nickname,
-            $post->content ?? '',
-            $post->view_count,
-            $post->like_count,
-            $post->comment_count,
-            'square',
-            'member_code' => $member->member_code,
-            'author_image_url' => $member->profile_image_path,
-            'media_type' => $post->media_type,
-            'youtube_video_id' => $post->youtube_video_id,
-            'image_url' => \App\Support\ManagedImageStorage::publicUrl($post->image_path),
-            'fan_post_idx' => (int) $post->idx,
-            'fan_post_code' => $post->fan_post_code,
-            'monthly_like_count' => (int) $post->monthly_like_count,
-            'country_code' => $member->country_code,
-            'language_code' => $post->language_code,
-        ]);
 
         $publishedPosts = DB::table('fan_posts as p')
             ->leftJoin('idols as i', 'i.idx', '=', 'p.idol_idx')

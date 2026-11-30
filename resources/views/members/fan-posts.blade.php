@@ -4,7 +4,8 @@
     <div class="member-fan-posts-page my-page-content">
         <x-member-fan-post-summary :member="$memberSummary" />
 
-        <x-fan-post-list :posts="$fanPosts" heading-id="member-fan-posts-title" layout="member" :empty-message="__('ui.no_fan_posts')">
+        <x-fan-post-list :posts="$fanPosts" heading-id="member-fan-posts-title" layout="member" :empty-message="__('ui.no_fan_posts')"
+            :detail-query="['list' => 'member', 'list_key' => $member_code, 'sort' => $sort, 'posts_page' => $fanPosts->currentPage()]">
             <x-slot:heading>
                 <div class="member-post-list-heading">
                     <div>

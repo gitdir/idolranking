@@ -191,12 +191,20 @@
                 @endproduction
             </aside>
         </div>
-        <x-fan-post-list :posts="$posts" :current-fan-post-idx="$post['idx']" heading-id="detail-fan-posts-title" :empty-message="__('ui.no_fan_posts')">
+        <x-fan-post-list :posts="$posts" :current-fan-post-idx="$post['idx']" heading-id="detail-fan-posts-title" :empty-message="__('ui.no_fan_posts')"
+            :detail-query="$listQuery + ['posts_page' => $posts->currentPage()]">
             <x-slot:heading>
                 <div class="member-post-list-heading public-fan-posts-heading">
-                    <div><h2 id="detail-fan-posts-title">{{ __('ui.fan_posts') }}</h2></div>
+                    <div><h2 id="detail-fan-posts-title">{{ $listContext->heading }}</h2></div>
                     <div class="idol-detail-fan-post-actions member-fan-post-actions fan-post-toolbar">
-                        <form method="get" action="{{ \App\Support\PublicUrl::fanPost($post) }}">
+                        <form method="get" action="{{ \App\Support\PublicUrl::fanPost($post) }}#detail-fan-posts-title">
+                            @foreach ($listContext->parameters as $key => $value)
+                                <input type="hidden" name="{{ $key }}" value="{{ $value }}">
+                            @endforeach
+                            <input type="hidden" name="posts_page" value="{{ $posts->currentPage() }}">
+                            @if ($comments->currentPage() > 1)
+                                <input type="hidden" name="comments_page" value="{{ $comments->currentPage() }}">
+                            @endif
                             <label class="sr-only" for="detail-fan-post-sort">{{ __('ui.sort_fan_posts') }}</label>
                             <select id="detail-fan-post-sort" name="sort" onchange="this.form.submit()">
                                 <option value="latest" @selected($fanPostSort === 'latest')>{{ __('ui.latest') }}</option>
@@ -215,6 +223,7 @@
                 </div>
             </x-slot:heading>
         </x-fan-post-list>
+        <x-number-pagination :paginator="$posts" />
     </div>
     <dialog id="fan-post-report-modal" class="fan-post-report-modal" aria-labelledby="fan-post-report-title">
         <button class="fan-post-report-close" type="button" data-fan-post-report-cancel aria-label="{{ __('ui.report_dialog_close') }}">

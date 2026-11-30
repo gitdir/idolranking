@@ -52,7 +52,7 @@ Route::get('/sitemap.xml', SitemapController::class)->name('sitemap');
 
 Route::get('/', function (Request $request, PublicFanPostList $fanPosts) {
     $fanPostSort = $request->string('sort')->toString();
-    if (!in_array($fanPostSort, ['latest', 'monthly_liked', 'liked', 'commented'], true)) {
+    if (!in_array($fanPostSort, PublicFanPostList::SORTS, true)) {
         $fanPostSort = 'latest';
     }
     $pageNumber = max(1, $request->integer('fan_posts_page', 1));
@@ -65,7 +65,11 @@ Route::get('/', function (Request $request, PublicFanPostList $fanPosts) {
     ]);
     if ($request->query('fan_posts_page') !== null) {
         return response()->json([
-            'html' => view('components.fan-post-cards', ['posts' => $page->items()])->render(),
+            'html' => view('components.fan-post-cards', [
+                'posts' => $page->items(),
+                'detailQuery' => ['list' => 'all', 'sort' => $fanPostSort],
+                'detailOffset' => ($page->firstItem() ?? 1) - 1,
+            ])->render(),
             'next' => $nextFanPostPage,
             'moreUrl' => $moreFanPostsUrl,
         ]);

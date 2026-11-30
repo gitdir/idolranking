@@ -14,11 +14,11 @@ final class PublicUrl
         return route($idol->type === 'group' ? 'group.show' : 'idol.show', ['slug' => $idol->slug]);
     }
 
-    public static function fanPost(int|array|object $value): string
+    public static function fanPost(int|array|object $value, array $query = []): string
     {
         $post = is_int($value) ? DB::table('fan_posts')->where('idx', $value)->first(['fan_post_code']) : (object) $value;
         abort_if($post === null || empty($post->fan_post_code), 404);
 
-        return route('fan-post.show', ['code' => $post->fan_post_code]);
+        return route('fan-post.show', ['code' => $post->fan_post_code] + $query);
     }
 }

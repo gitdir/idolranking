@@ -10,15 +10,15 @@ class PublicFanPostController extends Controller
     public function __invoke(Request $request, PublicFanPostList $fanPostList)
     {
         $sort = $request->string('sort')->toString();
-        if (!in_array($sort, ['latest', 'monthly_liked', 'liked', 'commented'], true)) {
+        if (!in_array($sort, PublicFanPostList::SORTS, true)) {
             $sort = 'latest';
         }
 
         $category = $request->query('category');
-        if (!in_array($category, ['boy', 'boy_group', 'girl', 'girl_group', 'other'], true)) {
+        if (!in_array($category, PublicFanPostList::CATEGORIES, true)) {
             $category = null;
         }
-        $fanPosts = $fanPostList->paginate($sort, PublicFanPostList::LISTING_PER_PAGE, $category);
+        $fanPosts = $fanPostList->paginate($sort, category: $category)->withQueryString();
 
         $canonicalParameters = [];
         if ($category !== null) {

@@ -1,4 +1,4 @@
-@props(['posts', 'headingId' => 'fan-posts-title', 'currentFanPostIdx' => null, 'layout' => null, 'emptyMessage' => null])
+@props(['posts', 'headingId' => 'fan-posts-title', 'currentFanPostIdx' => null, 'layout' => null, 'emptyMessage' => null, 'detailQuery' => [], 'detailOffset' => null])
 
 <section @class(['fan-posts', 'fan-posts--'.$layout => $layout]) aria-labelledby="{{ $headingId }}">
     @isset($heading)
@@ -8,9 +8,7 @@
     @endisset
     @if (count($posts))
         <div class="fan-post-grid">
-        @foreach ($posts as $post)
-            <x-fan-post-card :post="$post" :is-current="$currentFanPostIdx !== null && ($post['fan_post_idx'] ?? null) === $currentFanPostIdx" />
-        @endforeach
+            <x-fan-post-cards :$posts :$detailQuery :$detailOffset :$currentFanPostIdx />
         </div>
     @elseif ($emptyMessage)
         <p class="fan-post-empty">{{ $emptyMessage }}</p>

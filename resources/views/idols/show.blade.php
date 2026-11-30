@@ -142,7 +142,9 @@
                 </script>
             @endif
         @endproduction
-        <x-fan-post-list :posts="$posts" :empty-message="__('ui.be_first_fan_post')">
+        <x-fan-post-list :posts="$posts" :empty-message="__('ui.be_first_fan_post')"
+            :detail-query="['list' => $idol['type'] === 'group' ? 'group' : 'idol', 'list_key' => $idol['slug'], 'sort' => $fanPostSort]"
+            :detail-offset="0">
             <x-slot:heading>
                 <div class="idol-detail-fan-post-heading">
                     <h2 id="fan-posts-title">{{ __('ui.fan_posts') }}</h2>

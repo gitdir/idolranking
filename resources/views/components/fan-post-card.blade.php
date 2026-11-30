@@ -1,4 +1,4 @@
-@props(['post', 'isCurrent' => false])
+@props(['post', 'isCurrent' => false, 'detailQuery' => []])
 @php
     $cardMediaType = $post['media_type'] ?? 'image';
     $defaultCardImage = \App\Support\ManagedImageStorage::defaultUrl();
@@ -14,7 +14,7 @@
         && $post['image_url'] !== $defaultCardImage;
     $isTextOnly = ! $hasVideoThumbnail && ! $hasImageThumbnail && ! $hasInstagramVideoThumbnail;
     $detailUrl = isset($post['fan_post_idx'])
-        ? \App\Support\PublicUrl::fanPost($post)
+        ? \App\Support\PublicUrl::fanPost($post, $detailQuery)
         : null;
     $compactCount = static function (int $count): string {
         $count = max(0, $count);

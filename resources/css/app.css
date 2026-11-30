@@ -1124,7 +1124,7 @@ img.idol-ranking-badge { display: block; height: auto; aspect-ratio: 536 / 686; 
 .fan-post-image-link { position: relative; display: block; }
 .fan-post-video-play { position: absolute; left: 50%; top: 50%; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: rgba(255, 45, 145, .92); color: #fff; font-size: 17px; transform: translate(-50%, -50%); pointer-events: none; }
 .fan-post-card--current { position: relative; }
-.fan-post-card--current::after { content: ''; position: absolute; inset: 0; border: 2px solid #ff348c; border-radius: inherit; pointer-events: none; }
+.fan-post-card--current::after { content: ''; position: absolute; inset: 0; border: 2px solid #f97316; border-radius: inherit; pointer-events: none; }
 .fan-detail-columns { display: grid; grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); gap: 24px; align-items: start; }
 .fan-detail-main, .fan-detail-sidebar { display: grid; gap: 20px; }
 .fan-detail-author { display: flex; align-items: center; gap: 12px; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }

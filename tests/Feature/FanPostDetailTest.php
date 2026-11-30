@@ -494,7 +494,9 @@ class FanPostDetailTest extends TestCase
         DB::table('fan_post_likes')->insert(['fan_post_idx' => $post->idx, 'member_idx' => 1, 'actor_member_idx' => 1, 'created_at' => now()]);
         $this->assertDatabaseHas('heart_histories', ['operation_key' => 'fan_post_reward:'.$post->idx]);
         $this->get('/fan-posts?category=other')->assertOk()
-            ->assertSee('href="'.\App\Support\PublicUrl::fanPost((int) $post->idx).'"', false);
+            ->assertSee('href="'.e(\App\Support\PublicUrl::fanPost((int) $post->idx, [
+                'list' => 'all', 'category' => 'other', 'sort' => 'latest', 'posts_page' => 1,
+            ])).'"', false);
         $this->assertSame([], app(\App\Support\PublicFanPostList::class)->forIdol(1, 'liked'));
         $this->get(\App\Support\PublicUrl::fanPost((int) $post->idx))->assertOk()->assertSee('Other community story');
         $this->withSession(['member_idx' => 1])->get(route('fan-post.edit', ['idx' => $post->idx]))->assertOk();
@@ -1185,7 +1187,7 @@ class FanPostDetailTest extends TestCase
             $this->assertSame(14, $cards->length);
             foreach ($cards as $card) {
                 $expected = $xpath->query('./a[contains(@class,"fan-post-image-link")]', $card)->item(0)->getAttribute('href');
-                $this->assertMatchesRegularExpression('~/fan-post/[A-Za-z0-9]{12}$~', $expected);
+                $this->assertMatchesRegularExpression('~/fan-post/[A-Za-z0-9]{12}$~', parse_url($expected, PHP_URL_PATH));
                 $this->assertSame($expected, $xpath->query('.//p[@class="post-preview"]/a', $card)->item(0)->getAttribute('href'));
                 $authorLinks = $xpath->query('./div[@class="post-body"]/div[@class="post-author"]/a', $card);
                 $this->assertContains($authorLinks->length, [0, 2]);
@@ -1232,13 +1234,22 @@ class FanPostDetailTest extends TestCase
             'status' => 'published', 'created_at' => now(), 'updated_at' => now(),
         ]);
 
-        $response = $this->withSession(['member_idx' => 1])->get(\App\Support\PublicUrl::fanPost(50).'?sort=liked')->assertOk()
-            ->assertViewHas('posts', fn (array $posts): bool =>
-                array_column($posts, 'fan_post_idx') === [50, 51]
-                && $posts[0][4] === 2
-                && $posts[1][5] === 1
-                && $posts[1]['member_code'] === 'memberCodeB2'
+        $publicUrl = \App\Support\PublicUrl::fanPost(50);
+        $this->get($publicUrl)->assertOk()->assertViewHas('posts', fn ($posts) =>
+            array_column($posts->items(), 'fan_post_idx') === [52, 51, 50]);
+        $context = ['list' => 'idol', 'list_key' => DB::table('idols')->where('idx', 1)->value('slug'), 'sort' => 'liked'];
+        $response = $this->withSession(['member_idx' => 1])->get(\App\Support\PublicUrl::fanPost(50, $context))->assertOk()
+            ->assertViewHas('posts', fn ($posts): bool =>
+                array_column($posts->items(), 'fan_post_idx') === [50, 51]
+                && $posts->items()[0][4] === 2
+                && $posts->items()[1][5] === 1
+                && $posts->items()[1]['member_code'] === 'memberCodeB2'
             )
+            ->assertSee(e(\App\Support\PublicUrl::fanPost(51, $context + ['posts_page' => 1])), false)
+            ->assertSee('<link rel="canonical" href="'.$publicUrl.'">', false)
+            ->assertSee('<meta property="og:url" content="'.$publicUrl.'">', false)
+            ->assertSee('value="'.$publicUrl.'" data-social-share-url', false)
+            ->assertSee('"@type":"SocialMediaPosting","@id":"'.$publicUrl.'"', false)
             ->assertSee(route('fan-post.create', ['idol_idx' => 1]), false)
             ->assertDontSee('Hidden related post');
 
@@ -1257,6 +1268,61 @@ class FanPostDetailTest extends TestCase
             route('member.fan-posts', ['member_code' => 'memberCodeB2']),
             $xpath->query('//article[contains(@class,"fan-post-card")][2]//div[@class="post-author"]/a')->item(0)->getAttribute('href')
         );
+    }
+
+    public function test_originating_lists_carry_validated_context_into_fan_post_detail_pagination(): void
+    {
+        $this->database();
+        DB::table('idols')->where('idx', 1)->update(['slug' => 'demo-idol']);
+        DB::table('idols')->insert(['idx' => 2, 'slug' => 'demo-group', 'name' => 'Demo Group', 'type' => 'group', 'status' => 'active']);
+        foreach ([90, ...range(100, 164)] as $idx) {
+            DB::table('fan_posts')->insert([
+                'idx' => $idx, 'idol_idx' => $idx === 90 ? 2 : 1, 'member_idx' => 1, 'actor_member_idx' => 1,
+                'title' => 'Post '.$idx, 'content' => 'Body '.$idx, 'status' => 'published', 'created_at' => '2026-09-01 10:00:00',
+            ]);
+        }
+        $url = \App\Support\PublicUrl::fanPost(...);
+        $all = ['list' => 'all', 'sort' => 'latest'];
+        $idol = ['list' => 'idol', 'list_key' => 'demo-idol', 'sort' => 'latest'];
+        $group = ['list' => 'group', 'list_key' => 'demo-group', 'sort' => 'latest'];
+        $member = ['list' => 'member', 'list_key' => 'memberCodeA1', 'sort' => 'latest'];
+        $global = ['list' => 'all', 'category' => 'boy', 'sort' => 'latest', 'posts_page' => 2];
+        $this->get('/')->assertOk()->assertSee(e($url(164, $all + ['posts_page' => 1])), false);
+        $second = $this->getJson('/?fan_posts_page=2')->assertOk()->json('html');
+        $this->assertStringContainsString(e($url(137, $all + ['posts_page' => 1])), $second);
+        $this->assertStringContainsString(e($url(136, $all + ['posts_page' => 2])), $second);
+        $third = $this->getJson('/?fan_posts_page=3')->assertOk()->json('html');
+        $this->assertStringContainsString(e($url(108, $all + ['posts_page' => 3])), $third);
+        $this->get('/fan-posts?category=boy&page=2')->assertOk()->assertSee(e($url(136, $global)), false);
+        $this->get('/idol/demo-idol')->assertOk()->assertSee(e($url(136, $idol + ['posts_page' => 2])), false);
+        $this->get('/group/demo-group')->assertOk()->assertSee(e($url(90, $group + ['posts_page' => 1])), false);
+        $this->get('/member/memberCodeA1/fan-posts?page=2')->assertOk()
+            ->assertSee(e($url(136, $member + ['posts_page' => 2])), false);
+
+        $this->get($url(136, $global))->assertOk()
+            ->assertViewHas('posts', fn ($posts) => $posts->currentPage() === 2 && $posts->perPage() === 28 && $posts->total() === 65)
+            ->assertSee(e($url(135, $global)), false)
+            ->assertSee(e($url(136, array_replace($global, ['posts_page' => 3]))).'#detail-fan-posts-title', false)
+            ->assertSee('name="posts_page" value="2"', false)
+            ->assertSee('<meta property="og:url" content="'.$url(136).'">', false)
+            ->assertSee('fan-post-card--current', false);
+        $this->get($url(136, $all + ['category' => 'boy', 'posts_page' => 3]))->assertOk()
+            ->assertSee('<h1 id="fan-post-translation-title" data-fan-post-title>Post 136</h1>', false)
+            ->assertDontSee('fan-post-card--current', false);
+        $this->get($url(135, $global))->assertOk()
+            ->assertViewHas('posts', fn ($posts) => $posts->currentPage() === 2);
+        $this->get($url(90, $group + ['posts_page' => 999]))->assertOk()
+            ->assertViewHas('posts', fn ($posts) => $posts->currentPage() === 1 && $posts->total() === 1)
+            ->assertSee('Fan Posts for Demo Group');
+        $this->get($url(136, ['list' => 'member', 'list_key' => 'memberCodeA1', 'sort' => 'commented', 'posts_page' => 2]))->assertOk()
+            ->assertViewHas('fanPostSort', 'commented')
+            ->assertViewHas('posts', fn ($posts) => $posts->total() === 66 && $posts->currentPage() === 2)
+            ->assertSee('Fan Posts by member_one');
+        $this->withHeader('Referer', route('group.show', ['slug' => 'demo-group']))->get($url(90))->assertOk()
+            ->assertViewHas('posts', fn ($posts) => $posts->total() === 66);
+        $this->get($url(90, ['list' => 'idol', 'list_key' => 'demo-group', 'sort' => ['invalid'], 'posts_page' => -1]))->assertOk()
+            ->assertViewHas('fanPostSort', 'latest')
+            ->assertViewHas('posts', fn ($posts) => $posts->total() === 66 && $posts->onFirstPage());
     }
 
     public function test_existing_lists_have_no_current_card_and_unknown_posts_are_not_found(): void

@@ -530,11 +530,13 @@ class FanPostController extends Controller
                         : \App\Support\ManagedImageStorage::publicUrl($item->image_path),
                     'time' => \Illuminate\Support\Carbon::parse($item->published_at, 'UTC')->timezone(\App\Support\BusinessTime::ZONE)->diffForHumans(),
                 ])->all();
-        $fanPostSort = $request->string('sort')->toString();
-        if (!in_array($fanPostSort, ['latest', 'monthly_liked', 'liked', 'commented'], true)) {
-            $fanPostSort = 'latest';
-        }
-        $posts = $post['idol_idx'] === null ? $fanPostList->forOther($fanPostSort) : $fanPostList->forIdol($post['idol_idx'], $fanPostSort);
+        $listContext = \App\Support\FanPostListContext::fromRequest($request);
+        $listQuery = $listContext->parameters + ['sort' => $listContext->sort];
+        $posts = $fanPostList->paginate(
+            $listContext->sort, category: $listContext->category, page: $listContext->page,
+            idolIdx: $listContext->idolIdx, memberIdx: $listContext->memberIdx,
+            pageName: 'posts_page', clampPage: true,
+        )->withPath(\App\Support\PublicUrl::fanPost($record))->appends($listQuery)->fragment('detail-fan-posts-title');
 
         $commentsPage = filter_var($request->query('comments_page', 1), FILTER_VALIDATE_INT, [
             'options' => ['min_range' => 1],
@@ -547,6 +549,9 @@ class FanPostController extends Controller
             ->orderByDesc('comment.created_at')->orderByDesc('comment.idx');
         $commentCount = (clone $commentsQuery)->count();
         $commentsPage = min($commentsPage, max(1, (int) ceil($commentCount / 10)));
+        if ($commentsPage > 1) {
+            $posts->appends('comments_page', $commentsPage);
+        }
         $commentItems = $commentsQuery
             ->leftJoin('heart_histories as comment_reward', function ($join) {
                 $join->on('comment_reward.comment_idx', '=', 'comment.idx')
@@ -624,7 +629,8 @@ class FanPostController extends Controller
         $response = response()->view('fan-posts.show', [
             'post' => $post, 'posts' => $posts, 'morePosts' => $morePosts,
             'trendingPosts' => $trendingPosts,
-            'isRecommended' => $isRecommended, 'comments' => $comments, 'fanPostSort' => $fanPostSort,
+            'isRecommended' => $isRecommended, 'comments' => $comments, 'fanPostSort' => $listContext->sort,
+            'listContext' => $listContext, 'listQuery' => $listQuery,
             'recommendationRequestKey' => bin2hex(random_bytes(32)),
             'randomDummyMode' => app(RandomDummyActivity::class)->enabled($request),
             'isOwnPost' => $member !== null && (int) $record->author_idx === (int) $member->idx,
