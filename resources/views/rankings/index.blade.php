@@ -12,15 +12,20 @@
                     <a href="{{ route('ranking.'.$rankingType, ['gender' => $value, 'month' => $monthValue]) }}" @if($gender === $value) aria-current="page" @endif>{{ $label }}</a>
                 @endforeach
             </nav>
-            <nav class="ranking-month-selector" aria-label="{{ __('ui.month') }}">
-                <a href="{{ route('ranking.'.$rankingType, ['gender' => $gender, 'month' => $previousMonth]) }}" aria-label="{{ __('ui.previous_month') }}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></a>
-                <span>{{ $monthLabel }}</span>
-                @if($nextMonth)
-                    <a href="{{ route('ranking.'.$rankingType, ['gender' => $gender, 'month' => $nextMonth]) }}" aria-label="{{ __('ui.next_month') }}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg></a>
-                @else
-                    <span class="is-disabled" aria-label="{{ __('ui.next_month_unavailable') }}" aria-disabled="true"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg></span>
-                @endif
-            </nav>
+            <div class="ranking-month-actions">
+                <x-social-share :url="route('ranking.'.$rankingType, ['gender' => $gender, 'month' => $monthValue])"
+                    :$title :modal-title="__('share.title').' · '.$title"
+                    class="social-share-trigger--outlined ranking-share" />
+                <nav class="ranking-month-selector" aria-label="{{ __('ui.month') }}">
+                    <a href="{{ route('ranking.'.$rankingType, ['gender' => $gender, 'month' => $previousMonth]) }}" aria-label="{{ __('ui.previous_month') }}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></a>
+                    <span>{{ $monthLabel }}</span>
+                    @if($nextMonth)
+                        <a href="{{ route('ranking.'.$rankingType, ['gender' => $gender, 'month' => $nextMonth]) }}" aria-label="{{ __('ui.next_month') }}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg></a>
+                    @else
+                        <span class="is-disabled" aria-label="{{ __('ui.next_month_unavailable') }}" aria-disabled="true"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg></span>
+                    @endif
+                </nav>
+            </div>
         </div>
 
         @if ($featured)

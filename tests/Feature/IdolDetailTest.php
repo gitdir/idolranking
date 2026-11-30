@@ -104,6 +104,21 @@ class IdolDetailTest extends TestCase
             ->assertDontSee('Jungkook')->assertDontSee('golden_army');
     }
 
+    public function test_guest_can_share_canonical_idol_and_group_detail_urls(): void
+    {
+        $this->database();
+
+        foreach ([101, 102] as $idx) {
+            $url = PublicUrl::idol($idx);
+            $this->withSession(['locale' => 'pt-BR'])->get($url.'?fan_post_sort=popular')
+                ->assertOk()
+                ->assertSeeInOrder(['idol-detail-vote', 'data-social-share-open'], false)
+                ->assertSee('Compartilhar · ')
+                ->assertSee('value="'.$url.'" data-social-share-url', false)
+                ->assertSee('<meta property="og:url" content="'.$url.'">', false);
+        }
+    }
+
     public function test_detail_banner_uses_group_ranking_title_for_groups(): void
     {
         $this->database();

@@ -11,6 +11,7 @@ import './register';
 import './my-page';
 import './fan-post-recommendation';
 import './fan-post-report';
+import './social-share';
 import './idol-image-report';
 import './idol-detail-images';
 import './fan-post-comments';

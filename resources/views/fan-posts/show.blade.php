@@ -22,28 +22,27 @@
                     </span>
                     <small class="fan-detail-time">{{ $post['time'] }}</small></div>
                 </div>
-                @if ($isOwnPost || $isAdmin)
-                    <div class="fan-detail-owner-actions">
-                        @if ($isOwnPost)
-                            <a class="fan-detail-report" href="{{ route('fan-post.edit', ['idx' => $post['idx']]) }}">{{ __('ui.edit') }}</a>
-                        @endif
-                        @if ($isAdmin)
-                            <form method="post" action="{{ route('admin.fan-posts.destroy', ['idx' => $post['idx']]) }}"
-                                data-confirm="{{ __('ui.confirm_delete_fan_post') }}" onsubmit="return confirm(this.dataset.confirm)">
-                                @csrf
-                                @method('DELETE')
-                                <button class="fan-detail-report fan-detail-admin-delete" type="submit" title="{{ __('ui.delete_fan_post') }}">{{ __('ui.delete') }}</button>
-                            </form>
-                        @else
-                            <form method="post" action="{{ route('fan-post.destroy', ['idx' => $post['idx']]) }}"
-                                data-confirm="{{ __('ui.confirm_delete_fan_post') }}" onsubmit="return confirm(this.dataset.confirm)">
-                                @csrf
-                                @method('DELETE')
-                                <button class="fan-detail-report fan-detail-owner-delete" type="submit">{{ __('ui.delete') }}</button>
-                            </form>
-                        @endif
-                    </div>
-                @endif
+                <div class="fan-detail-owner-actions">
+                    @if ($isOwnPost)
+                        <a class="fan-detail-report" href="{{ route('fan-post.edit', ['idx' => $post['idx']]) }}">{{ __('ui.edit') }}</a>
+                    @endif
+                    <x-social-share :url="$seo['url']" :title="$post['title']" class="fan-detail-report" />
+                    @if ($isAdmin)
+                        <form method="post" action="{{ route('admin.fan-posts.destroy', ['idx' => $post['idx']]) }}"
+                            data-confirm="{{ __('ui.confirm_delete_fan_post') }}" onsubmit="return confirm(this.dataset.confirm)">
+                            @csrf
+                            @method('DELETE')
+                            <button class="fan-detail-report fan-detail-admin-delete" type="submit" title="{{ __('ui.delete_fan_post') }}">{{ __('ui.delete') }}</button>
+                        </form>
+                    @elseif ($isOwnPost)
+                        <form method="post" action="{{ route('fan-post.destroy', ['idx' => $post['idx']]) }}"
+                            data-confirm="{{ __('ui.confirm_delete_fan_post') }}" onsubmit="return confirm(this.dataset.confirm)">
+                            @csrf
+                            @method('DELETE')
+                            <button class="fan-detail-report fan-detail-owner-delete" type="submit">{{ __('ui.delete') }}</button>
+                        </form>
+                    @endif
+                </div>
                 @php($showTranslationControl = \App\Support\FanPostLanguages::isValid($post['language_code'] ?? null)
                     && !\App\Support\FanPostLanguages::matchesUiLocale($post['language_code'] ?? null, app()->getLocale()))
                 @if ($showTranslationControl)

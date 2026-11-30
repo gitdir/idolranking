@@ -2384,13 +2384,18 @@ class FanPostDetailTest extends TestCase
         $this->insertPublicViewPost(50);
 
         $adminDeleteUrl = route('admin.fan-posts.destroy', ['idx' => 50]);
-        $this->get(\App\Support\PublicUrl::fanPost(50))->assertOk()->assertDontSee($adminDeleteUrl);
-        $this->withSession(['member_idx' => 1])->get(\App\Support\PublicUrl::fanPost(50))
-            ->assertOk()->assertDontSee($adminDeleteUrl);
+        $publicUrl = \App\Support\PublicUrl::fanPost(50);
+        $this->get($publicUrl.'?comments_page=1')->assertOk()
+            ->assertSee('data-social-share-open', false)
+            ->assertSee('value="'.$publicUrl.'" data-social-share-url', false)
+            ->assertDontSee($adminDeleteUrl);
+        $this->withSession(['member_idx' => 1])->get($publicUrl)
+            ->assertOk()->assertDontSee($adminDeleteUrl)
+            ->assertSeeInOrder(['data-social-share-open', route('fan-post.destroy', ['idx' => 50])], false);
         $this->withSession(['member_idx' => 1])->delete($adminDeleteUrl)->assertForbidden();
         $this->withSession(['member_idx' => 2])->get(\App\Support\PublicUrl::fanPost(50))
             ->assertOk()->assertSee($adminDeleteUrl)
-            ->assertSeeInOrder([$adminDeleteUrl, 'data-fan-post-report-open']);
+            ->assertSeeInOrder(['data-social-share-open', $adminDeleteUrl, 'data-fan-post-report-open'], false);
 
         DB::table('fan_posts')->where('idx', 50)->update(['member_idx' => 2]);
         $this->withSession(['member_idx' => 2])->get(\App\Support\PublicUrl::fanPost(50))
@@ -2412,6 +2417,9 @@ class FanPostDetailTest extends TestCase
         $this->insertOtherMember(2);
         $this->createCommentReportFixture();
 
+        $this->withSession(['member_idx' => 2])->get(\App\Support\PublicUrl::fanPost(50))
+            ->assertOk()->assertSee('data-social-share-open', false)
+            ->assertDontSee('fan-detail-owner-delete', false);
         $this->withSession(['member_idx' => 2])->get('/fan-post/50/edit')->assertNotFound();
         $this->withSession(['member_idx' => 2])->put('/fan-post/50', [])->assertNotFound();
         $this->withSession(['member_idx' => 2])->delete('/fan-post/50')->assertNotFound();

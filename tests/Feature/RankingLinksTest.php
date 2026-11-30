@@ -83,6 +83,34 @@ class RankingLinksTest extends TestCase
         $this->get('/member/demoMemberA1/fan-posts')->assertRedirect(route('home'));
     }
 
+    public function test_ranking_share_keeps_the_selected_month_and_category_without_changing_canonical_urls(): void
+    {
+        $this->database();
+        $month = now(\App\Support\BusinessTime::ZONE)->startOfMonth();
+        $current = $month->format('Y-m');
+        $previous = $month->copy()->subMonth()->format('Y-m');
+
+        $this->get('/')->assertOk()->assertDontSee('data-social-share-open', false);
+
+        foreach (['ranking.idol', 'ranking.group'] as $route) {
+            foreach (['all', 'boy', 'girl'] as $gender) {
+                foreach ([$current, $previous] as $selected) {
+                    $query = ['gender' => $gender, 'month' => $selected];
+                    $url = route($route, $query);
+                    $canonical = route($route, array_filter($query, fn ($value) => ! in_array($value, ['all', $current], true)));
+                    $entry = $selected === $current ? route($route, ['gender' => $gender]) : $url;
+
+                    $this->get($entry)->assertOk()
+                        ->assertViewHas('monthValue', $selected)
+                        ->assertViewHas('gender', $gender)
+                        ->assertSeeInOrder(['data-social-share-open', 'ranking-month-selector'], false)
+                        ->assertSee('value="'.e($url).'" data-social-share-url', false)
+                        ->assertSee('<link rel="canonical" href="'.e($canonical).'">', false);
+                }
+            }
+        }
+    }
+
     public function test_home_ranking_and_top_voters_render_only_real_active_records(): void
     {
         $this->database();
