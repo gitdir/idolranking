@@ -23,7 +23,7 @@ Patch `20261130_005_enable_attendance_soft_deletion.sql` makes `members.heart_ba
 
 Public identifiers: apply `20261130_003_add_public_identifiers.sql` to add nullable unique columns, run `php artisan public-ids:backfill` and confirm zero missing identifiers, then apply `20261130_004_require_public_identifiers.sql`. Keep this order for existing databases; never rerun the backfill to change assigned identifiers. Fresh installations use the updated canonical schema. Public idol/group URLs use immutable English-name slugs, and Fan Post URLs use case-sensitive random 12-character codes. Internal `idx` relationships remain unchanged.
 
-Patch `20261130_002_add_access_log_country.sql` adds a nullable ISO country snapshot and a country/date index to `member_access_logs`. Existing rows remain unchanged with NULL country values. Apply it before deploying access-country lookup code. The country is resolved locally when each new access log is written; member profile country is unrelated.
+Patch `20261130_002_add_access_log_country.sql` adds a nullable ISO country snapshot and a country/date index to `member_access_logs`. Visitor logging no longer populates or displays this field. The column, index, and historical values remain in place. Member profile country is independent.
 
 Patch `20261130_001_create_legal_documents.sql` adds per-language Privacy Policy and Terms of Service HTML with update actor and timestamp. It creates no rows, so existing translated legal documents remain visible until an administrator saves a replacement. Apply this patch before using the legal settings editor; public routes retain their translation fallback if the table is absent.
 

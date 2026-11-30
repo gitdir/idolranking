@@ -1,6 +1,7 @@
 <?php
 
 return array (
+    'nickname_registered_name' => 'Este apodo coincide con el nombre de un ídolo o grupo registrado.',
   'daily_checked_in' => 'Registro diario completado.',
   'login_failed' => 'El correo electrónico o la contraseña son incorrectos.',
   'login_success' => 'Has iniciado sesión.',

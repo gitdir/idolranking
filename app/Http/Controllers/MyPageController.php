@@ -37,7 +37,7 @@ class MyPageController extends Controller
         }
 
         $prohibitedValidator = Validator::make($request->all(), [
-            'nickname' => [new AllowedNickname],
+            'nickname' => [new AllowedNickname($member->nickname)],
         ]);
         if ($prohibitedValidator->fails()) {
             return response()->json([
@@ -80,7 +80,7 @@ class MyPageController extends Controller
             'country_code' => strtoupper(trim((string) $request->input('country_code'))),
         ]);
         $validated = $request->validate([
-            'nickname' => ['bail', 'required', 'string', 'min:2', 'max:20', new AllowedNickname,
+            'nickname' => ['bail', 'required', 'string', 'min:2', 'max:20', new AllowedNickname($member->nickname),
                 \Illuminate\Validation\Rule::unique('members', 'nickname')->ignore($member->idx, 'idx')],
             'country_code' => ['required', 'string', Rule::in(Countries::codes())],
             'profile_image' => ['nullable', 'file', 'image', 'mimes:jpg,jpeg,png,gif', 'max:5120'],

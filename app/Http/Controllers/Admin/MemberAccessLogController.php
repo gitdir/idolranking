@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Support\Countries;
 use App\Support\VisitorStatistics;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -17,10 +16,11 @@ class MemberAccessLogController extends Controller
             : 'all';
         $memberSearch = trim($request->string('member')->toString());
         $ipSearch = trim($request->string('ip')->toString());
-        $countries = Countries::all();
-        $requestedCountry = $request->query('country');
-        $countryFilter = $requestedCountry === 'unknown' || is_string($requestedCountry) && array_key_exists($requestedCountry, $countries)
-            ? $requestedCountry : 'all';
+        if ($request->query->has('country')) {
+            // Discard the retired filter from legacy bookmarks and generated links.
+            $request->query->remove('country');
+            $request->server->set('QUERY_STRING', http_build_query($request->query(), '', '&', PHP_QUERY_RFC3986));
+        }
         $startDate = $this->validDate($request->query('start_date'));
         $endDate = $this->validDate($request->query('end_date'));
         $utcStart = $startDate ? VisitorStatistics::utcRange($startDate, $startDate)[0] : null;
@@ -46,18 +46,17 @@ class MemberAccessLogController extends Controller
                     ->orWhere('member.email', 'like', '%'.$memberSearch.'%');
             }))
             ->when($ipSearch !== '', fn ($query) => $query->where('log.ip_address', 'like', '%'.$ipSearch.'%'))
-            ->when($countryFilter === 'unknown', fn ($query) => $query->whereNull('log.country_code'))
-            ->when($countryFilter !== 'all' && $countryFilter !== 'unknown', fn ($query) => $query->where('log.country_code', $countryFilter))
             ->when($utcStart, fn ($query) => $query->where('log.created_at', '>=', $utcStart))
             ->when($utcEnd, fn ($query) => $query->where('log.created_at', '<', $utcEnd))
-            ->select('log.*', 'member.nickname', 'member.email')
+            ->select('log.idx', 'log.member_idx', 'log.ip_address', 'log.is_bot',
+                'log.created_at', 'log.request_path', 'log.user_agent', 'member.nickname', 'member.email')
             ->orderBy($allowedSorts[$sort], $direction)
             ->orderByDesc('log.idx')
             ->paginate(50)
             ->withQueryString();
 
         return view('admin.member-access-logs.index', compact(
-            'logs', 'loginState', 'memberSearch', 'ipSearch', 'countryFilter', 'countries', 'startDate', 'endDate', 'sort', 'direction'
+            'logs', 'loginState', 'memberSearch', 'ipSearch', 'startDate', 'endDate', 'sort', 'direction'
         ));
     }
 

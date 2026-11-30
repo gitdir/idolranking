@@ -6,7 +6,6 @@ use App\Support\BotUserAgentDetector;
 use App\Support\BrowserAutomationDetector;
 use App\Support\DatabaseAvailability;
 use App\Support\ClientIp;
-use App\Support\AccessCountryLocator;
 use App\Support\VisitorStatistics;
 use Carbon\CarbonImmutable;
 use Closure;
@@ -19,7 +18,6 @@ class TrackVisitor
 {
     public function __construct(
         private readonly BotUserAgentDetector $botDetector,
-        private readonly AccessCountryLocator $countryLocator,
         private readonly BrowserAutomationDetector $automationDetector,
     ) {
     }
@@ -52,7 +50,6 @@ class TrackVisitor
                     'visitor_id' => $visitorId,
                     'is_bot' => (int) $isBot,
                     'ip_address' => $ip,
-                    'country_code' => $this->countryLocator->countryCode($ip),
                     // Query strings may contain sensitive values.
                     'request_path' => mb_substr($path, 0, 1024),
                     'user_agent' => mb_substr((string) $request->userAgent(), 0, 1024) ?: null,

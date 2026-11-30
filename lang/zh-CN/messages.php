@@ -1,6 +1,7 @@
 <?php
 
 return array (
+    'nickname_registered_name' => '昵称不能与已登记的偶像或团体名称相同。',
   'daily_checked_in' => '每日签到完成。',
   'login_failed' => '邮箱或密码错误。',
   'login_success' => '您已登录。',

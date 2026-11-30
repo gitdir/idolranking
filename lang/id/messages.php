@@ -1,6 +1,7 @@
 <?php
 
 return array (
+    'nickname_registered_name' => 'Nama panggilan ini sama dengan nama idola atau grup yang terdaftar.',
   'daily_checked_in' => 'Proses check-in harian selesai.',
   'login_failed' => 'Alamat email atau kata sandi salah.',
   'login_success' => 'Anda sudah masuk.',

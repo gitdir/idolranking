@@ -1,6 +1,7 @@
 <?php
 
 return array (
+    'nickname_registered_name' => '登録されているアイドルやグループの名前と同じニックネームは使用できません。',
   'daily_checked_in' => '毎日のチェックインが完了しました。',
   'login_failed' => 'メールアドレスまたはパスワードが間違っています。',
   'login_success' => 'ログイン済みです。',

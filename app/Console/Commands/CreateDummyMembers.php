@@ -161,6 +161,7 @@ class CreateDummyMembers extends Command
         $existing = DB::table('members')->pluck('nickname')->filter()
             ->map(fn (string $nickname): string => mb_strtolower($nickname))->flip();
         $names = [];
+        $nicknameRule = new AllowedNickname;
         foreach ($candidates as $nickname) {
             $normalized = mb_strtolower($nickname);
             if (isset($existing[$normalized])) {
@@ -168,7 +169,7 @@ class CreateDummyMembers extends Command
             }
 
             if (! Validator::make(['nickname' => $nickname], [
-                'nickname' => ['required', 'string', 'min:2', 'max:20', new AllowedNickname],
+                'nickname' => ['required', 'string', 'min:2', 'max:20', $nicknameRule],
             ])->passes()) {
                 continue;
             }

@@ -23,7 +23,7 @@ class MyPageTest extends TestCase
         DB::statement('CREATE TABLE fan_post_comments (idx INTEGER PRIMARY KEY, fan_post_idx INTEGER, status TEXT DEFAULT \'published\', deleted_at TEXT)');
         DB::statement('CREATE TABLE heart_histories (idx INTEGER PRIMARY KEY, member_idx INTEGER, actor_member_idx INTEGER, amount INTEGER, reason TEXT, operation_key TEXT, vote_idx INTEGER, created_at TEXT)');
         DB::statement('CREATE TABLE idol_votes (idx INTEGER PRIMARY KEY, idol_idx INTEGER)');
-        DB::statement('CREATE TABLE idols (idx INTEGER PRIMARY KEY, slug TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT (\'test-\' || lower(hex(randomblob(8)))), type TEXT, gender TEXT, status TEXT DEFAULT \'active\')');
+        DB::statement('CREATE TABLE idols (idx INTEGER PRIMARY KEY, slug TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT (\'test-\' || lower(hex(randomblob(8)))), type TEXT, gender TEXT, name TEXT, english_name TEXT, status TEXT DEFAULT \'active\')');
         DB::table('idols')->insert(['idx' => 1, 'type' => 'individual', 'gender' => 'male']);
         DB::table('members')->insert([
             'idx' => 1, 'member_code' => 'memberCodeA1', 'email' => 'member@example.test', 'nickname' => 'member_one', 'country_code' => 'KR',
@@ -35,6 +35,19 @@ class MyPageTest extends TestCase
     private function payload(array $changes = []): array
     {
         return array_replace(['current_password' => 'Old-password1!', 'password' => 'New-password2!', 'password_confirmation' => 'New-password2!'], $changes);
+    }
+
+    public function test_profile_rejects_new_reserved_nickname_but_can_keep_an_existing_one(): void
+    {
+        $this->database();
+        DB::statement('CREATE TABLE heart_reward_settings (action_code TEXT, is_enabled INTEGER, heart_amount INTEGER, daily_limit INTEGER)');
+        DB::table('idols')->where('idx', 1)->update(['name' => 'Member_One', 'english_name' => 'Jungkook']);
+        $this->withSession(['member_idx' => 1])->postJson('/my-page/nickname/check', ['nickname' => 'JUNGKOOK'])
+            ->assertUnprocessable()->assertJsonPath('message', __('messages.nickname_registered_name'));
+        $this->putJson('/my-page/profile', ['nickname' => 'JUNGKOOK', 'country_code' => 'JP'])
+            ->assertUnprocessable()->assertJsonPath('errors.nickname.0', __('messages.nickname_registered_name'));
+        $this->putJson('/my-page/profile', ['nickname' => 'member_one', 'country_code' => 'JP'])->assertOk();
+        $this->assertDatabaseHas('members', ['idx' => 1, 'nickname' => 'member_one', 'country_code' => 'JP']);
     }
 
     public function test_guest_is_redirected_and_password_access_is_denied(): void

@@ -8,6 +8,8 @@ Public idol URLs use `/idol/{slug}`, public group URLs use `/group/{slug}`, and 
 
 YouTube and Instagram imports keep supported language detection results, including results from the existing Google Translation detection fallback. Save `en` when the source text is empty or detection yields no supported language. For existing imports, use `php artisan fan-posts:backfill-import-languages --social-only` to fill missing or unsupported codes with `en` using the import ledgers and zero API calls. Preserve valid codes, original content, and manual Fan Post behavior.
 
+Use `App\Rules\AllowedNickname` for member nickname creation and changes, including dummy accounts. Dynamically reserve exact matches to registered idol and group names, English names, localizations, and aliases after Unicode NFKC normalization, trimming, and case folding. Keep partial matches available and preserve manually configured exact and contains rules. Existing members may keep an unchanged nickname that now matches a registered name.
+
 Project name: IdolRanking
 
 ### Optional browser scraping runtime
@@ -22,7 +24,7 @@ All service day, week, and month boundaries use `Asia/Seoul`. Keep application a
 
 ### Visitor statistics
 
-UV/PV counts only successful public HTML navigation. Keep redirect and excluded bot records in the access log with no counted visitor ID. Browser-like automation exclusion requires a burst of new cookies for the same IP, User-Agent and path with repeated subsecond intervals. Use the local file cache for this check. Keep proxy trust limited to verified ingress addresses and country lookup local with GeoLite2. Correct old UTC aggregates using `visitors:rebuild` with a dry run and reviewed source coverage. Preserve access logs and only use `--allow-incomplete` with explicit approval.
+UV/PV counts only successful public HTML navigation. Keep redirect and excluded bot records in the access log with no counted visitor ID. Browser-like automation exclusion requires a burst of new cookies for the same IP, User-Agent and path with repeated subsecond intervals. Use the local file cache for this check. Keep proxy trust limited to verified ingress addresses. Visitor access logs record IP addresses without GeoIP lookup or country display and filtering. Preserve historical access-log country values and keep member country and country-based voting behavior intact. Correct old UTC aggregates using `visitors:rebuild` with a dry run and reviewed source coverage. Preserve access logs and only use `--allow-incomplete` with explicit approval.
 
 ### Scheduler and database connection budget
 

@@ -2,11 +2,13 @@
 
 namespace App\Console\Commands;
 
+use App\Rules\AllowedNickname;
 use App\Support\Countries;
 use App\Support\MemberCreator;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 
 class CreateWeeklyDummyMember extends Command
@@ -40,7 +42,8 @@ class CreateWeeklyDummyMember extends Command
 
             $token = str_replace('-', '', $week);
             $nickname = '운영더미'.$token;
-            for ($attempt = 0; DB::table('members')->where('nickname', $nickname)->exists(); $attempt++) {
+            $nicknameRule = new AllowedNickname;
+            for ($attempt = 0; $this->nicknameUnavailable($nickname, $nicknameRule); $attempt++) {
                 if ($attempt === 10) {
                     throw new \RuntimeException('Unable to allocate a unique dummy nickname.');
                 }
@@ -64,5 +67,11 @@ class CreateWeeklyDummyMember extends Command
         });
 
         return self::SUCCESS;
+    }
+
+    private function nicknameUnavailable(string $nickname, AllowedNickname $rule): bool
+    {
+        return DB::table('members')->where('nickname', $nickname)->exists()
+            || Validator::make(['nickname' => $nickname], ['nickname' => [$rule]])->fails();
     }
 }

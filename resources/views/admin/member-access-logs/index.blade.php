@@ -23,7 +23,6 @@
         </label>
         <label><span class="admin-sr-only">회원 검색</span><input name="member" value="{{ $memberSearch }}" placeholder="닉네임 또는 이메일"></label>
         <label><span class="admin-sr-only">IP 검색</span><input name="ip" value="{{ $ipSearch }}" placeholder="IP 검색"></label>
-        <label><span class="admin-sr-only">접속 국가</span><select name="country"><option value="all" @selected($countryFilter === 'all')>전체 국가</option><option value="unknown" @selected($countryFilter === 'unknown')>확인 불가</option>@foreach($countries as $code => $name)<option value="{{ $code }}" @selected($countryFilter === $code)>{{ \App\Support\Countries::localizedName($code, 'ko') ?: $name }}</option>@endforeach</select></label>
         <label><span class="admin-sr-only">시작일</span><input type="date" name="start_date" value="{{ $startDate }}" aria-label="시작일"></label>
         <label><span class="admin-sr-only">종료일</span><input type="date" name="end_date" value="{{ $endDate }}" aria-label="종료일"></label>
         <button type="submit">검색</button>
@@ -48,7 +47,7 @@
                         <td><span class="admin-access-badge {{ $log->is_bot ? 'is-bot' : ($log->member_idx ? 'is-member' : 'is-guest') }}">{{ $log->is_bot ? '봇' : ($log->member_idx ? '로그인 회원' : '비로그인 방문자') }}</span></td>
                         <td>@if($log->member_idx)<a class="admin-text-link" href="{{ route('admin.members.show', $log->member_idx) }}">@if($log->nickname)<x-admin-dummy-name :nickname="$log->nickname" />@else 탈퇴/비활성 회원@endif</a>@else - @endif</td>
                         <td>{{ $log->member_idx ? ($log->email ?: '-') : '-' }}</td>
-                        <td><div class="admin-access-ip">@if($log->ip_address)<a class="admin-ip-link" href="{{ route('admin.ip-access.index', ['ip_address' => $log->ip_address]) }}" title="IP 접근 제한 화면에서 확인">{{ $log->ip_address }}</a>@else <span>-</span> @endif<span class="admin-access-country">@if($log->country_code)<span aria-hidden="true">{{ \App\Support\Countries::flagEmoji($log->country_code) }}</span> {{ \App\Support\Countries::localizedName($log->country_code, 'ko') ?: '확인 불가' }}@else 확인 불가 @endif</span></div></td>
+                        <td>@if($log->ip_address)<a class="admin-ip-link" href="{{ route('admin.ip-access.index', ['ip_address' => $log->ip_address]) }}" title="IP 접근 제한 화면에서 확인">{{ $log->ip_address }}</a>@else <span>-</span> @endif</td>
                         <td><code>{{ $log->request_path }}</code></td>
                         <td><span class="admin-user-agent" title="{{ $log->user_agent }}">{{ $log->user_agent ?: '-' }}</span></td>
                     </tr>

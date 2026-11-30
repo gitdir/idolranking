@@ -1,12 +1,8 @@
 # IdolRanking deployment scripts
 
-## Access-log GeoLite2 Country database
+## Access-log client IP
 
-Access-country detection reads a local `GeoLite2-Country.mmdb` file. Hostinger's documented CDN headers provide IP forwarding but do not provide a verified country code for this application. The Laravel code makes no GeoIP network requests. The default private path is `storage/app/private/geoip/GeoLite2-Country.mmdb` in the Laravel checkout; set `GEOLITE2_COUNTRY_DB` to another absolute private path only when necessary. Never place this database under `public_html` or commit it. The PHP user must be able to read it. Without the file, newly recorded countries are NULL and the admin page shows `확인 불가`.
-
-Create a free MaxMind GeoLite account and license key, then obtain the **GeoLite2 Country MMDB** from the MaxMind portal. Extract the `.mmdb` file and place it at the private path above. For updates, use MaxMind `geoipupdate` with its account ID, license key, and `GeoLite2-Country` edition in a private `GeoIP.conf`, or download a fresh MMDB through the account portal. Copy a validated new file to a temporary name in the same directory and rename it into place so requests do not read a partial file. Update regularly; MaxMind requires outdated GeoLite releases to be removed within 30 days of a new release. Keep account credentials outside Git and web directories. No new application cron or queue worker is needed.
-
-The optional `TRUSTED_PROXY_IPS` setting accepts only verified ingress IPs/CIDRs. Leave it blank when Apache's `REMOTE_ADDR` already identifies the visitor. Do not trust an arbitrary `X-Forwarded-For` or country header. Access country uses the same resolved IP as IP restriction and is saved only at access time; historical NULL countries are not inferred later.
+The optional `TRUSTED_PROXY_IPS` setting accepts only verified ingress IPs/CIDRs. Leave it blank when Apache passes the visitor address as `REMOTE_ADDR`. Visitor logging uses the resolved IP for access records and restriction links. Country lookup and display are disabled. Existing access-log country values remain stored.
 
 Hostinger normally resolves visitor addresses in `REMOTE_ADDR` on managed web hosting. Confirm this for the actual site before adding proxy CIDRs. If Apache still exposes an ingress address, verify the ingress ranges and forwarding behavior with Hostinger first. Use the existing Laravel trusted proxy configuration for the verified chain. [Hostinger CDN visitor IP documentation](https://www.hostinger.com/support/hostinger-cdn-visitor-ip-addresses-in-logs-and-analytics/)
 

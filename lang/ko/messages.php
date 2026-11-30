@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'nickname_registered_name' => '등록된 아이돌 또는 그룹 이름과 같은 닉네임은 사용할 수 없습니다.',
     'daily_checked_in' => '출석 체크가 완료되었습니다.',
     'login_failed' => '이메일 또는 비밀번호가 올바르지 않습니다.', 'login_success' => '로그인되었습니다.',
     'email_required' => '올바른 이메일 주소를 입력해 주세요.', 'verification_sent' => '인증 코드를 이메일로 전송했습니다.',

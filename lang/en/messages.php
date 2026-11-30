@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'nickname_registered_name' => 'This nickname matches a registered idol or group name.',
     'daily_checked_in' => 'Daily check-in complete.',
     'login_failed' => 'Email or password is incorrect.', 'login_success' => 'You are signed in.',
     'email_required' => 'Please enter a valid email address.', 'verification_sent' => 'A verification code has been sent to your email.',

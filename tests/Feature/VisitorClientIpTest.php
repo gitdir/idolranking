@@ -39,6 +39,7 @@ class VisitorClientIpTest extends TestCase
         Request::setTrustedProxies([], Request::HEADER_X_FORWARDED_FOR);
         $request = $this->visit('198.51.100.10', '203.0.113.50');
         $this->assertSame('198.51.100.10', DB::table('member_access_logs')->value('ip_address'));
+        $this->assertNull(DB::table('member_access_logs')->value('country_code'));
 
         DB::table('blocked_ips')->insert(['ip_address' => '198.51.100.10', 'is_active' => 1]);
         $response = app(BlockRestrictedIp::class)->handle($request, fn () => response('OK'));

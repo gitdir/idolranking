@@ -32,7 +32,7 @@ class GoogleAuthTest extends TestCase
             idx INTEGER PRIMARY KEY AUTOINCREMENT, member_idx INTEGER, login_type TEXT, result TEXT,
             ip_address TEXT, user_agent TEXT, failure_reason TEXT, created_at TEXT
         )");
-        DB::statement("CREATE TABLE idols (idx INTEGER PRIMARY KEY, slug TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT ('test-' || lower(hex(randomblob(8)))), type TEXT, gender TEXT, status TEXT DEFAULT 'active')");
+        DB::statement("CREATE TABLE idols (idx INTEGER PRIMARY KEY, slug TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT ('test-' || lower(hex(randomblob(8)))), type TEXT, gender TEXT, name TEXT, english_name TEXT, status TEXT DEFAULT 'active')");
         DB::statement("CREATE TABLE idol_group_members (individual_idx INTEGER, group_idx INTEGER, PRIMARY KEY (individual_idx, group_idx))");
         DB::statement("CREATE TABLE idol_votes (idx INTEGER PRIMARY KEY, idol_idx INTEGER, heart_amount INTEGER, created_at TEXT)");
         DB::statement("CREATE TABLE fan_posts (idx INTEGER PRIMARY KEY, fan_post_code TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT ('Fp' || hex(randomblob(5))), idol_idx INTEGER, member_idx INTEGER, status TEXT DEFAULT 'published', queued_at TEXT, published_at TEXT, deleted_at TEXT)");
@@ -180,6 +180,10 @@ class GoogleAuthTest extends TestCase
         $this->withSession($session)->from('/auth/google/complete')->post('/auth/google/complete', [
             'nickname' => 'valid_name', 'country_code' => 'ZZ',
         ])->assertSessionHasErrors('country_code');
+        DB::table('idols')->insert(['type' => 'group', 'name' => '방탄소년단', 'english_name' => 'BTS']);
+        $this->withSession($session)->from('/auth/google/complete')->post('/auth/google/complete', [
+            'nickname' => 'ＢＴＳ', 'country_code' => 'US',
+        ])->assertSessionHasErrors(['nickname' => __('messages.nickname_registered_name')]);
         $this->assertSame(1, DB::table('members')->count());
     }
 
