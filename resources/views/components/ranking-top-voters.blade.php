@@ -9,10 +9,10 @@
                 <x-ranking-badge :rank="$loop->iteration" />
                 @if (! empty($voter['member_code']))
                     <x-member-link :member-code="$voter['member_code']" :label="__('ui.member_fan_posts_label', ['name' => $voter['nickname']])" class="ranking-voter-avatar-link">
-                        <img class="ranking-voter-avatar" src="{{ \App\Support\ManagedImageStorage::publicUrl($voter['image_url'] ?? null) }}" width="56" height="56" alt="" loading="lazy">
+                        <img class="ranking-voter-avatar" src="{{ \App\Support\ManagedImageStorage::publicUrl($voter['image_url'] ?? null) }}" width="40" height="40" alt="" loading="lazy">
                     </x-member-link>
                 @else
-                    <img class="ranking-voter-avatar" src="{{ \App\Support\ManagedImageStorage::publicUrl($voter['image_url'] ?? null) }}" width="56" height="56" alt="" loading="lazy">
+                    <img class="ranking-voter-avatar" src="{{ \App\Support\ManagedImageStorage::publicUrl($voter['image_url'] ?? null) }}" width="40" height="40" alt="" loading="lazy">
                 @endif
                 <div class="ranking-voter-info">
                     <div class="ranking-voter-heading">
