@@ -1,6 +1,10 @@
 <?php
 
 return array (
+    'attendance_delete' => '削除',
+    'attendance_delete_confirm' => 'このチェックインを削除し、付与されたハートを取り消しますか？',
+    'attendance_deleted_badge' => '削除済み',
+    'attendance_delete_success' => 'チェックインを削除しました。付与されたハートは取り消されました。',
   'post_language_auto_detect' => '自動検出',
   'fan_post_category_other' => 'その他',
   'homepage_boy_group_ranking' => '男子グループランキング',

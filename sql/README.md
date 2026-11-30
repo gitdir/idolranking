@@ -19,6 +19,8 @@ The seed preserves the `watch_ads` reward configuration (50 Hearts, daily limit 
 
 ## Existing databases and future patches
 
+Patch `20261130_005_enable_attendance_soft_deletion.sql` makes `members.heart_balance` and `heart_histories.balance_after` signed before adding nullable `daily_check_ins.deleted_at`. Verify both columns fit in signed BIGINT before applying. The existing attendance member/date uniqueness and Heart reversal unique keys stay in place. Fresh installations already have these definitions in both schema snapshots. Apply to existing databases after confirming the column is missing and recording the patch only after all three statements succeed.
+
 Public identifiers: apply `20261130_003_add_public_identifiers.sql` to add nullable unique columns, run `php artisan public-ids:backfill` and confirm zero missing identifiers, then apply `20261130_004_require_public_identifiers.sql`. Keep this order for existing databases; never rerun the backfill to change assigned identifiers. Fresh installations use the updated canonical schema. Public idol/group URLs use immutable English-name slugs, and Fan Post URLs use case-sensitive random 12-character codes. Internal `idx` relationships remain unchanged.
 
 Patch `20261130_002_add_access_log_country.sql` adds a nullable ISO country snapshot and a country/date index to `member_access_logs`. Existing rows remain unchanged with NULL country values. Apply it before deploying access-country lookup code. The country is resolved locally when each new access log is written; member profile country is unrelated.

@@ -79,6 +79,7 @@ Thumbs.db
 !/sql/patches/20261129_005_allow_system_site_setting_updates.sql
 !/sql/patches/20261130_001_create_legal_documents.sql
 !/sql/patches/20261130_002_add_access_log_country.sql
+!/sql/patches/20261130_005_enable_attendance_soft_deletion.sql
 !/sql/patches/20261130_003_add_public_identifiers.sql
 !/sql/patches/20261130_004_require_public_identifiers.sql
 !/sql/patches/20261130_003_add_public_identifiers.sql

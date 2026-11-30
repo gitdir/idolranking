@@ -1,6 +1,10 @@
 <?php
 
 return array (
+    'attendance_delete' => 'Eliminar',
+    'attendance_delete_confirm' => '¿Eliminar este registro y retirar los Corazones otorgados?',
+    'attendance_deleted_badge' => 'Eliminado',
+    'attendance_delete_success' => 'Se eliminó el registro y se retiraron los Corazones otorgados.',
   'post_language_auto_detect' => 'Detección automática',
   'fan_post_category_other' => 'Otros',
   'homepage_boy_group_ranking' => 'Clasificación de grupos masculinos',

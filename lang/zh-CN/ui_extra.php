@@ -1,6 +1,10 @@
 <?php
 
 return array (
+    'attendance_delete' => '删除',
+    'attendance_delete_confirm' => '删除这条签到并收回已发放的爱心吗？',
+    'attendance_deleted_badge' => '已删除',
+    'attendance_delete_success' => '签到已删除。已发放的爱心已收回。',
   'post_language_auto_detect' => '自动检测',
   'fan_post_category_other' => '其他',
   'homepage_boy_group_ranking' => '男子组合排行榜',

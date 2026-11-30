@@ -1,6 +1,10 @@
 <?php
 
 return array (
+    'attendance_delete' => 'Hapus',
+    'attendance_delete_confirm' => 'Hapus check-in ini dan tarik kembali Heart yang diberikan?',
+    'attendance_deleted_badge' => 'Dihapus',
+    'attendance_delete_success' => 'Check-in dihapus. Heart yang diberikan telah ditarik kembali.',
   'post_language_auto_detect' => 'Deteksi otomatis',
   'fan_post_category_other' => 'Lainnya',
   'homepage_boy_group_ranking' => 'Peringkat Grup Pria',

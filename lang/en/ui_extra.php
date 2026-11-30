@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'attendance_delete' => 'Delete',
+    'attendance_delete_confirm' => 'Delete this check-in and reverse any Hearts awarded for it?',
+    'attendance_deleted_badge' => 'Deleted',
+    'attendance_delete_success' => 'Check-in deleted. Any Hearts awarded for it were reversed.',
     'post_language_auto_detect' => 'Auto Detect',
     'fan_post_category_other' => 'Other',
     'homepage_boy_group_ranking' => 'Boy Group Ranking',

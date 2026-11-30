@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'attendance_delete' => '삭제',
+    'attendance_delete_confirm' => '이 출석 게시글을 삭제하고 지급된 하트를 회수하시겠습니까?',
+    'attendance_deleted_badge' => '삭제됨',
+    'attendance_delete_success' => '출석 게시글을 삭제했습니다. 지급된 하트가 있으면 회수했습니다.',
     'post_language_auto_detect' => '자동 감지',
     'fan_post_category_other' => '기타',
     'homepage_boy_group_ranking' => '남자 그룹 랭킹',

@@ -67,7 +67,7 @@
         @if ($checkIns->count())
             <div class="attendance-grid">
                 @foreach ($checkIns as $checkIn)
-                    <x-attendance-card :check-in="$checkIn" />
+                    <x-attendance-card :check-in="$checkIn" :show-delete="$showDelete" />
                 @endforeach
             </div>
             <x-number-pagination :paginator="$checkIns" label="{{ __('ui.attendance_pages') }}" />

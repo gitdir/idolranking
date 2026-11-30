@@ -22,7 +22,7 @@ class AttendanceTest extends TestCase
         DB::statement('CREATE TABLE daily_check_ins (idx INTEGER PRIMARY KEY AUTOINCREMENT, member_idx INTEGER NOT NULL, actor_member_idx INTEGER NOT NULL, language_code TEXT, content TEXT NOT NULL, awarded_hearts INTEGER NOT NULL, check_in_date TEXT NOT NULL, created_at TEXT, updated_at TEXT, deleted_at TEXT, UNIQUE (member_idx, check_in_date))');
         DB::statement('CREATE TABLE daily_check_in_translations (idx INTEGER PRIMARY KEY AUTOINCREMENT, daily_check_in_idx INTEGER NOT NULL, source_language_code TEXT NOT NULL, target_language_code TEXT NOT NULL, translated_content TEXT NOT NULL, source_hash TEXT NOT NULL, created_at TEXT, updated_at TEXT, UNIQUE (daily_check_in_idx, source_language_code, target_language_code))');
         DB::statement('CREATE TABLE heart_reward_settings (idx INTEGER PRIMARY KEY AUTOINCREMENT, action_code TEXT UNIQUE, heart_amount INTEGER, min_heart_amount INTEGER, max_heart_amount INTEGER, daily_limit INTEGER, is_enabled INTEGER)');
-        DB::statement('CREATE TABLE heart_histories (idx INTEGER PRIMARY KEY AUTOINCREMENT, member_idx INTEGER, amount INTEGER, balance_after INTEGER, reason TEXT, vote_idx INTEGER, comment_idx INTEGER, reversal_of_history_idx INTEGER, operation_key TEXT UNIQUE, actor_member_idx INTEGER, memo TEXT, created_at TEXT)');
+        DB::statement('CREATE TABLE heart_histories (idx INTEGER PRIMARY KEY AUTOINCREMENT, member_idx INTEGER, amount INTEGER, balance_after INTEGER, reason TEXT, vote_idx INTEGER, comment_idx INTEGER, reversal_of_history_idx INTEGER UNIQUE, operation_key TEXT UNIQUE, actor_member_idx INTEGER, memo TEXT, created_at TEXT)');
         DB::statement('CREATE TABLE admin_activity_logs (idx INTEGER PRIMARY KEY AUTOINCREMENT, actor_member_idx INTEGER, action TEXT, target_type TEXT, target_idx INTEGER, reason TEXT, summary TEXT, created_at TEXT)');
         DB::statement('CREATE TABLE partner_banners (idx INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, image_path TEXT, target_url TEXT, heart_reward INTEGER DEFAULT 10, reward_enabled INTEGER DEFAULT 0, is_active INTEGER DEFAULT 1, display_order INTEGER DEFAULT 0, starts_at TEXT, ends_at TEXT, created_at TEXT, updated_at TEXT)');
         DB::statement('CREATE TABLE partner_banner_clicks (idx INTEGER PRIMARY KEY AUTOINCREMENT, banner_idx INTEGER NOT NULL, member_idx INTEGER NULL, clicked_at TEXT NOT NULL)');
@@ -61,18 +61,47 @@ class AttendanceTest extends TestCase
     {
         DB::table('members')->insert(['idx' => 3, 'member_code' => 'AdminCheckIn3', 'email' => 'admin@example.test',
             'nickname' => 'admin', 'country_code' => 'KR', 'member_level' => 10, 'status' => 'active']);
-        $idx = $this->addCheckIn(1, 'Remove this check-in');
+        $idx = $this->addCheckIn(1, 'Remove this check-in', 'en', \App\Support\BusinessTime::today());
         DB::table('members')->where('idx', 1)->update(['heart_balance' => 0]);
 
+        $this->get(route('attendance'))->assertOk()->assertDontSee('attendance-admin-delete', false);
+        $this->withSession(['member_idx' => 1])->get(route('attendance'))->assertOk()->assertDontSee('attendance-admin-delete', false);
         $this->withSession(['member_idx' => 1])->delete(route('admin.attendance.destroy', $idx))->assertForbidden();
+        $this->withSession(['member_idx' => 3])->get(route('attendance'))->assertOk()
+            ->assertSee('attendance-admin-delete', false)->assertSee('return confirm(', false);
         $this->withSession(['member_idx' => 3])->delete(route('admin.attendance.destroy', $idx))->assertRedirect(route('attendance'));
         $this->assertSame(-17, (int) DB::table('members')->where('idx', 1)->value('heart_balance'));
         $this->assertDatabaseHas('heart_histories', ['member_idx' => 1, 'amount' => -17,
             'balance_after' => -17, 'reason' => 'daily_attendance_reversal']);
         $this->assertNotNull(DB::table('daily_check_ins')->where('idx', $idx)->value('deleted_at'));
-        $this->get(route('attendance'))->assertDontSee('Remove this check-in');
+        $adminFeed = $this->withSession(['member_idx' => 3])->get(route('attendance'))->assertOk()
+            ->assertSee('Remove this check-in')->assertSee('attendance-card--deleted', false)
+            ->assertSee('Deleted')->assertDontSee('attendance-admin-delete', false)->assertDontSee('+17');
+        $this->assertSame(1, $adminFeed->viewData('checkIns')->total());
+        $this->getJson(route('attendance.translation', ['idx' => $idx, 'language' => 'en']))->assertNotFound();
         $this->withSession(['member_idx' => 3])->delete(route('admin.attendance.destroy', $idx))->assertNotFound();
+        $memberFeed = $this->withSession(['member_idx' => 1])->get(route('attendance'))->assertOk()
+            ->assertDontSee('Remove this check-in')->assertSee('data-attendance-completed', false);
+        $this->assertSame(0, $memberFeed->viewData('checkIns')->total());
+        $this->postJson(route('get-hearts.daily-check-in'), ['content' => 'Retry', 'language_code' => 'en'])
+            ->assertConflict()->assertJsonPath('data.card_html', null)->assertJsonPath('data.reward_awarded', false);
+        $this->flushSession();
+        $this->get(route('attendance'))->assertOk()->assertDontSee('Remove this check-in');
+        $this->assertDatabaseCount('daily_check_ins', 1);
         $this->assertSame(2, DB::table('heart_histories')->count());
+    }
+
+    public function test_attendance_page_and_submission_work_before_the_soft_delete_patch(): void
+    {
+        DB::statement('ALTER TABLE daily_check_ins DROP COLUMN deleted_at');
+        DB::table('members')->insert(['idx' => 3, 'member_code' => 'AdminCheckIn3', 'nickname' => 'admin', 'member_level' => 10]);
+        $idx = $this->addCheckIn(1, 'Legacy schema post');
+
+        $this->get(route('attendance'))->assertOk()->assertSee('Legacy schema post');
+        $this->withSession(['member_idx' => 3])->get(route('attendance'))->assertOk()->assertDontSee('attendance-admin-delete', false);
+        $this->delete(route('admin.attendance.destroy', $idx))->assertServiceUnavailable();
+        $this->postJson(route('get-hearts.daily-check-in'), ['content' => 'Admin check-in', 'language_code' => 'en'])
+            ->assertOk()->assertJsonPath('data.reward_awarded', false);
     }
 
     public function test_reversal_uses_original_reward_for_sufficient_insufficient_and_already_negative_balances(): void

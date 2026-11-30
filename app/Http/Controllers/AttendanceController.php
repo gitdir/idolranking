@@ -11,19 +11,24 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 
 class AttendanceController extends Controller
 {
     public function index(Request $request)
     {
         $member = $request->attributes->get('activityMember');
+        $currentMember = $request->attributes->get('currentMember');
+        $isAdmin = (int) ($currentMember?->member_level ?? 0) === 10 && (int) ($currentMember?->is_dummy ?? 0) === 0;
+        $supportsDeletion = Schema::hasColumn('daily_check_ins', 'deleted_at');
+        $deletedAt = $supportsDeletion ? 'check_in.deleted_at' : DB::raw('NULL AS deleted_at');
         $today = \App\Support\BusinessTime::today();
         [$todayStart, $tomorrowStart] = \App\Support\BusinessTime::day();
-        $todayCheckIn = $member === null ? null : DB::table('daily_check_ins')
+        $todayCheckIn = $member === null ? null : DB::table('daily_check_ins as check_in')
             ->where('member_idx', $member->idx)
             ->where(fn ($query) => $query->where('check_in_date', $today)
                 ->orWhere(fn ($legacy) => $legacy->where('created_at', '>=', $todayStart)->where('created_at', '<', $tomorrowStart)))
-            ->orderByDesc('created_at')->first(['content', 'language_code', 'awarded_hearts', 'deleted_at', 'check_in_date']);
+            ->orderByDesc('created_at')->first(['content', 'language_code', 'awarded_hearts', $deletedAt, 'check_in_date']);
         if ($todayCheckIn !== null) {
             if ($todayCheckIn->deleted_at !== null) {
                 $todayCheckIn->content = '';
@@ -44,10 +49,10 @@ class AttendanceController extends Controller
             ->first(['is_enabled', 'heart_amount', 'min_heart_amount', 'max_heart_amount']);
         $checkInEnabled = (bool) ($attendanceReward?->is_enabled ?? false);
 
-        $checkIns = $this->publicCheckIns()
+        $checkIns = $this->checkIns($supportsDeletion, $isAdmin)
             ->select([
                 'check_in.idx', 'check_in.content', 'check_in.language_code', 'check_in.awarded_hearts', 'check_in.created_at',
-                'check_in.member_idx', 'check_in.check_in_date',
+                'check_in.member_idx', 'check_in.check_in_date', $deletedAt,
                 'member.member_code', 'member.nickname', 'member.country_code', 'member.profile_image_path',
             ])
             ->orderByDesc('check_in.created_at')->orderByDesc('check_in.idx')
@@ -61,7 +66,7 @@ class AttendanceController extends Controller
 
         $checkIns->through(function ($checkIn) use ($rewardAmounts) {
                 $operationKey = 'daily_attendance:'.$checkIn->member_idx.':'.$checkIn->check_in_date;
-                $rewardAwarded = $rewardAmounts->has($operationKey);
+                $rewardAwarded = $checkIn->deleted_at === null && $rewardAmounts->has($operationKey);
 
                 return [
                     'idx' => (int) $checkIn->idx,
@@ -76,6 +81,7 @@ class AttendanceController extends Controller
                     'reward_awarded' => $rewardAwarded,
                     'awarded_hearts' => $rewardAwarded ? (int) $rewardAmounts->get($operationKey) : null,
                     'created_at' => $checkIn->created_at,
+                    'deleted_at' => $checkIn->deleted_at,
                 ];
             });
 
@@ -85,6 +91,7 @@ class AttendanceController extends Controller
             'checkInEnabled' => $checkInEnabled,
             'attendanceReward' => $attendanceReward,
             'checkIns' => $checkIns,
+            'showDelete' => $isAdmin && $supportsDeletion,
             'seo' => [
                 'title' => __('ui.attendance_title').' | IdolRanking',
                 'description' => __('ui.attendance_description'),
@@ -95,6 +102,7 @@ class AttendanceController extends Controller
 
     public function destroy(Request $request, string $idx)
     {
+        abort_unless(Schema::hasColumn('daily_check_ins', 'deleted_at'), 503);
         $adminIdx = (int) $request->attributes->get('currentMember')->idx;
         DB::transaction(function () use ($idx, $adminIdx): void {
             $ownerIdx = DB::table('daily_check_ins')->where('idx', $idx)->value('member_idx');
@@ -136,7 +144,7 @@ class AttendanceController extends Controller
                 null, '출석 글 삭제 및 하트 '.number_format((int) ($reward->amount ?? 0)).'개 회수');
         });
 
-        return redirect()->route('attendance')->with('attendance_deleted', '출석 게시글을 삭제하고 지급된 하트를 회수했습니다.');
+        return redirect()->route('attendance')->with('attendance_deleted', __('ui.attendance_delete_success'));
     }
 
     public function translation(Request $request, string $idx)
@@ -147,7 +155,8 @@ class AttendanceController extends Controller
             return $this->translationError('translation_target_invalid', 422);
         }
 
-        $checkIn = $this->publicCheckIns()->where('check_in.idx', $idx)
+        $supportsDeletion = Schema::hasColumn('daily_check_ins', 'deleted_at');
+        $checkIn = $this->checkIns($supportsDeletion)->where('check_in.idx', $idx)
             ->first(['check_in.content', 'check_in.language_code']);
         if ($checkIn === null) {
             return $this->translationError('attendance_not_found', 404);
@@ -216,8 +225,8 @@ class AttendanceController extends Controller
                 return $this->translationError('translation_error', 503);
             }
 
-            $saved = DB::transaction(function () use ($idx, $sourceLanguage, $targetLanguage, $sourceHash, $translatedContent): bool {
-                $current = $this->publicCheckIns()->where('check_in.idx', $idx)->lockForUpdate()
+            $saved = DB::transaction(function () use ($idx, $sourceLanguage, $targetLanguage, $sourceHash, $translatedContent, $supportsDeletion): bool {
+                $current = $this->checkIns($supportsDeletion)->where('check_in.idx', $idx)->lockForUpdate()
                     ->first(['check_in.content', 'check_in.language_code']);
                 if ($current === null || FanPostLanguages::canonicalCode($current->language_code) !== $sourceLanguage
                     || !hash_equals($sourceHash, hash('sha256', $current->content))) {
@@ -250,12 +259,21 @@ class AttendanceController extends Controller
         }
     }
 
-    private function publicCheckIns()
+    private function checkIns(bool $supportsDeletion, bool $includeDeleted = false)
     {
         return DB::table('daily_check_ins as check_in')
             ->join('members as member', 'member.idx', '=', 'check_in.member_idx')
-            ->whereNull('check_in.deleted_at')
-            ->where('member.member_level', '>', 0)->where('member.status', 'active')->whereNull('member.deleted_at');
+            ->where(function ($query) use ($supportsDeletion, $includeDeleted): void {
+                $query->where(function ($public) use ($supportsDeletion): void {
+                    $public->where('member.member_level', '>', 0)->where('member.status', 'active')->whereNull('member.deleted_at');
+                    if ($supportsDeletion) {
+                        $public->whereNull('check_in.deleted_at');
+                    }
+                });
+                if ($supportsDeletion && $includeDeleted) {
+                    $query->orWhereNotNull('check_in.deleted_at');
+                }
+            });
     }
 
     private function validTranslation(string $idx, string $sourceLanguage, string $targetLanguage, string $sourceHash): ?object

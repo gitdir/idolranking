@@ -2198,6 +2198,9 @@ select.fan-post-sort-select, .country-picker-trigger.fan-post-sort-select { padd
 .attendance-card-footer form { margin: 0 0 0 auto; }
 .attendance-admin-delete { padding: 3px 8px; border: 1px solid #e4bac2; border-radius: 5px; background: #fff; color: #b83e56; font: inherit; font-size: 11px; cursor: pointer; }
 .attendance-admin-result { margin: 0 0 12px; color: #2b7651; font-size: 13px; }
+.attendance-card--deleted { background: #f3f5f8; border-color: #dce1e8; }
+.attendance-card--deleted .attendance-card-message { color: #596579; }
+.attendance-card-deleted-badge { padding: 3px 8px; border-radius: 5px; background: #e2e7ee; color: #425068; font-size: 11px; font-weight: 700; }
 .attendance-card-reward { display: inline-flex; align-items: center; gap: 4px; color: #e33d8c; font-size: 13px; white-space: nowrap; }
 .attendance-card-reward svg { width: 15px; height: 15px; fill: currentColor; }
 .attendance-empty { margin: 0; padding: 44px 20px; border: 1px dashed #dce4f4; border-radius: 8px; color: #7183ae; text-align: center; }

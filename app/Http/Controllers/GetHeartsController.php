@@ -9,6 +9,7 @@ use App\Support\ManagedImageStorage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
@@ -299,10 +300,11 @@ class GetHeartsController extends Controller
         }
 
         $alreadyClaimed = $result['status'] === 'already_claimed';
+        $supportsDeletion = Schema::hasColumn('daily_check_ins', 'deleted_at');
         $savedCheckIn = DB::table('daily_check_ins as check_in')
             ->join('members as member', 'member.idx', '=', 'check_in.member_idx')
             ->where('check_in.member_idx', $member->idx)->where('check_in.check_in_date', $today)
-            ->whereNull('check_in.deleted_at')
+            ->when($supportsDeletion, fn ($query) => $query->whereNull('check_in.deleted_at'))
             ->where('member.member_level', '>', 0)->where('member.status', 'active')->whereNull('member.deleted_at')
             ->first([
                 'check_in.idx', 'check_in.content', 'check_in.language_code', 'check_in.created_at',
@@ -312,7 +314,7 @@ class GetHeartsController extends Controller
             ->where('reason', HeartRewardManager::ACTIONS['daily_attendance']['reason'])
             ->where('operation_key', $operationKey)->first(['amount']);
         // Use the saved check-in and history as the response source, including for idempotent retries.
-        $rewardAwarded = $rewardHistory !== null;
+        $rewardAwarded = $savedCheckIn !== null && $rewardHistory !== null;
         $amount = $rewardAwarded ? (int) $rewardHistory->amount : null;
         $cardHtml = null;
         if ($savedCheckIn !== null) {
@@ -328,7 +330,8 @@ class GetHeartsController extends Controller
                 'reward_awarded' => $rewardAwarded,
                 'awarded_hearts' => $amount,
                 'created_at' => $savedCheckIn->created_at,
-            ]])->render();
+            ], 'showDelete' => $supportsDeletion && (int) ($actor?->member_level ?? 0) === 10
+                && (int) ($actor?->is_dummy ?? 0) === 0])->render();
         }
 
         return response()->json([

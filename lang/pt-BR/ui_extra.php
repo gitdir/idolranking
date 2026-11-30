@@ -1,6 +1,10 @@
 <?php
 
 return array (
+    'attendance_delete' => 'Excluir',
+    'attendance_delete_confirm' => 'Excluir este check-in e estornar os Corações concedidos?',
+    'attendance_deleted_badge' => 'Excluído',
+    'attendance_delete_success' => 'Check-in excluído. Os Corações concedidos foram estornados.',
   'post_language_auto_detect' => 'Detecção automática',
   'fan_post_category_other' => 'Outros',
   'homepage_boy_group_ranking' => 'Ranking de Grupos Masculinos',
