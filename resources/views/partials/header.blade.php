@@ -46,10 +46,9 @@
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
             </button>
             @php
-                $detailCategory = request()->routeIs('idol.show') ? ($activeMenu ?? null) : null;
                 $activeMainMenu = match (true) {
-                    request()->routeIs('ranking.idol') || in_array($detailCategory, ['boy', 'girl'], true) => 'idol',
-                    request()->routeIs('ranking.group') || in_array($detailCategory, ['boy-group', 'girl-group'], true) => 'group',
+                    request()->routeIs('ranking.idol', 'idol.show') => 'idol',
+                    request()->routeIs('ranking.group', 'group.show') => 'group',
                     request()->routeIs('fan-posts.index', 'fan-post.*') => 'fan-posts',
                     request()->routeIs('quizzes.*') => 'quizzes',
                     request()->routeIs('get-hearts', 'get-hearts.*') => 'get-hearts',

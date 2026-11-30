@@ -25,7 +25,7 @@ class RankingLinksTest extends TestCase
         DB::statement('CREATE TABLE idol_votes (idx INTEGER PRIMARY KEY, member_idx INTEGER, idol_idx INTEGER, heart_amount INTEGER, created_at TEXT)');
         DB::statement("CREATE TABLE fan_posts (idx INTEGER PRIMARY KEY, fan_post_code TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT ('Fp' || hex(randomblob(5))), idol_idx INTEGER, member_idx INTEGER, title TEXT, media_type TEXT, language_code TEXT, image_path TEXT, youtube_video_id TEXT, content TEXT, view_count INTEGER DEFAULT 0, status TEXT, queued_at TEXT, published_at TEXT, deleted_at TEXT, created_at TEXT)");
         DB::statement('CREATE TABLE fan_post_likes (fan_post_idx INTEGER, member_idx INTEGER, created_at TEXT)');
-        DB::statement('CREATE TABLE fan_post_comments (idx INTEGER PRIMARY KEY, fan_post_idx INTEGER, status TEXT, deleted_at TEXT)');
+        DB::statement('CREATE TABLE fan_post_comments (idx INTEGER PRIMARY KEY, fan_post_idx INTEGER, member_idx INTEGER, content TEXT, language_code TEXT, status TEXT, deleted_at TEXT, created_at TEXT)');
         DB::statement('CREATE TABLE fan_post_tags (idx INTEGER PRIMARY KEY, fan_post_idx INTEGER, tag TEXT)');
     }
 
@@ -107,6 +107,31 @@ class RankingLinksTest extends TestCase
                         ->assertSee('value="'.e($url).'" data-social-share-url', false)
                         ->assertSee('<link rel="canonical" href="'.e($canonical).'">', false);
                 }
+            }
+        }
+    }
+
+    public function test_shared_navigation_highlights_the_current_route_independently_of_referrer(): void
+    {
+        $this->database();
+        DB::statement('CREATE TABLE heart_histories (idx INTEGER PRIMARY KEY, comment_idx INTEGER, member_idx INTEGER, reason TEXT, amount INTEGER)');
+        $this->addRealRecords();
+
+        foreach ([
+            route('home') => null,
+            route('ranking.idol') => 'ranking.idol',
+            route('ranking.group') => 'ranking.group',
+            \App\Support\PublicUrl::idol(11) => 'ranking.idol',
+            \App\Support\PublicUrl::idol(14) => 'ranking.group',
+            route('fan-posts.index') => 'fan-posts.index',
+            \App\Support\PublicUrl::fanPost(21) => 'fan-posts.index',
+        ] as $url => $activeRoute) {
+            $this->withHeader('Referer', route($activeRoute === 'ranking.group' ? 'ranking.idol' : 'ranking.group'));
+            $active = $this->page($url)->query('//*[@id="main-navigation"]//*[@aria-current="page"]');
+
+            $this->assertSame($activeRoute === null ? 0 : 1, $active->length, $url);
+            if ($activeRoute !== null) {
+                $this->assertSame(route($activeRoute), $active->item(0)->getAttribute('href'), $url);
             }
         }
     }
