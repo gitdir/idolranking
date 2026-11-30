@@ -43,6 +43,7 @@ return array_merge(
   'most_commented' => 'Mais comentados',
   'create_fan_post' => 'Criar publicação de fã',
   'no_fan_posts' => 'Ainda não há publicações de fãs.',
+  'view_more_fan_posts' => 'Ver mais publicações de fãs',
   'no_ranking' => 'Ainda não há :type ativos disponíveis para este ranking.',
   'my_hearts' => 'Meus Corações',
   'balance_hearts' => 'Corações',

@@ -43,6 +43,7 @@ return array_merge(
   'most_commented' => 'コメント数が最も多かった',
   'create_fan_post' => 'ファン投稿を作成する',
   'no_fan_posts' => 'まだファンからの投稿はありません。',
+  'view_more_fan_posts' => 'ファン投稿をもっと見る',
   'no_ranking' => 'このランキングには、現在有効な:typeは登録されていません。',
   'my_hearts' => '私の心',
   'balance_hearts' => 'ハート',

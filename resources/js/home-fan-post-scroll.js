@@ -1,8 +1,12 @@
 const loader = document.querySelector('[data-fan-post-loader]');
 const grid = document.querySelector('.fan-posts:has(#home-fan-posts-title) .fan-post-grid');
+const more = document.querySelector('[data-fan-post-more]');
 
-if (loader && grid) {
+if (loader && grid && more && typeof IntersectionObserver === 'function') {
+    const moreLink = more.querySelector('a');
+    const spinner = loader.firstElementChild;
     let loading = false;
+    let successfulLoads = 0;
     const observer = new IntersectionObserver(async (entries) => {
         if (!entries[0].isIntersecting || loading) return;
         loading = true;
@@ -15,22 +19,30 @@ if (loader && grid) {
             if (!response.ok) throw new Error('Failed to load fan posts');
             const result = await response.json();
             grid.insertAdjacentHTML('beforeend', result.html);
-            if (result.next) loader.dataset.nextPage = result.next;
-            else {
+            successfulLoads++;
+
+            if (result.next === null) {
                 observer.disconnect();
                 loader.remove();
+                more.remove();
+                return;
+            }
+
+            moreLink.href = result.moreUrl;
+            if (successfulLoads === 2) {
+                observer.disconnect();
+                loader.remove();
+                more.hidden = false;
+            } else {
+                loader.dataset.nextPage = result.next;
+                observer.unobserve(loader);
+                observer.observe(loader);
             }
         } catch {
             observer.disconnect();
             loader.textContent = 'Could not load more posts. Tap to retry.';
             loader.addEventListener('click', () => {
-                loader.textContent = '';
-                const spinner = document.createElement('span');
-                spinner.className = 'home-fan-post-spinner';
-                spinner.setAttribute('role', 'status');
-                spinner.setAttribute('aria-label', 'Loading');
-                loader.appendChild(spinner);
-                loading = false;
+                loader.replaceChildren(spinner);
                 observer.observe(loader);
             }, { once: true });
         } finally {
@@ -38,5 +50,7 @@ if (loader && grid) {
             loader.classList.remove('is-loading');
         }
     }, { rootMargin: '200px' });
+    more.hidden = true;
+    loader.hidden = false;
     observer.observe(loader);
 }

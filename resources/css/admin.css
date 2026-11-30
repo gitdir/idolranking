@@ -206,6 +206,8 @@ td.admin-table-empty, .admin-management-table td.admin-table-empty, .admin-distr
 .admin-text-link { display: inline-block; margin-top: 4px; color: #6841df; font-size: 12px; font-weight: 700; }
 .admin-record-link { color: #6841df; font: inherit; font-weight: inherit; text-decoration: none; }
 .admin-record-link:hover { text-decoration: underline; text-underline-offset: 2px; }
+.admin-member-name--google { display: inline-flex; align-items: center; gap: 4px; }
+.admin-member-google-icon { flex: none; }
 .admin-status-reviewing { background: #eef0ff; color: #5f57bd; }
 .admin-status-reviewed, .admin-status-active { background: #e8f8ee; color: #258253; }
 .admin-status-hidden, .admin-status-inactive, .admin-status-suspended { background: #ffecef; color: #c24759; }

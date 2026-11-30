@@ -97,8 +97,11 @@
         </x-slot:heading>
     </x-fan-post-list>
     @if ($nextFanPostPage)
-        <div class="home-fan-post-loader" data-fan-post-loader data-next-page="{{ $nextFanPostPage }}" data-sort="{{ $fanPostSort }}" aria-live="polite">
+        <div class="home-fan-post-loader" data-fan-post-loader data-next-page="{{ $nextFanPostPage }}" data-sort="{{ $fanPostSort }}" aria-live="polite" hidden>
             <span class="home-fan-post-spinner" role="status" aria-label="Loading"></span>
         </div>
+        <p class="home-fan-post-more" data-fan-post-more>
+            <a href="{{ $moreFanPostsUrl }}">{{ __('ui.view_more_fan_posts') }}</a>
+        </p>
     @endif
 @endsection

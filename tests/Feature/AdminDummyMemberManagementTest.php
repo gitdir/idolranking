@@ -18,6 +18,7 @@ class AdminDummyMemberManagementTest extends TestCase
         DB::statement("CREATE TABLE idols (idx INTEGER PRIMARY KEY, slug TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT ('test-' || lower(hex(randomblob(8)))), name TEXT, type TEXT, status TEXT)");
         DB::statement('CREATE TABLE admin_activity_logs (idx INTEGER PRIMARY KEY AUTOINCREMENT, actor_member_idx INTEGER, action TEXT, target_type TEXT, target_idx INTEGER, reason TEXT, summary TEXT, created_at TEXT)');
         DB::statement('CREATE TABLE member_login_histories (idx INTEGER PRIMARY KEY AUTOINCREMENT, member_idx INTEGER, login_type TEXT, result TEXT, ip_address TEXT, user_agent TEXT, failure_reason TEXT, created_at TEXT)');
+        DB::statement('CREATE TABLE member_social_accounts (member_idx INTEGER, provider TEXT, provider_user_id TEXT, UNIQUE (member_idx, provider))');
         DB::statement('CREATE TABLE heart_histories (idx INTEGER PRIMARY KEY AUTOINCREMENT, member_idx INTEGER, amount INTEGER, balance_after INTEGER, reason TEXT, vote_idx INTEGER, comment_idx INTEGER, reversal_of_history_idx INTEGER, operation_key TEXT, actor_member_idx INTEGER, memo TEXT, created_at TEXT)');
         DB::statement('CREATE TABLE fan_posts (idx INTEGER PRIMARY KEY AUTOINCREMENT, fan_post_code TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT (\'Fp\' || hex(randomblob(5))), member_idx INTEGER, title TEXT, status TEXT, queued_at TEXT, published_at TEXT, deleted_at TEXT, created_at TEXT)');
         DB::statement('CREATE TABLE restricted_nicknames (idx INTEGER PRIMARY KEY AUTOINCREMENT, word TEXT, match_type TEXT, is_enabled INTEGER)');
@@ -37,6 +38,21 @@ class AdminDummyMemberManagementTest extends TestCase
             'password' => 'DummyPass123',
             'password_confirmation' => 'DummyPass123',
         ], $overrides);
+    }
+
+    public function test_members_show_the_google_icon_only_for_linked_accounts(): void
+    {
+        $this->database();
+        DB::table('members')->where('idx', 1)->update(['email' => 'unlinked@gmail.com']);
+        DB::table('member_social_accounts')->insert([
+            'member_idx' => 2, 'provider' => 'google', 'provider_user_id' => 'google-test-subject',
+        ]);
+
+        $this->withSession(['member_idx' => 1])->get(route('admin.members.index', ['q' => 'normal_user']))
+            ->assertOk()->assertSee('class="admin-member-google-icon"', false)
+            ->assertDontSee('google-test-subject');
+        $this->get(route('admin.members.index', ['q' => 'unlinked@gmail.com']))
+            ->assertOk()->assertSee('admin_user')->assertDontSee('class="admin-member-google-icon"', false);
     }
 
     public function test_member_search_and_pagination_keep_the_admin_layout(): void
@@ -116,6 +132,10 @@ class AdminDummyMemberManagementTest extends TestCase
         $list = $this->withSession(['member_idx' => 1])->get(route('admin.members.index', ['dummy' => 1]))
             ->assertOk()->assertSee('dummy_account')->assertSee('더미 계정');
         $this->assertStringNotContainsString('normal_user', $list->getContent());
+        $this->get(route('admin.members.index', ['dummy' => 0, 'q' => 'example.test', 'sort' => 'nickname', 'direction' => 'asc']))
+            ->assertOk()->assertSeeInOrder(['admin_user', 'normal_user'])
+            ->assertSee('<option value="0" selected>더미 계정 제외</option>', false)
+            ->assertDontSee('dummy_account');
         $this->get(route('admin.members.show', $dummy->idx))->assertOk()->assertSee('생성 관리자 회원 ID')->assertSee('더미 계정 생성');
         $this->get(route('admin.activity-logs.index'))->assertOk()->assertSee('더미 계정 생성')->assertSee('더미 회원');
 

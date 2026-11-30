@@ -18,7 +18,7 @@ class PublicFanPostController extends Controller
         if (!in_array($category, ['boy', 'boy_group', 'girl', 'girl_group', 'other'], true)) {
             $category = null;
         }
-        $fanPosts = $fanPostList->paginate($sort, 28, $category);
+        $fanPosts = $fanPostList->paginate($sort, PublicFanPostList::LISTING_PER_PAGE, $category);
 
         $canonicalParameters = [];
         if ($category !== null) {

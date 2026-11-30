@@ -19,11 +19,15 @@ class MemberController extends Controller
     public function index(Request $request)
     {
         $search = trim($request->string('q')->toString());
-        $dummyOnly = $request->query('dummy') === '1';
+        $dummyFilter = match ($request->query('dummy')) {
+            '1' => 1,
+            '0' => 0,
+            default => null,
+        };
         $allowed=['nickname'=>'m.nickname','created_at'=>'m.created_at','last_login'=>'m.last_login_at','hearts'=>'m.heart_balance','status'=>'m.status'];
         $sort=array_key_exists($request->query('sort'),$allowed)?$request->query('sort'):'created_at'; $direction=$request->query('direction')==='asc'?'asc':'desc';
         $members = DB::table('members as m')->whereNull('m.deleted_at')
-            ->when($dummyOnly, fn ($q) => $q->where('m.is_dummy', 1))
+            ->when($dummyFilter !== null, fn ($q) => $q->where('m.is_dummy', $dummyFilter))
             ->when($search !== '', function ($query) use ($search): void {
                 $query->where(function ($inner) use ($search): void {
                     $inner->where('m.nickname', 'like', '%'.$search.'%');
@@ -34,9 +38,10 @@ class MemberController extends Controller
                 });
             })
             ->select('m.*')->selectSub(DB::table('fan_posts as p')->selectRaw('COUNT(*)')->whereColumn('p.member_idx','m.idx')->whereNull('p.deleted_at'),'fan_post_count')
+            ->selectRaw('EXISTS (SELECT 1 FROM member_social_accounts WHERE member_idx = m.idx AND provider = ?) AS google_connected', ['google'])
             ->orderBy($allowed[$sort],$direction)->orderByDesc('m.idx')->paginate(20)->withQueryString();
 
-        return view('admin.members.index', compact('members', 'search','sort','direction','dummyOnly'));
+        return view('admin.members.index', compact('members', 'search','sort','direction','dummyFilter'));
     }
 
     public function createDummy()

@@ -111,6 +111,43 @@ class RankingLinksTest extends TestCase
         }
     }
 
+    public function test_home_fan_post_continuation_preserves_sort_and_includes_the_first_unseen_post(): void
+    {
+        $this->database();
+        $this->addRealRecords();
+        foreach (range(100, 169) as $idx) {
+            DB::table('fan_posts')->insert([
+                'idx' => $idx, 'member_idx' => 1, 'idol_idx' => 11, 'title' => 'Post '.$idx,
+                'content' => 'Body '.$idx, 'status' => 'published', 'created_at' => now()->addSeconds($idx),
+            ]);
+        }
+        DB::table('fan_post_likes')->insert(['fan_post_idx' => 100, 'member_idx' => 1, 'created_at' => now()]);
+
+        foreach (['latest', 'liked', 'monthly_liked', 'commented'] as $sort) {
+            $initial = $this->get(route('home', ['sort' => $sort]))->assertOk();
+            $this->assertCount(21, $initial->viewData('posts'));
+            $this->assertSame(route('fan-posts.index', ['sort' => $sort, 'page' => 1]), $initial->viewData('moreFanPostsUrl'));
+
+            $second = $this->getJson(route('home', ['sort' => $sort, 'fan_posts_page' => 2]))->assertOk()
+                ->assertJsonPath('next', 3)->json('html');
+            $third = $this->getJson(route('home', ['sort' => $sort, 'fan_posts_page' => 3]))->assertOk()
+                ->assertJsonPath('next', 4);
+            $more = route('fan-posts.index', ['sort' => $sort, 'page' => 3]);
+            $third->assertJsonPath('moreUrl', $more);
+
+            $listing = $this->get($more)->assertOk()->viewData('fanPosts');
+            $this->assertSame(57, $listing->firstItem());
+            $firstUnseen = \App\Support\PublicUrl::fanPost($listing->items()[7]);
+            $seen = implode('', array_map(\App\Support\PublicUrl::fanPost(...), $initial->viewData('posts')))
+                .$second.$third->json('html');
+            $this->assertStringContainsString(\App\Support\PublicUrl::fanPost($listing->items()[6]), $seen);
+            $this->assertStringNotContainsString($firstUnseen, $seen);
+
+            $this->getJson(route('home', ['sort' => $sort, 'fan_posts_page' => 4]))->assertOk()
+                ->assertJsonPath('next', null)->assertJsonPath('moreUrl', null);
+        }
+    }
+
     public function test_shared_navigation_highlights_the_current_route_independently_of_referrer(): void
     {
         $this->database();

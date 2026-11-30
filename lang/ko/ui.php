@@ -18,6 +18,7 @@ $translations = [
     'ranking' => '랭킹', 'all' => '전체', 'boy' => '남자', 'girl' => '여자', 'previous_month' => '이전 달', 'next_month' => '다음 달',
     'latest' => '최신순', 'monthly_liked' => '이번 달 좋아요', 'most_liked' => '누적 좋아요', 'most_commented' => '댓글순', 'create_fan_post' => '팬 포스트 작성',
     'no_fan_posts' => '아직 팬 포스트가 없습니다.', 'no_ranking' => '아직 랭킹에 표시할 :type이 없습니다.',
+    'view_more_fan_posts' => '팬포스트 더보기',
     'my_hearts' => '내 하트', 'balance_hearts' => '하트', 'today_earned' => '오늘 획득', 'ways_to_get_hearts' => '하트 획득 방법',
     'profile' => '프로필', 'comments' => '댓글', 'recommendations' => '추천', 'views' => '조회수',
     'save' => '저장', 'cancel' => '취소', 'submit' => '제출', 'search' => '검색', 'close' => '닫기',

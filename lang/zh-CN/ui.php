@@ -43,6 +43,7 @@ return array_merge(
   'most_commented' => '评论最多',
   'create_fan_post' => '创建粉丝帖子',
   'no_fan_posts' => '目前还没有粉丝发帖。',
+  'view_more_fan_posts' => '查看更多粉丝帖子',
   'no_ranking' => '目前该排名尚无可用的 :type。',
   'my_hearts' => '我的心',
   'balance_hearts' => '红心',

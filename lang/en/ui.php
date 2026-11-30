@@ -18,6 +18,7 @@ $translations = [
     'ranking' => 'Ranking', 'all' => 'All', 'boy' => 'Boy', 'girl' => 'Girl', 'previous_month' => 'Previous month', 'next_month' => 'Next month',
     'latest' => 'Latest', 'monthly_liked' => 'This Month Likes', 'most_liked' => 'All-Time Likes', 'most_commented' => 'Most Commented', 'create_fan_post' => 'Create Fan Post',
     'no_fan_posts' => 'No fan posts yet.', 'no_ranking' => 'No active :type are available for this ranking yet.',
+    'view_more_fan_posts' => 'View More Fan Posts',
     'my_hearts' => 'My Hearts', 'balance_hearts' => 'Hearts', 'today_earned' => 'Today Earned', 'ways_to_get_hearts' => 'Ways to Get Hearts',
     'profile' => 'Profile', 'comments' => 'Comments', 'recommendations' => 'Recommendations', 'views' => 'Views',
     'save' => 'Save', 'cancel' => 'Cancel', 'submit' => 'Submit', 'search' => 'Search', 'close' => 'Close',

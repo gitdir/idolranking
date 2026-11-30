@@ -43,6 +43,7 @@ return array_merge(
   'most_commented' => 'Paling Banyak Dikomentari',
   'create_fan_post' => 'Buat Postingan',
   'no_fan_posts' => 'Belum ada unggahan dari penggemar.',
+  'view_more_fan_posts' => 'Lihat Lebih Banyak Postingan Penggemar',
   'no_ranking' => 'Belum ada :type aktif yang tersedia untuk peringkat ini.',
   'my_hearts' => 'Hatiku',
   'balance_hearts' => 'Hati',

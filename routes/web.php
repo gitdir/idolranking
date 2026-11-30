@@ -57,10 +57,17 @@ Route::get('/', function (Request $request, PublicFanPostList $fanPosts) {
     }
     $pageNumber = max(1, $request->integer('fan_posts_page', 1));
     $page = $fanPosts->paginate($fanPostSort, 21, page: $pageNumber);
+    $nextFanPostPage = $page->hasMorePages() ? $page->currentPage() + 1 : null;
+    // lastItem() is the number of posts already delivered across the homepage batches.
+    $moreFanPostsUrl = $nextFanPostPage === null ? null : route('fan-posts.index', [
+        'sort' => $fanPostSort,
+        'page' => intdiv($page->lastItem(), PublicFanPostList::LISTING_PER_PAGE) + 1,
+    ]);
     if ($request->query('fan_posts_page') !== null) {
         return response()->json([
             'html' => view('components.fan-post-cards', ['posts' => $page->items()])->render(),
-            'next' => $page->hasMorePages() ? $page->currentPage() + 1 : null,
+            'next' => $nextFanPostPage,
+            'moreUrl' => $moreFanPostsUrl,
         ]);
     }
     $rankings = app(PublicRanking::class);
@@ -76,7 +83,8 @@ Route::get('/', function (Request $request, PublicFanPostList $fanPosts) {
         'publicRankings' => $publicRankings,
         'rankingImages' => $rankingImages,
         'posts' => $page->items(),
-        'nextFanPostPage' => $page->hasMorePages() ? 2 : null,
+        'nextFanPostPage' => $nextFanPostPage,
+        'moreFanPostsUrl' => $moreFanPostsUrl,
         'fanPostSort' => $fanPostSort,
     ]);
 })->name('home');

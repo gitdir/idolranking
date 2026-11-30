@@ -8,6 +8,8 @@ use Illuminate\Support\Facades\DB;
 
 final class PublicFanPostList
 {
+    public const LISTING_PER_PAGE = 28;
+
     public function forIdol(int $idolIdx, string $sort): array
     {
         return $this->query($sort)
