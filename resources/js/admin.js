@@ -3,6 +3,26 @@ import './image-fallback';
 import './social-links';
 import './country-select';
 import './idol-debut-dates';
+
+document.querySelectorAll('[data-site-icon]').forEach((field) => {
+    const input = field.querySelector('input[type="file"]');
+    const preview = field.querySelector('[data-site-icon-preview]');
+    const filename = field.querySelector('[data-site-icon-filename]');
+    const registeredUrl = preview.getAttribute('src');
+    let previewUrl;
+
+    input.addEventListener('change', () => {
+        if (previewUrl) URL.revokeObjectURL(previewUrl);
+        const file = input.files[0];
+        previewUrl = file ? URL.createObjectURL(file) : null;
+        const url = previewUrl || registeredUrl;
+        if (url) preview.src = url;
+        else preview.removeAttribute('src');
+        preview.hidden = !url;
+        filename.textContent = file?.name ?? '';
+        filename.hidden = !file;
+    });
+});
 if (document.querySelector('[data-admin-rich-text]')) {
     import('./admin-rich-text-editor').then(({ mountAdminRichTextEditors }) => mountAdminRichTextEditors());
 }

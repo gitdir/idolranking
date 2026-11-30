@@ -4,11 +4,13 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Support\AdminActivityLogger;
+use App\Support\SiteIcons;
 use App\Support\SiteSettings;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 
 class SettingsController extends Controller
 {
@@ -32,7 +34,7 @@ class SettingsController extends Controller
         abort_unless(in_array($section, self::SECTIONS, true), 404);
         $rules = match ($section) {
             'general' => ['site_title'=>['nullable','string','max:100'],'site_description'=>['nullable','string','max:500']],
-            'seo' => ['site_title'=>['nullable','string','max:100'],'site_description'=>['nullable','string','max:500'],'site_keywords'=>['nullable','string','max:500'],'social_title'=>['nullable','string','max:100'],'social_description'=>['nullable','string','max:500'],'social_image'=>['nullable','image','mimes:jpg,jpeg,png,webp','max:5120'],'favicon'=>['nullable','file','mimes:png,ico','max:1024'],'remove_social_image'=>['nullable','boolean'],'remove_favicon'=>['nullable','boolean']],
+            'seo' => ['site_title'=>['nullable','string','max:100'],'site_description'=>['nullable','string','max:500'],'site_keywords'=>['nullable','string','max:500'],'social_title'=>['nullable','string','max:100'],'social_description'=>['nullable','string','max:500'],'social_image'=>['nullable','image','mimes:jpg,jpeg,png,webp','max:5120'],'remove_social_image'=>['nullable','boolean']],
             'management' => [
                 'fan_post_view_boost_enabled' => ['required', 'boolean'],
                 'dummy_auto_vote_enabled' => ['required', 'boolean'],
@@ -43,16 +45,50 @@ class SettingsController extends Controller
             ],
             default => ['head_code'=>['nullable','string','max:100000'],'custom_css'=>['nullable','string','max:100000'],'body_end_code'=>['nullable','string','max:100000']],
         };
-        $data = $request->validate($rules);
-        $admin = $request->attributes->get('currentMember');
-        $values = collect($data)->except(['social_image','favicon','remove_social_image','remove_favicon'])->map(fn($v)=>(string)($v ?? ''))->all();
-        foreach (['social_image','favicon'] as $field) {
-            if ($request->boolean('remove_'.$field)) $values[$field.'_path']='';
-            if ($request->hasFile($field)) $values[$field.'_path']='storage/'.$request->file($field)->store('site-settings','public');
+        $uploadFields = ['social_image', ...array_keys(SiteIcons::FORMATS)];
+        $labels = [];
+        if ($section === 'seo') {
+            foreach (SiteIcons::FORMATS as $field => $format) {
+                $size = $format['size'];
+                $rules[$field] = [
+                    'nullable', 'file', 'max:'.$format['kb'],
+                    $field === 'favicon' ? 'mimes:png,ico' : 'mimes:png',
+                    $field === 'favicon' ? 'dimensions:ratio=1/1' : "dimensions:width=$size,height=$size",
+                ];
+                $rules['remove_'.$field] = ['nullable', 'boolean'];
+                $labels[$field] = $format['label'];
+            }
         }
-        DB::transaction(function () use ($values,$admin): void {
-            foreach ($values as $key=>$value) DB::table('site_settings')->updateOrInsert(['setting_key'=>$key],['setting_value'=>$value,'updated_by_member_idx'=>$admin->idx,'updated_at'=>now()]);
-        });
+        $data = $request->validate($rules, attributes: $labels);
+        $admin = $request->attributes->get('currentMember');
+        $removeFields = array_map(fn ($field) => 'remove_'.$field, $uploadFields);
+        $values = collect($data)->except([...$uploadFields, ...$removeFields])->map(fn ($value) => (string) ($value ?? ''))->all();
+        $newFiles = [];
+        try {
+            foreach ($uploadFields as $field) {
+                if (!empty($data['remove_'.$field])) {
+                    $values[$field.'_path'] = '';
+                }
+                if (isset($data[$field])) {
+                    $path = $data[$field]->store('site-settings', 'public');
+                    if ($path === false) {
+                        throw ValidationException::withMessages([$field => '이미지를 저장하지 못했습니다. 다시 시도해 주세요.']);
+                    }
+                    $newFiles[] = $path;
+                    $values[$field.'_path'] = 'storage/'.$path;
+                }
+            }
+            DB::transaction(function () use ($values, $admin): void {
+                foreach ($values as $key => $value) {
+                    DB::table('site_settings')->updateOrInsert(['setting_key' => $key], [
+                        'setting_value' => $value, 'updated_by_member_idx' => $admin->idx, 'updated_at' => now(),
+                    ]);
+                }
+            });
+        } catch (\Throwable $exception) {
+            Storage::disk('public')->delete($newFiles);
+            throw $exception;
+        }
         SiteSettings::forget();
         $action = $section === 'seo' ? 'seo_settings_changed' : ($section === 'custom-code' ? 'custom_frontend_code_changed' : 'site_settings_changed');
         AdminActivityLogger::record($admin->idx,$action,'site_settings',0,null,$section === 'custom-code' ? '추가 코드 설정 변경' : implode(', ',array_keys($values)));

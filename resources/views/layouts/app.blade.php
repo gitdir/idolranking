@@ -4,15 +4,21 @@
     @php
         $publicSettings = \App\Support\SiteSettings::all();
         $pageSeo = $seo ?? [];
-        if (request()->routeIs('home') && app()->getLocale() !== 'en') {
+        $isHomepage = request()->routeIs('home');
+        $isLocalizedHomepage = $isHomepage && app()->getLocale() !== 'en';
+        if ($isLocalizedHomepage) {
             $pageSeo['title'] = __('seo.title');
             $pageSeo['description'] = __('seo.description');
         }
         $seoTitle = collect([$pageSeo['title'] ?? null, $publicSettings['social_title'] ?? null, $publicSettings['site_title'] ?? null])
             ->first(fn ($value) => is_string($value) && trim($value) !== '') ?? __('seo.title');
         $seoTitle = trim($__env->yieldContent('title', $seoTitle));
-        $seoDescription = collect([$pageSeo['description'] ?? null, $publicSettings['social_description'] ?? null, $publicSettings['site_description'] ?? null])
-            ->first(fn ($value) => is_string($value) && trim($value) !== '') ?? __('seo.description');
+        $configuredDescription = collect([$pageSeo['description'] ?? null, $publicSettings['social_description'] ?? null, $publicSettings['site_description'] ?? null])
+            ->first(fn ($value) => is_string($value) && trim($value) !== '');
+        $seoDescription = $configuredDescription ?? __('seo.description');
+        $metaDescription = $isHomepage && ($isLocalizedHomepage || $configuredDescription === null)
+            ? __('seo.homepage_description')
+            : $seoDescription;
         $seoImage = $pageSeo['image'] ?? ($publicSettings['social_image_path'] ?? null);
         $seoImageUrl = \App\Support\ManagedImageStorage::publicUrl($seoImage);
         $canonicalUrl = $pageSeo['url'] ?? request()->url();
@@ -28,7 +34,7 @@
     <meta name="theme-color" content="#ffffff">
     <meta name="default-image" content="{{ \App\Support\ManagedImageStorage::defaultUrl() }}">
     <title>{{ $seoTitle }}</title>
-    @if($seoDescription)<meta name="description" content="{{ $seoDescription }}">@endif
+    @if($metaDescription)<meta name="description" content="{{ $metaDescription }}">@endif
     @if($publicSettings['site_keywords'] ?? null)<meta name="keywords" content="{{ $publicSettings['site_keywords'] }}">@endif
     @if($pageSeo['robots'] ?? null)<meta name="robots" content="{{ $pageSeo['robots'] }}">@endif
     <link rel="canonical" href="{{ $canonicalUrl }}">
@@ -40,7 +46,13 @@
     @if(!str_contains(strtolower($pageSeo['robots'] ?? ''), 'noindex'))
         <x-structured-data :data="$structuredData ?? (request()->routeIs('home') ? \App\Support\StructuredData::homepage($seoTitle, $seoDescription, route('home')) : null)" />
     @endif
-    <link rel="icon" href="{{ asset($publicSettings['favicon_path'] ?? 'favicon.ico') }}">
+    <link rel="icon" href="{{ \App\Support\SiteIcons::url(($publicSettings['favicon_path'] ?? null) ?: 'favicon.ico') }}">
+    @if ($publicSettings['apple_touch_icon_path'] ?? null)
+        <link rel="apple-touch-icon" sizes="180x180" href="{{ \App\Support\SiteIcons::url($publicSettings['apple_touch_icon_path']) }}">
+    @endif
+    @if (\App\Support\SiteIcons::manifestIcons($publicSettings))
+        <link rel="manifest" href="{{ route('site.manifest', absolute: false) }}">
+    @endif
     {!! $publicSettings['head_code'] ?? '' !!}
     @if($publicSettings['custom_css'] ?? null)<style>{!! $publicSettings['custom_css'] !!}</style>@endif
     @vite(['resources/css/app.css', 'resources/js/app.js'])

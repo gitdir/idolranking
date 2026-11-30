@@ -178,7 +178,7 @@ After reviewing the dry-run output, the production command is:
 .\scripts\deploy\deploy.ps1 -Commit 8e1e1d7cc7a496945cd3988de36f4f17b9c8fffa -BaseUrl https://idolranking.com
 ```
 
-Use the full SHA of the approved release. The production command builds from a Git archive of that exact commit, rather than the current working tree. It transfers `public/build`, `public/images`, `public/favicon.ico`, `public/robots.txt`, and `public/ads.txt` to a unique mode-700 staging directory under the production home. Run `-DryRun` first, then `-Build`, review the generated manifest/assets, and only then run the production command. The remote script then:
+Use the full SHA of the approved release. The production command builds from a Git archive of that exact commit, rather than the current working tree. It transfers `public/build`, `public/images`, `public/favicon.ico`, `public/robots.txt`, `public/ads.txt`, and `public/llms.txt` to a unique mode-700 staging directory under the production home. Run `-DryRun` first, then `-Build`, review the generated manifest/assets, and only then run the production command. The remote script then:
 
 1. Requires a clean `main` checkout and takes a non-blocking deployment lock.
 2. Fetches only `origin/main`, verifies the requested commit is reachable from it, and proves the update is a fast-forward from the current production commit.
@@ -192,9 +192,11 @@ The standalone initial-release and resumed-recovery workflows are historical one
 
 ### Public files and uploads
 
-The production `public_html/index.php` and `.htaccess` are never copied. `APP_PUBLIC_PATH` points Laravel at `public_html`, so Vite assets go to `public_html/build`. App-owned images and the favicon are synchronized additively; robots.txt and ads.txt are published as reviewed public files. No `--delete` option is used.
+The production `public_html/index.php` and `.htaccess` are never copied. `APP_PUBLIC_PATH` points Laravel at `public_html`, so Vite assets go to `public_html/build`. App-owned images and the favicon are synchronized additively. No `--delete` option is used.
 
-`robots.txt` and `ads.txt` are required release-owned public files and are published from the reviewed commit. A pre-existing `ads.txt` symlink is accepted only when it points to the application's own `public/ads.txt`; other symlink targets stop the release. `public_html/storage`, storage links, uploads, private moderator evidence, server-specific configuration, and all other public-root files are untouched. User-upload synchronization is deliberately not part of an ordinary code deployment.
+`robots.txt`, `ads.txt`, and `llms.txt` are required release-owned public files and are published from the reviewed commit. The deployment checks that `/llms.txt` returns HTTP 200 with `text/plain`. A pre-existing symlink for one of these files is accepted only when it points to the corresponding file in the application's `public/` directory. `public_html/storage`, storage links, uploads, private moderator evidence, server-specific configuration, and all other public-root files are untouched. User-upload synchronization is deliberately not part of an ordinary code deployment.
+
+Keep `public/llms.txt` in English and link only to current public features at their canonical URLs. Homepage meta descriptions have dedicated translations in `lang/*/seo.php`. The English homepage still prefers the admin social description, then the admin site description, then the English homepage fallback. Localized meta descriptions are independent of the existing Open Graph and JSON-LD descriptions.
 
 ## Explicit SQL patch mode
 

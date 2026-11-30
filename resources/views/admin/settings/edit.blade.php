@@ -29,7 +29,7 @@
         <div class="admin-alert-error" role="alert">{{ $errors->first() }}</div>
     @endif
 
-    <form class="admin-settings-form" method="post" enctype="multipart/form-data" action="{{ route('admin.settings.update', $section) }}">
+    <form @class(['admin-settings-form', 'admin-settings-form--seo' => $section === 'seo']) method="post" enctype="multipart/form-data" action="{{ route('admin.settings.update', $section) }}">
         @csrf
         @method('put')
 
@@ -76,14 +76,33 @@
             @endif
 
             <h2>사이트 아이콘</h2>
-            <label>
-                파비콘
-                <input type="file" name="favicon" accept="image/png,image/x-icon">
-            </label>
-            @if ($settings['favicon_path'] ?? null)
-                <img class="admin-setting-preview admin-setting-favicon" src="{{ \App\Support\ManagedImageStorage::publicUrl($settings['favicon_path']) }}" alt="현재 파비콘">
-                <label class="admin-check"><input type="checkbox" name="remove_favicon" value="1"> 파비콘 제거</label>
-            @endif
+            <div class="admin-site-icon-grid">
+            @foreach (\App\Support\SiteIcons::FORMATS as $field => $format)
+                @php($iconPath = $settings[$field.'_path'] ?? null)
+                <section class="admin-site-icon" data-site-icon aria-labelledby="icon-label-{{ $field }}">
+                    <h3 id="icon-label-{{ $field }}">{{ $format['label'] }}</h3>
+                    <small>{{ $format['size'] }}×{{ $format['size'] }}px{{ $field === 'favicon' ? ' 권장 · 정사각형 PNG 또는 ICO · 최대 1MB' : ' · PNG · 최대 2MB' }}</small>
+                    <div class="admin-site-icon-controls">
+                        <div class="admin-site-icon-preview">
+                            <img data-site-icon-preview @if ($iconPath) src="{{ \App\Support\SiteIcons::url($iconPath) }}" @else hidden @endif
+                                 alt="{{ $format['label'] }} 미리보기">
+                            <span>미등록</span>
+                        </div>
+                        <label class="admin-site-icon-button">
+                            <input class="admin-sr-only" type="file" name="{{ $field }}" accept="{{ $field === 'favicon' ? '.png,.ico' : '.png' }}" aria-label="{{ $format['label'] }} 파일 선택">
+                            <span>파일 선택</span>
+                        </label>
+                        @if ($iconPath)
+                            <label class="admin-site-icon-button admin-site-icon-remove">
+                                <input class="admin-sr-only" type="checkbox" name="remove_{{ $field }}" value="1" @checked(old('remove_'.$field)) aria-label="{{ $format['label'] }} 삭제">
+                                <span>삭제</span><span class="admin-site-icon-remove-pending">삭제 취소</span>
+                            </label>
+                        @endif
+                    </div>
+                    <small data-site-icon-filename aria-live="polite" hidden></small>
+                </section>
+            @endforeach
+            </div>
         @elseif ($section === 'management')
             <h2>팬포스트 조회수 자동 증가</h2>
             <p>켜면 매분 공개된 팬포스트 중 하나의 조회수를 1~5 사이의 무작위 값만큼 올립니다. 대상 글이 없으면 아무 작업도 하지 않습니다.</p>

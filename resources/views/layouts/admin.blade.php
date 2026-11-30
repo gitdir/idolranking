@@ -9,7 +9,7 @@
     <meta name="theme-color" content="#f8faff">
     <meta name="default-image" content="{{ \App\Support\ManagedImageStorage::defaultUrl() }}">
     <title>@yield('title', '관리자 | IdolRanking')</title>
-    <link rel="icon" href="{{ asset($publicSettings['favicon_path'] ?? 'favicon.ico') }}">
+    <link rel="icon" href="{{ \App\Support\SiteIcons::url(($publicSettings['favicon_path'] ?? null) ?: 'favicon.ico') }}">
     @vite(['resources/css/admin.css', 'resources/js/admin.js'])
 </head>
 <body class="admin-body">

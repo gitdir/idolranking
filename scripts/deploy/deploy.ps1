@@ -211,7 +211,7 @@ try {
     if (-not (Test-Path -LiteralPath (Join-Path $sourceRoot 'package-lock.json') -PathType Leaf)) {
         throw 'The requested commit does not contain package-lock.json.'
     }
-    foreach ($assetPath in @('public\images', 'public\favicon.ico', 'public\robots.txt', 'public\ads.txt')) {
+    foreach ($assetPath in @('public\images', 'public\favicon.ico', 'public\robots.txt', 'public\ads.txt', 'public\llms.txt')) {
         if (-not (Test-Path -LiteralPath (Join-Path $sourceRoot $assetPath))) {
             throw "The requested commit is missing required public assets: $assetPath"
         }
@@ -270,7 +270,7 @@ try {
     $assetCount = @(Get-ChildItem -LiteralPath $buildRoot -File -Recurse).Count
     $assetBytes = (Get-ChildItem -LiteralPath $buildRoot -File -Recurse | Measure-Object -Property Length -Sum).Sum
     Write-Host "Vite output verified: $assetCount files, $assetBytes bytes, $($manifestFiles.Count) referenced files."
-    Write-Host 'Only build/, images/, favicon.ico, robots.txt, and ads.txt are release-owned public assets.'
+    Write-Host 'Only build/, images/, favicon.ico, robots.txt, ads.txt, and llms.txt are release-owned public assets.'
     Write-Host 'index.php, .htaccess, public_html/storage, and uploads are excluded.'
 
     if ($Build) {
@@ -298,7 +298,7 @@ try {
         '-o', 'ConnectTimeout=12'
     )
     Write-Host 'Transferring release-owned assets to a private staging directory.'
-    & $ScpExe @scpOptions (Join-Path $sourceRoot 'public\build') (Join-Path $sourceRoot 'public\images') (Join-Path $sourceRoot 'public\favicon.ico') (Join-Path $sourceRoot 'public\robots.txt') (Join-Path $sourceRoot 'public\ads.txt') "${Target}:$stageRoot/"
+    & $ScpExe @scpOptions (Join-Path $sourceRoot 'public\build') (Join-Path $sourceRoot 'public\images') (Join-Path $sourceRoot 'public\favicon.ico') (Join-Path $sourceRoot 'public\robots.txt') (Join-Path $sourceRoot 'public\ads.txt') (Join-Path $sourceRoot 'public\llms.txt') "${Target}:$stageRoot/"
     if ($LASTEXITCODE -ne 0) {
         throw "Asset staging failed. Partial files, if any, remain outside the public root at $stageRoot."
     }

@@ -387,7 +387,22 @@ td.admin-table-empty, .admin-management-table td.admin-table-empty, .admin-distr
 .admin-code-warning { padding: 12px 14px; border-radius: 7px; background: #fff4df; color: #9b6200; font-size: 13px; }
 .admin-code-input { font-family: Consolas, "Courier New", monospace; line-height: 1.55; }
 .admin-setting-preview { display: block; width: min(320px, 100%); max-height: 180px; border: 1px solid #e1e7f1; border-radius: 7px; object-fit: contain; }
-.admin-setting-favicon { width: 64px; height: 64px; }
+.admin-settings-form--seo { max-width: none; }
+.admin-settings-form--seo > label { max-width: 832px; }
+.admin-site-icon-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr)); gap: 20px; }
+.admin-site-icon { display: grid; align-content: start; gap: 6px; min-width: 0; }
+.admin-site-icon h3 { margin: 0; font-size: 15px; }
+.admin-site-icon small { color: #536b96; overflow-wrap: anywhere; }
+.admin-site-icon-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.admin-site-icon-preview { display: grid; place-items: center; width: 96px; height: 72px; border: 1px solid #d5deed; border-radius: 8px; color: #536b96; font-size: 12px; }
+.admin-site-icon-preview img { width: 56px; height: 56px; object-fit: contain; }
+.admin-site-icon-preview img:not([hidden]) + span { display: none; }
+.admin-site-icon-button { position: relative; display: inline-flex; align-items: center; min-height: 36px; padding: 6px 11px; border: 1px solid #d5deed; border-radius: 7px; color: #17346f; font-size: 13px; cursor: pointer; }
+.admin-site-icon-button:focus-within { outline: 2px solid #7450ed; outline-offset: 2px; }
+.admin-site-icon-remove { color: #b42318; }
+.admin-site-icon-remove-pending, .admin-site-icon-remove input:checked + span { display: none; }
+.admin-site-icon-remove input:checked ~ .admin-site-icon-remove-pending { display: inline; }
+.admin-site-icon [hidden] { display: none; }
 .admin-settings-form > label.admin-check { display: flex; align-items: center; }
 .admin-check input { width: auto; }
 .admin-member-detail-section { margin-top: 16px; }

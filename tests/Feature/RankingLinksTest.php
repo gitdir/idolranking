@@ -111,6 +111,30 @@ class RankingLinksTest extends TestCase
         }
     }
 
+    public function test_homepage_meta_description_is_localized_and_preserves_english_admin_precedence(): void
+    {
+        $this->database();
+
+        foreach (array_keys(config('locales.public')) as $locale) {
+            $description = __('seo.homepage_description', [], $locale);
+            $this->assertNotSame('seo.homepage_description', $description);
+            $this->withSession(['locale' => $locale])->get(route('home'))->assertOk()
+                ->assertSee('<meta name="description" content="'.e($description).'">', false)
+                ->assertSee('<meta property="og:description" content="'.e(__('seo.description', [], $locale)).'">', false);
+        }
+
+        DB::statement('CREATE TABLE site_settings (setting_key TEXT PRIMARY KEY, setting_value TEXT)');
+        DB::table('site_settings')->insert([
+            ['setting_key' => 'site_description', 'setting_value' => 'Admin site description'],
+            ['setting_key' => 'social_description', 'setting_value' => 'Admin social description'],
+        ]);
+        \App\Support\SiteSettings::forget();
+        $this->withSession(['locale' => 'en'])->get(route('home'))->assertOk()
+            ->assertSee('<meta name="description" content="Admin social description">', false);
+        $this->withSession(['locale' => 'ko'])->get(route('home'))->assertOk()
+            ->assertSee('<meta name="description" content="'.e(__('seo.homepage_description', [], 'ko')).'">', false);
+    }
+
     public function test_home_fan_post_continuation_preserves_sort_and_includes_the_first_unseen_post(): void
     {
         $this->database();

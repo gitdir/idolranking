@@ -100,7 +100,7 @@ stage_root=${ASSET_STAGE%/build}
 stage_mode=$(stat -c '%a' "$stage_root" 2>/dev/null || true)
 [[ "$stage_mode" == '700' ]] || fail 'Private staging directory permissions are not 700.'
 [[ -f "$ASSET_STAGE/manifest.json" ]] || fail 'Staged Vite manifest is missing.'
-[[ -d "$stage_root/images" && -f "$stage_root/favicon.ico" && -f "$stage_root/robots.txt" && -f "$stage_root/ads.txt" ]] \
+[[ -d "$stage_root/images" && -f "$stage_root/favicon.ico" && -f "$stage_root/robots.txt" && -f "$stage_root/ads.txt" && -f "$stage_root/llms.txt" ]] \
     || fail 'Staged public assets are missing.'
 for flag in us kr jp es id br cn; do
     [[ -f "$stage_root/images/flags/$flag.svg" ]] \
@@ -335,7 +335,7 @@ if ! install -m 644 "$stage_root/favicon.ico" "$PUBLIC_DIR/.idolranking-favicon.
     || ! mv -f -- "$PUBLIC_DIR/.idolranking-favicon.$$.tmp" "$PUBLIC_DIR/favicon.ico"; then
     asset_failure 'Could not publish the staged favicon.'
 fi
-for public_file in robots.txt ads.txt; do
+for public_file in robots.txt ads.txt llms.txt; do
     if [[ -L "$PUBLIC_DIR/$public_file" ]]; then
         [[ "$(readlink -f -- "$PUBLIC_DIR/$public_file")" == "$APP_DIR/public/$public_file" ]] \
             || asset_failure "The public $public_file symlink has an unexpected target."
@@ -427,6 +427,13 @@ garden_code=$(curl --silent --show-error --max-time 30 --output /dev/null --writ
     || smoke_fail 'Fan Garden smoke test request failed.'
 [[ "$garden_code" == '302' ]] || smoke_fail "Fan Garden should redirect to the homepage, but returned HTTP $garden_code."
 log 'Smoke test passed: /fan-garden redirects (HTTP 302).'
+
+response=$(curl --silent --show-error --max-time 30 --output /dev/null \
+    --write-out '%{http_code} %{content_type}' "$base_url/llms.txt") \
+    || asset_failure 'llms.txt request failed.'
+[[ "${response%% *}" == '200' ]] || asset_failure "llms.txt returned HTTP ${response%% *}."
+case "${response#* }" in text/plain*) ;; *) asset_failure 'llms.txt has an unexpected Content-Type.' ;; esac
+log 'Smoke test passed: /llms.txt (HTTP 200, text/plain).'
 
 for flag in us kr jp es id br cn; do
     flag_path="$PUBLIC_DIR/images/flags/$flag.svg"

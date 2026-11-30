@@ -18,6 +18,7 @@ use App\Http\Controllers\IdolRegistrationRequestController;
 use App\Http\Controllers\HeartVoteController;
 use App\Http\Controllers\PublicFanPostController;
 use App\Http\Controllers\SitemapController;
+use App\Http\Controllers\SiteManifestController;
 use App\Http\Controllers\SearchController;
 use App\Http\Controllers\GetHeartsController;
 use App\Http\Controllers\AttendanceController;
@@ -49,6 +50,7 @@ use App\Support\PublicFanPostList;
 Route::post('/language', [LocaleController::class, 'update'])->name('language.update');
 
 Route::get('/sitemap.xml', SitemapController::class)->name('sitemap');
+Route::get('/site.webmanifest', SiteManifestController::class)->name('site.manifest');
 
 Route::get('/', function (Request $request, PublicFanPostList $fanPosts) {
     $fanPostSort = $request->query('sort');
