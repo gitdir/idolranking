@@ -1467,6 +1467,7 @@ html.heart-vote-open { overflow: hidden; }
 
 /* Registration reference layout, scoped to this page. */
 .register-page { position: relative; isolation: isolate; display: grid; justify-items: center; padding: 48px 0 0; }
+.register-page:has(.country-picker.is-open) { z-index: 10; }
 .register-decoration { position: absolute; z-index: -1; top: -12px; bottom: -48px; left: calc((100% - (100vw - 32px)) / 2); width: calc(100vw - 32px); overflow: clip; pointer-events: none; background: radial-gradient(ellipse 290px 300px at 0 0, #fff2fa 98%, transparent), radial-gradient(ellipse 340px 340px at -60px 68%, #f7f0ff 98%, transparent), radial-gradient(ellipse 380px 520px at -30px 105%, #fff0fa 98%, transparent), radial-gradient(ellipse 310px 420px at 105% 22%, #faf6ff 98%, transparent), radial-gradient(ellipse 280px 290px at 103% 78%, #fff5fb 98%, transparent), #fff; }
 .register-decoration::before { content: ''; position: absolute; right: -180px; top: 32%; width: 480px; height: 490px; border: 2px solid #efe0ff; border-radius: 50%; transform: rotate(30deg); }
 .register-decoration i { position: absolute; width: 40px; height: 50px; background: #ead9fa; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); }
