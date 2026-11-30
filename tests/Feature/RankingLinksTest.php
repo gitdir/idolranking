@@ -17,13 +17,13 @@ class RankingLinksTest extends TestCase
         }
 
         DB::statement("CREATE TABLE members (idx INTEGER PRIMARY KEY, member_code TEXT, nickname TEXT, profile_image_path TEXT, country_code TEXT, heart_balance INTEGER DEFAULT 0, member_level INTEGER DEFAULT 1, is_dummy INTEGER DEFAULT 0, status TEXT DEFAULT 'active', deleted_at TEXT)");
-        DB::statement("CREATE TABLE idols (idx INTEGER PRIMARY KEY, type TEXT, gender TEXT, name TEXT, english_name TEXT, agency TEXT, birth_date TEXT, height_cm REAL, weight_kg REAL, blood_type TEXT, position TEXT, sns TEXT, image_path TEXT, content TEXT, status TEXT DEFAULT 'active', view_count INTEGER DEFAULT 0)");
+        DB::statement("CREATE TABLE idols (idx INTEGER PRIMARY KEY, slug TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT ('test-' || lower(hex(randomblob(8)))), type TEXT, gender TEXT, name TEXT, english_name TEXT, agency TEXT, birth_date TEXT, height_cm REAL, weight_kg REAL, blood_type TEXT, position TEXT, sns TEXT, image_path TEXT, content TEXT, status TEXT DEFAULT 'active', view_count INTEGER DEFAULT 0)");
         DB::statement("CREATE TABLE idol_debuts (idx INTEGER PRIMARY KEY AUTOINCREMENT, idol_idx INTEGER NOT NULL, country_code TEXT NOT NULL, debut_date TEXT NOT NULL, created_at TEXT, updated_at TEXT, UNIQUE(idol_idx, country_code))");
         DB::statement("CREATE TABLE idol_localizations (idx INTEGER PRIMARY KEY AUTOINCREMENT, idol_idx INTEGER NOT NULL, language_code TEXT NOT NULL, localized_name TEXT, description TEXT, agency TEXT, position TEXT, genre TEXT, leader TEXT, created_at TEXT, updated_at TEXT, UNIQUE(idol_idx, language_code))");
         DB::statement("CREATE TABLE idol_name_aliases (idx INTEGER PRIMARY KEY AUTOINCREMENT, idol_idx INTEGER NOT NULL, language_code TEXT NOT NULL, alias_name TEXT NOT NULL, created_at TEXT, updated_at TEXT)");
         DB::statement('CREATE TABLE idol_group_members (individual_idx INTEGER, group_idx INTEGER, PRIMARY KEY (individual_idx, group_idx))');
         DB::statement('CREATE TABLE idol_votes (idx INTEGER PRIMARY KEY, member_idx INTEGER, idol_idx INTEGER, heart_amount INTEGER, created_at TEXT)');
-        DB::statement("CREATE TABLE fan_posts (idx INTEGER PRIMARY KEY, idol_idx INTEGER, member_idx INTEGER, title TEXT, media_type TEXT, language_code TEXT, image_path TEXT, youtube_video_id TEXT, content TEXT, view_count INTEGER DEFAULT 0, status TEXT, queued_at TEXT, published_at TEXT, deleted_at TEXT, created_at TEXT)");
+        DB::statement("CREATE TABLE fan_posts (idx INTEGER PRIMARY KEY, fan_post_code TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT ('Fp' || hex(randomblob(5))), idol_idx INTEGER, member_idx INTEGER, title TEXT, media_type TEXT, language_code TEXT, image_path TEXT, youtube_video_id TEXT, content TEXT, view_count INTEGER DEFAULT 0, status TEXT, queued_at TEXT, published_at TEXT, deleted_at TEXT, created_at TEXT)");
         DB::statement('CREATE TABLE fan_post_likes (fan_post_idx INTEGER, member_idx INTEGER, created_at TEXT)');
         DB::statement('CREATE TABLE fan_post_comments (idx INTEGER PRIMARY KEY, fan_post_idx INTEGER, status TEXT, deleted_at TEXT)');
         DB::statement('CREATE TABLE fan_post_tags (idx INTEGER PRIMARY KEY, fan_post_idx INTEGER, tag TEXT)');
@@ -98,7 +98,7 @@ class RankingLinksTest extends TestCase
         $this->assertSame(9180, (int) DB::table('idol_votes')->sum('heart_amount'));
         $ranking->assertViewHas('idols', fn (array $idols): bool => count($idols) === 2 && $idols[0]['hearts'] === 9180);
 
-        $detail = $this->get('/idol/11')->assertOk()
+        $detail = $this->get(\App\Support\PublicUrl::idol(11))->assertOk()
             ->assertSee('Canonical English')->assertSee('Actual database post')
             ->assertDontSee('Jungkook')->assertDontSee('golden_army');
     }
@@ -242,7 +242,7 @@ class RankingLinksTest extends TestCase
             ['idol_idx' => 11, 'language_code' => 'en', 'localized_name' => 'Stella', 'description' => 'English bio', 'created_at' => now(), 'updated_at' => now()],
         ]);
 
-        $korean = $this->withSession(['locale' => 'ko'])->get('/idol/11')->assertOk()
+        $korean = $this->withSession(['locale' => 'ko'])->get(\App\Support\PublicUrl::idol(11))->assertOk()
             ->assertSee('별하')->assertSee('한국어 소개')
             ->assertSee('<meta property="og:title" content="별하 | IDOL RANKING">', false)
             ->assertSee('<meta name="description" content="한국어 소개', false);
@@ -251,7 +251,7 @@ class RankingLinksTest extends TestCase
 
         $this->withSession(['locale' => 'ko'])->get('/ranking/idol')->assertOk()->assertSee('별하');
         $this->withSession(['locale' => 'en'])->get('/ranking/idol')->assertOk()->assertSee('Stella');
-        $this->withSession(['locale' => 'en'])->get('/idol/11')->assertOk()
+        $this->withSession(['locale' => 'en'])->get(\App\Support\PublicUrl::idol(11))->assertOk()
             ->assertSee('Stella')->assertSee('English bio')
             ->assertSee('<meta property="og:title" content="Stella | IDOL RANKING">', false)
             ->assertSee('<meta property="og:description" content="English bio">', false);
@@ -291,7 +291,7 @@ class RankingLinksTest extends TestCase
             ['idol_idx' => 11, 'language_code' => 'en', 'localized_name' => $unsafeName, 'description' => $unsafeDescription, 'created_at' => now(), 'updated_at' => now()],
         ]);
 
-        $response = $this->withSession(['locale' => 'en'])->get('/idol/11')->assertOk();
+        $response = $this->withSession(['locale' => 'en'])->get(\App\Support\PublicUrl::idol(11))->assertOk();
         $response->assertSee('<title>&lt;script&gt;alert(1)&lt;/script&gt; | IDOL RANKING</title>', false)
             ->assertSee('<meta property="og:title" content="&lt;script&gt;alert(1)&lt;/script&gt; | IDOL RANKING">', false)
             ->assertSee('<meta name="description" content="&lt;img src=x onerror=alert(2)&gt;">', false)
@@ -307,9 +307,9 @@ class RankingLinksTest extends TestCase
             ['idol_idx' => 11, 'language_code' => 'ko', 'localized_name' => '별하', 'description' => '한국어 소개', 'created_at' => now(), 'updated_at' => now()],
         ]);
 
-        $this->withSession(['locale' => 'en'])->get('/idol/11')->assertOk()
+        $this->withSession(['locale' => 'en'])->get(\App\Support\PublicUrl::idol(11))->assertOk()
             ->assertSee('Canonical English')->assertSee('Legacy description');
-        $this->get('/idol/12')->assertOk()->assertSee('Actual Girl');
+        $this->get(\App\Support\PublicUrl::idol(12))->assertOk()->assertSee('Actual Girl');
     }
 
     public function test_search_matches_localized_names_and_aliases_once_and_excludes_inactive_entities(): void

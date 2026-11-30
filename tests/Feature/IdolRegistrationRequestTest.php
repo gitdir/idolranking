@@ -28,8 +28,8 @@ class IdolRegistrationRequestTest extends TestCase
             $this->markTestSkipped('The isolated database tests require pdo_sqlite.');
         }
         DB::statement("CREATE TABLE members (idx INTEGER PRIMARY KEY, member_code TEXT, email TEXT, nickname TEXT, country_code TEXT, profile_image_path TEXT, heart_balance INTEGER DEFAULT 0, member_level INTEGER DEFAULT 1, is_dummy INTEGER DEFAULT 0, status TEXT DEFAULT 'active', deleted_at TEXT)");
-        DB::statement("CREATE TABLE idols (idx INTEGER PRIMARY KEY, name TEXT, english_name TEXT, image_path TEXT, type TEXT, gender TEXT, status TEXT DEFAULT 'active')");
-        DB::statement("CREATE TABLE fan_posts (idx INTEGER PRIMARY KEY, member_idx INTEGER, idol_idx INTEGER, status TEXT, deleted_at TEXT)");
+        DB::statement("CREATE TABLE idols (idx INTEGER PRIMARY KEY, slug TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT ('test-' || lower(hex(randomblob(8)))), name TEXT, english_name TEXT, image_path TEXT, type TEXT, gender TEXT, status TEXT DEFAULT 'active')");
+        DB::statement("CREATE TABLE fan_posts (idx INTEGER PRIMARY KEY, fan_post_code TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT ('Fp' || hex(randomblob(5))), member_idx INTEGER, idol_idx INTEGER, status TEXT, deleted_at TEXT)");
         DB::statement('CREATE TABLE fan_post_likes (fan_post_idx INTEGER, member_idx INTEGER, created_at TEXT)');
         DB::statement("CREATE TABLE idol_localizations (idx INTEGER PRIMARY KEY AUTOINCREMENT, idol_idx INTEGER NOT NULL, language_code TEXT NOT NULL, localized_name TEXT, description TEXT, agency TEXT, position TEXT, genre TEXT, leader TEXT, created_at TEXT, updated_at TEXT, UNIQUE(idol_idx, language_code))");
         DB::statement("CREATE TABLE idol_name_aliases (idx INTEGER PRIMARY KEY AUTOINCREMENT, idol_idx INTEGER NOT NULL, language_code TEXT NOT NULL, alias_name TEXT NOT NULL, created_at TEXT, updated_at TEXT)");
@@ -815,7 +815,7 @@ class IdolRegistrationRequestTest extends TestCase
             ->assertJsonPath('candidates.0.name', 'Demo Star')
             ->assertJsonPath('candidates.0.category', 'Girl Idol')
             ->assertJsonPath('candidates.0.image_url', asset('images/no-image.png'))
-            ->assertJsonPath('candidates.0.url', route('idol.show', ['idx' => 6]));
+            ->assertJsonPath('candidates.0.url', \App\Support\PublicUrl::idol((int) 6));
 
         $this->getJson(route('idol-registration.duplicates', [
             'request_type' => 'boy', 'english_name' => 'demo',

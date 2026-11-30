@@ -1,5 +1,9 @@
 # IdolRanking - Codex Development Instructions
 
+## Public URL identifier policy
+
+Public idol URLs use `/idol/{slug}`, public group URLs use `/group/{slug}`, and public Fan Post URLs use `/fan-post/{fan_post_code}`. Slugs derive from canonical English names at creation and remain immutable. For duplicate individual names, try appending the English group name before adding a short random suffix. Fan Post codes are immutable, random, case-sensitive 12-character Base62 identifiers. Reserve all-digit codes for legacy routes. Member URLs continue to use member_code. Use `App\Support\PublicIdentifier` for creation and `App\Support\PublicUrl` for public links. Keep numeric `idx` keys for internal relationships and admin/AJAX actions. Existing numeric detail URLs redirect only publicly visible records to their canonical URLs with HTTP 301. Apply nullable identifier patch, backfill, and NOT NULL patch in order before enabling identifier-based routes on an existing database.
+
 ## 1. Project Overview
 
 Project name: IdolRanking

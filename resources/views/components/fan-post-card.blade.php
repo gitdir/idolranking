@@ -14,7 +14,7 @@
         && $post['image_url'] !== $defaultCardImage;
     $isTextOnly = ! $hasVideoThumbnail && ! $hasImageThumbnail && ! $hasInstagramVideoThumbnail;
     $detailUrl = isset($post['fan_post_idx'])
-        ? route('fan-post.show', ['idx' => $post['fan_post_idx']])
+        ? \App\Support\PublicUrl::fanPost($post)
         : null;
     $compactCount = static function (int $count): string {
         $count = max(0, $count);

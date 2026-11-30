@@ -246,7 +246,7 @@ class IdolRegistrationRequestController extends Controller
             $request->session()->forget(['idol_registration_request_key', 'idol_registration_duplicate_search']);
 
             return $approvedIdolIdx
-                ? redirect()->route('idol.show', ['idx' => $approvedIdolIdx])->with('success', __('messages.idol_request_submitted'))
+                ? redirect(\App\Support\PublicUrl::idol((int) $approvedIdolIdx))->with('success', __('messages.idol_request_submitted'))
                 : redirect()->route('idol-registration.create')->with('success', __('messages.idol_request_submitted'));
         }
 
@@ -400,7 +400,7 @@ class IdolRegistrationRequestController extends Controller
         }
 
         if ($approvedIdolIdx !== null) {
-            return redirect()->route('idol.show', ['idx' => $approvedIdolIdx])
+            return redirect(\App\Support\PublicUrl::idol((int) $approvedIdolIdx))
                 ->with('success', '등록 신청이 승인되어 공개되었습니다.');
         }
 
@@ -474,7 +474,7 @@ class IdolRegistrationRequestController extends Controller
             'category' => __('ui.idol_duplicate_category_'.$categoryKey),
             'group_name' => $idol->type === 'individual' ? ($idol->group_name ?: null) : null,
             'image_url' => \App\Support\ManagedImageStorage::publicUrl($idol->image_path),
-            'url' => route('idol.show', ['idx' => $idol->idx]),
+            'url' => \App\Support\PublicUrl::idol((int) $idol->idx),
             'exact' => (bool) ($idol->exact_match ?? false),
         ];
     }

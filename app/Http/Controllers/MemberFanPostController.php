@@ -43,7 +43,7 @@ class MemberFanPostController extends Controller
             ->where('p.status', 'published')
             ->whereNull('p.deleted_at')
             ->where(fn ($query) => $query->whereNull('p.idol_idx')->orWhere('i.status', 'active'))
-            ->select(['p.idx', 'p.media_type', 'p.image_path', 'p.youtube_video_id', 'p.content', 'p.view_count', 'p.created_at', 'p.language_code'])
+            ->select(['p.idx', 'p.fan_post_code', 'p.media_type', 'p.image_path', 'p.youtube_video_id', 'p.content', 'p.view_count', 'p.created_at', 'p.language_code'])
             ->selectSub(
                 DB::table('fan_post_likes as l')
                     ->selectRaw('COUNT(*)')
@@ -88,6 +88,7 @@ class MemberFanPostController extends Controller
             'youtube_video_id' => $post->youtube_video_id,
             'image_url' => \App\Support\ManagedImageStorage::publicUrl($post->image_path),
             'fan_post_idx' => (int) $post->idx,
+            'fan_post_code' => $post->fan_post_code,
             'monthly_like_count' => (int) $post->monthly_like_count,
             'country_code' => $member->country_code,
             'language_code' => $post->language_code,

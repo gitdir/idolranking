@@ -15,10 +15,20 @@ use Illuminate\Support\Facades\DB;
 
 class IdolController extends Controller
 {
-    public function show(Request $request, string $idx, PublicRanking $publicRanking, PublicFanPostList $fanPostList, IdolLocalizationResolver $localizations): View
+    public function legacy(Request $request, string $idx)
     {
-        $idol = DB::table('idols')->where('idx', $idx)->where('status', 'active')->first();
+        $idol = DB::table('idols')->where('idx', $idx)->where('status', 'active')->first(['slug', 'type']);
         abort_if($idol === null, 404);
+
+        return redirect()->to(\App\Support\PublicUrl::idol($idol).($request->getQueryString() ? '?'.$request->getQueryString() : ''), 301);
+    }
+
+    public function show(Request $request, string $slug, PublicRanking $publicRanking, PublicFanPostList $fanPostList, IdolLocalizationResolver $localizations): View
+    {
+        $typeFilter = $request->routeIs('group.show') ? 'group' : 'individual';
+        $idol = DB::table('idols')->where('slug', $slug)->where('type', $typeFilter)->where('status', 'active')->first();
+        abort_if($idol === null, 404);
+        $idx = (int) $idol->idx;
 
         $sort = $request->string('sort')->toString();
         if (! in_array($sort, ['latest', 'monthly_liked', 'liked', 'commented'], true)) {
@@ -30,7 +40,7 @@ class IdolController extends Controller
         $group = $type === 'individual'
             ? DB::table('idol_group_members as gm')->join('idols as g', 'g.idx', '=', 'gm.group_idx')
                 ->where('gm.individual_idx', $idol->idx)->where('g.status', 'active')->orderBy('g.idx')
-                ->first(['g.idx', 'g.name', 'g.english_name', 'g.content'])
+                ->first(['g.idx', 'g.slug', 'g.type', 'g.name', 'g.english_name', 'g.content'])
             : null;
 
         $resolved = $localizations->resolveMany($group ? [$idol, $group] : [$idol]);
@@ -156,9 +166,12 @@ class IdolController extends Controller
             'heroGender' => $idol->gender === 'male' ? 'boy' : 'girl',
             'idol' => [
                 'idx' => (int) $idol->idx,
+                'slug' => $idol->slug,
+                'type' => $idol->type,
                 'name' => $name,
                 'group' => $groupName ?? ($type === 'group' ? ($idol->gender === 'male' ? 'Boy Group' : 'Girl Group') : 'Solo'),
                 'group_idx' => $group?->idx,
+                'group_slug' => $group?->slug,
                 'monthly_rank' => $rankIndex === false ? '—' : $rankIndex + 1,
                 'monthly_votes' => (int) ($rankRow['hearts'] ?? 0),
                 'fan_posts' => (int) ($rankRow['posts'] ?? 0),
@@ -178,11 +191,11 @@ class IdolController extends Controller
                 'title' => $name.' | IDOL RANKING',
                 'description' => $description ?: implode(' · ', array_filter([$name, $groupName, $agency])),
                 'image' => $imageUrl,
-                'url' => route('idol.show', ['idx' => $idx]),
+                'url' => \App\Support\PublicUrl::idol($idol),
                 'type' => 'profile',
             ],
             'structuredData' => \App\Support\StructuredData::idol(
-                $idol, $name, $description, route('idol.show', ['idx' => $idx]),
+                $idol, $name, $description, \App\Support\PublicUrl::idol($idol),
                 ($popularImages[0]['url'] ?? $imageUrl) !== ManagedImageStorage::defaultUrl()
                     ? ($popularImages[0]['url'] ?? $imageUrl) : null
             ),

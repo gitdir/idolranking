@@ -6,7 +6,7 @@
     <div class="idol-detail">
         <x-ranking-hero title="Idol Ranking" :type="$heroType" :gender="$heroGender" />
         <header class="idol-detail-heading">
-            <h1><a translate="no" href="{{ route('idol.show', ['idx' => $idol['idx']]) }}">{{ $idol['name'] }}</a></h1><span translate="no">@if (!empty($idol['group_idx']))<a href="{{ route('idol.show', ['idx' => $idol['group_idx']]) }}">{{ $idol['group'] }}</a>@else{{ $idol['group'] }}@endif</span>
+            <h1><a translate="no" href="{{ \App\Support\PublicUrl::idol($idol) }}">{{ $idol['name'] }}</a></h1><span translate="no">@if (!empty($idol['group_idx']))<a href="{{ \App\Support\PublicUrl::idol(['slug' => $idol['group_slug'], 'type' => 'group']) }}">{{ $idol['group'] }}</a>@else{{ $idol['group'] }}@endif</span>
         </header>
         <div class="idol-detail-columns">
             <div class="idol-detail-main">
@@ -73,9 +73,9 @@
                                                 @endforeach
                                             </div>
                                         @elseif (in_array($label, ['Name', 'English Name'], true))
-                                            <a translate="no" href="{{ route('idol.show', ['idx' => $idol['idx']]) }}">{{ $value }}</a>
+                                            <a translate="no" href="{{ \App\Support\PublicUrl::idol($idol) }}">{{ $value }}</a>
                                         @elseif ($label === 'Group' && !empty($idol['group_idx']))
-                                            <a translate="no" href="{{ route('idol.show', ['idx' => $idol['group_idx']]) }}">{{ $value }}</a>
+                                            <a translate="no" href="{{ \App\Support\PublicUrl::idol(['slug' => $idol['group_slug'], 'type' => 'group']) }}">{{ $value }}</a>
                                         @elseif ($label === 'Type')
                                             {{ $value === 'Group' ? __('ui.group') : __('ui.individual') }}
                                         @elseif ($label === 'Group' && in_array($value, ['Solo', 'Boy Group', 'Girl Group'], true))
@@ -126,7 +126,7 @@
                 <div class="idol-detail-fan-post-heading">
                     <h2 id="fan-posts-title">{{ __('ui.fan_posts') }}</h2>
                     <div class="idol-detail-fan-post-actions fan-post-toolbar">
-                        <form method="get" action="{{ route('idol.show', ['idx' => $idol['idx']]) }}">
+                        <form method="get" action="{{ \App\Support\PublicUrl::idol($idol) }}">
                             <label class="sr-only" for="idol-fan-post-sort">{{ __('ui.sort_fan_posts') }}</label>
                             <select id="idol-fan-post-sort" class="fan-post-sort-select" name="sort" onchange="this.form.submit()">
                                 <option value="latest" @selected($fanPostSort === 'latest')>{{ __('ui.latest') }}</option>

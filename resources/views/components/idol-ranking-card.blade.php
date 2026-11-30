@@ -1,5 +1,5 @@
 @props(['idol', 'rank' => null, 'voteMonth' => null])
-@php($detailUrl = route('idol.show', ['idx' => $idol['idx']]))
+@php($detailUrl = \App\Support\PublicUrl::idol($idol))
 
 <article class="idol-ranking-card">
     <a class="idol-ranking-media" href="{{ $detailUrl }}" aria-label="{{ __('ui.idol_details', ['name' => $idol['name']]) }}">
@@ -12,7 +12,7 @@
     <div class="idol-ranking-info">
         <div class="idol-ranking-name">
             <h2><a translate="no" href="{{ $detailUrl }}">{{ $idol['name'] }}</a></h2>
-            <span translate="no">@if (!empty($idol['group_idx']))<a href="{{ route('idol.show', ['idx' => $idol['group_idx']]) }}">{{ $idol['group'] }}</a>@else{{ $idol['group'] }}@endif</span>
+            <span translate="no">@if (!empty($idol['group_idx']))<a href="{{ \App\Support\PublicUrl::idol(['slug' => $idol['group_slug'], 'type' => 'group']) }}">{{ $idol['group'] }}</a>@else{{ $idol['group'] }}@endif</span>
         </div>
         <div class="idol-ranking-stats">
             <span class="idol-ranking-hearts" data-vote-total-display="{{ $idol['idx'] }}" aria-label="{{ __('ui.voter_hearts_aria', ['amount' => number_format($idol['hearts'])]) }}">

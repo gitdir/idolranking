@@ -90,7 +90,9 @@ Route::get('/terms', fn () => view('legal.terms', [
     ],
 ]))->name('terms');
 
-Route::get('/idol/{idx}', [IdolController::class, 'show'])->whereNumber('idx')->name('idol.show');
+Route::get('/idol/{idx}', [IdolController::class, 'legacy'])->whereNumber('idx')->name('idol.legacy');
+Route::get('/idol/{slug}', [IdolController::class, 'show'])->where('slug', '[a-z0-9][a-z0-9-]*')->name('idol.show');
+Route::get('/group/{slug}', [IdolController::class, 'show'])->where('slug', '[a-z0-9][a-z0-9-]*')->name('group.show');
 Route::post('/idol/{idx}/profile-image/report', [IdolProfileImageReportController::class, 'store'])
     ->middleware(RequireMember::class)->whereNumber('idx')->name('idol.profile-image.report');
 Route::get('/fan-posts', PublicFanPostController::class)->name('fan-posts.index');
@@ -116,7 +118,8 @@ Route::post('/get-hearts/daily-check-in', [GetHeartsController::class, 'claimDai
     ->middleware(RequireMember::class)->name('get-hearts.daily-check-in');
 Route::post('/get-hearts/partner-banners/{idx}/claim', [GetHeartsController::class, 'claimPartnerBanner'])
     ->whereNumber('idx')->middleware(RequireMember::class)->name('get-hearts.partner-banners.claim');
-Route::get('/fan-post/{idx}', [FanPostController::class, 'show'])->whereNumber('idx')->name('fan-post.show');
+Route::get('/fan-post/{idx}', [FanPostController::class, 'legacyShow'])->whereNumber('idx')->name('fan-post.legacy');
+Route::get('/fan-post/{code}', [FanPostController::class, 'show'])->where('code', '[A-Za-z0-9]{12}')->name('fan-post.show');
 Route::get('/fan-post/{idx}/translation', [FanPostController::class, 'translation'])
     ->whereNumber('idx')->middleware('throttle:public-translations')->name('fan-post.translation');
 Route::get('/fan-post/{idx}/comments/{commentIdx}/translation', [FanPostController::class, 'commentTranslation'])

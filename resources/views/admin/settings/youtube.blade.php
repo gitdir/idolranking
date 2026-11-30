@@ -61,7 +61,7 @@
                 @forelse ($recent as $item)
                     <tr><td>{{ $item->idol_name ?? '삭제됨' }}</td><td>{{ ['success' => '성공', 'skipped' => '건너뜀', 'failed' => '실패'][$item->status] ?? $item->status }}</td>
                         <td>{{ $item->message }}</td><td>{{ \Illuminate\Support\Carbon::parse($item->created_at, 'UTC')->timezone(\App\Support\BusinessTime::ZONE)->format('Y-m-d H:i') }}</td>
-                        <td>@if ($item->fan_post_idx) <a href="{{ route('fan-post.show', $item->fan_post_idx) }}" target="_blank" rel="noopener noreferrer">팬포스트 보기</a> @else - @endif</td></tr>
+                        <td>@if ($item->fan_post_idx) <a href="{{ \App\Support\PublicUrl::fanPost((int) $item->fan_post_idx) }}" target="_blank" rel="noopener noreferrer">팬포스트 보기</a> @else - @endif</td></tr>
                 @empty <tr><td colspan="5">수집 내역이 없습니다.</td></tr> @endforelse
             </tbody></table></div>
         </section>

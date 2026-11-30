@@ -26,6 +26,7 @@
             $visible = $publicRankings[$panel['key']] ?? [];
             $panels[$panelIndex]['members'] = array_map(fn (array $idol) => [
                 $idol['name'], $idol['hearts'], $idol['posts'], 'idx' => $idol['idx'],
+                'slug' => $idol['slug'], 'type' => $idol['type'],
                 'group' => $idol['group'], 'image_url' => $idol['image_url'] ?? null,
             ], array_slice($visible, 0, 5));
             $panels[$panelIndex]['images'] = $rankingImages[$panel['key']] ?? [];

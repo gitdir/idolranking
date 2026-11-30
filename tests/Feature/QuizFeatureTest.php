@@ -20,11 +20,11 @@ class QuizFeatureTest extends TestCase
         Storage::fake('public');
 
         DB::statement('CREATE TABLE members (idx INTEGER PRIMARY KEY, member_code TEXT UNIQUE, email TEXT, nickname TEXT, country_code TEXT, profile_image_path TEXT, heart_balance INTEGER DEFAULT 0, member_level INTEGER DEFAULT 1, is_dummy INTEGER DEFAULT 0, status TEXT DEFAULT "active", deleted_at TEXT, updated_at TEXT)');
-        DB::statement('CREATE TABLE idols (idx INTEGER PRIMARY KEY, type TEXT, gender TEXT, name TEXT, status TEXT DEFAULT "active")');
+        DB::statement('CREATE TABLE idols (idx INTEGER PRIMARY KEY, slug TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT (\'test-\' || lower(hex(randomblob(8)))), type TEXT, gender TEXT, name TEXT, status TEXT DEFAULT "active")');
         DB::statement('ALTER TABLE idols ADD COLUMN english_name TEXT');
         DB::statement('CREATE TABLE idol_localizations (idx INTEGER PRIMARY KEY AUTOINCREMENT, idol_idx INTEGER, language_code TEXT, localized_name TEXT)');
         DB::statement('CREATE TABLE idol_name_aliases (idx INTEGER PRIMARY KEY AUTOINCREMENT, idol_idx INTEGER, language_code TEXT, alias_name TEXT)');
-        DB::statement('CREATE TABLE fan_posts (idx INTEGER PRIMARY KEY, member_idx INTEGER, idol_idx INTEGER, status TEXT, deleted_at TEXT)');
+        DB::statement('CREATE TABLE fan_posts (idx INTEGER PRIMARY KEY, fan_post_code TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT (\'Fp\' || hex(randomblob(5))), member_idx INTEGER, idol_idx INTEGER, status TEXT, deleted_at TEXT)');
         DB::statement('CREATE TABLE fan_post_likes (fan_post_idx INTEGER, member_idx INTEGER)');
         DB::statement('CREATE TABLE heart_reward_settings (idx INTEGER PRIMARY KEY AUTOINCREMENT, action_code TEXT UNIQUE, heart_amount INTEGER, min_heart_amount INTEGER, max_heart_amount INTEGER, daily_limit INTEGER, is_enabled INTEGER, updated_at TEXT)');
         DB::statement('CREATE TABLE heart_histories (idx INTEGER PRIMARY KEY AUTOINCREMENT, member_idx INTEGER, amount INTEGER, balance_after INTEGER, reason TEXT, vote_idx INTEGER, comment_idx INTEGER, reversal_of_history_idx INTEGER, operation_key TEXT, actor_member_idx INTEGER, memo TEXT, created_at TEXT, UNIQUE(member_idx, operation_key))');
@@ -820,7 +820,7 @@ class QuizFeatureTest extends TestCase
         $this->withSession(['member_idx' => 2])->get(route('quizzes.index', ['idol_category' => 'girl_group']))
             ->assertOk()->assertSee('Mixed Question Types')->assertDontSee('Which one?');
         $this->withSession(['member_idx' => 3])->get(route('quizzes.show', $createdIdx))
-            ->assertOk()->assertSee('Girl Group')->assertSee('Mixed Question Types')->assertSee('Which one?')->assertSee(route('idol.show', 104))
+            ->assertOk()->assertSee('Girl Group')->assertSee('Mixed Question Types')->assertSee('Which one?')->assertSee(\App\Support\PublicUrl::idol(104))
             ->assertSee('class="quiz-card-eyebrow">Mixed Question Types</p>', false)
             ->assertSee('class="quiz-list-hero quiz-detail-hero" aria-labelledby="quiz-detail-hero-title"', false)
             ->assertDontSee('quiz-detail-title-section')

@@ -87,7 +87,7 @@ class RedirectMissingPublicPages
         $route = $request->route();
 
         return $route === null || in_array($route->getName(), [
-            'idol.show', 'fan-post.show', 'member.fan-posts', 'quizzes.show',
+            'idol.show', 'group.show', 'fan-post.show', 'idol.legacy', 'fan-post.legacy', 'member.fan-posts', 'quizzes.show',
             'ranking.idol', 'ranking.group', 'fan-garden.index',
         ], true);
     }

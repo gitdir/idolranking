@@ -17,7 +17,7 @@ class AdminIdolRegistrationRequestTest extends TestCase
         }
 
         DB::statement("CREATE TABLE members (idx INTEGER PRIMARY KEY, member_code TEXT, email TEXT, nickname TEXT, country_code TEXT, profile_image_path TEXT, heart_balance INTEGER DEFAULT 0, member_level INTEGER DEFAULT 1, is_dummy INTEGER DEFAULT 0, status TEXT DEFAULT 'active', deleted_at TEXT, created_at TEXT, updated_at TEXT)");
-        DB::statement("CREATE TABLE fan_posts (idx INTEGER PRIMARY KEY, idol_idx INTEGER, member_idx INTEGER, title TEXT, media_type TEXT, language_code TEXT, image_path TEXT, youtube_video_id TEXT, content TEXT, view_count INTEGER, status TEXT, queued_at TEXT, published_at TEXT, deleted_at TEXT, created_at TEXT)");
+        DB::statement("CREATE TABLE fan_posts (idx INTEGER PRIMARY KEY, fan_post_code TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT ('Fp' || hex(randomblob(5))), idol_idx INTEGER, member_idx INTEGER, title TEXT, media_type TEXT, language_code TEXT, image_path TEXT, youtube_video_id TEXT, content TEXT, view_count INTEGER, status TEXT, queued_at TEXT, published_at TEXT, deleted_at TEXT, created_at TEXT)");
         DB::statement("CREATE TABLE fan_post_comments (idx INTEGER PRIMARY KEY, fan_post_idx INTEGER, status TEXT, deleted_at TEXT, created_at TEXT)");
         DB::statement("CREATE TABLE fan_post_likes (fan_post_idx INTEGER, member_idx INTEGER, created_at TEXT)");
         DB::statement("CREATE TABLE idol_votes (idx INTEGER PRIMARY KEY, member_idx INTEGER, idol_idx INTEGER, heart_amount INTEGER, created_at TEXT)");
@@ -25,7 +25,7 @@ class AdminIdolRegistrationRequestTest extends TestCase
         DB::statement("CREATE TABLE heart_reward_settings (action_code TEXT PRIMARY KEY, heart_amount INTEGER, daily_limit INTEGER DEFAULT 0, is_enabled INTEGER DEFAULT 1)");
         DB::statement("CREATE TABLE fan_post_reports (idx INTEGER PRIMARY KEY, reason TEXT, status TEXT, created_at TEXT)");
         DB::statement("CREATE TABLE fan_post_comment_reports (idx INTEGER PRIMARY KEY, status TEXT)");
-        DB::statement("CREATE TABLE idols (idx INTEGER PRIMARY KEY AUTOINCREMENT, type TEXT, gender TEXT, name TEXT, english_name TEXT, agency TEXT, birth_date TEXT, height_cm REAL, weight_kg REAL, blood_type TEXT, position TEXT, genre TEXT, leader TEXT, sns TEXT, sns_links TEXT, image_path TEXT, content TEXT, status TEXT, view_count INTEGER DEFAULT 0, created_at TEXT, updated_at TEXT)");
+        DB::statement("CREATE TABLE idols (idx INTEGER PRIMARY KEY AUTOINCREMENT, slug TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT ('test-' || lower(hex(randomblob(8)))), type TEXT, gender TEXT, name TEXT, english_name TEXT, agency TEXT, birth_date TEXT, height_cm REAL, weight_kg REAL, blood_type TEXT, position TEXT, genre TEXT, leader TEXT, sns TEXT, sns_links TEXT, image_path TEXT, content TEXT, status TEXT, view_count INTEGER DEFAULT 0, created_at TEXT, updated_at TEXT)");
         DB::statement("CREATE TABLE idol_debuts (idx INTEGER PRIMARY KEY AUTOINCREMENT, idol_idx INTEGER NOT NULL, country_code TEXT NOT NULL, debut_date TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE(idol_idx, country_code))");
         DB::statement("CREATE TABLE idol_localizations (idx INTEGER PRIMARY KEY AUTOINCREMENT, idol_idx INTEGER NOT NULL, language_code TEXT NOT NULL, localized_name TEXT, description TEXT, agency TEXT, position TEXT, genre TEXT, leader TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE(idol_idx, language_code))");
         DB::statement("CREATE TABLE idol_name_aliases (idx INTEGER PRIMARY KEY AUTOINCREMENT, idol_idx INTEGER NOT NULL, language_code TEXT NOT NULL, alias_name TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)");
@@ -182,8 +182,8 @@ class AdminIdolRegistrationRequestTest extends TestCase
             ->assertSee('여자 아이돌')
             ->assertSee('남자 그룹')
             ->assertSee('images/no-image.png')
-            ->assertSee(route('idol.show', ['idx' => 20]))
-            ->assertSee(route('idol.show', ['idx' => 21]));
+            ->assertSee(\App\Support\PublicUrl::idol((int) 20))
+            ->assertSee(\App\Support\PublicUrl::idol((int) 21));
         $this->assertSame(1, substr_count($this->get('/admin/idol-requests/12')->getContent(), 'Alias Candidate'));
     }
 
@@ -449,7 +449,7 @@ class AdminIdolRegistrationRequestTest extends TestCase
             ->where('language_code', 'ko')->where('alias_name', '기존 별칭')->value('idx'));
         $this->assertDatabaseHas('idol_name_aliases', ['idol_idx' => 51, 'language_code' => 'ko', 'alias_name' => '새 별칭']);
         $this->assertDatabaseHas('idol_name_aliases', ['idol_idx' => 51, 'language_code' => 'ja', 'alias_name' => '新しい別名']);
-        $this->assertSame('새 그룹', $this->withSession(['locale' => 'ko'])->get('/idol/51')->assertOk()
+        $this->assertSame('새 그룹', $this->withSession(['locale' => 'ko'])->get(\App\Support\PublicUrl::idol(51))->assertOk()
             ->viewData('profile')['Name']);
     }
 
@@ -724,7 +724,7 @@ class AdminIdolRegistrationRequestTest extends TestCase
             ]))->assertOk()->json('token'),
             'profile_image' => UploadedFile::fake()->image('idol.jpg'),
             'content' => 'A real request from the dummy member.', 'source_language_code' => 'en', 'request_key' => $requestKey,
-        ])->assertRedirect(route('idol.show', ['idx' => 1]));
+        ])->assertRedirect(\App\Support\PublicUrl::idol((int) 1));
 
         $this->assertDatabaseHas('idol_registration_requests', [
             'member_idx' => 3, 'actor_member_idx' => 1, 'status' => 'approved',
@@ -816,7 +816,7 @@ class AdminIdolRegistrationRequestTest extends TestCase
         $this->assertSame(4371, (int) DB::table('members')->where('idx', 3)->value('heart_balance'));
         $this->assertSame(1, DB::table('idols')->count());
 
-        $this->post('/idol-registration/request', $payload)->assertRedirect(route('idol.show', ['idx' => $requestRow->approved_idol_idx]));
+        $this->post('/idol-registration/request', $payload)->assertRedirect(\App\Support\PublicUrl::idol((int) $requestRow->approved_idol_idx));
         $this->assertSame(2, DB::table('idol_registration_requests')->count());
         $this->assertSame(1, DB::table('idols')->count());
         $this->assertSame(1, DB::table('heart_histories')->where('operation_key', 'idol_registration_approved:'.$requestRow->idx)->count());
@@ -984,7 +984,7 @@ class AdminIdolRegistrationRequestTest extends TestCase
         $this->assertSame('검토 소속사', $resolved['agency']);
         $this->assertSame('검토 장르', $resolved['genre']);
         $this->assertSame('검토 리더', $resolved['leader']);
-        $this->get('/idol/'.$idol->idx)->assertOk()
+        $this->get(\App\Support\PublicUrl::idol((int) $idol->idx))->assertOk()
             ->assertSee('Reviewed Group')->assertSee('검토 소개')->assertSee('검토 소속사')
             ->assertSee('검토 장르')->assertSee('검토 리더');
     }
@@ -1037,7 +1037,7 @@ class AdminIdolRegistrationRequestTest extends TestCase
         ]);
         $this->assertSame('원래 소개', DB::table('idol_registration_request_localizations')
             ->where('language_code', 'ko')->where('text_role', 'submitted')->value('description'));
-        $this->get('/idol/'.$idol->idx)->assertOk()
+        $this->get(\App\Support\PublicUrl::idol((int) $idol->idx))->assertOk()
             ->assertSee('HANA EDITED')->assertSee('검토 소개')->assertSee('검토 소속사')->assertSee('검토 포지션');
     }
 

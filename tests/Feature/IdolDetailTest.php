@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Support\PublicIdentifier;
+use App\Support\PublicUrl;
 use DOMDocument;
 use DOMXPath;
 use Carbon\Carbon;
@@ -16,13 +18,13 @@ class IdolDetailTest extends TestCase
             $this->markTestSkipped('The isolated database tests require pdo_sqlite.');
         }
 
-        DB::statement("CREATE TABLE idols (idx INTEGER PRIMARY KEY, type TEXT, gender TEXT, name TEXT, english_name TEXT, agency TEXT, birth_date TEXT, height_cm REAL, weight_kg REAL, blood_type TEXT, position TEXT, genre TEXT, leader TEXT, sns TEXT, sns_links TEXT, image_path TEXT, content TEXT, status TEXT, view_count INTEGER DEFAULT 0, created_at TEXT, updated_at TEXT)");
+        DB::statement("CREATE TABLE idols (idx INTEGER PRIMARY KEY, slug TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT ('test-' || lower(hex(randomblob(8)))), type TEXT, gender TEXT, name TEXT, english_name TEXT, agency TEXT, birth_date TEXT, height_cm REAL, weight_kg REAL, blood_type TEXT, position TEXT, genre TEXT, leader TEXT, sns TEXT, sns_links TEXT, image_path TEXT, content TEXT, status TEXT, view_count INTEGER DEFAULT 0, created_at TEXT, updated_at TEXT)");
         DB::statement("CREATE TABLE idol_debuts (idx INTEGER PRIMARY KEY AUTOINCREMENT, idol_idx INTEGER NOT NULL, country_code TEXT NOT NULL, debut_date TEXT NOT NULL, created_at TEXT, updated_at TEXT, UNIQUE(idol_idx, country_code))");
         DB::statement("CREATE TABLE idol_localizations (idx INTEGER PRIMARY KEY AUTOINCREMENT, idol_idx INTEGER NOT NULL, language_code TEXT NOT NULL, localized_name TEXT, description TEXT, agency TEXT, position TEXT, genre TEXT, leader TEXT, created_at TEXT, updated_at TEXT, UNIQUE(idol_idx, language_code))");
         DB::statement("CREATE TABLE members (idx INTEGER PRIMARY KEY, member_code TEXT, email TEXT, nickname TEXT, country_code TEXT, profile_image_path TEXT, heart_balance INTEGER DEFAULT 0, member_level INTEGER DEFAULT 1, is_dummy INTEGER DEFAULT 0, status TEXT DEFAULT 'active', deleted_at TEXT)");
         DB::statement("CREATE TABLE idol_group_members (individual_idx INTEGER, group_idx INTEGER, PRIMARY KEY (individual_idx, group_idx))");
         DB::statement("CREATE TABLE idol_votes (idx INTEGER PRIMARY KEY, member_idx INTEGER, idol_idx INTEGER, heart_amount INTEGER, created_at TEXT)");
-        DB::statement("CREATE TABLE fan_posts (idx INTEGER PRIMARY KEY, idol_idx INTEGER, member_idx INTEGER, media_type TEXT, language_code TEXT, image_path TEXT, youtube_video_id TEXT, content TEXT, view_count INTEGER DEFAULT 0, status TEXT, queued_at TEXT, published_at TEXT, deleted_at TEXT, created_at TEXT)");
+        DB::statement("CREATE TABLE fan_posts (idx INTEGER PRIMARY KEY, fan_post_code TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT ('Fp' || hex(randomblob(5))), idol_idx INTEGER, member_idx INTEGER, media_type TEXT, language_code TEXT, image_path TEXT, youtube_video_id TEXT, content TEXT, view_count INTEGER DEFAULT 0, status TEXT, queued_at TEXT, published_at TEXT, deleted_at TEXT, created_at TEXT)");
         DB::statement("CREATE TABLE fan_post_likes (fan_post_idx INTEGER, member_idx INTEGER, created_at TEXT)");
         DB::statement("CREATE TABLE fan_post_comments (idx INTEGER PRIMARY KEY, fan_post_idx INTEGER, status TEXT, deleted_at TEXT)");
         DB::statement("CREATE TABLE idol_profile_image_reports (idx INTEGER PRIMARY KEY AUTOINCREMENT, idol_idx INTEGER, member_idx INTEGER, actor_member_idx INTEGER, reported_image_path TEXT, image_path_hash TEXT, evidence_path TEXT, reason TEXT, details TEXT, status TEXT, moderated_by_member_idx INTEGER, moderated_at TEXT, created_at TEXT, updated_at TEXT, UNIQUE(idol_idx, actor_member_idx, image_path_hash))");
@@ -52,12 +54,51 @@ class IdolDetailTest extends TestCase
         ]);
     }
 
+    public function test_numeric_detail_urls_redirect_to_canonical_identifiers(): void
+    {
+        $this->database();
+        DB::table('idols')->where('idx', 101)->update(['slug' => 'test-idol']);
+        DB::table('idols')->where('idx', 102)->update(['slug' => 'test-group']);
+        DB::table('fan_posts')->where('idx', 1001)->update(['fan_post_code' => 'Aa1234567890']);
+        DB::table('fan_posts')->where('idx', 1002)->update(['fan_post_code' => 'aa1234567890']);
+
+        foreach ([
+            '/idol/101' => '/idol/test-idol',
+            '/idol/102' => '/group/test-group',
+            '/fan-post/1001' => '/fan-post/Aa1234567890',
+            '/fan-post/1002' => '/fan-post/aa1234567890',
+        ] as $legacy => $canonical) {
+            $this->get($legacy.'?sort=liked')->assertStatus(301)->assertRedirect(url($canonical).'?sort=liked');
+        }
+
+        $this->get('/fan-post/1003')->assertRedirect(route('home'));
+        $this->get('/fan-post/1004')->assertRedirect(route('home'));
+        $sitemap = $this->get('/sitemap.xml')->assertOk()->streamedContent();
+        $this->assertStringContainsString('/fan-post/Aa1234567890</loc>', $sitemap);
+        $this->assertStringContainsString('/fan-post/aa1234567890</loc>', $sitemap);
+        $this->assertStringContainsString('/group/test-group</loc>', $sitemap);
+        $this->assertStringNotContainsString('/idol/102</loc>', $sitemap);
+    }
+
+    public function test_duplicate_english_names_use_group_name_then_random_suffix(): void
+    {
+        $this->database();
+        $values = ['type' => 'individual', 'gender' => 'female', 'english_name' => 'Hana', 'status' => 'active'];
+        $first = PublicIdentifier::insertIdol($values, 'Test Group');
+        $second = PublicIdentifier::insertIdol($values, 'Test Group');
+        $third = PublicIdentifier::insertIdol($values, 'Test Group');
+
+        $this->assertSame(url('/idol/hana'), PublicUrl::idol($first));
+        $this->assertSame(url('/idol/hana-test-group'), PublicUrl::idol($second));
+        $this->assertMatchesRegularExpression('~/idol/hana-test-group-[a-z0-9]{6}$~', PublicUrl::idol($third));
+    }
+
     public function test_missing_fixture_idol_is_not_served_and_database_detail_uses_empty_states(): void
     {
         $this->database();
         $this->get('/idol/1')->assertRedirect(route('home'));
 
-        $this->get('/idol/101')->assertOk()
+        $this->get(\App\Support\PublicUrl::idol(101))->assertOk()
             ->assertSee('Test Idol')->assertSee('No votes have been recorded this month.')
             ->assertSee('voting-trend-chart', false)
             ->assertDontSee('Jungkook')->assertDontSee('golden_army');
@@ -67,15 +108,15 @@ class IdolDetailTest extends TestCase
     {
         $this->database();
 
-        $groupPage = $this->withSession(['locale' => 'en'])->get('/idol/102')->assertOk();
+        $groupPage = $this->withSession(['locale' => 'en'])->get(\App\Support\PublicUrl::idol(102))->assertOk();
         $this->assertMatchesRegularExpression('/Girl<\/span>\s*<span[^>]*>Group<\/span>\s*<span>Ranking<\/span>/', $groupPage->getContent());
         $groupPage->assertViewHas('heroType', 'group');
 
         DB::table('idols')->where('idx', 102)->update(['gender' => 'male']);
-        $boyGroupPage = $this->withSession(['locale' => 'en'])->get('/idol/102')->assertOk();
+        $boyGroupPage = $this->withSession(['locale' => 'en'])->get(\App\Support\PublicUrl::idol(102))->assertOk();
         $this->assertMatchesRegularExpression('/Boy<\/span>\s*<span[^>]*>Group<\/span>\s*<span>Ranking<\/span>/', $boyGroupPage->getContent());
 
-        $this->withSession(['locale' => 'en'])->get('/idol/101')->assertOk()
+        $this->withSession(['locale' => 'en'])->get(\App\Support\PublicUrl::idol(101))->assertOk()
             ->assertViewHas('heroType', 'boy');
     }
 
@@ -86,7 +127,7 @@ class IdolDetailTest extends TestCase
         \Illuminate\Support\Facades\Storage::disk('public')->put('idol-profiles/current.jpg', 'image');
         DB::table('idols')->where('idx', 101)->update(['image_path' => 'storage/idol-profiles/current.jpg']);
 
-        $this->withSession(['member_idx' => 1])->get('/idol/101')->assertOk()
+        $this->withSession(['member_idx' => 1])->get(\App\Support\PublicUrl::idol(101))->assertOk()
             ->assertSee('data-idol-image-report-open', false)
             ->assertSee(route('idol.profile-image.report', 101), false)
             ->assertSee(__('ui.report'));
@@ -109,7 +150,7 @@ class IdolDetailTest extends TestCase
                 ['idx' => 8, 'member_idx' => 1, 'idol_idx' => 101, 'heart_amount' => 50, 'created_at' => '2026-10-17 23:59:59'],
             ]);
 
-            $response = $this->withSession(['locale' => 'en'])->get('/idol/101')->assertOk();
+            $response = $this->withSession(['locale' => 'en'])->get(\App\Support\PublicUrl::idol(101))->assertOk();
             $trend = $response->viewData('trend');
 
             $this->assertCount(30, $trend);
@@ -123,7 +164,7 @@ class IdolDetailTest extends TestCase
             $response->assertSee('09-18')->assertSee('10-17')->assertSee('09-25');
             $response->assertSee('2026-10-01: 1,235 Hearts');
 
-            $this->withSession(['locale' => 'ko'])->get('/idol/101')->assertOk()
+            $this->withSession(['locale' => 'ko'])->get(\App\Support\PublicUrl::idol(101))->assertOk()
                 ->assertSee('09-18')->assertSee('10-17')->assertSee('2026-10-01: 1,235 '.__('ui.hearts'));
         } finally {
             Carbon::setTestNow();
@@ -136,7 +177,7 @@ class IdolDetailTest extends TestCase
         Carbon::setTestNow('2026-10-17 12:00:00');
 
         try {
-            $response = $this->get('/idol/101')->assertOk();
+            $response = $this->get(\App\Support\PublicUrl::idol(101))->assertOk();
             $trend = $response->viewData('trend');
 
             $this->assertCount(30, $trend);
@@ -151,15 +192,15 @@ class IdolDetailTest extends TestCase
     public function test_fan_post_section_sorting_uses_the_requested_metric(): void
     {
         $this->database();
-        $this->get('/idol/101?sort=liked')->assertOk()
+        $this->get(\App\Support\PublicUrl::idol(101).'?sort=liked')->assertOk()
             ->assertViewHas('fanPostSort', 'liked')
             ->assertViewHas('posts', fn ($posts) => $posts[0]['fan_post_idx'] === 1001);
 
-        $this->get('/idol/101?sort=commented')->assertOk()
+        $this->get(\App\Support\PublicUrl::idol(101).'?sort=commented')->assertOk()
             ->assertViewHas('fanPostSort', 'commented')
             ->assertViewHas('posts', fn ($posts) => $posts[0]['fan_post_idx'] === 1002);
 
-        $this->get('/idol/101?sort=invalid')->assertOk()->assertViewHas('fanPostSort', 'latest');
+        $this->get(\App\Support\PublicUrl::idol(101).'?sort=invalid')->assertOk()->assertViewHas('fanPostSort', 'latest');
     }
 
     public function test_unavailable_demo_idols_return_not_found(): void
@@ -180,7 +221,7 @@ class IdolDetailTest extends TestCase
             ]),
         ]);
 
-        $this->get('/idol/101')->assertOk()
+        $this->get(\App\Support\PublicUrl::idol(101))->assertOk()
             ->assertSee('social-link-icon--instagram', false)
             ->assertSee('social-link-icon--youtube', false)
             ->assertSee('social-link-icon--external', false)
@@ -195,12 +236,12 @@ class IdolDetailTest extends TestCase
         $profileImage = 'https://images.example.test/idols/test-profile.jpg';
         DB::table('idols')->where('idx', 101)->update(['image_path' => $profileImage]);
 
-        $this->get('/idol/101')->assertOk()
+        $this->get(\App\Support\PublicUrl::idol(101))->assertOk()
             ->assertSee('src="'.$profileImage.'"', false)
             ->assertDontSee('no_fan_post_images');
 
         DB::table('idols')->where('idx', 101)->update(['image_path' => null]);
-        $this->get('/idol/101')->assertOk()
+        $this->get(\App\Support\PublicUrl::idol(101))->assertOk()
             ->assertSee('src="'.asset('images/no-image.png').'"', false)
             ->assertDontSee('no_fan_post_images');
     }
@@ -217,7 +258,7 @@ class IdolDetailTest extends TestCase
             'status' => 'published', 'created_at' => '2026-09-06 10:00:00',
         ]);
 
-        $response = $this->get('/idol/101')->assertOk()->assertSee('src="'.$fanPostImage.'"', false);
+        $response = $this->get(\App\Support\PublicUrl::idol(101))->assertOk()->assertSee('src="'.$fanPostImage.'"', false);
         $images = $response->viewData('idol')['popular_images'];
         $this->assertSame([['url' => $fanPostImage, 'original_url' => $fanPostImage]], $images);
         $this->assertNotContains($profileImage, array_column($images, 'original_url'));
@@ -258,17 +299,17 @@ class IdolDetailTest extends TestCase
                 ['fan_post_idx' => 1011, 'member_idx' => 3, 'created_at' => '2026-10-05 00:00:00'],
             ]);
 
-            $rankOne = $this->get('/idol/101')->assertOk()->viewData('idol')['popular_images'];
+            $rankOne = $this->get(\App\Support\PublicUrl::idol(101))->assertOk()->viewData('idol')['popular_images'];
             $this->assertSame(['monthly-first.jpg', 'monthly-second.jpg'], array_map(
                 fn (array $image) => basename(parse_url($image['original_url'], PHP_URL_PATH)), $rankOne
             )); // Missing third monthly slot is not filled with a lifetime image.
 
-            $rankTwo = $this->get('/idol/103')->assertOk()->viewData('idol')['popular_images'];
+            $rankTwo = $this->get(\App\Support\PublicUrl::idol(103))->assertOk()->viewData('idol')['popular_images'];
             $this->assertCount(1, $rankTwo);
             $this->assertStringEndsWith('rank-two-first.jpg', $rankTwo[0]['original_url']);
 
             DB::table('fan_post_likes')->whereIn('fan_post_idx', [1005, 1006])->delete();
-            $lifetimeFallback = $this->get('/idol/101')->assertOk()->viewData('idol')['popular_images'];
+            $lifetimeFallback = $this->get(\App\Support\PublicUrl::idol(101))->assertOk()->viewData('idol')['popular_images'];
             $this->assertStringEndsWith('lifetime-first.jpg', $lifetimeFallback[0]['original_url']);
         } finally {
             Carbon::setTestNow();
@@ -280,7 +321,7 @@ class IdolDetailTest extends TestCase
         $this->database();
         DB::table('idols')->where('idx', 101)->update(['sns' => 'https://twitter.com/legacy-idol']);
 
-        $this->get('/idol/101')->assertOk()
+        $this->get(\App\Support\PublicUrl::idol(101))->assertOk()
             ->assertSee('social-link-icon--x', false)
             ->assertSee('href="https://twitter.com/legacy-idol"', false)
             ->assertSee('aria-label="X / Twitter"', false);
@@ -291,7 +332,7 @@ class IdolDetailTest extends TestCase
         $this->database();
         DB::table('idols')->where('idx', 102)->update(['genre' => 'Pop', 'leader' => 'Member Leader']);
 
-        $this->get('/idol/102')->assertOk()
+        $this->get(\App\Support\PublicUrl::idol(102))->assertOk()
             ->assertSee('Genre')->assertSee('Pop')
             ->assertSee('Leader')->assertSee('Member Leader');
     }
@@ -313,7 +354,7 @@ class IdolDetailTest extends TestCase
             ['idol_idx' => 101, 'country_code' => 'JP', 'debut_date' => '2017-06-28', 'created_at' => now(), 'updated_at' => now()],
         ]);
 
-        $korean = $this->withSession(['locale' => 'ko'])->get('/idol/101')->assertOk();
+        $korean = $this->withSession(['locale' => 'ko'])->get(\App\Support\PublicUrl::idol(101))->assertOk();
         $this->assertSame(2, substr_count($korean->getContent(), 'idol-profile-debut-entry'));
         $korean->assertSee(asset('images/flags/kr.svg'), false)->assertSee(asset('images/flags/jp.svg'), false)
             ->assertSee('datetime="2015-10-20"', false)->assertSee('datetime="2017-06-28"', false);
@@ -323,7 +364,7 @@ class IdolDetailTest extends TestCase
         $this->assertSame('English bio', $koreanProfile['Description']);
         $this->assertSame('대한민국 · 2015년 10월 20일 / 일본 · 2017년 6월 28일', $koreanProfile['Debut Dates']);
 
-        $englishPage = $this->withSession(['locale' => 'en'])->get('/idol/101')->assertOk()
+        $englishPage = $this->withSession(['locale' => 'en'])->get(\App\Support\PublicUrl::idol(101))->assertOk()
             ->assertSee(asset('images/flags/kr.svg'), false)->assertSee(asset('images/flags/jp.svg'), false);
         $englishProfile = $englishPage->viewData('profile');
         $this->assertSame('English Agency', $englishProfile['Agency']);
@@ -335,7 +376,7 @@ class IdolDetailTest extends TestCase
             ['idol_idx' => 102, 'language_code' => 'ko', 'localized_name' => '테스트 그룹', 'description' => null,
                 'genre' => null, 'leader' => '한국 리더', 'created_at' => now(), 'updated_at' => now()],
         ]);
-        $koreanGroupProfile = $this->withSession(['locale' => 'ko'])->get('/idol/102')->assertOk()->viewData('profile');
+        $koreanGroupProfile = $this->withSession(['locale' => 'ko'])->get(\App\Support\PublicUrl::idol(102))->assertOk()->viewData('profile');
         $this->assertSame('English Genre', $koreanGroupProfile['Genre']);
         $this->assertSame('한국 리더', $koreanGroupProfile['Leader']);
     }
@@ -353,9 +394,9 @@ class IdolDetailTest extends TestCase
     {
         $this->database();
 
-        $this->get('/idol/101')->assertOk()->assertSee('<colgroup>', false)
+        $this->get(\App\Support\PublicUrl::idol(101))->assertOk()->assertSee('<colgroup>', false)
             ->assertSee('<col class="idol-profile-label-column">', false);
-        $this->get('/idol/102')->assertOk()->assertSee('<colgroup>', false)
+        $this->get(\App\Support\PublicUrl::idol(102))->assertOk()->assertSee('<colgroup>', false)
             ->assertSee('<col class="idol-profile-label-column">', false);
     }
 
@@ -372,7 +413,7 @@ class IdolDetailTest extends TestCase
             'sns_links' => json_encode(['https://instagram.com/test-group']), 'content' => 'Group description',
         ]);
 
-        $individualResponse = $this->withSession(['locale' => 'en'])->get('/idol/101')->assertOk();
+        $individualResponse = $this->withSession(['locale' => 'en'])->get(\App\Support\PublicUrl::idol(101))->assertOk();
         $individualLabels = $this->profileLabels($individualResponse->getContent());
         $this->assertSame(['Name', 'Height / Weight', 'Position'], $individualLabels);
         $individualResponse->assertSee('0 cm');
@@ -382,12 +423,12 @@ class IdolDetailTest extends TestCase
         $this->assertNotContains('SNS', $individualLabels);
 
         DB::table('idol_group_members')->insert(['individual_idx' => 101, 'group_idx' => 102]);
-        $assignedGroupResponse = $this->withSession(['locale' => 'en'])->get('/idol/101')->assertOk();
+        $assignedGroupResponse = $this->withSession(['locale' => 'en'])->get(\App\Support\PublicUrl::idol(101))->assertOk();
         $assignedLabels = $this->profileLabels($assignedGroupResponse->getContent());
         $this->assertContains('Group', $assignedLabels);
         $assignedGroupResponse->assertSee('Test Group');
 
-        $groupResponse = $this->withSession(['locale' => 'en'])->get('/idol/102')->assertOk();
+        $groupResponse = $this->withSession(['locale' => 'en'])->get(\App\Support\PublicUrl::idol(102))->assertOk();
         $this->assertSame(
             ['Name', 'Agency', 'Leader', 'SNS', 'Description'],
             $this->profileLabels($groupResponse->getContent())
@@ -416,20 +457,20 @@ class IdolDetailTest extends TestCase
     {
         $this->database();
 
-        $this->withSession(['member_idx' => 1])->get('/idol/101')->assertOk()
+        $this->withSession(['member_idx' => 1])->get(\App\Support\PublicUrl::idol(101))->assertOk()
             ->assertViewHas('posts', fn (array $posts): bool =>
                 array_column($posts, 'fan_post_idx') === [1002, 1001]
                 && $posts[0][5] === 1
             )
-            ->assertSee(route('fan-post.show', ['idx' => 1002]), false)
+            ->assertSee(\App\Support\PublicUrl::fanPost((int) 1002), false)
             ->assertSee(route('fan-post.create', ['idol_idx' => 101]), false)
             ->assertDontSee('Hidden Idol post')
             ->assertDontSee('Inactive author post');
 
-        $this->get('/idol/101?sort=liked')->assertOk()
+        $this->get(\App\Support\PublicUrl::idol(101).'?sort=liked')->assertOk()
             ->assertViewHas('posts', fn (array $posts): bool => $posts[0]['fan_post_idx'] === 1001);
 
-        $this->get('/idol/102')->assertOk()
+        $this->get(\App\Support\PublicUrl::idol(102))->assertOk()
             ->assertViewHas('posts', fn (array $posts): bool =>
                 count($posts) === 1 && $posts[0]['fan_post_idx'] === 2001
             )

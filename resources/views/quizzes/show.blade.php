@@ -193,7 +193,7 @@
                 <div class="quiz-detail-info-author"><x-member-link :member-code="$quiz->creator_member_code" :label="__('ui.member_view_posts_label', ['name' => $quiz->creator_nickname])" class="post-author-avatar-link quiz-detail-info-author-avatar"><img src="{{ $creatorImageUrl }}" alt="" width="48" height="48"></x-member-link><x-member-link :member-code="$quiz->creator_member_code" class="quiz-list-author-name"><x-country-flag :code="$quiz->creator_country_code" /><span translate="no">{{ $quiz->creator_nickname }}</span></x-member-link>@if(!$isOwner && $rewardEnabled && $rewardMax > 0)<strong><svg class="heart-icon--small" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-heart"/></svg>+{{ $rewardText }}</strong>@endif</div>
                 <dl class="quiz-detail-meta">
                     <div><dt>{{ __('quiz.idol_category_label') }}</dt><dd>{{ $idolCategory }}</dd></div>
-                    <div><dt>{{ __('quiz.idol_selector_label') }}</dt><dd>@if($quiz->idol_idx && $quiz->idol_name && $quiz->idol_status === 'active')<a href="{{ route('idol.show', $quiz->idol_idx) }}" translate="no">{{ $quiz->idol_name }}</a>@else—@endif</dd></div>
+                    <div><dt>{{ __('quiz.idol_selector_label') }}</dt><dd>@if($quiz->idol_idx && $quiz->idol_name && $quiz->idol_status === 'active')<a href="{{ \App\Support\PublicUrl::idol((int) $quiz->idol_idx) }}" translate="no">{{ $quiz->idol_name }}</a>@else—@endif</dd></div>
                     <div><dt>{{ __('quiz.total_questions_label') }}</dt><dd>{{ __('quiz.question_count', ['count' => $quiz->question_count]) }}</dd></div>
                 </dl>
             </section>

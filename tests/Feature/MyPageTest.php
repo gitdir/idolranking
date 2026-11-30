@@ -18,12 +18,12 @@ class MyPageTest extends TestCase
         $this->assertSame('sqlite', config('database.default'));
         // Test-only SQL, never applied to the application database.
         DB::statement('CREATE TABLE members (idx INTEGER PRIMARY KEY, member_code TEXT UNIQUE, email TEXT, nickname TEXT, country_code TEXT, profile_image_path TEXT, referred_by_member_idx INTEGER, heart_balance INTEGER DEFAULT 0, password_hash TEXT, member_level INTEGER DEFAULT 1, is_dummy INTEGER DEFAULT 0, status TEXT DEFAULT \'active\', deleted_at TEXT, password_changed_at TEXT, created_at TEXT, updated_at TEXT)');
-        DB::statement('CREATE TABLE fan_posts (idx INTEGER PRIMARY KEY, idol_idx INTEGER DEFAULT 1, member_idx INTEGER, media_type TEXT DEFAULT \'text\', language_code TEXT, image_path TEXT, youtube_video_id TEXT, content TEXT, view_count INTEGER DEFAULT 0, status TEXT DEFAULT \'published\', queued_at TEXT, published_at TEXT, deleted_at TEXT, created_at TEXT)');
+        DB::statement('CREATE TABLE fan_posts (idx INTEGER PRIMARY KEY, fan_post_code TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT (\'Fp\' || hex(randomblob(5))), idol_idx INTEGER DEFAULT 1, member_idx INTEGER, media_type TEXT DEFAULT \'text\', language_code TEXT, image_path TEXT, youtube_video_id TEXT, content TEXT, view_count INTEGER DEFAULT 0, status TEXT DEFAULT \'published\', queued_at TEXT, published_at TEXT, deleted_at TEXT, created_at TEXT)');
         DB::statement('CREATE TABLE fan_post_likes (fan_post_idx INTEGER, member_idx INTEGER, created_at TEXT)');
         DB::statement('CREATE TABLE fan_post_comments (idx INTEGER PRIMARY KEY, fan_post_idx INTEGER, status TEXT DEFAULT \'published\', deleted_at TEXT)');
         DB::statement('CREATE TABLE heart_histories (idx INTEGER PRIMARY KEY, member_idx INTEGER, actor_member_idx INTEGER, amount INTEGER, reason TEXT, operation_key TEXT, vote_idx INTEGER, created_at TEXT)');
         DB::statement('CREATE TABLE idol_votes (idx INTEGER PRIMARY KEY, idol_idx INTEGER)');
-        DB::statement('CREATE TABLE idols (idx INTEGER PRIMARY KEY, type TEXT, gender TEXT, status TEXT DEFAULT \'active\')');
+        DB::statement('CREATE TABLE idols (idx INTEGER PRIMARY KEY, slug TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT (\'test-\' || lower(hex(randomblob(8)))), type TEXT, gender TEXT, status TEXT DEFAULT \'active\')');
         DB::table('idols')->insert(['idx' => 1, 'type' => 'individual', 'gender' => 'male']);
         DB::table('members')->insert([
             'idx' => 1, 'member_code' => 'memberCodeA1', 'email' => 'member@example.test', 'nickname' => 'member_one', 'country_code' => 'KR',
@@ -111,11 +111,11 @@ class MyPageTest extends TestCase
             $this->assertSame(11, $posts[0]['fan_post_idx']);
             $this->assertSame(asset('images/no-image.png'), $posts[0]['image_url']);
             return true;
-        })->assertSee(route('fan-post.show', ['idx' => 11]), false);
+        })->assertSee(\App\Support\PublicUrl::fanPost((int) 11), false);
 
         $this->assertSame(
             3,
-            substr_count($response->getContent(), 'href="'.route('fan-post.show', ['idx' => 11]).'"')
+            substr_count($response->getContent(), 'href="'.\App\Support\PublicUrl::fanPost((int) 11).'"')
         );
         $response->assertSee(asset('images/flags/kr.svg'), false);
     }

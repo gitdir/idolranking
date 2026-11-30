@@ -218,7 +218,7 @@ class FanPostController extends Controller
             if ($autoDistribute) {
                 return redirect()->route('admin.fan-post-distribution.index');
             }
-            return redirect()->route('fan-post.show', ['idx' => $postIdx]);
+            return redirect(\App\Support\PublicUrl::fanPost((int) $postIdx));
         }
 
         if ($mediaType === 'image') \App\Support\FanPostThumbnail::generate($imagePath);
@@ -260,7 +260,7 @@ class FanPostController extends Controller
             ]);
         }
 
-        $redirect = redirect()->route('fan-post.show', ['idx' => $postIdx]);
+        $redirect = redirect(\App\Support\PublicUrl::fanPost((int) $postIdx));
         if ($rewardedHearts > 0) {
             $redirect->with('global_notification', [
                 'title' => __('ui.fan_post_created'),
@@ -393,7 +393,7 @@ class FanPostController extends Controller
             }
         });
 
-        return redirect()->route('fan-post.show', ['idx' => $idx]);
+        return redirect(\App\Support\PublicUrl::fanPost((int) $idx));
     }
 
     public function destroy(Request $request, string $idx)
@@ -424,15 +424,29 @@ class FanPostController extends Controller
         ]);
     }
 
-    public function show(Request $request, string $idx, PublicFanPostList $fanPostList)
+    public function legacyShow(Request $request, string $idx)
+    {
+        $post = DB::table('fan_posts as post')
+            ->join('members as member', 'member.idx', '=', 'post.member_idx')
+            ->leftJoin('idols as idol', 'idol.idx', '=', 'post.idol_idx')
+            ->where('post.idx', $idx)->where('post.status', 'published')->whereNull('post.deleted_at')
+            ->where('member.member_level', '>', 0)->where('member.status', 'active')->whereNull('member.deleted_at')
+            ->where(fn ($query) => $query->whereNull('post.idol_idx')->orWhere('idol.status', 'active'))
+            ->first(['post.fan_post_code']);
+        abort_if($post === null, 404);
+
+        return redirect()->to(\App\Support\PublicUrl::fanPost($post).($request->getQueryString() ? '?'.$request->getQueryString() : ''), 301);
+    }
+
+    public function show(Request $request, string $code, PublicFanPostList $fanPostList)
     {
         $record = DB::table('fan_posts as post')
             ->join('members as member', 'member.idx', '=', 'post.member_idx')
             ->leftJoin('idols as idol', 'idol.idx', '=', 'post.idol_idx')
-            ->where('post.idx', $idx)->whereNull('post.deleted_at')
+            ->where('post.fan_post_code', $code)->whereNull('post.deleted_at')
             ->where(fn ($query) => $query->whereNull('post.idol_idx')->orWhere('idol.status', 'active'))->where('member.member_level', '>', 0)
             ->where('member.status', 'active')->whereNull('member.deleted_at')
-            ->first(['post.idx', 'post.idol_idx', 'post.status', 'post.title', 'post.language_code', 'post.media_type', 'post.image_path', 'post.youtube_video_id',
+            ->first(['post.idx', 'post.fan_post_code', 'post.idol_idx', 'post.status', 'post.title', 'post.language_code', 'post.media_type', 'post.image_path', 'post.youtube_video_id',
                 'post.content', 'post.view_count', DB::raw('COALESCE(post.published_at, post.created_at) as published_at'), 'member.idx as author_idx',
                 'member.member_code', 'member.nickname', 'member.country_code', 'member.profile_image_path', 'idol.name as idol_name']);
         abort_if($record === null, 404);
@@ -440,6 +454,7 @@ class FanPostController extends Controller
             return $this->redirectFromHiddenPost($request);
         }
         abort_unless($record->status === 'published', 404);
+        $idx = (int) $record->idx;
 
         $recommendationCounts = $this->recommendationCounts($idx);
         $instagramImport = Schema::hasTable('instagram_imports')
@@ -457,6 +472,7 @@ class FanPostController extends Controller
         }
         $post = [
             'idx' => (int) $record->idx, 'idol_idx' => $record->idol_idx === null ? null : (int) $record->idol_idx,
+            'fan_post_code' => $record->fan_post_code,
             'title' => $record->title, 'body' => $record->content, 'language_code' => $record->language_code,
             'instagram_source_url' => $instagramImport?->permalink,
             'instagram_embed_url' => $instagramEmbedUrl,
@@ -495,10 +511,11 @@ class FanPostController extends Controller
                 ->orderByRaw('COALESCE(trending.published_at, trending.created_at) DESC')
                 ->orderByDesc('trending.idx')
                 ->limit(3)
-                ->get(['trending.idx', 'trending.title', 'trending.media_type', 'trending.image_path',
+                ->get(['trending.idx', 'trending.fan_post_code', 'trending.title', 'trending.media_type', 'trending.image_path',
                     'trending.youtube_video_id', DB::raw('COALESCE(trending.published_at, trending.created_at) as published_at')])
                 ->map(fn ($item) => [
                     'idx' => (int) $item->idx,
+                    'fan_post_code' => $item->fan_post_code,
                     'title' => $item->title,
                     'image_url' => $item->media_type === 'youtube' && $item->youtube_video_id
                         ? 'https://i.ytimg.com/vi/'.$item->youtube_video_id.'/hqdefault.jpg'
@@ -597,11 +614,11 @@ class FanPostController extends Controller
                     && \App\Support\ManagedImageStorage::isAvailable($record->image_path)
                     ? \App\Support\ManagedImageStorage::publicUrl($record->image_path)
                     : (($post['media_type'] ?? null) === 'youtube' && ($post['youtube_video_id'] ?? null) ? 'https://i.ytimg.com/vi/'.$post['youtube_video_id'].'/hqdefault.jpg' : null),
-                'url' => route('fan-post.show', ['idx' => $idx]),
+                'url' => \App\Support\PublicUrl::fanPost($record),
                 'type' => 'article',
             ],
             'structuredData' => \App\Support\StructuredData::fanPost(
-                $record, route('fan-post.show', ['idx' => $idx]),
+                $record, \App\Support\PublicUrl::fanPost($record),
                 $record->media_type === 'image' && \App\Support\ManagedImageStorage::isAvailable($record->image_path)
                     ? \App\Support\ManagedImageStorage::publicUrl($record->image_path) : null
             ),

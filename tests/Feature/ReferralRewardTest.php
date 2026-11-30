@@ -43,11 +43,11 @@ class ReferralRewardTest extends TestCase
             idx INTEGER PRIMARY KEY AUTOINCREMENT, member_idx INTEGER, login_type TEXT, result TEXT,
             ip_address TEXT, user_agent TEXT, failure_reason TEXT, created_at TEXT
         )");
-        DB::statement("CREATE TABLE idols (idx INTEGER PRIMARY KEY, name TEXT, english_name TEXT, content TEXT, gender TEXT, type TEXT, status TEXT, image_path TEXT, view_count INTEGER DEFAULT 0)");
+        DB::statement("CREATE TABLE idols (idx INTEGER PRIMARY KEY, slug TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT ('test-' || lower(hex(randomblob(8)))), name TEXT, english_name TEXT, content TEXT, gender TEXT, type TEXT, status TEXT, image_path TEXT, view_count INTEGER DEFAULT 0)");
         DB::statement("CREATE TABLE idol_votes (idx INTEGER PRIMARY KEY, idol_idx INTEGER, member_idx INTEGER, heart_amount INTEGER, created_at TEXT)");
         DB::statement('CREATE TABLE idol_group_members (individual_idx INTEGER, group_idx INTEGER)');
         DB::statement("CREATE TABLE fan_posts (
-            idx INTEGER PRIMARY KEY, member_idx INTEGER, idol_idx INTEGER, media_type TEXT, language_code TEXT, image_path TEXT,
+            idx INTEGER PRIMARY KEY, fan_post_code TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT ('Fp' || hex(randomblob(5))), member_idx INTEGER, idol_idx INTEGER, media_type TEXT, language_code TEXT, image_path TEXT,
             youtube_video_id TEXT, content TEXT, view_count INTEGER DEFAULT 0, status TEXT, queued_at TEXT, published_at TEXT, deleted_at TEXT, created_at TEXT
         )");
         DB::statement('CREATE TABLE fan_post_likes (fan_post_idx INTEGER, member_idx INTEGER, created_at TEXT)');

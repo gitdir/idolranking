@@ -722,7 +722,7 @@ class IdolRegistrationRequestController extends Controller
             'category' => $category,
             'group_name' => $idol->group_name ?? null,
             'image_url' => ManagedImageStorage::publicUrl($idol->image_path),
-            'url' => route('idol.show', ['idx' => $idol->idx]),
+            'url' => \App\Support\PublicUrl::idol((int) $idol->idx),
             'exact' => (bool) $idol->exact_match,
         ];
     }

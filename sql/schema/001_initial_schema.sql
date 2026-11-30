@@ -88,6 +88,7 @@ CREATE TABLE idols (
     gender VARCHAR(8) NOT NULL COMMENT 'male 남자/남자그룹, female 여자/여자그룹',
     name VARCHAR(200) NOT NULL COMMENT '공식 표시 이름; 동명이인 허용',
     english_name VARCHAR(200) NULL COMMENT '공식 영문 표시 이름',
+    slug VARCHAR(255) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
     agency VARCHAR(200) NULL COMMENT '소속사',
     birth_date DATE NULL COMMENT '개인 생년월일; 그룹은 NULL',
     height_cm DECIMAL(5,2) NULL COMMENT '개인 키(cm); 그룹은 NULL',
@@ -106,7 +107,8 @@ CREATE TABLE idols (
     updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '정보 수정 시각; 조회수 증가 시 유지',
     PRIMARY KEY (idx),
     KEY idx_idols_type_gender_status_idx (type, gender, status, idx),
-    KEY idx_idols_name (name)
+    KEY idx_idols_name (name),
+    UNIQUE KEY uq_idols_slug (slug)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='개인 아이돌 및 그룹; 생성 경로는 등록 신청 승인으로 통일';
 
 CREATE TABLE idol_localizations (
@@ -238,6 +240,7 @@ INSERT INTO heart_reward_settings (action_code, action_name, heart_amount, daily
 
 CREATE TABLE fan_posts (
     idx BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '팬포스트 ID',
+    fan_post_code VARCHAR(12) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
     idol_idx BIGINT UNSIGNED NULL COMMENT '대상 개인 또는 그룹; Other 팬포스트는 NULL',
     member_idx BIGINT UNSIGNED NOT NULL COMMENT '공개 작성자',
     actor_member_idx BIGINT UNSIGNED NOT NULL COMMENT '최초 실제 로그인 작업자; 수정 시 덮어쓰지 않음',
@@ -259,7 +262,8 @@ CREATE TABLE fan_posts (
     KEY idx_posts_idol_idx_status_deleted_at_created_at_idx (idol_idx, status, deleted_at, created_at, idx),
     KEY idx_posts_status_deleted_at_queued_at_idx (status, deleted_at, queued_at, idx),
     KEY idx_posts_member_idx_deleted_at_created_at_idx (member_idx, deleted_at, created_at, idx),
-    KEY idx_posts_actor_member_idx_created_at_idx (actor_member_idx, created_at, idx)
+    KEY idx_posts_actor_member_idx_created_at_idx (actor_member_idx, created_at, idx),
+    UNIQUE KEY uq_fan_posts_code (fan_post_code)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='아이돌별 팬포스트; 이미지 또는 본문 중 하나 이상 필수';
 
 

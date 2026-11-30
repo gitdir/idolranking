@@ -31,7 +31,7 @@ final class StructuredData
             'itemListElement' => array_map(fn ($row, $index) => [
                 '@type' => 'ListItem', 'position' => $index + 1,
                 'item' => ['@type' => $type === 'group' ? 'MusicGroup' : 'Person', 'name' => $row['name'],
-                    'url' => route('idol.show', ['idx' => $row['idx']])],
+                    'url' => PublicUrl::idol($row)],
             ], $rows, array_keys($rows)),
         ];
     }

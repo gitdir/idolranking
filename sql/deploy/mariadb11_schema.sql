@@ -38,6 +38,7 @@ CREATE TABLE `idols` (
   `gender` varchar(8) NOT NULL COMMENT 'male 남자/남자그룹, female 여자/여자그룹',
   `name` varchar(200) NOT NULL COMMENT '공식 표시 이름; 동명이인 허용',
   `english_name` varchar(200) DEFAULT NULL,
+  `slug` varchar(255) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `agency` varchar(200) DEFAULT NULL,
   `birth_date` date DEFAULT NULL,
   `height_cm` decimal(5,2) DEFAULT NULL,
@@ -56,7 +57,8 @@ CREATE TABLE `idols` (
   `updated_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '정보 수정 시각; 조회수 증가 시 유지',
   PRIMARY KEY (`idx`),
   KEY `idx_idols_type_gender_status_idx` (`type`,`gender`,`status`,`idx`),
-  KEY `idx_idols_name` (`name`)
+  KEY `idx_idols_name` (`name`),
+  UNIQUE KEY `uq_idols_slug` (`slug`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='개인 아이돌 및 그룹; 생성 경로는 등록 신청 승인으로 통일';
 
 CREATE TABLE `idol_localizations` (
@@ -248,6 +250,7 @@ CREATE TABLE `blocked_ips` (
 
 CREATE TABLE `fan_posts` (
   `idx` bigint unsigned NOT NULL AUTO_INCREMENT COMMENT '팬포스트 ID',
+  `fan_post_code` varchar(12) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `idol_idx` bigint unsigned DEFAULT NULL COMMENT '대상 개인 또는 그룹; Other 팬포스트는 NULL',
   `member_idx` bigint unsigned NOT NULL COMMENT '공개 작성자',
   `actor_member_idx` bigint unsigned NOT NULL COMMENT '최초 실제 로그인 작업자; 수정 시 덮어쓰지 않음',
@@ -270,6 +273,7 @@ CREATE TABLE `fan_posts` (
   KEY `idx_posts_status_deleted_at_queued_at_idx` (`status`,`deleted_at`,`queued_at`,`idx`),
   KEY `idx_posts_member_idx_deleted_at_created_at_idx` (`member_idx`,`deleted_at`,`created_at`,`idx`),
   KEY `idx_posts_actor_member_idx_created_at_idx` (`actor_member_idx`,`created_at`,`idx`),
+  UNIQUE KEY `uq_fan_posts_code` (`fan_post_code`),
   CONSTRAINT `fk_posts_actor_member_idx` FOREIGN KEY (`actor_member_idx`) REFERENCES `members` (`idx`),
   CONSTRAINT `fk_posts_idol_idx` FOREIGN KEY (`idol_idx`) REFERENCES `idols` (`idx`),
   CONSTRAINT `fk_posts_member_idx` FOREIGN KEY (`member_idx`) REFERENCES `members` (`idx`)

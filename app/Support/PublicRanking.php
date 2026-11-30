@@ -77,7 +77,7 @@ final class PublicRanking
             ->where('i.status', 'active')->where('i.type', $type)
             ->when($gender, fn ($query) => $query->where('i.gender', $gender))
             ->orderByDesc(DB::raw('COALESCE(v.hearts, 0)'))->orderBy('i.idx')
-            ->get(['i.idx','i.name','i.english_name','i.content','i.gender','i.image_path', DB::raw('COALESCE(v.hearts,0) hearts'), DB::raw('COALESCE(p.posts,0) posts')]);
+            ->get(['i.idx','i.slug','i.type','i.name','i.english_name','i.content','i.gender','i.image_path', DB::raw('COALESCE(v.hearts,0) hearts'), DB::raw('COALESCE(p.posts,0) posts')]);
 
         // Keep unranked zero-vote items stable during the KST day.
         $dailySeed = BusinessTime::today();
@@ -99,17 +99,22 @@ final class PublicRanking
             ? DB::table('idol_group_members as gm')->join('idols as g', 'g.idx', '=', 'gm.group_idx')
                 ->where('g.status', 'active')->whereIn('gm.individual_idx', $rows->pluck('idx'))
                 ->orderBy('gm.individual_idx')->orderBy('gm.group_idx')
-                ->get(['gm.individual_idx', 'g.idx', 'g.name', 'g.english_name', 'g.content'])
+                ->get(['gm.individual_idx', 'g.idx', 'g.slug', 'g.name', 'g.english_name', 'g.content'])
             : collect();
         $localized = $this->localizations->resolveMany($rows->concat($groups));
         $groupNames = [];
+        $groupSlugs = [];
         foreach ($groups as $group) {
             $groupNames[$group->individual_idx] ??= $localized[(int) $group->idx]['name'] ?? $group->name;
+            $groupSlugs[$group->individual_idx] ??= $group->slug;
         }
 
         return $rows->map(fn (object $idol) => [
-            'idx'=>(int)$idol->idx, 'name'=>$localized[(int) $idol->idx]['name'] ?? ($idol->english_name ?: $idol->name),
+            'idx'=>(int)$idol->idx, 'slug'=>$idol->slug, 'type'=>$idol->type,
+            'name'=>$localized[(int) $idol->idx]['name'] ?? ($idol->english_name ?: $idol->name),
             'group'=>$type === 'group' ? ($idol->gender === 'male' ? 'Boy Group' : 'Girl Group') : ($groupNames[$idol->idx] ?? 'Solo'),
+            'group_idx' => $type === 'individual' ? ($groups->firstWhere('individual_idx', $idol->idx)?->idx) : null,
+            'group_slug' => $groupSlugs[$idol->idx] ?? null,
             'hearts'=>(int)$idol->hearts, 'posts'=>(int)$idol->posts,
             'image_url'=>ManagedImageStorage::publicUrl($idol->image_path),
             'representative_image_url' => $representativeImages[(int) $idol->idx] ?? ManagedImageStorage::publicUrl($idol->image_path),

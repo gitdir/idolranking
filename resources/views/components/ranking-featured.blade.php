@@ -1,5 +1,5 @@
 @props(['idol', 'images', 'voteMonth' => null])
-@php($detailUrl = route('idol.show', ['idx' => $idol['idx']]))
+@php($detailUrl = \App\Support\PublicUrl::idol($idol))
 
 <section class="ranking-featured" aria-labelledby="ranking-featured-name">
     <h2 id="ranking-featured-name" class="sr-only"><a translate="no" href="{{ $detailUrl }}">{{ $idol['name'] }}</a></h2>

@@ -69,7 +69,7 @@
             <div class="admin-table-scroll"><table><thead><tr><th>아이돌</th><th>유형</th><th>등록 시각</th><th>게시물</th></tr></thead><tbody>
                 @forelse ($recent as $item)
                     <tr><td>{{ $item->idol_name }}</td><td>{{ $item->media_type }}</td><td>{{ \Illuminate\Support\Carbon::parse($item->created_at, 'UTC')->timezone(\App\Support\BusinessTime::ZONE)->format('Y-m-d H:i') }}</td><td>
-                        @if ($item->fan_post_idx) <a href="{{ route('fan-post.show', $item->fan_post_idx) }}" target="_blank" rel="noopener noreferrer">팬포스트 보기</a>
+                        @if ($item->fan_post_idx) <a href="{{ \App\Support\PublicUrl::fanPost((int) $item->fan_post_idx) }}" target="_blank" rel="noopener noreferrer">팬포스트 보기</a>
                         @else 삭제됨 @endif
                     </td></tr>
                 @empty <tr><td colspan="4">등록 내역이 없습니다.</td></tr> @endforelse

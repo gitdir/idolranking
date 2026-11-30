@@ -73,7 +73,7 @@ class SearchController extends Controller
             ->leftJoinSub($posts, 'p', 'p.idol_idx', '=', 'i.idx')
             ->where('i.status', 'active')->where('i.type', $type)
             ->orderBy('i.name')->orderBy('i.idx')
-            ->select(['i.idx', 'i.type', 'i.gender', 'i.name', 'i.english_name', 'i.image_path',
+            ->select(['i.idx', 'i.slug', 'i.type', 'i.gender', 'i.name', 'i.english_name', 'i.image_path',
                 DB::raw('COALESCE(v.hearts, 0) hearts'), DB::raw('COALESCE(p.posts, 0) posts')])
             ->selectSub(
                 DB::table('idol_group_members as gm')->join('idols as g', 'g.idx', '=', 'gm.group_idx')
@@ -102,11 +102,11 @@ class SearchController extends Controller
     {
         $groupIds = $idols->pluck('group_idx')->filter()->unique();
         $groups = $groupIds->isNotEmpty()
-            ? DB::table('idols')->whereIn('idx', $groupIds)->where('status', 'active')->get(['idx', 'name', 'english_name', 'content'])
+            ? DB::table('idols')->whereIn('idx', $groupIds)->where('status', 'active')->get(['idx', 'slug', 'name', 'english_name', 'content'])
             : collect();
         $resolved = $localizations->resolveMany($idols->concat($groups));
 
-        return $idols->map(function (object $idol) use ($resolved): array {
+        return $idols->map(function (object $idol) use ($resolved, $groups): array {
             $group = $idol->type === 'group'
                 ? ($idol->gender === 'male' ? 'Boy Group' : 'Girl Group')
                 : (isset($idol->group_idx)
@@ -115,9 +115,11 @@ class SearchController extends Controller
 
             return [
                 'idx' => (int) $idol->idx,
+                'slug' => $idol->slug, 'type' => $idol->type,
                 'name' => $resolved[(int) $idol->idx]['name'] ?? ($idol->english_name ?: $idol->name),
                 'english_name' => $idol->english_name,
                 'group' => $group, 'group_idx' => isset($idol->group_idx) ? (int) $idol->group_idx : null,
+                'group_slug' => $groups->firstWhere('idx', $idol->group_idx ?? null)?->slug,
                 'hearts' => (int) $idol->hearts, 'posts' => (int) $idol->posts,
                 'image_url' => ManagedImageStorage::publicUrl($idol->image_path),
             ];

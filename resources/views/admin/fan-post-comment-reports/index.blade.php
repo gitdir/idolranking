@@ -31,7 +31,7 @@
                     @php($receivedAt = \Illuminate\Support\Carbon::parse($report->created_at, 'UTC')->timezone(\App\Support\BusinessTime::ZONE))
                     <td><time datetime="{{ $receivedAt->toIso8601String() }}" title="Asia/Seoul (KST)">{{ $receivedAt->format('Y-m-d H:i') }}</time></td>
                     <td>
-                        <a class="admin-record-link" href="{{ route('fan-post.show', ['idx' => $report->fan_post_idx]) }}#comments">{{ $report->post_title }}</a>
+                        <a class="admin-record-link" href="{{ \App\Support\PublicUrl::fanPost((int) $report->fan_post_idx) }}#comments">{{ $report->post_title }}</a>
                         <p class="admin-comment-report-content">{{ $report->content }}</p>
                         @if ($report->comment_deleted_at)
                             <small>{{ $report->last_comment_moderation_action === 'fan_post_comment_hidden' ? '관리자 비공개 처리' : '작성자 삭제' }}</small>

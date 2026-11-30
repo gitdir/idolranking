@@ -23,12 +23,12 @@ class FanPostDetailTest extends TestCase
             $this->markTestSkipped('The isolated database tests require pdo_sqlite.');
         }
         DB::statement("CREATE TABLE members (idx INTEGER PRIMARY KEY, member_code TEXT UNIQUE, email TEXT, nickname TEXT, country_code TEXT, profile_image_path TEXT, heart_balance INTEGER DEFAULT 0, password_hash TEXT, member_level INTEGER DEFAULT 1, is_dummy INTEGER DEFAULT 0, status TEXT DEFAULT 'active', deleted_at TEXT, updated_at TEXT)");
-        DB::statement("CREATE TABLE idols (idx INTEGER PRIMARY KEY, name TEXT, english_name TEXT, agency TEXT, birth_date TEXT, height_cm REAL, weight_kg REAL, blood_type TEXT, position TEXT, sns TEXT, image_path TEXT, content TEXT, gender TEXT DEFAULT 'male', type TEXT DEFAULT 'individual', status TEXT DEFAULT 'active', view_count INTEGER DEFAULT 0)");
+        DB::statement("CREATE TABLE idols (idx INTEGER PRIMARY KEY, slug TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT ('test-' || lower(hex(randomblob(8)))), name TEXT, english_name TEXT, agency TEXT, birth_date TEXT, height_cm REAL, weight_kg REAL, blood_type TEXT, position TEXT, sns TEXT, image_path TEXT, content TEXT, gender TEXT DEFAULT 'male', type TEXT DEFAULT 'individual', status TEXT DEFAULT 'active', view_count INTEGER DEFAULT 0)");
         DB::statement("CREATE TABLE idol_debuts (idx INTEGER PRIMARY KEY AUTOINCREMENT, idol_idx INTEGER NOT NULL, country_code TEXT NOT NULL, debut_date TEXT NOT NULL, created_at TEXT, updated_at TEXT, UNIQUE(idol_idx, country_code))");
         DB::statement("CREATE TABLE idol_localizations (idx INTEGER PRIMARY KEY AUTOINCREMENT, idol_idx INTEGER NOT NULL, language_code TEXT NOT NULL, localized_name TEXT, description TEXT, agency TEXT, position TEXT, genre TEXT, leader TEXT, created_at TEXT, updated_at TEXT, UNIQUE(idol_idx, language_code))");
         DB::statement('CREATE TABLE idol_group_members (individual_idx INTEGER, group_idx INTEGER, PRIMARY KEY (individual_idx, group_idx))');
         DB::statement('CREATE TABLE idol_votes (idx INTEGER PRIMARY KEY AUTOINCREMENT, member_idx INTEGER, idol_idx INTEGER, heart_amount INTEGER, request_key TEXT, created_at TEXT)');
-        DB::statement("CREATE TABLE fan_posts (idx INTEGER PRIMARY KEY AUTOINCREMENT, idol_idx INTEGER, member_idx INTEGER, actor_member_idx INTEGER, title TEXT, media_type TEXT DEFAULT 'text', language_code TEXT, language_is_auto INTEGER DEFAULT 0, image_path TEXT, youtube_video_id TEXT, content TEXT, view_count INTEGER DEFAULT 0, status TEXT DEFAULT 'published', queued_at TEXT, published_at TEXT, deleted_at TEXT, created_at TEXT, updated_at TEXT)");
+        DB::statement("CREATE TABLE fan_posts (idx INTEGER PRIMARY KEY AUTOINCREMENT, fan_post_code TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT ('Fp' || hex(randomblob(5))), idol_idx INTEGER, member_idx INTEGER, actor_member_idx INTEGER, title TEXT, media_type TEXT DEFAULT 'text', language_code TEXT, language_is_auto INTEGER DEFAULT 0, image_path TEXT, youtube_video_id TEXT, content TEXT, view_count INTEGER DEFAULT 0, status TEXT DEFAULT 'published', queued_at TEXT, published_at TEXT, deleted_at TEXT, created_at TEXT, updated_at TEXT)");
         DB::statement('CREATE TABLE fan_post_tags (idx INTEGER PRIMARY KEY AUTOINCREMENT, fan_post_idx INTEGER, tag TEXT, created_at TEXT)');
         DB::statement('CREATE TABLE fan_post_likes (fan_post_idx INTEGER, member_idx INTEGER, actor_member_idx INTEGER, created_at TEXT, PRIMARY KEY (fan_post_idx, member_idx))');
         DB::statement("CREATE TABLE fan_post_comments (idx INTEGER PRIMARY KEY AUTOINCREMENT, fan_post_idx INTEGER, member_idx INTEGER, actor_member_idx INTEGER, request_key TEXT, content TEXT, language_code TEXT, status TEXT DEFAULT 'published', deleted_at TEXT, created_at TEXT, updated_at TEXT, UNIQUE (actor_member_idx, request_key))");
@@ -68,7 +68,7 @@ class FanPostDetailTest extends TestCase
             'media_type' => 'VIDEO', 'shortcode' => 'Reel123',
             'permalink' => 'https://www.instagram.com/reel/Reel123/?source=graph']);
 
-        $this->get(route('fan-post.show', ['idx' => $postIdx]))->assertOk()
+        $this->get(\App\Support\PublicUrl::fanPost((int) $postIdx))->assertOk()
             ->assertSee('https://www.instagram.com/reel/Reel123/embed/', false)
             ->assertSee('Reel caption');
         $this->get(route('fan-posts.index'))->assertOk()
@@ -125,7 +125,7 @@ class FanPostDetailTest extends TestCase
         ]);
         $this->assertSame(35, (int) DB::table('members')->where('idx', 3)->value('heart_balance'));
 
-        $this->post(route('fan-post.store'), $payload)->assertRedirect(route('fan-post.show', ['idx' => $post->idx]));
+        $this->post(route('fan-post.store'), $payload)->assertRedirect(\App\Support\PublicUrl::fanPost((int) $post->idx));
         $this->assertSame(1, DB::table('fan_posts')->count());
         $this->assertSame(1, DB::table('heart_histories')->where('operation_key', 'fan_post_reward:'.$post->idx)->count());
         $this->assertSame(35, (int) DB::table('members')->where('idx', 3)->value('heart_balance'));
@@ -209,7 +209,7 @@ class FanPostDetailTest extends TestCase
             'content' => 'Full size upload', 'status' => 'published', 'created_at' => now(), 'updated_at' => now(),
         ]);
 
-        $this->get(route('fan-post.show', ['idx' => $withImageIdx]))->assertOk()
+        $this->get(\App\Support\PublicUrl::fanPost((int) $withImageIdx))->assertOk()
             ->assertSee('class="fan-detail-image-link" href="'.e(asset('storage/fan-posts/full-resolution.png')).'" target="_blank" rel="noopener noreferrer"', false);
 
         $withoutImageIdx = DB::table('fan_posts')->insertGetId([
@@ -217,7 +217,7 @@ class FanPostDetailTest extends TestCase
             'media_type' => 'image', 'image_path' => 'storage/fan-posts/missing.png',
             'content' => 'Missing upload', 'status' => 'published', 'created_at' => now(), 'updated_at' => now(),
         ]);
-        $this->get(route('fan-post.show', ['idx' => $withoutImageIdx]))->assertOk()
+        $this->get(\App\Support\PublicUrl::fanPost((int) $withoutImageIdx))->assertOk()
             ->assertDontSee('class="fan-detail-image-link"', false);
     }
 
@@ -381,7 +381,7 @@ class FanPostDetailTest extends TestCase
             'created_at' => now(), 'updated_at' => now(),
         ]);
 
-        $response = $this->withSession(['locale' => 'ko'])->get(route('fan-post.show', ['idx' => $postIdx]))->assertOk();
+        $response = $this->withSession(['locale' => 'ko'])->get(\App\Support\PublicUrl::fanPost((int) $postIdx))->assertOk();
         $response->assertSee(route('fan-post.comments.translation', ['idx' => $postIdx, 'commentIdx' => $knownCommentIdx]), false)
             ->assertDontSee(route('fan-post.comments.translation', ['idx' => $postIdx, 'commentIdx' => $unknownCommentIdx]), false);
         $document = new DOMDocument();
@@ -405,9 +405,9 @@ class FanPostDetailTest extends TestCase
         DB::table('fan_post_likes')->insert(['fan_post_idx' => $post->idx, 'member_idx' => 1, 'actor_member_idx' => 1, 'created_at' => now()]);
         $this->assertDatabaseHas('heart_histories', ['operation_key' => 'fan_post_reward:'.$post->idx]);
         $this->get('/fan-posts?category=other')->assertOk()
-            ->assertSee('href="'.route('fan-post.show', ['idx' => $post->idx]).'"', false);
+            ->assertSee('href="'.\App\Support\PublicUrl::fanPost((int) $post->idx).'"', false);
         $this->assertSame([], app(\App\Support\PublicFanPostList::class)->forIdol(1, 'liked'));
-        $this->get(route('fan-post.show', ['idx' => $post->idx]))->assertOk()->assertSee('Other community story');
+        $this->get(\App\Support\PublicUrl::fanPost((int) $post->idx))->assertOk()->assertSee('Other community story');
         $this->withSession(['member_idx' => 1])->get(route('fan-post.edit', ['idx' => $post->idx]))->assertOk();
         $this->withSession(['member_idx' => 1])->put('/fan-post/'.$post->idx, [
             'title' => 'Edited other story', 'content' => 'Updated content',
@@ -487,7 +487,7 @@ class FanPostDetailTest extends TestCase
         ]);
 
         $post = DB::table('fan_posts')->first();
-        $response->assertRedirect(route('fan-post.show', ['idx' => $post->idx]));
+        $response->assertRedirect(\App\Support\PublicUrl::fanPost((int) $post->idx));
         $response->assertSessionHas('global_notification.message', 'Fan Post created! +30 Hearts');
         $this->assertSame(1, $post->member_idx);
         $this->assertSame(1, $post->actor_member_idx);
@@ -500,7 +500,7 @@ class FanPostDetailTest extends TestCase
             'member_idx' => 1, 'amount' => 30, 'reason' => 'fan_post_reward',
             'operation_key' => 'fan_post_reward:'.$post->idx,
         ]);
-        $this->get(route('fan-post.show', ['idx' => $post->idx]))->assertOk()
+        $this->get(\App\Support\PublicUrl::fanPost((int) $post->idx))->assertOk()
             ->assertSee('A new fan post')->assertSee('youtube-nocookie.com/embed/dQw4w9WgXcQ', false)
             ->assertDontSee('data-fan-post-translation', false);
 
@@ -519,7 +519,7 @@ class FanPostDetailTest extends TestCase
         ])->assertSessionHasErrors('media_type');
         $this->withSession(['member_idx' => 1])->put('/fan-post/'.$post->idx, [
             'title' => 'Edited video post', 'content' => 'The video remains attached.',
-        ])->assertRedirect(route('fan-post.show', ['idx' => $post->idx]));
+        ])->assertRedirect(\App\Support\PublicUrl::fanPost((int) $post->idx));
         $post = DB::table('fan_posts')->where('idx', $post->idx)->first();
         $this->assertSame('youtube', $post->media_type);
         $this->assertNull($post->image_path);
@@ -608,7 +608,7 @@ class FanPostDetailTest extends TestCase
             'status' => 'published', 'created_at' => now(), 'updated_at' => now(),
         ]);
 
-        $this->get(route('fan-post.show', ['idx' => $idx]))->assertOk()
+        $this->get(\App\Support\PublicUrl::fanPost((int) $idx))->assertOk()
             ->assertSee('title="JA" aria-label="JA"', false)
             ->assertDontSee('title="South Korea · JA"', false)
             ->assertSee('src="'.asset('images/flags/kr.svg').'"', false)
@@ -620,7 +620,7 @@ class FanPostDetailTest extends TestCase
         $this->database();
         [$postIdx] = $this->createTranslatableComment('Comment with member flag');
 
-        $response = $this->get(route('fan-post.show', ['idx' => $postIdx]))->assertOk();
+        $response = $this->get(\App\Support\PublicUrl::fanPost((int) $postIdx))->assertOk();
         $document = new DOMDocument();
         $previousErrorMode = libxml_use_internal_errors(true);
         $document->loadHTML($response->getContent());
@@ -1062,7 +1062,7 @@ class FanPostDetailTest extends TestCase
             ]);
         }
 
-        foreach (['/', '/idol/1'] as $url) {
+        foreach (['/', \App\Support\PublicUrl::idol(1)] as $url) {
             $response = $this->get($url)->assertOk();
             $document = new DOMDocument;
             $previous = libxml_use_internal_errors(true);
@@ -1077,7 +1077,7 @@ class FanPostDetailTest extends TestCase
             $this->assertSame(14, $cards->length);
             foreach ($cards as $card) {
                 $expected = $xpath->query('./a[contains(@class,"fan-post-image-link")]', $card)->item(0)->getAttribute('href');
-                $this->assertMatchesRegularExpression('~/fan-post/\d+$~', $expected);
+                $this->assertMatchesRegularExpression('~/fan-post/[A-Za-z0-9]{12}$~', $expected);
                 $this->assertSame($expected, $xpath->query('.//p[@class="post-preview"]/a', $card)->item(0)->getAttribute('href'));
                 $authorLinks = $xpath->query('./div[@class="post-body"]/div[@class="post-author"]/a', $card);
                 $this->assertContains($authorLinks->length, [0, 2]);
@@ -1096,7 +1096,7 @@ class FanPostDetailTest extends TestCase
         $this->database();
 
         foreach ([1, 8, 14] as $idx) {
-            $this->get(route('fan-post.show', ['idx' => $idx]))->assertRedirect(route('home'));
+            $this->get('/fan-post/'.$idx)->assertRedirect(route('home'));
         }
     }
 
@@ -1124,7 +1124,7 @@ class FanPostDetailTest extends TestCase
             'status' => 'published', 'created_at' => now(), 'updated_at' => now(),
         ]);
 
-        $response = $this->withSession(['member_idx' => 1])->get('/fan-post/50?sort=liked')->assertOk()
+        $response = $this->withSession(['member_idx' => 1])->get(\App\Support\PublicUrl::fanPost(50).'?sort=liked')->assertOk()
             ->assertViewHas('posts', fn (array $posts): bool =>
                 array_column($posts, 'fan_post_idx') === [50, 51]
                 && $posts[0][4] === 2
@@ -1155,7 +1155,7 @@ class FanPostDetailTest extends TestCase
     {
         $this->database();
 
-        foreach (['/', '/idol/1'] as $url) {
+        foreach (['/', \App\Support\PublicUrl::idol(1)] as $url) {
             $this->get($url)->assertOk()->assertDontSee('fan-post-card--current');
         }
         $this->get('/fan-post/99999')->assertRedirect(route('home'));
@@ -1168,7 +1168,7 @@ class FanPostDetailTest extends TestCase
             ]);
         }
         foreach (range(1, 14) as $idx) {
-            $this->get('/fan-post/'.$idx)->assertOk();
+            $this->get(\App\Support\PublicUrl::fanPost($idx))->assertOk();
         }
     }
 
@@ -1187,7 +1187,7 @@ class FanPostDetailTest extends TestCase
         $this->assertStringContainsString('.fan-detail-sidebar > :nth-child(1) { order: 4; }', $css);
         $this->assertStringContainsString('.fan-detail-sidebar > :nth-child(2) { order: 5; }', $css);
 
-        $response = $this->get('/fan-post/1')->assertOk();
+        $response = $this->get(\App\Support\PublicUrl::fanPost(1))->assertOk();
         $this->assertSame(0, substr_count($response->getContent(), 'id="author-info-title"'));
     }
 
@@ -1210,7 +1210,7 @@ class FanPostDetailTest extends TestCase
             ]);
         }
 
-        $response = $this->get('/fan-post/5?filter=popular&comments_page=2')->assertOk();
+        $response = $this->get(\App\Support\PublicUrl::fanPost(5).'?filter=popular&comments_page=2')->assertOk();
         $response->assertViewHas('comments', fn ($comments) =>
             $comments->currentPage() === 2 && $comments->perPage() === 10
             && $comments->total() === 25 && $comments->count() === 10
@@ -1219,9 +1219,9 @@ class FanPostDetailTest extends TestCase
         $response->assertSee('comments_page=1', false)->assertSee('filter=popular', false);
         $this->assertSame(20, substr_count($response->getContent(), 'href="'.route('member.fan-posts', ['member_code' => 'memberCodeB2']).'"'));
 
-        $this->get('/fan-post/5?comments_page=999')->assertOk()
+        $this->get(\App\Support\PublicUrl::fanPost(5).'?comments_page=999')->assertOk()
             ->assertViewHas('comments', fn ($comments) => $comments->currentPage() === 3 && $comments->count() === 5);
-        $this->get('/fan-post/5?comments_page=invalid')->assertOk()
+        $this->get(\App\Support\PublicUrl::fanPost(5).'?comments_page=invalid')->assertOk()
             ->assertViewHas('comments', fn ($comments) => $comments->currentPage() === 1);
     }
 
@@ -1243,10 +1243,10 @@ class FanPostDetailTest extends TestCase
             ['fan_post_idx' => 70, 'member_idx' => 3, 'actor_member_idx' => 3, 'created_at' => now()->startOfMonth()->subDay()],
         ]);
 
-        $english = $this->get('/fan-post/70')->assertOk();
+        $english = $this->get(\App\Support\PublicUrl::fanPost(70))->assertOk();
         $english->assertSee('<span data-monthly-recommendation-count>2</span> (<span data-recommendation-count>3</span>)</span> <span>Likes', false);
 
-        $korean = $this->withSession(['locale' => 'ko'])->get('/fan-post/71')->assertOk();
+        $korean = $this->withSession(['locale' => 'ko'])->get(\App\Support\PublicUrl::fanPost(71))->assertOk();
         $korean->assertSee('<span data-monthly-recommendation-count>0</span> (<span data-recommendation-count>0</span>)</span> <span>좋아요', false);
     }
 
@@ -1271,7 +1271,7 @@ class FanPostDetailTest extends TestCase
             'actor_member_idx' => 1, 'content' => 'A meaningful comment on my own post',
         ]);
         $this->assertSame(0, DB::table('heart_histories')->where('reason', 'comment_reward')->count());
-        $this->get('/fan-post/50')->assertOk()->assertDontSee('class="fan-detail-comment-reward"', false);
+        $this->get(\App\Support\PublicUrl::fanPost(50))->assertOk()->assertDontSee('class="fan-detail-comment-reward"', false);
     }
 
     public function test_consecutive_comments_are_saved_after_reward_limit_and_duplicate_checks(): void
@@ -1501,7 +1501,7 @@ class FanPostDetailTest extends TestCase
             ]);
         }
 
-        $response = $this->get('/fan-post/50')->assertOk()
+        $response = $this->get(\App\Support\PublicUrl::fanPost(50))->assertOk()
             ->assertSee('class="fan-detail-comment-reward"', false)
             ->assertSee('>+7</span>', false)
             ->assertSee('>+0</span>', false)
@@ -1585,7 +1585,7 @@ class FanPostDetailTest extends TestCase
         $this->withSession(['member_idx' => 1])->postJson('/fan-post/5/recommendation')
             ->assertOk()->assertJsonPath('data.recommended', true)->assertJsonPath('data.recommendations', 1)
             ->assertJsonPath('data.monthly_recommendations', 1);
-        $this->get('/fan-post/5')->assertOk()->assertSee('Recommend')->assertDontSee('Recommended');
+        $this->get(\App\Support\PublicUrl::fanPost(5))->assertOk()->assertSee('Recommend')->assertDontSee('Recommended');
         $this->postJson('/fan-post/5/recommendation')
             ->assertOk()->assertJsonPath('data.recommended', true)->assertJsonPath('data.recommendations', 1);
         DB::table('heart_reward_settings')->where('action_code', 'fan_post_recommend_received')
@@ -1666,7 +1666,7 @@ class FanPostDetailTest extends TestCase
         $this->database();
         $this->insertPublicViewPost(50);
 
-        $response = $this->get('/fan-post/50')->assertOk();
+        $response = $this->get(\App\Support\PublicUrl::fanPost(50))->assertOk();
         $this->assertSame(1, $this->postViewCount(50));
 
         $cookie = collect($response->headers->getCookies())
@@ -1683,7 +1683,7 @@ class FanPostDetailTest extends TestCase
     {
         $this->database();
         $this->insertPublicViewPost(50);
-        $response = $this->get(\Illuminate\Support\Uri::of('https://idolranking.test/fan-post/50'))->assertOk();
+        $response = $this->get(\Illuminate\Support\Uri::of(\App\Support\PublicUrl::fanPost(50))->withScheme('https'))->assertOk();
         $cookie = collect($response->headers->getCookies())
             ->first(fn ($cookie) => $cookie->getName() === 'fan_post_view_times');
 
@@ -1697,14 +1697,14 @@ class FanPostDetailTest extends TestCase
         $this->travelTo(now()->startOfMinute());
         $this->insertPublicViewPost(50);
 
-        $first = $this->get('/fan-post/50')->assertOk();
+        $first = $this->get(\App\Support\PublicUrl::fanPost(50))->assertOk();
         $payload = $this->viewCookiePayload($first);
         $this->travel(59)->minutes();
-        $this->withCookie('fan_post_view_times', $payload)->get('/fan-post/50')->assertOk();
+        $this->withCookie('fan_post_view_times', $payload)->get(\App\Support\PublicUrl::fanPost(50))->assertOk();
         $this->assertSame(1, $this->postViewCount(50));
 
         $this->travel(1)->minutes();
-        $this->withCookie('fan_post_view_times', $payload)->get('/fan-post/50')->assertOk();
+        $this->withCookie('fan_post_view_times', $payload)->get(\App\Support\PublicUrl::fanPost(50))->assertOk();
         $this->assertSame(2, $this->postViewCount(50));
     }
 
@@ -1714,14 +1714,14 @@ class FanPostDetailTest extends TestCase
         $this->insertPublicViewPost(50);
         $this->insertPublicViewPost(51);
 
-        $first = $this->get('/fan-post/50')->assertOk();
+        $first = $this->get(\App\Support\PublicUrl::fanPost(50))->assertOk();
         $second = $this->withCookie('fan_post_view_times', $this->viewCookiePayload($first))
-            ->get('/fan-post/51')->assertOk();
+            ->get(\App\Support\PublicUrl::fanPost(51))->assertOk();
         $this->assertSame(1, $this->postViewCount(50));
         $this->assertSame(1, $this->postViewCount(51));
 
         $this->withCookie('fan_post_view_times', $this->viewCookiePayload($second))
-            ->get('/fan-post/50')->assertOk();
+            ->get(\App\Support\PublicUrl::fanPost(50))->assertOk();
         $this->assertSame(1, $this->postViewCount(50));
     }
 
@@ -1730,14 +1730,14 @@ class FanPostDetailTest extends TestCase
         $this->database();
         $this->insertPublicViewPost(50);
 
-        $first = $this->get('/fan-post/50')->assertOk();
+        $first = $this->get(\App\Support\PublicUrl::fanPost(50))->assertOk();
         $payload = $this->viewCookiePayload($first);
         $this->withCookie('fan_post_view_times', $payload)->withSession(['member_idx' => 1])
-            ->get('/fan-post/50')->assertOk();
+            ->get(\App\Support\PublicUrl::fanPost(50))->assertOk();
         $this->assertSame(1, $this->postViewCount(50));
 
         $this->post('/logout')->assertRedirect();
-        $this->get('/fan-post/50')->assertOk();
+        $this->get(\App\Support\PublicUrl::fanPost(50))->assertOk();
         $this->assertSame(1, $this->postViewCount(50));
     }
 
@@ -1747,13 +1747,13 @@ class FanPostDetailTest extends TestCase
         $this->insertPublicViewPost(50);
 
         $response = $this->withUnencryptedCookie('fan_post_view_times', 'not-a-valid-encrypted-cookie')
-            ->get('/fan-post/50')->assertOk();
+            ->get(\App\Support\PublicUrl::fanPost(50))->assertOk();
         $this->assertSame(1, $this->postViewCount(50));
         $this->assertNotNull(collect($response->headers->getCookies())
             ->first(fn ($cookie) => $cookie->getName() === 'fan_post_view_times'));
 
         $this->withCookie('fan_post_view_times', json_encode(['50' => now()->addHour()->timestamp]))
-            ->get('/fan-post/50')->assertOk();
+            ->get(\App\Support\PublicUrl::fanPost(50))->assertOk();
         $this->assertSame(2, $this->postViewCount(50));
     }
 
@@ -1764,7 +1764,7 @@ class FanPostDetailTest extends TestCase
         $activeViews = array_fill_keys(range(100, 139), now()->timestamp);
 
         $response = $this->withCookie('fan_post_view_times', json_encode($activeViews))
-            ->get('/fan-post/50')->assertOk();
+            ->get(\App\Support\PublicUrl::fanPost(50))->assertOk();
 
         $this->assertSame(0, $this->postViewCount(50));
         $this->assertFalse(collect($response->headers->getCookies())
@@ -1894,14 +1894,14 @@ class FanPostDetailTest extends TestCase
         $this->insertCommentReportMember(2);
         $this->createCommentReportFixture(2);
 
-        $this->get('/fan-post/50')->assertOk()
+        $this->get(\App\Support\PublicUrl::fanPost(50))->assertOk()
             ->assertSee('data-comment-report-open', false)
             ->assertSee('data-signed-in="false"', false)
             ->assertSee('data-sign-in-open', false);
-        $this->withSession(['member_idx' => 1])->get('/fan-post/50')->assertOk()
+        $this->withSession(['member_idx' => 1])->get(\App\Support\PublicUrl::fanPost(50))->assertOk()
             ->assertSee('data-comment-report-open', false)
             ->assertSee('data-signed-in="true"', false);
-        $this->withSession(['member_idx' => 2])->get('/fan-post/50')->assertOk()
+        $this->withSession(['member_idx' => 2])->get(\App\Support\PublicUrl::fanPost(50))->assertOk()
             ->assertSee('data-comment-delete', false)
             ->assertDontSee('data-comment-report-open', false);
     }
@@ -2059,7 +2059,7 @@ class FanPostDetailTest extends TestCase
             'title' => 'Hidden from public', 'status' => 'hidden',
         ]);
 
-        $this->withSession(['locale' => 'en'])->get('/fan-post/50?sort=liked&page=4')
+        $this->withSession(['locale' => 'en'])->get(\App\Support\PublicUrl::fanPost(50).'?sort=liked&page=4')
             ->assertStatus(302)
             ->assertRedirect(route('fan-posts.index', ['sort' => 'liked', 'page' => 4]))
             ->assertSessionHas('global_notification', fn (array $notification) =>
@@ -2068,7 +2068,7 @@ class FanPostDetailTest extends TestCase
 
         $referer = route('fan-posts.index', ['sort' => 'monthly_liked', 'page' => 2]);
         $this->withSession(['locale' => 'ko'])->withHeader('referer', $referer)
-            ->get('/fan-post/50')
+            ->get(\App\Support\PublicUrl::fanPost(50))
             ->assertStatus(302)
             ->assertRedirect($referer)
             ->assertSessionHas('global_notification', fn (array $notification) =>
@@ -2144,9 +2144,11 @@ class FanPostDetailTest extends TestCase
             ->assertDontSee('이미지를 자르거나 편집할 수 있습니다.')
             ->assertDontSee('data-crop-dialog', false);
 
+        $originalUrl = \App\Support\PublicUrl::fanPost(50);
         $this->put('/fan-post/50', [
             'title' => 'Updated title', 'content' => 'Updated body', 'tags' => 'updated-tag,second_tag',
-        ])->assertRedirect(route('fan-post.show', ['idx' => 50]));
+        ])->assertRedirect($originalUrl);
+        $this->assertSame($originalUrl, \App\Support\PublicUrl::fanPost(50));
 
         $this->assertDatabaseHas('fan_posts', [
             'idx' => 50, 'title' => 'Updated title', 'content' => 'Updated body',
@@ -2165,7 +2167,7 @@ class FanPostDetailTest extends TestCase
 
         $this->withSession(['member_idx' => 1])->put('/fan-post/50', [
             'title' => 'Edited without likes', 'content' => 'Updated text',
-        ])->assertRedirect(route('fan-post.show', ['idx' => 50]));
+        ])->assertRedirect(\App\Support\PublicUrl::fanPost((int) 50));
 
         $this->assertSame('Edited without likes', DB::table('fan_posts')->where('idx', 50)->value('title'));
     }
@@ -2225,7 +2227,7 @@ class FanPostDetailTest extends TestCase
         ])->assertSessionHasErrors('language_code');
         $session->from('/fan-post/50/edit')->put('/fan-post/50', [
             'title' => 'Allowed tag change', 'content' => 'Body', 'tags' => 'new-tag',
-        ])->assertRedirect(route('fan-post.show', ['idx' => 50]));
+        ])->assertRedirect(\App\Support\PublicUrl::fanPost((int) 50));
 
         $this->assertSame('storage/fan-posts/original.jpg', DB::table('fan_posts')->where('idx', 50)->value('image_path'));
         $this->assertSame(1, (int) DB::table('fan_posts')->where('idx', 50)->value('idol_idx'));
@@ -2274,16 +2276,16 @@ class FanPostDetailTest extends TestCase
         $this->insertPublicViewPost(50);
 
         $adminDeleteUrl = route('admin.fan-posts.destroy', ['idx' => 50]);
-        $this->get('/fan-post/50')->assertOk()->assertDontSee($adminDeleteUrl);
-        $this->withSession(['member_idx' => 1])->get('/fan-post/50')
+        $this->get(\App\Support\PublicUrl::fanPost(50))->assertOk()->assertDontSee($adminDeleteUrl);
+        $this->withSession(['member_idx' => 1])->get(\App\Support\PublicUrl::fanPost(50))
             ->assertOk()->assertDontSee($adminDeleteUrl);
         $this->withSession(['member_idx' => 1])->delete($adminDeleteUrl)->assertForbidden();
-        $this->withSession(['member_idx' => 2])->get('/fan-post/50')
+        $this->withSession(['member_idx' => 2])->get(\App\Support\PublicUrl::fanPost(50))
             ->assertOk()->assertSee($adminDeleteUrl)
             ->assertSeeInOrder([$adminDeleteUrl, 'data-fan-post-report-open']);
 
         DB::table('fan_posts')->where('idx', 50)->update(['member_idx' => 2]);
-        $this->withSession(['member_idx' => 2])->get('/fan-post/50')
+        $this->withSession(['member_idx' => 2])->get(\App\Support\PublicUrl::fanPost(50))
             ->assertOk()->assertSeeInOrder([route('fan-post.edit', ['idx' => 50]), $adminDeleteUrl]);
 
         $this->withSession(['member_idx' => 2])->delete($adminDeleteUrl)
