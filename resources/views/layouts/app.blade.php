@@ -4,8 +4,13 @@
     @php
         $publicSettings = \App\Support\SiteSettings::all();
         $pageSeo = $seo ?? [];
+        if (request()->routeIs('home') && app()->getLocale() !== 'en') {
+            $pageSeo['title'] = __('seo.title');
+            $pageSeo['description'] = __('seo.description');
+        }
         $seoTitle = collect([$pageSeo['title'] ?? null, $publicSettings['social_title'] ?? null, $publicSettings['site_title'] ?? null])
             ->first(fn ($value) => is_string($value) && trim($value) !== '') ?? __('seo.title');
+        $seoTitle = trim($__env->yieldContent('title', $seoTitle));
         $seoDescription = collect([$pageSeo['description'] ?? null, $publicSettings['social_description'] ?? null, $publicSettings['site_description'] ?? null])
             ->first(fn ($value) => is_string($value) && trim($value) !== '') ?? __('seo.description');
         $seoImage = $pageSeo['image'] ?? ($publicSettings['social_image_path'] ?? null);
@@ -22,7 +27,7 @@
     <meta name="color-scheme" content="light">
     <meta name="theme-color" content="#ffffff">
     <meta name="default-image" content="{{ \App\Support\ManagedImageStorage::defaultUrl() }}">
-    <title>@yield('title', $seoTitle)</title>
+    <title>{{ $seoTitle }}</title>
     @if($seoDescription)<meta name="description" content="{{ $seoDescription }}">@endif
     @if($publicSettings['site_keywords'] ?? null)<meta name="keywords" content="{{ $publicSettings['site_keywords'] }}">@endif
     @if($pageSeo['robots'] ?? null)<meta name="robots" content="{{ $pageSeo['robots'] }}">@endif

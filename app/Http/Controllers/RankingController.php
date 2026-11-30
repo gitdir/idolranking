@@ -49,6 +49,7 @@ class RankingController extends Controller
             'topVoters' => $topVoters,
             'seo' => [
                 'title' => $rankingTitle.' | IDOL RANKING',
+                'description' => $rankingTitle.' — '.__('seo.description'),
                 'url' => route('ranking.'.$type, $canonicalParameters),
             ],
             'structuredData' => \App\Support\StructuredData::ranking(

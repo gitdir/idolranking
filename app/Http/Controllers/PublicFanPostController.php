@@ -20,6 +20,26 @@ class PublicFanPostController extends Controller
         }
         $fanPosts = $fanPostList->paginate($sort, 28, $category);
 
-        return view('fan-posts.index', compact('fanPosts', 'sort', 'category'));
+        $canonicalParameters = [];
+        if ($category !== null) {
+            $canonicalParameters['category'] = $category;
+        }
+        if ($sort !== 'latest') {
+            $canonicalParameters['sort'] = $sort;
+        }
+        if ($fanPosts->currentPage() > 1) {
+            $canonicalParameters['page'] = $fanPosts->currentPage();
+        }
+        $canonicalUrl = route('fan-posts.index', $canonicalParameters);
+
+        return view('fan-posts.index', [
+            'fanPosts' => $fanPosts,
+            'sort' => $sort,
+            'category' => $category,
+            'seo' => [
+                'description' => __('ui.fan_posts').' — '.__('seo.description'),
+                'url' => $canonicalUrl,
+            ],
+        ]);
     }
 }
