@@ -40,17 +40,27 @@ class PublicFanPostTest extends TestCase
     public function test_public_page_uses_real_posts_sorting_member_links_and_pagination(): void
     {
         $this->database();
+        foreach (range(22, 29) as $idx) {
+            DB::table('fan_posts')->insert([
+                'idx' => $idx, 'idol_idx' => 1, 'member_idx' => 1, 'media_type' => 'text',
+                'content' => 'Additional post '.$idx, 'view_count' => 0,
+                'status' => 'published', 'created_at' => '2026-01-01 00:00:00',
+            ]);
+        }
 
-        $this->get('/fan-posts')->assertOk()->assertSee('Fan Posts')
+        $firstPage = $this->get('/fan-posts')->assertOk()->assertSee('Fan Posts')
             ->assertSeeInOrder(['Latest', 'This Month Likes', 'All-Time Likes', 'Most Commented'])
             ->assertSee('/member/MemberCode01/fan-posts', false)
             ->assertSee('YouTube video thumbnail', false)
             ->assertSee('/fan-posts?page=2', false);
+        $this->assertCount(28, $firstPage->viewData('fanPosts'));
+        $secondPage = $this->get('/fan-posts?page=2')->assertOk();
+        $this->assertCount(1, $secondPage->viewData('fanPosts'));
         $this->get('/fan-posts?sort=liked')->assertOk()->assertSee('sort=liked&amp;page=2', false);
         $this->get('/fan-posts?sort=commented')->assertOk()->assertSeeInOrder(['Public post 2', 'Public post 21']);
 
-        $homepagePosts = app(\App\Support\PublicFanPostList::class)->take('commented', 14);
-        $this->assertCount(14, $homepagePosts);
+        $homepagePosts = $this->get('/?sort=commented')->assertOk()->viewData('posts');
+        $this->assertCount(21, $homepagePosts);
         $this->assertSame(2, $homepagePosts[0]['fan_post_idx']);
         $this->assertSame('MemberCode01', $homepagePosts[0]['member_code']);
     }

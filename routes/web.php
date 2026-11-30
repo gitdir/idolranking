@@ -67,7 +67,7 @@ Route::get('/', function (Request $request, PublicFanPostList $fanPosts) {
     return view('home', [
         'publicRankings' => $publicRankings,
         'rankingImages' => $rankingImages,
-        'posts' => $fanPosts->take($fanPostSort, 14),
+        'posts' => $fanPosts->take($fanPostSort, 21),
         'fanPostSort' => $fanPostSort,
     ]);
 })->name('home');
