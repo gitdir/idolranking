@@ -32,8 +32,8 @@ class AutomaticFanPostLanguageDetectorTest extends TestCase
         ])]);
         $detector = app(AutomaticFanPostLanguageDetector::class);
 
-        $this->assertSame('es', $detector->detectOrEnglish('Silhouette Tight Listen NA-sty'));
-        $this->assertSame('es', $detector->detectOrEnglish('Silhouette Tight Listen NA-sty'));
+        $this->assertSame('es', $detector->detectOrKorean('Silhouette Tight Listen NA-sty'));
+        $this->assertSame('es', $detector->detectOrKorean('Silhouette Tight Listen NA-sty'));
         $this->assertSame(1, $detector->apiCallCount());
         Http::assertSentCount(1);
     }
@@ -45,17 +45,17 @@ class AutomaticFanPostLanguageDetectorTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function test_social_fallback_uses_english_for_empty_failed_and_unsupported_detection(): void
+    public function test_social_fallback_uses_korean_for_empty_failed_and_unsupported_detection(): void
     {
         Http::fake(['translation.googleapis.com/*' => Http::sequence()
             ->pushStatus(403)
             ->push(['data' => ['detections' => [[['language' => 'fil']]]]])]);
         $detector = app(AutomaticFanPostLanguageDetector::class);
 
-        $this->assertSame('en', $detector->detectOrEnglish(''));
+        $this->assertSame('ko', $detector->detectOrKorean(''));
         Http::assertNothingSent();
-        $this->assertSame('en', $detector->detectOrEnglish('Silhouette Tight Listen NA-sty'));
-        $this->assertSame('en', $detector->detectOrEnglish('Listen to the soundtrack'));
+        $this->assertSame('ko', $detector->detectOrKorean('Silhouette Tight Listen NA-sty'));
+        $this->assertSame('ko', $detector->detectOrKorean('Listen to the soundtrack'));
         Http::assertSentCount(2);
     }
 

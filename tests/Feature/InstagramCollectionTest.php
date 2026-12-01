@@ -75,7 +75,7 @@ class InstagramCollectionTest extends TestCase
                     'media_type' => $image ? 'IMAGE' : 'VIDEO',
                     'media_url' => $image ? 'https://scontent.cdninstagram.com/photo.jpg' : null,
                     'permalink' => $image ? 'https://www.instagram.com/p/abc123/' : 'https://www.instagram.com/reel/def456/',
-                    'timestamp' => '2026-11-28T12:00:00+0000', 'caption' => 'Caption',
+                    'timestamp' => '2026-11-28T12:00:00+0000', 'caption' => $image ? 'Caption' : '',
                 ]]],
             ]], 200);
         });
@@ -86,7 +86,7 @@ class InstagramCollectionTest extends TestCase
         $this->assertSame(1, (int) $imagePost->idol_idx);
         $this->assertSame(11, (int) $imagePost->member_idx);
         $this->assertSame('image', $imagePost->media_type);
-        $this->assertSame('en', $imagePost->language_code);
+        $this->assertSame('ko', $imagePost->language_code);
         Storage::disk('public')->assertExists(substr($imagePost->image_path, 8));
         $this->assertSame(0, DB::table('fan_post_likes')->count());
         DB::table('fan_post_likes')->insert(['fan_post_idx' => $imagePost->idx, 'member_idx' => 10, 'created_at' => now()]);
@@ -99,7 +99,7 @@ class InstagramCollectionTest extends TestCase
         $this->assertDatabaseCount('fan_posts', 2);
         $videoPost = DB::table('fan_posts')->where('idol_idx', 2)->first();
         $this->assertSame('text', $videoPost->media_type);
-        $this->assertSame('en', $videoPost->language_code);
+        $this->assertSame('ko', $videoPost->language_code);
         $this->assertNull($videoPost->image_path);
         $this->assertSame([], app(PublicRanking::class)->popularImages(2));
 
