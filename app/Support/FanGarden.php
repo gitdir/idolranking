@@ -9,7 +9,6 @@ use Illuminate\Validation\ValidationException;
 
 final class FanGarden
 {
-    private const FLOWER_COLORS = ['cherry' => 'pink', 'rose' => 'red', 'hydrangea' => 'blue', 'sunflower' => 'yellow'];
     public const WIDTH = 900;
     public const HEIGHT = 440;
     public const MAX_FLOWERS = 3;
@@ -85,21 +84,20 @@ final class FanGarden
             if ($catalog->isEmpty()) {
                 throw ValidationException::withMessages(['idol_idx' => __('fan_garden.plant_unavailable')]);
             }
-            $code = $catalog->keys()->random();
-            $species = substr($code, strlen('system-flower-'));
+            $definition = $catalog->random();
             $flowerIdx = DB::table('fan_garden_flowers')->insertGetId([
-                'garden_idx' => $gardenIdx, 'idol_idx' => $idolIdx, 'item_idx' => $catalog[$code]->idx,
+                'garden_idx' => $gardenIdx, 'idol_idx' => $idolIdx, 'item_idx' => $definition->idx,
                 'name' => mb_substr($target->name ?: $target->english_name, 0, 100),
-                'species_code' => $species, 'color_code' => self::FLOWER_COLORS[$species],
-                'rarity_code' => 'common', 'planted_at' => $now,
+                'species_code' => $definition->flower_species_code, 'color_code' => $definition->flower_color_code,
+                'rarity_code' => 'common', 'growth_stage' => 1, 'planted_at' => $now,
             ]);
             $placements = DB::table('fan_garden_placements')->where('garden_idx', $gardenIdx);
             $occupied = (clone $placements)->whereNotNull('flower_idx')->pluck('position_x');
-            $halfWidth = $catalog[$code]->display_width / 2;
+            $halfWidth = $definition->display_width / 2;
             $x = collect([450, 340, 560])->map(fn ($slot) => min(self::WIDTH - $halfWidth, max($halfWidth, $slot)))
                 ->sortByDesc(fn ($slot) => $occupied->map(fn ($x) => abs($x - $slot))->min() ?? self::WIDTH)->first();
             DB::table('fan_garden_placements')->insert([
-                'garden_idx' => $gardenIdx, 'flower_idx' => $flowerIdx, 'position_x' => $x, 'position_y' => max(330, $catalog[$code]->display_height),
+                'garden_idx' => $gardenIdx, 'flower_idx' => $flowerIdx, 'position_x' => $x, 'position_y' => max(330, $definition->display_height),
                 'z_index' => ((clone $placements)->max('z_index') ?? -1) + 1,
                 'created_at' => $now, 'updated_at' => $now,
             ]);
@@ -110,10 +108,16 @@ final class FanGarden
 
     public function systemItems(): Collection
     {
-        $codes = array_map(fn ($species) => 'system-flower-'.$species, array_keys(self::FLOWER_COLORS));
-
-        return DB::table('fan_garden_items')->whereIn('item_code', [...$codes, 'system-seed'])
-            ->orderBy('sort_order')->orderBy('idx')->get()->keyBy('item_code');
+        return DB::table('fan_garden_items as item')
+            ->leftJoin('fan_garden_item_translations as local', fn ($join) => $join->on('local.item_idx', '=', 'item.idx')
+                ->where('local.language_code', app()->getLocale()))
+            ->leftJoin('fan_garden_item_translations as fallback', fn ($join) => $join->on('fallback.item_idx', '=', 'item.idx')
+                ->where('fallback.language_code', config('app.fallback_locale', 'en')))
+            ->where(fn ($query) => $query->where('item.item_code', 'system-seed')->orWhere(fn ($flowers) =>
+                $flowers->where('item.item_type', 'flower')->where('item.category_code', 'flowers')
+                    ->where('item.flower_species_code', '<>', '')->where('item.flower_color_code', '<>', '')))
+            ->orderBy('item.sort_order')->orderBy('item.idx')
+            ->get(['item.*', DB::raw('COALESCE(local.name, fallback.name) AS catalog_name')])->keyBy('item_code');
     }
 
     public function itemImage(?object $item): ?string
@@ -391,9 +395,14 @@ final class FanGarden
     private function flowers(?int $gardenIdx)
     {
         return $gardenIdx ? DB::table('fan_garden_flowers as flower')->join('fan_garden_items as item', 'item.idx', '=', 'flower.item_idx')
+            ->leftJoin('fan_garden_growth_images as growth', fn ($join) => $join
+                ->on('growth.growth_stage', '=', 'flower.growth_stage')
+                ->on('growth.species_code', '=', DB::raw("CASE WHEN flower.growth_stage = 1 THEN '' ELSE flower.species_code END"))
+                ->on('growth.color_code', '=', DB::raw("CASE WHEN flower.growth_stage = 1 THEN '' ELSE flower.color_code END")))
             ->where('flower.garden_idx', $gardenIdx)->whereNull('flower.deleted_at')
-            ->get(['flower.*', 'item.item_type', 'item.category_code', 'item.image_path', 'item.display_width', 'item.display_height',
-                'item.is_flippable', 'item.is_rotatable', 'item.is_removable', 'item.is_deletable'])->keyBy('idx') : collect();
+            ->selectRaw('COALESCE(growth.image_path, item.image_path) AS image_path')
+            ->addSelect(['flower.*', 'item.item_type', 'item.category_code', 'item.display_width', 'item.display_height',
+                'item.is_flippable', 'item.is_rotatable', 'item.is_removable', 'item.is_deletable'])->get()->keyBy('idx') : collect();
     }
 
     private function itemDisplay(object $item): array

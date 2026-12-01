@@ -372,6 +372,20 @@ fi
 if ! chmod 755 -- "$PUBLIC_DIR/images"; then
     asset_failure 'Could not set the public images directory mode.'
 fi
+if [[ -d "$stage_root/fan-garden" ]]; then
+    fixed_garden="$PUBLIC_DIR/assets/fan-garden"
+    [[ ! -L "$PUBLIC_DIR/assets" && ! -L "$fixed_garden" ]] \
+        || asset_failure 'The fixed Fan Garden assets destination is a symlink.'
+    mkdir -p -- "$fixed_garden" || asset_failure 'Could not prepare fixed Fan Garden assets.'
+    fixed_garden_symlink=$(find -P "$fixed_garden" -type l -print -quit) \
+        || asset_failure 'Could not inspect the fixed Fan Garden asset tree.'
+    [[ -z "$fixed_garden_symlink" ]] \
+        || asset_failure 'The fixed Fan Garden tree contains a symlink.'
+    chmod 755 -- "$PUBLIC_DIR/assets" "$fixed_garden" || asset_failure 'Could not set fixed Fan Garden directory permissions.'
+    rsync -rlt --perms --checksum --omit-dir-times --no-owner --no-group --exclude='/.gitkeep' \
+        --chmod=Du=rwx,Dgo=rx,Fu=rw,Fgo=r "$stage_root/fan-garden/" "$fixed_garden/" \
+        || asset_failure 'Could not publish fixed Fan Garden assets.'
+fi
 ranking_background_dir="$PUBLIC_DIR/images/ranking-backgrounds"
 if [[ -L "$ranking_background_dir" || ! -d "$ranking_background_dir" ]] \
     || ! chmod 755 -- "$ranking_background_dir"; then

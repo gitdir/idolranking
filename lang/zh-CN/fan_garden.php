@@ -1,10 +1,14 @@
 <?php
 
 return array (
+    'plant_confirmation' => '要在花园里种下这颗种子吗？',
+    'plant_yes' => '是',
+    'plant_no' => '否',
     'plant_target' => '选择偶像或组合',
     'plant_unavailable' => '无法为该对象种花，或花园中已有三朵花。',
     'plant_confirm_delete' => '保存时删除这朵花吗？',
     'edit_inventory' => '拥有的物品',
+    'inventory' => '物品栏',
     'edit_place' => '应用',
     'edit_remove' => '从花园移除',
     'edit_default_background' => '默认背景',

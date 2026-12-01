@@ -52,7 +52,7 @@
 
 ## 팬 가든 개발 미리보기
 
-- 팬 가든 이미지의 저장 위치, 관리자 등록, Git·배포·백업 규칙은 [팬 가든 자산 관리 정책](docs/fan-garden-assets.md)을 따른다. 고정 자산은 `public/assets/fan-garden/`, 관리자 업로드는 `storage/app/public/fan-garden/`에 둔다.
+- 꽃과 일반 아이템은 관리자 관리 카탈로그와 공개 저장소를 공유한다. 등록·저장·배포·백업은 [자산 관리 정책](docs/fan-garden-assets.md), 꽃 단계와 이미지 선택은 [성장 정책](docs/fan-garden-growth.md)을 따른다.
 
 - [편집 정책](docs/fan-garden-editor.md)과 [DB 구조](docs/fan-garden-database.md)를 따른다. 이동, 좌우 반전, 맨 앞으로·뒤로, 배치 제거와 영구 삭제는 논리 좌표와 정원 리비전으로 검증해 저장할 때만 원자적으로 반영한다.
 - [통합 애정도](docs/fan-garden-database.md#통합-애정도)는 대상별 실제 투표 하트에서 마지막 꽃 삭제 기준을 뺀 값이다. 100하트당 1%, 10,000하트가 심기 기준이며 상한은 없다. 심기로 차감하지 않고, 꽃 삭제가 저장될 때만 해당 대상의 기준점을 갱신한다. 투표와 삭제는 동일한 회원 행 잠금을 사용한다.

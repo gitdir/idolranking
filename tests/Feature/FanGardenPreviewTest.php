@@ -122,13 +122,47 @@ class FanGardenPreviewTest extends TestCase
             ->assertViewHas('topVoted', fn ($rows) => $rows[0]['affection']['label'] === '1.25%' && $rows[0]['affection']['can_plant']);
         $this->postJson($plant.'?member_code=dummyCode01', ['idol_idx' => 1])->assertForbidden();
         $this->postJson($plant, ['idol_idx' => 5])->assertUnprocessable();
+        DB::table('fan_garden_items')->where('item_type', 'flower')->update(['is_active' => 0]);
+        $variant = DB::table('fan_garden_items')->insertGetId([
+            'item_code' => 'catalog-tulip-purple', 'item_type' => 'flower', 'category_code' => 'flowers',
+            'image_path' => 'fan-garden/flowers/catalog-tulip-purple.png', 'display_width' => 68, 'display_height' => 126,
+            'flower_species_code' => 'tulip', 'flower_color_code' => 'purple',
+        ]);
+        DB::table('fan_garden_item_translations')->insert([
+            'item_idx' => $variant, 'language_code' => 'en', 'name' => 'Purple tulip',
+        ]);
+        $this->get($index)->assertOk()->assertSee('Purple tulip');
         $this->post($plant, ['idol_idx' => 1])->assertRedirect($index);
+        $this->assertDatabaseHas('fan_garden_flowers', [
+            'idol_idx' => 1, 'item_idx' => $variant, 'species_code' => 'tulip', 'color_code' => 'purple',
+        ]);
         $this->postJson($plant, ['idol_idx' => 1])->assertUnprocessable();
         $this->post($plant, ['idol_idx' => 2])->assertRedirect($index);
         $this->get($index)->assertOk()->assertViewHas('topVoted', fn ($rows) => !$rows[0]['affection']['can_plant']);
 
         $flower = DB::table('fan_garden_flowers')->where('idol_idx', 2)->value('idx');
         $firstFlower = DB::table('fan_garden_flowers')->where('idol_idx', 1)->value('idx');
+        $this->assertDatabaseHas('fan_garden_flowers', ['idx' => $flower, 'growth_stage' => 1]);
+        $this->assertDatabaseHas('fan_garden_flowers', ['idx' => $firstFlower, 'growth_stage' => 1]);
+        DB::table('fan_garden_flowers')->where('idx', $flower)->update([
+            'species_code' => 'rose', 'color_code' => 'red', 'rarity_code' => 'rare',
+        ]);
+        DB::table('fan_garden_flowers')->where('idx', $firstFlower)->update([
+            'species_code' => 'hydrangea', 'color_code' => 'blue',
+        ]);
+        $this->get($index)->assertOk()->assertViewHas('gardenState', fn ($state) =>
+            collect($state['items'])->pluck('image')->all() === array_fill(0, 2, \Illuminate\Support\Facades\Storage::disk('public')->url('fan-garden/flowers/common/step1.png')));
+
+        DB::table('fan_garden_growth_images')->insert([
+            ['growth_stage' => 2, 'species_code' => 'rose', 'color_code' => 'red', 'image_path' => 'fan-garden/flowers/test-red.webp'],
+            ['growth_stage' => 2, 'species_code' => 'rose', 'color_code' => 'pink', 'image_path' => 'fan-garden/flowers/test-pink.webp'],
+            ['growth_stage' => 2, 'species_code' => 'hydrangea', 'color_code' => 'red', 'image_path' => 'fan-garden/flowers/test-hydrangea.webp'],
+        ]);
+        DB::table('fan_garden_flowers')->where('idx', $flower)->update(['growth_stage' => 2]);
+        $this->get($index)->assertOk()->assertViewHas('gardenState', fn ($state) =>
+            str_ends_with(collect($state['items'])->firstWhere('key', 'flower:'.$flower)['image'], '/fan-garden/flowers/test-red.webp')
+            && collect($state['items'])->firstWhere('key', 'flower:'.$firstFlower)['image'] === \Illuminate\Support\Facades\Storage::disk('public')->url('fan-garden/flowers/common/step1.png'));
+
         $this->putJson(route('fan-garden.save'), ['revision' => 2, 'delete_flowers' => [$flower], 'items' => [[
             'key' => 'flower:'.$firstFlower, 'position_x' => 450, 'position_y' => 330, 'flip_x' => false,
         ]]])->assertOk()->assertJsonPath('affection.2.label', '0%')->assertJsonPath('affection.2.can_plant', true);
@@ -585,12 +619,14 @@ class FanGardenPreviewTest extends TestCase
         $schema = file_get_contents(base_path('sql/schema/fan_garden.sql'));
         $schema = preg_replace("/ COMMENT(?:=| )'[^']*'/u", '', $schema);
         $schema = preg_replace('/^    idx BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,\R/m', "    idx INTEGER PRIMARY KEY AUTOINCREMENT,\n", $schema);
-        $schema = preg_replace('/^    (?:PRIMARY KEY|KEY ix_fg_).*\R/m', '', $schema);
+        $schema = preg_replace('/^    (?:PRIMARY KEY \(idx\)|KEY ix_fg_).*\R/m', '', $schema);
         $schema = preg_replace('/UNIQUE KEY \w+ /', 'UNIQUE ', $schema);
         $schema = preg_replace('/(?: CHARACTER SET ascii COLLATE ascii_bin| UNSIGNED| ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci)/', '', $schema);
         $schema = str_replace('CURRENT_TIMESTAMP(6)', 'CURRENT_TIMESTAMP', $schema);
         DB::unprepared(preg_replace('/,\s*\);/', "\n);", $schema));
         [, $catalog] = explode('INSERT INTO fan_garden_items', file_get_contents(base_path('sql/deploy/mariadb11_seed.sql')), 2);
         DB::unprepared('INSERT INTO fan_garden_items'.strstr($catalog, 'ON DUPLICATE KEY', true).';');
+        [, $growthImages] = explode('INSERT INTO fan_garden_growth_images', file_get_contents(base_path('sql/deploy/mariadb11_seed.sql')), 2);
+        DB::unprepared('INSERT INTO fan_garden_growth_images'.strstr($growthImages, 'ON DUPLICATE KEY', true).';');
     }
 }

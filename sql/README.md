@@ -23,7 +23,13 @@ The baseline schemas store birth and debut dates as VARCHAR(10). Birth dates rem
 
 ## 팬 가든 스키마
 
-[팬 가든 DB 구조](../docs/fan-garden-database.md)에 여덟 테이블의 관계와 저장·만료 규칙을 정리했다. 기존 DB에는 20261201_002_create_fan_garden.sql을 이력·잠금·SHA-256 확인 후 한 번만 적용한다. 부분 실패 시 실제 테이블 상태를 먼저 점검한다. 신규 DB는 팬 가든 테이블을 포함한 전체 스키마를 사용한다. 이 패치는 기존 회원·하트·정원 이미지 데이터를 수정하지 않는다.
+`20261201_008_manage_fan_garden_flowers_in_storage.sql`은 `007` 이후 꽃 카탈로그에 종·색상 코드를 추가하고 공통 씨앗과 기존 기본 그림을 공개 디스크로 전환한다. 적용 전 [꽃 미디어 파일](../docs/fan-garden-assets.md)을 공개 디스크에 준비한다. 신규 DB도 같은 미디어 파일과 상대 경로를 사용한다.
+
+`20261201_007_move_fan_garden_seed_asset.sql`은 `006`의 공통 씨앗 레코드 경로를 고정 자산 루트로 옮긴다. 신규 시드는 현재 경로를 사용한다.
+
+`20261201_006_add_fan_garden_growth_images.sql`은 기존 DB에 성장 그림 테이블과 공통 1단계 씨앗 한 건을 추가한다. `005` 이후, 코드를 배포하기 전에 적용한다. 신규 설치는 기준 스키마와 시드에 포함된다. 기존 꽃·배치 행은 유지한다.
+
+[팬 가든 DB 구조](../docs/fan-garden-database.md)에 테이블 관계와 저장·만료 규칙을 정리했다. 기존 DB에는 20261201_002_create_fan_garden.sql을 이력·잠금·SHA-256 확인 후 한 번만 적용한다. 부분 실패 시 실제 테이블 상태를 먼저 점검한다. 신규 DB는 팬 가든 테이블을 포함한 전체 스키마를 사용한다. 이 패치는 기존 회원·하트·정원 이미지 데이터를 수정하지 않는다.
 
 팬 가든 테이블이 이미 있는 DB에는 `20261201_003_add_fan_garden_item_rotation.sql`을 별도로 적용한다. 상품의 회전 허용 여부와 배치 각도를 추가하며 기존 값의 기본은 비허용과 0°다.
 

@@ -1,10 +1,14 @@
 <?php
 
 return [
+    'plant_confirmation' => 'Would you like to plant this seed in your garden?',
+    'plant_yes' => 'Yes',
+    'plant_no' => 'No',
     'plant_target' => 'Choose an idol or group',
     'plant_unavailable' => 'This target is unavailable or your garden already has three flowers.',
     'plant_confirm_delete' => 'Delete this flower when you save?',
     'edit_inventory' => 'Owned items',
+    'inventory' => 'Inventory',
     'edit_place' => 'Apply',
     'edit_remove' => 'Remove from garden',
     'edit_default_background' => 'Default background',

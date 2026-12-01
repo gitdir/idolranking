@@ -56,7 +56,8 @@ class FanGardenController extends Controller
             'plantTargets' => $plantTargets->mapWithKeys(fn ($target) => [$target->idx => $plantNames[$target->idx]['name']]),
             'seedImage' => $gardens->itemImage($systemItems->get('system-seed')),
             'shopItems' => $systemItems->filter(fn ($item) => $item->item_type === 'flower')->map(fn ($item) => [
-                'flower' => substr($item->item_code, strlen('system-flower-')),
+                'name' => $item->catalog_name ?? (\Illuminate\Support\Facades\Lang::has('fan_garden.flower_'.$item->flower_species_code)
+                    ? __('fan_garden.flower_'.$item->flower_species_code) : $item->item_code),
                 'image' => $gardens->itemImage($item), 'hearts' => $item->heart_price,
             ]),
             'seo' => [

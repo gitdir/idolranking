@@ -1,5 +1,43 @@
 const garden = document.querySelector('[data-fan-garden-member]');
 const edit = garden?.querySelector('[data-garden-edit]');
+const seedForm = garden?.querySelector('#garden-plant-seed');
+const plantDialog = garden?.querySelector('#garden-plant-confirmation');
+
+if (seedForm && plantDialog) {
+    let pendingSeed = null;
+    let confirmedSeed = null;
+    let submitting = false;
+
+    seedForm.addEventListener('submit', event => {
+        const seed = event.submitter;
+        if (!submitting && seed && seed === confirmedSeed) {
+            submitting = true;
+            return;
+        }
+
+        event.preventDefault();
+        if (submitting || pendingSeed || seed?.dataset.gardenRipe !== 'true' || seed.disabled) return;
+        pendingSeed = seed;
+        plantDialog.returnValue = '';
+        plantDialog.showModal();
+    });
+
+    plantDialog.querySelector('[data-garden-plant-cancel]').addEventListener('click', () => plantDialog.close());
+    plantDialog.addEventListener('click', event => {
+        if (event.target === plantDialog) plantDialog.close();
+    });
+    plantDialog.addEventListener('close', () => {
+        const seed = pendingSeed;
+        pendingSeed = null;
+        if (plantDialog.returnValue !== 'yes' || !seed || seed.disabled || seed.dataset.gardenRipe !== 'true') return;
+        confirmedSeed = seed;
+        seedForm.requestSubmit(seed);
+        confirmedSeed = null;
+    });
+    window.addEventListener('pageshow', () => {
+        submitting = false;
+    });
+}
 
 if (edit) {
     const viewport = garden.querySelector('[data-garden-viewport]');
@@ -79,7 +117,7 @@ if (edit) {
             seed.disabled = Boolean(draft) || seed.dataset.gardenRipe !== 'true';
         }
         viewport.toggleAttribute('data-garden-editing', !!draft);
-        edit.hidden = !!draft;
+        edit.closest('.fan-garden-primary-actions').hidden = !!draft;
         actions.hidden = !draft;
         tools.hidden = !selected;
         remove.disabled = !selected?.is_removable;

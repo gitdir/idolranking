@@ -972,6 +972,8 @@ CREATE TABLE legal_documents (
 CREATE TABLE fan_garden_items (
     idx BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '고유 ID',
     item_code VARCHAR(40) NOT NULL COMMENT '상품 코드',
+    flower_species_code VARCHAR(32) NULL COMMENT '꽃 아이템의 종 코드',
+    flower_color_code VARCHAR(32) NULL COMMENT '꽃 아이템의 색상 코드',
     category_code VARCHAR(24) NOT NULL COMMENT '저장 카테고리',
     item_type VARCHAR(24) NOT NULL COMMENT '상품 동작 유형',
     image_path VARCHAR(255) NOT NULL COMMENT '공개 디스크 상대 경로',
@@ -1036,6 +1038,18 @@ CREATE TABLE fan_gardens (
     CONSTRAINT fk_fg_gardens_1 FOREIGN KEY (member_idx) REFERENCES members (idx),
     CONSTRAINT fk_fg_gardens_2 FOREIGN KEY (background_inventory_idx) REFERENCES fan_garden_inventory (idx)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='회원당 하나의 정원';
+
+CREATE TABLE fan_garden_growth_images (
+    growth_stage SMALLINT UNSIGNED NOT NULL COMMENT '이미지를 적용할 꽃 성장 단계',
+    species_code VARCHAR(32) NOT NULL COMMENT '꽃 종 코드, 1단계 공통 이미지는 빈 값',
+    color_code VARCHAR(32) NOT NULL COMMENT '꽃 색상 코드, 1단계 공통 이미지는 빈 값',
+    image_path VARCHAR(255) NOT NULL COMMENT '성장 이미지의 공개 상대 경로',
+    PRIMARY KEY (growth_stage, species_code, color_code),
+    CONSTRAINT ck_fg_growth_image_variant CHECK (
+        (growth_stage = 1 AND species_code = '' AND color_code = '')
+        OR (growth_stage BETWEEN 2 AND 6 AND species_code <> '' AND color_code <> '')
+    )
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE fan_garden_flowers (
     idx BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '고유 ID',

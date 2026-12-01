@@ -1,10 +1,14 @@
 <?php
 
 return array (
+    'plant_confirmation' => 'Você quer plantar esta semente no seu jardim?',
+    'plant_yes' => 'Sim',
+    'plant_no' => 'Não',
     'plant_target' => 'Escolha um ídolo ou grupo',
     'plant_unavailable' => 'Esta opção está indisponível ou seu jardim já tem três flores.',
     'plant_confirm_delete' => 'Excluir esta flor ao salvar?',
     'edit_inventory' => 'Itens próprios',
+    'inventory' => 'Inventário',
     'edit_place' => 'Aplicar',
     'edit_remove' => 'Remover do jardim',
     'edit_default_background' => 'Fundo padrão',

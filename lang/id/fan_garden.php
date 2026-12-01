@@ -1,10 +1,14 @@
 <?php
 
 return array (
+    'plant_confirmation' => 'Apakah kamu ingin menanam benih ini di kebunmu?',
+    'plant_yes' => 'Ya',
+    'plant_no' => 'Tidak',
     'plant_target' => 'Pilih idola atau grup',
     'plant_unavailable' => 'Pilihan ini tidak tersedia atau kebunmu sudah memiliki tiga bunga.',
     'plant_confirm_delete' => 'Hapus bunga ini saat menyimpan?',
     'edit_inventory' => 'Item milik Anda',
+    'inventory' => 'Inventaris',
     'edit_place' => 'Terapkan',
     'edit_remove' => 'Keluarkan dari taman',
     'edit_default_background' => 'Latar bawaan',

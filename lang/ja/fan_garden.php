@@ -1,10 +1,14 @@
 <?php
 
 return array (
+    'plant_confirmation' => 'ガーデンにこの種を植えますか？',
+    'plant_yes' => 'はい',
+    'plant_no' => 'いいえ',
     'plant_target' => 'アイドルまたはグループを選択',
     'plant_unavailable' => 'この対象には植えられないか、庭にすでに花が3本あります。',
     'plant_confirm_delete' => '保存時にこの花を削除しますか？',
     'edit_inventory' => '所持アイテム',
+    'inventory' => 'インベントリ',
     'edit_place' => '適用',
     'edit_remove' => '庭から外す',
     'edit_default_background' => '既定の背景',

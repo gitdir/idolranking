@@ -1,10 +1,14 @@
 <?php
 
 return [
+    'plant_confirmation' => '가든에 씨앗을 심을까요?',
+    'plant_yes' => '예',
+    'plant_no' => '아니오',
     'plant_target' => '아이돌 또는 그룹 선택',
     'plant_unavailable' => '심을 수 없는 대상이거나 정원에 이미 꽃이 세 송이 있습니다.',
     'plant_confirm_delete' => '저장할 때 이 꽃을 삭제할까요?',
     'edit_inventory' => '보유 아이템',
+    'inventory' => '인벤토리',
     'edit_place' => '적용',
     'edit_remove' => '정원에서 제거',
     'edit_default_background' => '기본 배경',

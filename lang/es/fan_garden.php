@@ -1,10 +1,14 @@
 <?php
 
 return array (
+    'plant_confirmation' => '¿Quieres plantar esta semilla en tu jardín?',
+    'plant_yes' => 'Sí',
+    'plant_no' => 'No',
     'plant_target' => 'Elige un ídolo o grupo',
     'plant_unavailable' => 'Esta opción no está disponible o tu jardín ya tiene tres flores.',
     'plant_confirm_delete' => '¿Eliminar esta flor al guardar?',
     'edit_inventory' => 'Objetos propios',
+    'inventory' => 'Inventario',
     'edit_place' => 'Aplicar',
     'edit_remove' => 'Quitar del jardín',
     'edit_default_background' => 'Fondo predeterminado',

@@ -115,7 +115,8 @@
 .fan-garden-edit-error { margin: 6px 0 0; color: #9e2030; font-size: 12px; }
 .fan-garden-item-tools button:disabled { opacity: .45; cursor: default; }
 .fan-garden-item-tools button[hidden] { display: none; }
-.fan-garden-edit-button { position: absolute; top: 14px; right: 14px; box-sizing: border-box; width: 42px; height: 42px; padding: 0; border: 1px solid #d3dfc1; border-radius: 50%; background: #fcfdf5; color: #42613b; box-shadow: 0 2px 5px rgb(42 62 35 / 12%); }
+.fan-garden-primary-actions { position: absolute; top: 14px; right: 14px; display: flex; align-items: center; gap: 8px; }
+.fan-garden-edit-button { box-sizing: border-box; width: 42px; height: 42px; padding: 0; border: 1px solid #d3dfc1; border-radius: 50%; background: #fcfdf5; color: #42613b; box-shadow: 0 2px 5px rgb(42 62 35 / 12%); }
 @media (hover: hover) {
     .fan-garden-edit-button:hover { background: #f4f7e9; }
 }
@@ -131,7 +132,7 @@
 .fan-garden-item-tools button { display: grid; width: 32px; height: 32px; place-items: center; padding: 0; border: 0; border-radius: 5px; background: #f1f4fc; color: var(--garden-navy); cursor: pointer; }
 .fan-garden-item-tools button[aria-pressed="true"] { background: #dfe7ff; }
 .fan-garden-item-tools svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; pointer-events: none; }
-.fan-garden-edit-button[hidden], .fan-garden-edit-actions[hidden], .fan-garden-item-tools[hidden] { display: none; }
+.fan-garden-primary-actions[hidden], .fan-garden-edit-actions[hidden], .fan-garden-item-tools[hidden] { display: none; }
 .fan-garden-zoom { position: absolute; right: 14px; bottom: 14px; display: grid; grid-template-columns: repeat(3, 32px); gap: 4px; padding: 4px; border: 1px solid var(--garden-line); border-radius: 9px; background: #fff; }
 .fan-garden-zoom-value { grid-column: 1 / -1; text-align: center; color: var(--garden-navy); font-size: 12px; font-weight: 700; line-height: 1; }
 .fan-garden-zoom-slider { grid-column: 1 / -1; width: 100%; height: 24px; margin: -4px 0 0; appearance: none; background: transparent; color: var(--garden-navy); cursor: pointer; }
@@ -195,7 +196,7 @@
     .fan-garden-stage { display: grid; grid-row: 1; gap: 14px; }
     .fan-garden-controller-row { display: flex; min-width: 0; align-items: center; gap: 6px; }
     .fan-garden-controller-row > * { position: static; }
-    .fan-garden-controller-row .fan-garden-edit-button, .fan-garden-edit-actions { flex: none; }
+    .fan-garden-primary-actions, .fan-garden-edit-actions { flex: none; }
     .fan-garden-zoom { flex: 1 1 auto; min-width: 0; grid-template-columns: auto minmax(0, 1fr) repeat(3, clamp(26px, 8vw, 36px)); align-items: center; gap: 3px; }
     .fan-garden-zoom-value, .fan-garden-zoom-slider { grid-column: auto; }
     .fan-garden-zoom-value { font-variant-numeric: tabular-nums; }

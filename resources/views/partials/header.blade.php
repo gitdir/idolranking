@@ -332,7 +332,7 @@
                 </div>
                 <p class="invite-reward-message">{{ __('ui.invite_reward_message_before') }} <span class="invite-reward-inline"><svg class="heart-icon--default" aria-hidden="true"><use href="#icon-heart"/></svg>+{{ $inviteRewardAmount }}</span>{{ __('ui.invite_reward_message_after') }}</p>
             </dialog>
-            <dialog id="drawer-logout-dialog" class="drawer-logout-dialog" aria-labelledby="drawer-logout-title" aria-describedby="drawer-logout-description">
+            <x-confirmation-dialog id="drawer-logout-dialog" title-id="drawer-logout-title" description-id="drawer-logout-description">
                 <div class="drawer-logout-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10 5V3H4v18h6v-2M14 8l4 4-4 4m4-4H8"/></svg></div>
                 <h2 id="drawer-logout-title">{{ __('ui.logout_confirm') }}</h2>
                 <p id="drawer-logout-description">{{ __('ui.logout_description') }}</p>
@@ -340,6 +340,6 @@
                     <button type="button" data-drawer-logout-cancel>{{ __('ui.cancel') }}</button>
                     <button type="submit" form="header-logout-form">{{ __('ui.log_out') }}</button>
                 </div>
-            </dialog>
+            </x-confirmation-dialog>
         @endif
     </header>

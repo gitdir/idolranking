@@ -22,7 +22,9 @@ final class FanGardenBounds
             return [0, 0, $width, $height];
         }
 
-        $source = self::SVG_BOUNDS[$path] ?? self::localImage($path);
+        $boundsPath = str_starts_with($path, 'fan-garden/flowers/legacy/')
+            ? 'images/fan-garden/'.basename($path) : $path;
+        $source = self::SVG_BOUNDS[$boundsPath] ?? self::localImage($path);
         if (!$source) {
             return [0, 0, $width, $height];
         }
