@@ -295,7 +295,7 @@ after_env_checksum=$(sha256sum "$APP_DIR/.env" | awk '{print $1}')
 application_ready=1
 
 # Publish only release-owned public assets. No --delete is used, and uploads are untouched.
-[[ ! -L "$PUBLIC_DIR/build" && ! -L "$PUBLIC_DIR/images" ]] \
+[[ ! -L "$PUBLIC_DIR/build" && ! -L "$PUBLIC_DIR/images" && ! -L "$PUBLIC_DIR/images/fan-garden" ]] \
     || asset_failure 'A managed public asset destination is a symlink; refusing to follow it.'
 if ! mkdir -p "$PUBLIC_DIR/build" "$PUBLIC_DIR/images"; then
     asset_failure 'Could not create the managed public asset directories.'
@@ -326,6 +326,13 @@ for background in bg01.png bg02.png bg03.png bg04.png; do
     if [[ -L "$background_path" || ! -f "$background_path" ]] \
         || ! chmod 644 -- "$background_path"; then
         asset_failure "Could not set the ranking background image mode: $background."
+    fi
+done
+for garden_asset in garden_grass_tile.webp seeds.png; do
+    garden_path="$PUBLIC_DIR/images/fan-garden/$garden_asset"
+    if [[ -L "$garden_path" || ! -f "$garden_path" ]] \
+        || ! chmod 644 -- "$garden_path"; then
+        asset_failure "Could not set the Fan Garden image mode: $garden_asset."
     fi
 done
 if ! normalize_language_flag_permissions; then
@@ -424,6 +431,18 @@ check_2xx 'idol rankings' "$base_url/ranking/idol"
 check_2xx 'group rankings' "$base_url/ranking/group"
 
 check_2xx 'Fan Garden preview' "$base_url/fan-garden"
+
+for garden_asset in garden_grass_tile.webp seeds.png; do
+    response=$(curl --silent --show-error --max-time 30 --output /dev/null \
+        --write-out '%{http_code} %{content_type}' "$base_url/images/fan-garden/$garden_asset") \
+        || asset_failure "Fan Garden image request failed: $garden_asset."
+    [[ "${response%% *}" == '200' ]] || asset_failure "Fan Garden image returned HTTP ${response%% *}: $garden_asset."
+    case "$garden_asset:${response#* }" in
+        *.webp:image/webp*|*.png:image/png*) ;;
+        *) asset_failure "Fan Garden image response has an unexpected Content-Type: $garden_asset." ;;
+    esac
+    log "Smoke test passed: Fan Garden image $garden_asset."
+done
 
 response=$(curl --silent --show-error --max-time 30 --output /dev/null \
     --write-out '%{http_code} %{content_type}' "$base_url/llms.txt") \

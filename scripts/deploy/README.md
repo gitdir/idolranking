@@ -192,7 +192,7 @@ The standalone initial-release and resumed-recovery workflows are historical one
 
 ### Public files and uploads
 
-The production `public_html/index.php` and `.htaccess` are never copied. `APP_PUBLIC_PATH` points Laravel at `public_html`, so Vite assets go to `public_html/build`. App-owned images and the favicon are synchronized additively. No `--delete` option is used.
+The production `public_html/index.php` and `.htaccess` are never copied. `APP_PUBLIC_PATH` points Laravel at `public_html`, so Vite assets go to `public_html/build`. App-owned images and the favicon are synchronized additively. After transfer, the runner sets the Fan Garden grass and seed images to mode 644 and verifies their HTTP status and image content types. No `--delete` option is used.
 
 `robots.txt`, `ads.txt`, and `llms.txt` are required release-owned public files and are published from the reviewed commit. The deployment checks that `/llms.txt` returns HTTP 200 with `text/plain`. A pre-existing symlink for one of these files is accepted only when it points to the corresponding file in the application's `public/` directory. `public_html/storage`, storage links, uploads, private moderator evidence, server-specific configuration, and all other public-root files are untouched. User-upload synchronization is deliberately not part of an ordinary code deployment.
 
