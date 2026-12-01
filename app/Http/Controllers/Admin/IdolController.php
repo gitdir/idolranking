@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Support\AdminActivityLogger;
 use App\Support\IdolDebutDates;
 use App\Support\IdolDuplicateMatcher;
+use App\Support\PartialIdolDate;
+use App\Support\IdolLocalizationResolver;
 use App\Support\ManagedImageStorage;
 use App\Support\SocialLinks;
 use Illuminate\Http\Request;
@@ -17,12 +19,14 @@ class IdolController extends Controller
     public function index(Request $request, string $kind)
     {
         abort_unless(in_array($kind, ['individual', 'group'], true), 404);
-        $search = trim($request->string('q')->toString());
+        $search = IdolDuplicateMatcher::trimName($request->string('q')->toString());
         $allowed=['name'=>'name','created_at'=>'created_at','status'=>'status'];
         $sort=array_key_exists($request->query('sort'),$allowed)?$request->query('sort'):'created_at'; $direction=$request->query('direction')==='asc'?'asc':'desc';
-        $items = DB::table('idols')->where('type', $kind)
-            ->when($search !== '', fn ($q) => $q->where('name', 'like', '%'.$search.'%'))
-            ->orderBy($allowed[$sort],$direction)->orderByDesc('idx')->paginate(20)->withQueryString();
+        $items = DB::table('idols as i')->where('type', $kind);
+        if ($search !== '') {
+            app(IdolLocalizationResolver::class)->addPublicNameSearch($items, $search);
+        }
+        $items = $items->orderBy($allowed[$sort], $direction)->orderByDesc('idx')->paginate(20)->withQueryString();
 
         return view('admin.idols.index', compact('items', 'kind', 'search','sort','direction'));
     }
@@ -224,14 +228,15 @@ class IdolController extends Controller
                 ]);
             }
 
-            $localizedName = $this->nullableText($row['localized_name'] ?? null);
+            $localizedName = IdolDuplicateMatcher::trimName($row['localized_name'] ?? '');
+            $localizedName = $localizedName === '' ? null : $localizedName;
             if ($languageCode === 'en') {
                 $localizedName = $canonicalEnglishName;
             }
             $aliases = [];
             $seenAliases = [];
             foreach ($row['aliases'] ?? [] as $aliasIndex => $alias) {
-                if (!is_string($alias) || trim($alias) === '') {
+                if (!is_string($alias) || ($alias = IdolDuplicateMatcher::trimName($alias)) === '') {
                     continue;
                 }
                 $key = $this->normalizedAliasKey($alias);
@@ -358,9 +363,9 @@ class IdolController extends Controller
     private function rules(bool $isIndividual): array
     {
         return [
-            'name' => ['nullable','string','max:200'], 'english_name' => ['required','string','min:2','max:200', IdolDuplicateMatcher::englishNameRule()],
+            'name' => ['nullable','string','max:200'], 'english_name' => ['required','string','max:200', IdolDuplicateMatcher::englishNameRule()],
             'group_idx' => $isIndividual ? ['nullable','integer'] : ['nullable'],
-            'birth_date' => $isIndividual ? ['nullable','date','before_or_equal:today'] : ['nullable'],
+            'birth_date' => $isIndividual ? PartialIdolDate::rules() : ['nullable'],
             'height_cm' => $isIndividual ? ['nullable','numeric','between:50,300'] : ['nullable'],
             'weight_kg' => $isIndividual ? ['nullable','numeric','between:10,500'] : ['nullable'],
             'blood_type' => $isIndividual ? ['nullable', Rule::in(['A','B','AB','O'])] : ['nullable'],
@@ -385,8 +390,11 @@ class IdolController extends Controller
     {
         foreach (['agency','birth_date','height_cm','weight_kg','blood_type','position','group_idx','genre','leader'] as $field) $values[$field] = $values[$field] ?? null;
         foreach (['english_name','content'] as $field) $values[$field] = trim((string) $values[$field]);
+        if ($isIndividual && isset($values['birth_date'])) {
+            $values['birth_date'] = PartialIdolDate::normalize($values['birth_date']);
+        }
         $values['english_name'] = IdolDuplicateMatcher::trimName($values['english_name']);
-        $values['name'] = trim((string) ($values['name'] ?? ''));
+        $values['name'] = IdolDuplicateMatcher::trimName($values['name'] ?? '');
         if ($values['name'] === '') $values['name'] = $values['english_name'];
         foreach (['agency','position','genre','leader'] as $field) $values[$field] = isset($values[$field]) && trim((string)$values[$field]) !== '' ? trim((string)$values[$field]) : null;
         $values['sns_links'] = SocialLinks::encodeSubmitted($values['sns_links'] ?? []);

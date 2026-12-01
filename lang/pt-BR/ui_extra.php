@@ -21,6 +21,8 @@ return array (
   'debut_date_country_required' => 'Selecione o país para esta data de estreia.',
   'debut_date_required' => 'Insira a data de estreia para o país selecionado.',
   'debut_date_country_duplicate' => 'Um país só pode ser selecionado uma vez.',
+  'partial_idol_date_invalid' => 'Insira uma data válida (YYYY, YYYY-MM ou YYYY-MM-DD).',
+  'partial_idol_date_future' => 'A data não pode estar no futuro.',
   'debut_date_invalid' => 'Insira uma data de estreia válida.',
   'debut_date_future' => 'A data de estreia não pode ser no futuro.',
   'idol_duplicate_status_initial' => 'Por favor, verifique se o nome em inglês já está registrado.',

@@ -21,6 +21,8 @@ return array (
   'debut_date_country_required' => '请选择首映国家/地区。',
   'debut_date_required' => '请输入所选国家的首发日期。',
   'debut_date_country_duplicate' => '一个国家只能被选择一次。',
+  'partial_idol_date_invalid' => '请输入有效日期（YYYY、YYYY-MM 或 YYYY-MM-DD）。',
+  'partial_idol_date_future' => '日期不能晚于今天。',
   'debut_date_invalid' => '请输入有效的首映日期。',
   'debut_date_future' => '首映日期不能定在未来。',
   'idol_duplicate_status_initial' => '请检查该英文名称是否已被注册。',

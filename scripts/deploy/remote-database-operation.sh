@@ -128,10 +128,7 @@ smoke_tests() {
     check_2xx 'homepage' "$base_url/"
     check_2xx 'idol rankings' "$base_url/ranking/idol"
     check_2xx 'group rankings' "$base_url/ranking/group"
-    garden_code=$(curl --silent --show-error --max-time 30 --output /dev/null --write-out '%{http_code}' "$base_url/fan-garden") \
-        || smoke_fail 'Fan Garden smoke test request failed.'
-    [[ "$garden_code" == '302' ]] || smoke_fail "Fan Garden should redirect to the homepage, got HTTP $garden_code."
-    log 'Smoke test passed: /fan-garden redirects (HTTP 302).'
+    check_2xx 'Fan Garden preview' "$base_url/fan-garden"
     asset_path=$("$PHP" -r '$manifest=json_decode(file_get_contents($argv[1]), true, 512, JSON_THROW_ON_ERROR); foreach ($manifest as $entry) { if (isset($entry["file"])) { echo $entry["file"]; exit(0); } } exit(1);' "$PUBLIC_DIR/build/manifest.json") \
         || smoke_fail 'Could not read the published Vite manifest.'
     [[ "$asset_path" == assets/* && "$asset_path" != *'..'* ]] || smoke_fail 'Unsafe asset path in the Vite manifest.'

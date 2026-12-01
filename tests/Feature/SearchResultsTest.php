@@ -65,4 +65,26 @@ class SearchResultsTest extends TestCase
             ->assertSee('aria-current="page"', false)
             ->assertSee('class="search-results-form"', false);
     }
+
+    public function test_single_character_search_prioritizes_exact_aliases_and_excludes_inactive_idols(): void
+    {
+        $this->database();
+        DB::table('idols')->insert([
+            ['idx' => 1, 'slug' => 'a-violet', 'type' => 'individual', 'gender' => 'female', 'name' => 'A Violet', 'english_name' => 'A Violet', 'status' => 'active'],
+            ['idx' => 2, 'slug' => 'v', 'type' => 'individual', 'gender' => 'female', 'name' => 'Z Violet', 'english_name' => 'Z Violet', 'status' => 'active'],
+            ['idx' => 3, 'slug' => 'hidden', 'type' => 'individual', 'gender' => 'female', 'name' => 'V', 'english_name' => 'V', 'status' => 'inactive'],
+        ]);
+        DB::table('idol_name_aliases')->insert([
+            ['idol_idx' => 2, 'language_code' => 'en', 'alias_name' => 'V'],
+            ['idol_idx' => 2, 'language_code' => 'ko', 'alias_name' => '뷔'],
+        ]);
+
+        foreach (['all', 'idol'] as $type) {
+            $results = $this->get('/search?'.http_build_query(['q' => 'v', 'type' => $type]))->assertOk()->viewData('idols');
+            $this->assertSame(['v', 'a-violet'], array_column($results, 'slug'));
+        }
+        $results = $this->get('/search?'.http_build_query(['q' => '뷔']))->assertOk()->viewData('idols');
+        $this->assertSame(['v'], array_column($results, 'slug'));
+        $this->assertSame([], $this->get('/search?q=%E3%80%80')->assertOk()->viewData('idols'));
+    }
 }

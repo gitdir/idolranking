@@ -21,6 +21,8 @@ return array (
   'debut_date_country_required' => 'Pilih negara untuk tanggal debut ini.',
   'debut_date_required' => 'Masukkan tanggal debut untuk negara yang dipilih.',
   'debut_date_country_duplicate' => 'Suatu negara hanya dapat dipilih satu kali.',
+  'partial_idol_date_invalid' => 'Masukkan tanggal yang valid (YYYY, YYYY-MM, atau YYYY-MM-DD).',
+  'partial_idol_date_future' => 'Tanggal tidak boleh setelah hari ini.',
   'debut_date_invalid' => 'Masukkan tanggal debut yang valid.',
   'debut_date_future' => 'Tanggal debutnya tidak bisa di masa depan.',
   'idol_duplicate_status_initial' => 'Mohon periksa apakah nama Inggris tersebut sudah terdaftar.',

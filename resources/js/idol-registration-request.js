@@ -210,7 +210,7 @@ if (requestForm) {
 
     const searchDuplicates = async (restore = false) => {
         const englishName = englishNameInput.value.trim();
-        if (englishName.length < 2) {
+        if (!englishName) {
             setRegistrationDetailsVisible(false);
             setDuplicateStatus('error', 'idol_duplicate_enter_name');
             englishNameInput.focus();

@@ -423,10 +423,7 @@ check_2xx 'homepage' "$base_url/"
 check_2xx 'idol rankings' "$base_url/ranking/idol"
 check_2xx 'group rankings' "$base_url/ranking/group"
 
-garden_code=$(curl --silent --show-error --max-time 30 --output /dev/null --write-out '%{http_code}' "$base_url/fan-garden") \
-    || smoke_fail 'Fan Garden smoke test request failed.'
-[[ "$garden_code" == '302' ]] || smoke_fail "Fan Garden should redirect to the homepage, but returned HTTP $garden_code."
-log 'Smoke test passed: /fan-garden redirects (HTTP 302).'
+check_2xx 'Fan Garden preview' "$base_url/fan-garden"
 
 response=$(curl --silent --show-error --max-time 30 --output /dev/null \
     --write-out '%{http_code} %{content_type}' "$base_url/llms.txt") \

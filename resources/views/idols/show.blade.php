@@ -72,7 +72,11 @@
                                                     <div class="idol-profile-debut-entry">
                                                         <x-country-flag :code="$debut['country_code']" />
                                                         <span>{{ $debut['country'] }}</span>
-                                                        <time datetime="{{ $debut['iso_date'] }}">{{ $debut['date'] }}</time>
+                                                        @if (strlen($debut['date']) === 4)
+                                                            <span>{{ $debut['date'] }}</span>
+                                                        @else
+                                                            <time datetime="{{ $debut['date'] }}">{{ $debut['date'] }}</time>
+                                                        @endif
                                                     </div>
                                                 @endforeach
                                             </div>

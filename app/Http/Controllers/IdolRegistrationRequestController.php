@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Support\HeartRewardManager;
 use App\Support\IdolDebutDates;
 use App\Support\IdolDuplicateMatcher;
+use App\Support\PartialIdolDate;
+use App\Support\IdolLocalizationResolver;
 use App\Support\SocialLinks;
 use App\Support\RandomDummyActivity;
 use App\Mail\IdolRegistrationRequestNotification;
@@ -54,34 +56,23 @@ class IdolRegistrationRequestController extends Controller
         ]);
 
         $gender = $validated['request_type'] === 'boy' ? 'male' : 'female';
-        $term = trim((string) ($validated['q'] ?? ''));
-        $query = DB::table('idols')
+        $term = IdolDuplicateMatcher::trimName((string) ($validated['q'] ?? ''));
+        $query = DB::table('idols as i')
             ->leftJoin('idol_localizations as group_en', function ($join): void {
-                $join->on('group_en.idol_idx', '=', 'idols.idx')->where('group_en.language_code', '=', 'en');
+                $join->on('group_en.idol_idx', '=', 'i.idx')->where('group_en.language_code', '=', 'en');
             })
             ->leftJoin('idol_localizations as group_ko', function ($join): void {
-                $join->on('group_ko.idol_idx', '=', 'idols.idx')->where('group_ko.language_code', '=', 'ko');
+                $join->on('group_ko.idol_idx', '=', 'i.idx')->where('group_ko.language_code', '=', 'ko');
             })
-            ->where('idols.type', 'group')->where('idols.gender', $gender)->where('idols.status', 'active');
+            ->where('i.type', 'group')->where('i.gender', $gender)->where('i.status', 'active');
 
-        if ($term !== '') {
-            $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], mb_strtolower($term)).'%';
-            $nameLike = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $term).'%';
-            $query->where(function ($query) use ($like, $nameLike): void {
-                $query->whereRaw('LOWER(idols.english_name) LIKE ?', [$like])
-                    ->orWhere('idols.name', 'like', $nameLike)
-                    ->orWhereRaw('LOWER(group_en.localized_name) LIKE ?', [$like])
-                    ->orWhereRaw('LOWER(group_ko.localized_name) LIKE ?', [$like])
-                    ->orWhereExists(fn ($aliases) => $aliases->selectRaw('1')->from('idol_name_aliases as group_alias')
-                        ->whereColumn('group_alias.idol_idx', 'idols.idx')
-                        ->whereRaw('LOWER(group_alias.alias_name) LIKE ?', [$like]));
-            });
-            $query->orderByRaw('CASE WHEN LOWER(idols.english_name) = ? OR LOWER(idols.name) = ? OR LOWER(group_en.localized_name) = ? OR LOWER(group_ko.localized_name) = ? THEN 0 ELSE 1 END', [mb_strtolower($term), mb_strtolower($term), mb_strtolower($term), mb_strtolower($term)])
-                ->limit(10);
+        if ($request->has('q')) {
+            app(IdolLocalizationResolver::class)->addPublicNameSearch($query, $term);
+            $query->limit(10);
         }
 
-        $groups = $query->orderBy('idols.english_name')->orderBy('idols.name')->orderBy('idols.idx')->get([
-                'idols.idx', 'idols.name', 'idols.english_name', 'idols.gender',
+        $groups = $query->orderBy('i.english_name')->orderBy('i.name')->orderBy('i.idx')->get([
+                'i.idx', 'i.name', 'i.english_name', 'i.gender',
                 'group_en.localized_name as localized_english_name', 'group_ko.localized_name as localized_korean_name',
             ]);
 
@@ -95,7 +86,7 @@ class IdolRegistrationRequestController extends Controller
         }
         $validated = $request->validate([
             'request_type' => ['required', Rule::in(array_keys(self::REQUEST_CATEGORIES))],
-            'english_name' => ['required', 'string', 'min:2', 'max:200', IdolDuplicateMatcher::englishNameRule()],
+            'english_name' => ['required', 'string', 'max:200', IdolDuplicateMatcher::englishNameRule()],
         ]);
         $validated['english_name'] = IdolDuplicateMatcher::trimName($validated['english_name']);
         $englishName = $validated['english_name'];
@@ -170,9 +161,9 @@ class IdolRegistrationRequestController extends Controller
         $validated = $request->validate([
             'request_type' => ['required', Rule::in(['boy', 'boy_group', 'girl', 'girl_group'])],
             'name' => ['nullable', 'string', 'max:200'],
-            'english_name' => ['required', 'string', 'min:2', 'max:200', IdolDuplicateMatcher::englishNameRule()],
+            'english_name' => ['required', 'string', 'max:200', IdolDuplicateMatcher::englishNameRule()],
             'group_idx' => ['nullable', 'integer'],
-            'birth_date' => ['nullable', 'date', 'before_or_equal:today'],
+            'birth_date' => PartialIdolDate::rules(),
             'height_cm' => ['nullable', 'numeric', 'between:50,300'],
             'weight_kg' => ['nullable', 'numeric', 'between:10,500'],
             'blood_type' => ['nullable', Rule::in(['A', 'B', 'AB', 'O'])],
@@ -201,16 +192,19 @@ class IdolRegistrationRequestController extends Controller
             'source_language_code.required' => __('ui.source_language_invalid'),
             'source_language_code.in' => __('ui.source_language_invalid'),
         ]);
+        if (isset($validated['birth_date'])) {
+            $validated['birth_date'] = PartialIdolDate::normalize($validated['birth_date']);
+        }
         $validated['content'] = $validated['content'] ?? '';
         // Keep the user's internal spacing and punctuation; only trim the outer whitespace.
         $validated['english_name'] = IdolDuplicateMatcher::trimName($validated['english_name']);
         $debutDates = IdolDebutDates::validate($request->input('debut_dates', []));
         $validated['sns_links'] = SocialLinks::encodeSubmitted($validated['sns_links'] ?? []);
         $sourceLanguage = $validated['source_language_code'];
-        $submittedLocalizedName = $sourceLanguage !== 'en' ? ($validated['name'] ?? null) : null;
+        $submittedLocalizedName = $sourceLanguage !== 'en' ? IdolDuplicateMatcher::trimName($validated['name'] ?? '') : '';
         // The SQL name columns are NOT NULL; use the selected-language name when supplied.
-        $validated['name'] = is_string($submittedLocalizedName) && trim($submittedLocalizedName) !== ''
-            ? $validated['name']
+        $validated['name'] = $submittedLocalizedName !== ''
+            ? $submittedLocalizedName
             : $validated['english_name'];
         $legacyName = trim($validated['name']);
         $legacyEnglishName = trim($validated['english_name']);
@@ -307,7 +301,7 @@ class IdolRegistrationRequestController extends Controller
         $submittedLocalizations = [
             'en' => ['localized_name' => $validated['english_name'], 'description' => null, 'agency' => null, 'position' => null, 'genre' => null, 'leader' => null],
         ];
-        if (is_string($submittedLocalizedName) && $submittedLocalizedName !== '') {
+        if ($submittedLocalizedName !== '') {
             $submittedLocalizations[$sourceLanguage] = ['localized_name' => $submittedLocalizedName, 'description' => null, 'agency' => null, 'position' => null, 'genre' => null, 'leader' => null];
         }
         $submittedLocalizations[$sourceLanguage] ??= ['localized_name' => null, 'description' => null, 'agency' => null, 'position' => null, 'genre' => null, 'leader' => null];

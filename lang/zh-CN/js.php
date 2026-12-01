@@ -108,7 +108,7 @@ return array (
   'copied' => '已复制',
   'copy_failed' => '链接无法复制，请手动复制。',
   'invite_friends' => '邀请好友',
-  'idol_duplicate_enter_name' => '请输入至少 2 个字符的英文名称。',
+  'idol_duplicate_enter_name' => '请输入至少 1 个字符的英文名称。',
   'idol_duplicate_searching' => '正在核查已注册的偶像……',
   'idol_duplicate_results' => '找到 :count 个可能匹配项。请审核。',
   'idol_duplicate_none' => '未找到合适的候选人。',

@@ -62,18 +62,24 @@ final class IdolLocalizationResolver
 
     public function addPublicNameSearch(Builder $query, string $keyword): void
     {
-        $like = '%'.$keyword.'%';
+        $keyword = mb_strtolower(IdolDuplicateMatcher::trimName($keyword));
+        if ($keyword === '') {
+            $query->whereRaw('1 = 0');
 
-        $query->where(function (Builder $search) use ($like): void {
-            $search->where('i.name', 'like', $like)
-                ->orWhere('i.english_name', 'like', $like)
-                ->orWhereExists(fn (Builder $localizations) => $localizations
-                    ->selectRaw('1')->from('idol_localizations as il')
-                    ->whereColumn('il.idol_idx', 'i.idx')->where('il.localized_name', 'like', $like))
-                ->orWhereExists(fn (Builder $aliases) => $aliases
-                    ->selectRaw('1')->from('idol_name_aliases as ina')
-                    ->whereColumn('ina.idol_idx', 'i.idx')->where('ina.alias_name', 'like', $like));
-        });
+            return;
+        }
+
+        $predicate = static fn (string $comparison): string => "(
+            LOWER(i.name) {$comparison}
+            OR LOWER(i.english_name) {$comparison}
+            OR EXISTS (SELECT 1 FROM idol_localizations AS il
+                WHERE il.idol_idx = i.idx AND LOWER(il.localized_name) {$comparison})
+            OR EXISTS (SELECT 1 FROM idol_name_aliases AS ina
+                WHERE ina.idol_idx = i.idx AND LOWER(ina.alias_name) {$comparison})
+        )";
+        $like = '%'.strtr($keyword, ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
+        $query->whereRaw($predicate("LIKE ? ESCAPE '!'"), array_fill(0, 4, $like))
+            ->orderByRaw('CASE WHEN '.$predicate('= ?').' THEN 0 ELSE 1 END', array_fill(0, 4, $keyword));
     }
 
     private function firstNonEmpty(?string ...$values): ?string

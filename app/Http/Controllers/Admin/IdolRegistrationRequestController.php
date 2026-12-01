@@ -7,6 +7,7 @@ use App\Support\AdminActivityLogger;
 use App\Support\IdolDebutDates;
 use App\Support\HeartRewardManager;
 use App\Support\IdolDuplicateMatcher;
+use App\Support\PartialIdolDate;
 use App\Support\ManagedImageStorage;
 use App\Support\RandomDummyActivity;
 use App\Support\SocialLinks;
@@ -35,12 +36,16 @@ class IdolRegistrationRequestController extends Controller
             ->join('members as member', 'member.idx', '=', 'request.member_idx')
             ->where('request.status', $filterStatus ?: $tab);
 
-        if ($search = trim((string) $request->query('search'))) {
+        $search = IdolDuplicateMatcher::trimName($request->string('search')->toString());
+        if ($search !== '') {
             $query->where(function ($nested) use ($search): void {
                 $nested->where('request.name', 'like', '%'.$search.'%')
                     ->orWhere('request.english_name', 'like', '%'.$search.'%')
                     ->orWhere('member.nickname', 'like', '%'.$search.'%');
-            });
+            })->orderByRaw(
+                'CASE WHEN LOWER(request.name) = ? OR LOWER(request.english_name) = ? THEN 0 ELSE 1 END',
+                array_fill(0, 2, mb_strtolower($search)),
+            );
         }
         if ($type !== '') {
             $query->where('request.type', str_contains($type, '_group') ? 'group' : 'individual')
@@ -179,7 +184,7 @@ class IdolRegistrationRequestController extends Controller
             $values['english_name'] = IdolDuplicateMatcher::trimName((string) $approvedLocalizations['en']['localized_name']);
             $approvedLocalizations['en']['localized_name'] = $values['english_name'];
             Validator::make(['english_name' => $values['english_name']], [
-                'english_name' => ['required', 'string', 'min:2', 'max:200', IdolDuplicateMatcher::englishNameRule()],
+                'english_name' => ['required', 'string', 'max:200', IdolDuplicateMatcher::englishNameRule()],
             ])->validate();
             $koreanName = $approvedLocalizations['ko']['localized_name'] ?? null;
             if ($koreanName !== null) {
@@ -447,6 +452,9 @@ class IdolRegistrationRequestController extends Controller
 
         foreach ($validated as $languageCode => $fields) {
             foreach ($fields as $field => $value) {
+                if ($field === 'localized_name' && is_string($value)) {
+                    $value = IdolDuplicateMatcher::trimName($value);
+                }
                 $validated[$languageCode][$field] = is_string($value) && trim($value) !== '' ? $value : null;
             }
         }
@@ -454,7 +462,7 @@ class IdolRegistrationRequestController extends Controller
         $englishLocalizedName = $validated['en']['localized_name'] ?? null;
         if ($englishLocalizedName !== null) {
             Validator::make(['english_name' => $englishLocalizedName], [
-                'english_name' => ['required', 'string', 'min:2', 'max:200', IdolDuplicateMatcher::englishNameRule()],
+                'english_name' => ['required', 'string', 'max:200', IdolDuplicateMatcher::englishNameRule()],
             ])->validate();
         }
 
@@ -615,7 +623,7 @@ class IdolRegistrationRequestController extends Controller
         }
         $rules = [
             'name' => ['nullable', 'string', 'max:200'],
-            'english_name' => ['required', 'string', 'min:2', 'max:200', IdolDuplicateMatcher::englishNameRule()],
+            'english_name' => ['required', 'string', 'max:200', IdolDuplicateMatcher::englishNameRule()],
             'agency' => ['nullable', 'string', 'max:200'],
             'sns_links' => ['nullable', 'array', 'max:10'],
             'sns_links.*' => ['nullable', 'string', 'max:2048', 'url:http,https', static function ($attribute, $value, $fail): void {
@@ -626,7 +634,7 @@ class IdolRegistrationRequestController extends Controller
             }],
             'content' => ['nullable', 'string', 'max:1000'],
             'group_idx' => $isIndividual ? ['nullable', 'integer'] : ['nullable'],
-            'birth_date' => $isIndividual ? ['nullable', 'date', 'before_or_equal:today'] : ['nullable'],
+            'birth_date' => $isIndividual ? PartialIdolDate::rules() : ['nullable'],
             'height_cm' => $isIndividual ? ['nullable', 'numeric', 'between:50,300'] : ['nullable'],
             'weight_kg' => $isIndividual ? ['nullable', 'numeric', 'between:10,500'] : ['nullable'],
             'blood_type' => $isIndividual ? ['nullable', 'in:A,B,AB,O'] : ['nullable'],
@@ -666,8 +674,11 @@ class IdolRegistrationRequestController extends Controller
         }
         $values['sns'] = $registrationRequest->sns;
         $values['sns_links'] = SocialLinks::encodeSubmitted($values['sns_links'] ?? []);
+        if ($isIndividual && isset($values['birth_date'])) {
+            $values['birth_date'] = PartialIdolDate::normalize($values['birth_date']);
+        }
         $values['english_name'] = IdolDuplicateMatcher::trimName($values['english_name']);
-        $values['name'] = trim((string) ($values['name'] ?? ''));
+        $values['name'] = IdolDuplicateMatcher::trimName($values['name'] ?? '');
         $values['content'] = trim((string) ($values['content'] ?? ''));
         $values['group_idx'] = $isIndividual && !empty($values['group_idx']) ? (int) $values['group_idx'] : null;
 

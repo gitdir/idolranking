@@ -26,5 +26,7 @@ import './social-links';
 import './get-hearts';
 import './attendance';
 import './voting-trend';
+import './fan-garden';
+import './fan-garden-scene';
 import './quizzes';
 import '../css/quizzes.css';

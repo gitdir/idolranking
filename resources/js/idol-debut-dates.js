@@ -26,53 +26,62 @@ document.querySelectorAll('[data-debut-date-editor]').forEach((editor) => {
     });
 });
 
-const isoDateError = 'Enter a valid date in YYYY-MM-DD format.';
-const futureDateError = 'Date cannot be later than today.';
+const monthNames = JSON.parse(document.querySelector('[data-idol-date-months]')?.textContent ?? '{}');
 
-const syncIsoDateControl = (control) => {
-    const textInput = control.querySelector('[data-iso-date-text]');
-    const datePicker = control.querySelector('[data-iso-date-picker]');
-    const value = textInput.value.trim();
+const normalizeDate = (value) => {
+    const input = value.normalize('NFKC').trim().toLowerCase()
+        .replace(/^([0-9]{4}(?:\s*\.\s*[0-9]{1,2}){1,2})\s*\.$/u, '$1');
+    const numeric = /^([0-9]{4})(?:\s*([-/.])\s*([0-9]{1,2})(?:\s*\2\s*([0-9]{1,2}))?)?$/.exec(input);
+    const suffixes = /^([0-9]{4})\s*[年년](?:\s*([0-9]{1,2})\s*[月월](?:\s*([0-9]{1,2})\s*[日일])?)?$/u.exec(input);
+    const monthFirst = /^(\p{L}+)\.?\s+([0-9]{1,2}),?\s+([0-9]{4})$/u.exec(input);
+    const yearLast = /^(?:([0-9]{1,2})\s+(?:de\s+)?)?(\p{L}+)\.?\s+(?:de\s+)?([0-9]{4})$/u.exec(input);
+    let year;
+    let month;
+    let day;
 
-    if (!value) {
-        textInput.setCustomValidity('');
-        datePicker.value = '';
-        return;
-    }
+    if (numeric) [, year, , month, day] = numeric;
+    else if (suffixes) [, year, month, day] = suffixes;
+    else if (monthFirst || yearLast) {
+        let name;
+        if (monthFirst) [, name, day, year] = monthFirst;
+        else [, day, name, year] = yearLast;
+        month = Object.keys(monthNames).find((key) => monthNames[key].split(' ').includes(name));
+        if (!month) return null;
+    } else return null;
 
-    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-    if (!match) {
-        textInput.setCustomValidity(isoDateError);
-        datePicker.value = '';
-        return;
-    }
-
-    const [, year, month, day] = match.map(Number);
     const date = new Date(0);
-    date.setUTCHours(0, 0, 0, 0);
-    date.setUTCFullYear(year, month - 1, day);
+    date.setUTCFullYear(Number(year), Number(month ?? 1) - 1, Number(day ?? 1));
+    if (Number(year) < 1 || date.getUTCFullYear() !== Number(year)
+        || date.getUTCMonth() + 1 !== Number(month ?? 1) || date.getUTCDate() !== Number(day ?? 1)) return null;
 
-    if (year < 1 || date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) {
-        textInput.setCustomValidity(isoDateError);
-        datePicker.value = '';
-        return;
-    }
-
-    if (textInput.dataset.maxDate && value > textInput.dataset.maxDate) {
-        textInput.setCustomValidity(futureDateError);
-        datePicker.value = '';
-        return;
-    }
-
-    textInput.setCustomValidity('');
-    datePicker.value = value;
+    return [year, month?.padStart(2, '0'), day?.padStart(2, '0')].filter(Boolean).join('-');
 };
 
-document.querySelectorAll('[data-iso-date-control]').forEach(syncIsoDateControl);
+const normalizeInput = (input) => {
+    const value = normalizeDate(input.value);
+    if (value) input.value = value;
+    const picker = input.closest('[data-iso-date-control]')?.querySelector('[data-iso-date-picker]');
+    if (picker) picker.value = value?.length === 10 ? value : '';
+};
 
-document.addEventListener('input', (event) => {
-    const textInput = event.target.closest('[data-iso-date-text]');
-    if (textInput) syncIsoDateControl(textInput.closest('[data-iso-date-control]'));
+document.querySelectorAll('[data-iso-date-text]').forEach(normalizeInput);
+document.addEventListener('focusout', (event) => {
+    if (event.target.matches('[data-iso-date-text]')) normalizeInput(event.target);
+});
+
+document.addEventListener('paste', (event) => {
+    const input = event.target;
+    if (!input.matches('[data-iso-date-text]') || !event.clipboardData) return;
+
+    const text = event.clipboardData.getData('text');
+    const candidate = input.value.slice(0, input.selectionStart) + text + input.value.slice(input.selectionEnd);
+    const normalized = normalizeDate(candidate);
+    if (!normalized) return;
+
+    event.preventDefault();
+    input.value = normalized;
+    normalizeInput(input);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
 });
 
 document.addEventListener('change', (event) => {
@@ -80,7 +89,6 @@ document.addEventListener('change', (event) => {
     if (picker) {
         const control = picker.closest('[data-iso-date-control]');
         control.querySelector('[data-iso-date-text]').value = picker.value;
-        syncIsoDateControl(control);
     }
 });
 
@@ -88,7 +96,9 @@ document.addEventListener('click', (event) => {
     const button = event.target.closest('[data-open-iso-date-picker]');
     if (!button) return;
 
-    const picker = button.closest('[data-iso-date-control]').querySelector('[data-iso-date-picker]');
+    const control = button.closest('[data-iso-date-control]');
+    normalizeInput(control.querySelector('[data-iso-date-text]'));
+    const picker = control.querySelector('[data-iso-date-picker]');
     try {
         if (typeof picker.showPicker === 'function') picker.showPicker();
         else {

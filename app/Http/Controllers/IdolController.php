@@ -8,7 +8,6 @@ use App\Support\PublicRanking;
 use App\Support\IdolLocalizationResolver;
 use App\Support\Countries;
 use App\Support\SocialLinks;
-use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -56,10 +55,7 @@ class IdolController extends Controller
             ->map(fn (object $debut): array => [
                 'country_code' => strtoupper($debut->country_code),
                 'country' => Countries::localizedName($debut->country_code, app()->getLocale()),
-                'date' => Carbon::parse($debut->debut_date)->locale(app()->getLocale())->translatedFormat(
-                    app()->getLocale() === 'ko' ? 'Y년 n월 j일' : 'F j, Y'
-                ),
-                'iso_date' => Carbon::parse($debut->debut_date)->toDateString(),
+                'date' => $debut->debut_date,
             ]);
         $debutDates = $debutDateEntries->map(fn (array $debut): string => $debut['country'].' · '.$debut['date'])->implode(' / ');
 

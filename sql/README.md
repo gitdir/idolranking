@@ -17,6 +17,10 @@ The seed preserves the `watch_ads` reward configuration (50 Hearts, daily limit 
 
 **Reconciled initial release state:** the local database and the latest external release dump match the canonical schema: 37 tables, 58 foreign keys, `schema_patch_history` present, and `fan_post_monthly_views` absent. The unused legacy table was confirmed empty and removed locally after explicit approval; patch `20261018_001_drop_unused_fan_post_monthly_views.sql` documents the guarded operation for databases that still have it. The external dump is sensitive and is never stored in Git.
 
+## Partial idol dates
+
+The baseline schemas store birth and debut dates as VARCHAR(10). Birth dates remain nullable and recorded debut dates remain required. Apply patch `20261201_001_support_partial_idol_dates.sql` once on existing databases before accepting partial values. Before applying it, check the four source columns for zero dates or invalid legacy parts. Verify row counts, NULL counts, and existing values after conversion. The patch changes column types and does not backfill missing months or days.
+
 ## Existing databases and future patches
 
 Patch `20261130_005_enable_attendance_soft_deletion.sql` makes `members.heart_balance` and `heart_histories.balance_after` signed before adding nullable `daily_check_ins.deleted_at`. Verify both columns fit in signed BIGINT before applying. The existing attendance member/date uniqueness and Heart reversal unique keys stay in place. Fresh installations already have these definitions in both schema snapshots. Apply to existing databases after confirming the column is missing and recording the patch only after all three statements succeed.

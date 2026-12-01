@@ -1,2 +1,11 @@
 *
 !.gitignore
+!/fan-garden/
+!/fan-garden/backgrounds/
+!/fan-garden/pots/
+!/fan-garden/flowers/
+!/fan-garden/decorations/
+!/fan-garden/effects/
+!/fan-garden/tools/
+!/fan-garden/nutrients/
+!/fan-garden/*/.gitkeep

@@ -108,7 +108,7 @@ return array (
   'copied' => 'Disalin',
   'copy_failed' => 'Tidak dapat menyalin tautan. Silakan salin secara manual.',
   'invite_friends' => 'Undang Teman',
-  'idol_duplicate_enter_name' => 'Masukkan minimal 2 karakter untuk nama dalam bahasa Inggris.',
+  'idol_duplicate_enter_name' => 'Masukkan minimal 1 karakter untuk nama dalam bahasa Inggris.',
   'idol_duplicate_searching' => 'Memeriksa berhala-berhala yang terdaftar…',
   'idol_duplicate_results' => 'Ditemukan kemungkinan kecocokan :count. Silakan tinjau.',
   'idol_duplicate_none' => 'Tidak ditemukan kandidat yang serupa.',

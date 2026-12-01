@@ -16,11 +16,9 @@ class IdolDebutDates
             $attribute => ['nullable', 'array', 'max:249'],
             $attribute.'.*' => ['array:country_code,debut_date'],
             $attribute.'.*.country_code' => ['nullable', 'string', Rule::in(IdolDebutCountries::codes())],
-            $attribute.'.*.debut_date' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
+            $attribute.'.*.debut_date' => PartialIdolDate::rules(),
         ], [
             $attribute.'.*.country_code.in' => __('ui.debut_date_country_invalid'),
-            $attribute.'.*.debut_date.date_format' => __('ui.debut_date_invalid'),
-            $attribute.'.*.debut_date.before_or_equal' => __('ui.debut_date_future'),
         ]);
 
         $validator->after(function ($validator) use ($input, $attribute): void {
@@ -60,7 +58,7 @@ class IdolDebutDates
             $countryCode = strtoupper(trim((string) ($row['country_code'] ?? '')));
             $date = trim((string) ($row['debut_date'] ?? ''));
             if ($countryCode !== '' && $date !== '') {
-                $normalized[] = ['country_code' => $countryCode, 'debut_date' => $date];
+                $normalized[] = ['country_code' => $countryCode, 'debut_date' => PartialIdolDate::normalize($date)];
             }
         }
 

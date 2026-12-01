@@ -21,6 +21,8 @@ return array (
   'debut_date_country_required' => '初公開日を迎える国を選択してください。',
   'debut_date_required' => '選択した国のデビュー日を入力してください。',
   'debut_date_country_duplicate' => '国は一度しか選択できません。',
+  'partial_idol_date_invalid' => '有効な日付を入力してください（YYYY、YYYY-MM、YYYY-MM-DD）。',
+  'partial_idol_date_future' => '未来の日付は入力できません。',
   'debut_date_invalid' => '有効なデビュー日を入力してください。',
   'debut_date_future' => 'デビュー日は未来であってはならない。',
   'idol_duplicate_status_initial' => '英語名が既に登録されていないかご確認ください。',

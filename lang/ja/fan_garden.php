@@ -1,6 +1,23 @@
 <?php
 
 return array (
+    'edit_save' => '保存',
+    'edit_cancel' => 'キャンセル',
+    'edit_item_tools' => 'ガーデンアイテム編集',
+    'edit_flip' => '左右反転',
+    'edit_front' => '最前面へ',
+    'edit_back' => '最背面へ',
+    'zoom_controls' => 'ガーデンのズーム操作',
+    'zoom_in' => '拡大',
+    'zoom_out' => '縮小',
+    'zoom_reset' => '表示をリセット',
+    'top_voted' => '投票数の多いアイドル・グループ',
+    'affection' => '愛情度',
+    'plant_seed' => ':nameの種を植える',
+    'planted_pot' => '種を植えた鉢',
+    'no_votes' => 'まだ投票履歴がありません。',
+    'sign_in_note' => 'ログインすると、ガーデンのプロフィールとハートの残高を確認できます。',
+    'under_development' => '開発中です。',
   'page_title' => 'ファンガーデン',
   'page_description' => 'ファンガーデンを訪れて、花々やゲストブック、最近の訪問者カードをご覧ください。',
   'preview_label' => 'ファンガーデンプレビュー・サンプルデータ',

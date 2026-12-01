@@ -37,6 +37,8 @@ return [
     'debut_date_country_required' => '데뷔일을 입력할 국가를 선택해 주세요.',
     'debut_date_required' => '선택한 국가의 데뷔일을 입력해 주세요.',
     'debut_date_country_duplicate' => '같은 국가를 두 번 선택할 수 없습니다.',
+    'partial_idol_date_invalid' => '올바른 날짜를 입력해 주세요 (YYYY, YYYY-MM, YYYY-MM-DD).',
+    'partial_idol_date_future' => '오늘 이후의 날짜는 입력할 수 없습니다.',
     'debut_date_invalid' => '올바른 데뷔일을 입력해 주세요.',
     'debut_date_future' => '데뷔일은 오늘 이후일 수 없습니다.',
     'idol_duplicate_status_initial' => '영문 이름 중복 확인을 진행해 주세요.',

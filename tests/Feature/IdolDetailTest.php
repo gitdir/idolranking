@@ -359,11 +359,11 @@ class IdolDetailTest extends TestCase
             ->assertSee('Leader')->assertSee('Member Leader');
     }
 
-    public function test_localized_profile_fields_fall_back_per_field_and_debut_dates_are_localized(): void
+    public function test_localized_profile_fields_fall_back_per_field_and_debut_dates_keep_their_precision(): void
     {
         $this->database();
         DB::table('idols')->where('idx', 101)->update([
-            'agency' => 'Legacy Agency', 'position' => 'Legacy Position',
+            'agency' => 'Legacy Agency', 'position' => 'Legacy Position', 'birth_date' => '2000',
         ]);
         DB::table('idol_localizations')->insert([
             ['idol_idx' => 101, 'language_code' => 'en', 'localized_name' => 'Test Idol', 'description' => 'English bio',
@@ -373,31 +373,37 @@ class IdolDetailTest extends TestCase
         ]);
         DB::table('idol_debuts')->insert([
             ['idol_idx' => 101, 'country_code' => 'KR', 'debut_date' => '2015-10-20', 'created_at' => now(), 'updated_at' => now()],
-            ['idol_idx' => 101, 'country_code' => 'JP', 'debut_date' => '2017-06-28', 'created_at' => now(), 'updated_at' => now()],
+            ['idol_idx' => 101, 'country_code' => 'JP', 'debut_date' => '2017-06', 'created_at' => now(), 'updated_at' => now()],
         ]);
 
         $korean = $this->withSession(['locale' => 'ko'])->get(\App\Support\PublicUrl::idol(101))->assertOk();
         $this->assertSame(2, substr_count($korean->getContent(), 'idol-profile-debut-entry'));
         $korean->assertSee(asset('images/flags/kr.svg'), false)->assertSee(asset('images/flags/jp.svg'), false)
-            ->assertSee('datetime="2015-10-20"', false)->assertSee('datetime="2017-06-28"', false);
+            ->assertSee('datetime="2015-10-20"', false)->assertSee('datetime="2017-06"', false);
         $koreanProfile = $korean->viewData('profile');
         $this->assertSame('한국 기획사', $koreanProfile['Agency']);
         $this->assertSame('English Position', $koreanProfile['Position']);
         $this->assertSame('English bio', $koreanProfile['Description']);
-        $this->assertSame('대한민국 · 2015년 10월 20일 / 일본 · 2017년 6월 28일', $koreanProfile['Debut Dates']);
+        $this->assertSame('대한민국 · 2015-10-20 / 일본 · 2017-06', $koreanProfile['Debut Dates']);
 
         $englishPage = $this->withSession(['locale' => 'en'])->get(\App\Support\PublicUrl::idol(101))->assertOk()
             ->assertSee(asset('images/flags/kr.svg'), false)->assertSee(asset('images/flags/jp.svg'), false);
         $englishProfile = $englishPage->viewData('profile');
         $this->assertSame('English Agency', $englishProfile['Agency']);
         $this->assertSame('English Position', $englishProfile['Position']);
-        $this->assertSame('South Korea · October 20, 2015 / Japan · June 28, 2017', $englishProfile['Debut Dates']);
+        $this->assertSame('South Korea · 2015-10-20 / Japan · 2017-06', $englishProfile['Debut Dates']);
         DB::table('idol_localizations')->insert([
             ['idol_idx' => 102, 'language_code' => 'en', 'localized_name' => 'Test Group', 'description' => null,
                 'genre' => 'English Genre', 'leader' => 'English Leader', 'created_at' => now(), 'updated_at' => now()],
             ['idol_idx' => 102, 'language_code' => 'ko', 'localized_name' => '테스트 그룹', 'description' => null,
                 'genre' => null, 'leader' => '한국 리더', 'created_at' => now(), 'updated_at' => now()],
         ]);
+        foreach (['ko', 'en', 'ja', 'zh-CN', 'es', 'pt-BR', 'id'] as $locale) {
+            $this->withSession(['locale' => $locale])->get(\App\Support\PublicUrl::idol(101))->assertOk()
+                ->assertSee('datetime="2015-10-20">2015-10-20', false)
+                ->assertSee('datetime="2017-06">2017-06', false)
+                ->assertSeeText('2000');
+        }
         $koreanGroupProfile = $this->withSession(['locale' => 'ko'])->get(\App\Support\PublicUrl::idol(102))->assertOk()->viewData('profile');
         $this->assertSame('English Genre', $koreanGroupProfile['Genre']);
         $this->assertSame('한국 리더', $koreanGroupProfile['Leader']);

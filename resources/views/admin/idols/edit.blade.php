@@ -51,7 +51,7 @@
                     <p class="idol-group-search-status" aria-live="polite" data-group-status></p>
                 </div>
             </div>
-            <label><span>생년월일</span><input type="date" name="birth_date" value="{{ old('birth_date', $idol->birth_date) }}"></label>
+            <label><span>생년월일</span>@include('partials.localized-date-input', ['id' => null, 'name' => 'birth_date', 'value' => old('birth_date', $idol->birth_date), 'locale' => 'ko', 'ariaLabel' => '생년월일'])</label>
             <label><span>키 (cm)</span><input type="number" step="0.01" min="50" max="300" name="height_cm" value="{{ old('height_cm', $idol->height_cm) }}"></label>
             <label><span>몸무게 (kg)</span><input type="number" step="0.01" min="10" max="500" name="weight_kg" value="{{ old('weight_kg', $idol->weight_kg) }}"></label>
             <label><span>혈액형</span><select name="blood_type"><option value="">선택 안 함</option>@foreach(['A', 'B', 'AB', 'O'] as $blood)<option value="{{ $blood }}" @selected(old('blood_type', $idol->blood_type) === $blood)>{{ $blood }}</option>@endforeach</select></label>

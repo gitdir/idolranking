@@ -1,6 +1,23 @@
 <?php
 
 return array (
+    'edit_save' => 'Guardar',
+    'edit_cancel' => 'Cancelar',
+    'edit_item_tools' => 'Herramientas del objeto',
+    'edit_flip' => 'Voltear horizontalmente',
+    'edit_front' => 'Traer al frente',
+    'edit_back' => 'Enviar al fondo',
+    'zoom_controls' => 'Controles de zoom del jardín',
+    'zoom_in' => 'Acercar',
+    'zoom_out' => 'Alejar',
+    'zoom_reset' => 'Restablecer zoom',
+    'top_voted' => 'Mis idols y grupos más votados',
+    'affection' => 'Afecto',
+    'plant_seed' => 'Plantar una semilla para :name',
+    'planted_pot' => 'Maceta plantada',
+    'no_votes' => 'Aún no has votado.',
+    'sign_in_note' => 'Inicia sesión para ver tu perfil del jardín y tu saldo de Hearts.',
+    'under_development' => 'En desarrollo.',
   'page_title' => 'Jardín de aficionados',
   'page_description' => 'Visite un jardín de aficionados y vea las flores, el libro de visitas y las tarjetas de los visitantes recientes.',
   'preview_label' => 'Vista previa de Fan Garden · datos de muestra',

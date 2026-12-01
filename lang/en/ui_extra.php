@@ -21,6 +21,8 @@ return [
     'debut_date_country_required' => 'Select the country for this debut date.',
     'debut_date_required' => 'Enter the debut date for the selected country.',
     'debut_date_country_duplicate' => 'A country can only be selected once.',
+    'partial_idol_date_invalid' => 'Enter a valid date (YYYY, YYYY-MM, or YYYY-MM-DD).',
+    'partial_idol_date_future' => 'The date cannot be in the future.',
     'debut_date_invalid' => 'Enter a valid debut date.',
     'debut_date_future' => 'The debut date cannot be in the future.',
     'idol_duplicate_status_initial' => 'Please check whether the English name is already registered.',

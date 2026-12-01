@@ -80,6 +80,7 @@ Thumbs.db
 !/sql/patches/20261130_001_create_legal_documents.sql
 !/sql/patches/20261130_002_add_access_log_country.sql
 !/sql/patches/20261130_005_enable_attendance_soft_deletion.sql
+!/sql/patches/20261201_001_support_partial_idol_dates.sql
 !/sql/patches/20261130_003_add_public_identifiers.sql
 !/sql/patches/20261130_004_require_public_identifiers.sql
 !/sql/patches/20261130_003_add_public_identifiers.sql
@@ -162,7 +163,9 @@ Thumbs.db
 /temp/
 /backups/
 /dumps/
-/docs/
+/docs/*
+!/docs/fan-garden-assets.md
+!/docs/fan-garden-editor.md
 !/sql/schema/quizzes.sql
 !/sql/patches/20261025_006_add_quiz_title.sql
 !/sql/patches/20261025_007_update_quiz_creator_reward_policy.sql

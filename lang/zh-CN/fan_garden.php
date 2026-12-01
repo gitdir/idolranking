@@ -1,6 +1,23 @@
 <?php
 
 return array (
+    'edit_save' => '保存',
+    'edit_cancel' => '取消',
+    'edit_item_tools' => '花园物品工具',
+    'edit_flip' => '水平翻转',
+    'edit_front' => '移到最前',
+    'edit_back' => '移到最后',
+    'zoom_controls' => '花园缩放控制',
+    'zoom_in' => '放大',
+    'zoom_out' => '缩小',
+    'zoom_reset' => '重置缩放',
+    'top_voted' => '我投票最多的偶像和组合',
+    'affection' => '喜爱度',
+    'plant_seed' => '为 :name 播种',
+    'planted_pot' => '已播种的花盆',
+    'no_votes' => '你还没有投票记录。',
+    'sign_in_note' => '登录后即可查看花园资料和爱心余额。',
+    'under_development' => '功能开发中。',
   'page_title' => '粉丝花园',
   'page_description' => '参观粉丝花园，预览花卉、留言簿和最近的访客卡片。',
   'preview_label' => '扇园预览 · 示例数据',

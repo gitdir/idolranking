@@ -1,6 +1,23 @@
 <?php
 
 return array (
+    'edit_save' => 'Salvar',
+    'edit_cancel' => 'Cancelar',
+    'edit_item_tools' => 'Ferramentas do item',
+    'edit_flip' => 'Virar na horizontal',
+    'edit_front' => 'Trazer para frente',
+    'edit_back' => 'Enviar para trás',
+    'zoom_controls' => 'Controles de zoom do jardim',
+    'zoom_in' => 'Ampliar',
+    'zoom_out' => 'Reduzir',
+    'zoom_reset' => 'Redefinir zoom',
+    'top_voted' => 'Meus idols e grupos mais votados',
+    'affection' => 'Afinidade',
+    'plant_seed' => 'Plantar uma semente para :name',
+    'planted_pot' => 'Vaso plantado',
+    'no_votes' => 'Você ainda não votou.',
+    'sign_in_note' => 'Entre para ver seu perfil do jardim e seu saldo de Hearts.',
+    'under_development' => 'Em desenvolvimento.',
   'page_title' => 'Jardim de fãs',
   'page_description' => 'Visite um jardim em forma de leque e veja as flores, o livro de visitas e os cartões de visitantes recentes.',
   'preview_label' => 'Pré-visualização do Fan Garden · dados de amostra',

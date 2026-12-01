@@ -1,6 +1,23 @@
 <?php
 
 return [
+    'edit_save' => 'Save',
+    'edit_cancel' => 'Cancel',
+    'edit_item_tools' => 'Garden item tools',
+    'edit_flip' => 'Flip horizontally',
+    'edit_front' => 'Bring to front',
+    'edit_back' => 'Send to back',
+    'zoom_controls' => 'Garden zoom controls',
+    'zoom_in' => 'Zoom in',
+    'zoom_out' => 'Zoom out',
+    'zoom_reset' => 'Reset zoom',
+    'top_voted' => 'My Top Voted Idols & Groups',
+    'affection' => 'Affection',
+    'plant_seed' => 'Plant a seed for :name',
+    'planted_pot' => 'Planted pot',
+    'no_votes' => 'You haven’t voted yet.',
+    'sign_in_note' => 'Sign in to view your garden profile and Heart balance.',
+    'under_development' => 'Under development.',
     'page_title' => 'Fan Garden',
     'page_description' => 'Visit a fan garden and preview flowers, guestbook, and recent visitor cards.',
     'preview_label' => 'Fan Garden preview · sample data',

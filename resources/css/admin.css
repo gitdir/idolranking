@@ -563,7 +563,7 @@ td.admin-table-empty, .admin-management-table td.admin-table-empty, .admin-distr
 .idol-debut-date-label { display: block; margin-bottom: 8px; color: #34476d; font-size: 13px; font-weight: 700; }
 .admin-idol-request-form .idol-debut-date-editor, .admin-idol-request-form .idol-debut-date-list { display: grid; gap: 8px; min-width: 0; }
 .admin-idol-request-form .idol-debut-date-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(150px, .7fr) 32px; align-items: center; gap: 8px; min-width: 0; }
-.admin-idol-request-form .idol-debut-date-row > input[type="date"] { width: 100%; min-width: 0; min-height: 42px; padding: 8px 10px; border: 1px solid #d5deed; border-radius: 6px; background: #fff; color: #15316b; font: inherit; font-size: 13px; }
+.admin-idol-request-form .idol-debut-date-row > input[data-iso-date-text] { width: 100%; min-width: 0; min-height: 42px; padding: 8px 10px; border: 1px solid #d5deed; border-radius: 6px; background: #fff; color: #15316b; font: inherit; font-size: 13px; }
 .admin-idol-request-form .idol-debut-date-remove, .admin-idol-request-form .idol-debut-date-remove-placeholder { display: grid; width: 32px; height: 32px; place-items: center; }
 .admin-idol-request-form .idol-debut-date-remove { border: 1px solid #e4d4dd; border-radius: 6px; background: #fff; color: #bb386d; font-size: 20px; line-height: 1; cursor: pointer; }
 .admin-idol-request-form .idol-debut-date-add { justify-self: start; padding: 6px 10px; border: 1px solid #e1e6ef; border-radius: 6px; background: #fff; color: #465d89; font-size: 12px; font-weight: 700; cursor: pointer; }

@@ -1,6 +1,23 @@
 <?php
 
 return [
+    'edit_save' => '저장',
+    'edit_cancel' => '취소',
+    'edit_item_tools' => '정원 아이템 도구',
+    'edit_flip' => '좌우 반전',
+    'edit_front' => '맨 앞으로',
+    'edit_back' => '맨 뒤로',
+    'zoom_controls' => '정원 확대 조절',
+    'zoom_in' => '확대',
+    'zoom_out' => '축소',
+    'zoom_reset' => '맞춤 크기로 초기화',
+    'top_voted' => '내가 가장 많이 투표한 아이돌·그룹',
+    'affection' => '애정도',
+    'plant_seed' => ':name 씨앗 심기',
+    'planted_pot' => '심은 화분',
+    'no_votes' => '아직 투표 기록이 없어요.',
+    'sign_in_note' => '로그인하면 내 정원 프로필과 하트 잔액을 볼 수 있어요.',
+    'under_development' => '개발 중입니다.',
     'page_title' => '팬 가든',
     'page_description' => '팬 가든의 꽃, 방명록, 최근 방문자 미리보기입니다.',
     'preview_label' => '팬 가든 미리보기 · 샘플 데이터',

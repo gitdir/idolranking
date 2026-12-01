@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Support\ManagedImageStorage;
 use App\Support\PublicFanPostList;
 use App\Support\IdolLocalizationResolver;
+use App\Support\IdolDuplicateMatcher;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -13,7 +14,7 @@ class SearchController extends Controller
 {
     public function __invoke(Request $request, PublicFanPostList $fanPosts, IdolLocalizationResolver $localizations)
     {
-        $query = mb_substr(trim($request->string('q')->toString()), 0, 100);
+        $query = mb_substr(IdolDuplicateMatcher::trimName($request->string('q')->toString()), 0, 100);
         $type = $request->string('type')->toString();
         $sort = $request->string('sort')->toString();
 
@@ -72,7 +73,6 @@ class SearchController extends Controller
             ->leftJoinSub($votes, 'v', 'v.idol_idx', '=', 'i.idx')
             ->leftJoinSub($posts, 'p', 'p.idol_idx', '=', 'i.idx')
             ->where('i.status', 'active')->where('i.type', $type)
-            ->orderBy('i.name')->orderBy('i.idx')
             ->select(['i.idx', 'i.slug', 'i.type', 'i.gender', 'i.name', 'i.english_name', 'i.image_path',
                 DB::raw('COALESCE(v.hearts, 0) hearts'), DB::raw('COALESCE(p.posts, 0) posts')])
             ->selectSub(
@@ -90,7 +90,7 @@ class SearchController extends Controller
 
         app(IdolLocalizationResolver::class)->addPublicNameSearch($query, $keyword);
 
-        return $query;
+        return $query->orderBy('i.name')->orderBy('i.idx');
     }
 
     private function entities(string $type, string $keyword, int $limit, IdolLocalizationResolver $localizations): array

@@ -93,7 +93,7 @@ final class PublicRanking
 
             return (int) $left->idx <=> (int) $right->idx;
         })->values();
-        $representativeImages = $this->representativeImageMaps($rows->pluck('idx')->map(fn ($idx) => (int) $idx)->all(), $monthStart, $nextMonthStart);
+        $representativeImages = $this->representativeImageUrls($rows->pluck('idx')->map(fn ($idx) => (int) $idx)->all(), $monthStart, $nextMonthStart);
 
         $groups = $type === 'individual' && $rows->isNotEmpty()
             ? DB::table('idol_group_members as gm')->join('idols as g', 'g.idx', '=', 'gm.group_idx')
@@ -182,7 +182,7 @@ final class PublicRanking
     }
 
     /** Load one preferred image per ranked idol in two batch queries, avoiding per-card lookups. */
-    private function representativeImageMaps(array $idolIds, CarbonInterface $monthStart, CarbonInterface $nextMonthStart): array
+    public function representativeImageUrls(array $idolIds, CarbonInterface $monthStart, CarbonInterface $nextMonthStart): array
     {
         if ($idolIds === []) return [];
 

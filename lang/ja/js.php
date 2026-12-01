@@ -108,7 +108,7 @@ return array (
   'copied' => 'コピーしました',
   'copy_failed' => 'リンクをコピーできませんでした。手動でコピーしてください。',
   'invite_friends' => '友達を招待する',
-  'idol_duplicate_enter_name' => '英語名には少なくとも2文字を入力してください。',
+  'idol_duplicate_enter_name' => '英語名には少なくとも1文字を入力してください。',
   'idol_duplicate_searching' => '登録されているアイドルを確認中…',
   'idol_duplicate_results' => ':count に一致する可能性のある文字列が見つかりました。ご確認ください。',
   'idol_duplicate_none' => '類似の候補は見つかりませんでした。',

@@ -108,7 +108,7 @@ return array (
   'copied' => 'Copiado',
   'copy_failed' => 'No se pudo copiar el enlace. Por favor, cópielo manualmente.',
   'invite_friends' => 'Invita a tus amigos',
-  'idol_duplicate_enter_name' => 'Introduzca al menos 2 caracteres para el nombre en inglés.',
+  'idol_duplicate_enter_name' => 'Introduzca al menos 1 caracteres para el nombre en inglés.',
   'idol_duplicate_searching' => 'Revisando ídolos registrados…',
   'idol_duplicate_results' => 'Se encontraron posibles coincidencias para :count. Por favor, revíselas.',
   'idol_duplicate_none' => 'No se encontraron candidatos similares.',

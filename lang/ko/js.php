@@ -51,7 +51,7 @@ return [
     'content_required' => '포스트 내용을 입력해 주세요.', 'title_required' => '제목을 입력해 주세요.', 'idol_required' => '아이돌을 선택해 주세요.',
     'tag_remove' => ':tag 삭제', 'copied' => '복사 완료', 'copy_failed' => '링크를 복사하지 못했습니다. 직접 복사해 주세요.',
     'invite_friends' => '친구 초대',
-    'idol_duplicate_enter_name' => '영문 이름을 2자 이상 입력해 주세요.',
+    'idol_duplicate_enter_name' => '영문 이름을 1자 이상 입력해 주세요.',
     'idol_duplicate_searching' => '등록된 아이돌을 확인하고 있습니다…',
     'idol_duplicate_results' => '비슷한 후보 :count개를 찾았습니다. 확인해 주세요.',
     'idol_duplicate_none' => '비슷한 후보가 없습니다.',

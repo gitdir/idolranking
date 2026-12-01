@@ -143,7 +143,7 @@ Route::post('/idol/{idx}/profile-image/report', [IdolProfileImageReportControlle
 Route::get('/fan-posts', PublicFanPostController::class)->name('fan-posts.index');
 Route::get('/search', SearchController::class)->name('search');
 Route::get('/get-hearts', GetHeartsController::class)->name('get-hearts');
-Route::get('/fan-garden', fn () => abort(404))->name('fan-garden.index');
+Route::get('/fan-garden', \App\Http\Controllers\FanGardenController::class)->name('fan-garden.index');
 Route::get('/attendance', [AttendanceController::class, 'index'])->name('attendance');
 Route::get('/quizzes', [QuizController::class, 'index'])->name('quizzes.index');
 Route::get('/quizzes/create', [QuizController::class, 'create'])->middleware(RequireMember::class)->name('quizzes.create');

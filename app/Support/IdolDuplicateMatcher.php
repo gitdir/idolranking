@@ -139,7 +139,7 @@ class IdolDuplicateMatcher
 
     public static function isValidEnglishName(string $value): bool
     {
-        return preg_match('/\A[A-Za-z0-9\p{Zs}().&-]+\z/u', $value) === 1;
+        return preg_match('/\A[A-Za-z0-9\p{Zs}().&-]+\z/u', self::trimName($value)) === 1;
     }
 
     private static function normalizeWords(string $value): string

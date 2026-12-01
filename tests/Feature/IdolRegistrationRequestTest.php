@@ -1029,6 +1029,12 @@ class IdolRegistrationRequestTest extends TestCase
 
         $this->getJson(route('idol-registration.groups', ['request_type' => 'girl', 'q' => '한빛']))
             ->assertOk()->assertJsonCount(10, 'groups');
+
+        DB::table('idol_name_aliases')->insert(['idol_idx' => 22, 'language_code' => 'ko', 'alias_name' => '한']);
+        $this->getJson(route('idol-registration.groups', ['request_type' => 'girl', 'q' => '한']))
+            ->assertOk()->assertJsonCount(10, 'groups')->assertJsonPath('groups.0.idx', 22);
+        $this->getJson(route('idol-registration.groups', ['request_type' => 'girl', 'q' => "\u{3000}"]))
+            ->assertOk()->assertJsonCount(0, 'groups');
     }
 
     public function test_group_search_rejects_group_categories_and_lists_active_groups_without_a_term(): void
@@ -1247,7 +1253,7 @@ class IdolRegistrationRequestTest extends TestCase
         $this->database();
         Storage::fake('public');
 
-        foreach (['NCT 127', 'LE SSERAFIM', '(G)I-DLE', 'TOMORROW X TOGETHER'] as $index => $name) {
+        foreach (['NCT 127', 'LE SSERAFIM', '(G)I-DLE', 'TOMORROW X TOGETHER', 'Q'] as $index => $name) {
             $key = str_repeat((string) ($index + 1), 64);
             $search = $this->withSession([
                 'member_idx' => 7, 'idol_registration_request_key' => $key,
@@ -1265,6 +1271,25 @@ class IdolRegistrationRequestTest extends TestCase
 
             $this->assertSame($name, DB::table('idol_registration_requests')->where('request_key', $key)->value('english_name'));
         }
+    }
+
+    public function test_single_character_idol_request_preserves_birth_and_debut_precision(): void
+    {
+        $this->database();
+        Storage::fake('public');
+        $key = str_repeat('b', 64);
+        $this->withSession(['member_idx' => 7, 'idol_registration_request_key' => $key]);
+        $token = $this->duplicateSearchToken('girl', 'J');
+
+        $this->post('/idol-registration/request', [
+            'request_key' => $key, 'request_type' => 'girl', 'english_name' => 'J', 'name' => '진',
+            'source_language_code' => 'ko', 'birth_date' => '2008년 11월', 'content' => 'Introduction',
+            'debut_dates' => [['country_code' => 'KR', 'debut_date' => '2023年']],
+            'profile_image' => UploadedFile::fake()->image('profile.png'), 'duplicate_search_token' => $token,
+        ])->assertRedirect(route('idol-registration.create'))->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('idol_registration_requests', ['name' => '진', 'english_name' => 'J', 'birth_date' => '2008-11']);
+        $this->assertDatabaseHas('idol_registration_request_debuts', ['country_code' => 'KR', 'debut_date' => '2023']);
     }
 
     public function test_duplicate_search_token_is_invalidated_when_internal_spacing_changes(): void

@@ -82,7 +82,7 @@ class AdminIdolRegistrationRequestTest extends TestCase
         $this->database();
         DB::table('idol_registration_request_debuts')->insert([
             ['request_idx' => 12, 'country_code' => 'KR', 'debut_date' => '2025-01-01', 'created_at' => now(), 'updated_at' => now()],
-            ['request_idx' => 12, 'country_code' => 'JP', 'debut_date' => '2025-02-01', 'created_at' => now(), 'updated_at' => now()],
+            ['request_idx' => 12, 'country_code' => 'JP', 'debut_date' => '2025-02', 'created_at' => now(), 'updated_at' => now()],
         ]);
 
         $this->withSession(['member_idx' => 1])->get('/admin/idol-requests/12')
@@ -93,8 +93,8 @@ class AdminIdolRegistrationRequestTest extends TestCase
 
         $payload = [
             'name' => '하나 수정', 'english_name' => 'HANA EDITED', 'agency' => '테스트 엔터',
-            'birth_date' => '2000-01-01',
-            'debut_dates' => [['country_code' => 'KR', 'debut_date' => '2025-01-01'], ['country_code' => 'JP', 'debut_date' => '2025-02-01']],
+            'birth_date' => '2000/1',
+            'debut_dates' => [['country_code' => 'KR', 'debut_date' => '2025-01-01'], ['country_code' => 'JP', 'debut_date' => '2025-02']],
             'height_cm' => 165, 'weight_kg' => 48, 'blood_type' => 'A', 'position' => '보컬',
             'sns_links' => array_map(static fn (int $number): string => 'https://example.com/hana/'.$number, range(1, 10)), 'content' => '수정된 소개',
         ];
@@ -104,6 +104,8 @@ class AdminIdolRegistrationRequestTest extends TestCase
 
         $saved = DB::table('idol_registration_requests')->where('idx', 12)->first();
         $this->assertSame('approved', $saved->status);
+        $this->assertSame('2000-01', $saved->birth_date);
+        $this->assertDatabaseHas('idols', ['idx' => $saved->approved_idol_idx, 'birth_date' => '2000-01']);
         $this->assertNotNull($saved->approved_idol_idx);
         $this->assertSame($saved->image_path, DB::table('idols')->where('idx', $saved->approved_idol_idx)->value('image_path'));
         $expectedSocialLinks = array_map(static fn (int $number): string => 'https://example.com/hana/'.$number, range(1, 10));
@@ -115,7 +117,7 @@ class AdminIdolRegistrationRequestTest extends TestCase
         $this->assertSame('하나 수정', DB::table('idols')->where('idx', $saved->approved_idol_idx)->value('name'));
         $this->assertSame(1, DB::table('admin_activity_logs')->where('action', 'idol_request_approved')->count());
         $this->assertDatabaseHas('idol_debuts', ['idol_idx' => $saved->approved_idol_idx, 'country_code' => 'KR', 'debut_date' => '2025-01-01']);
-        $this->assertDatabaseHas('idol_debuts', ['idol_idx' => $saved->approved_idol_idx, 'country_code' => 'JP', 'debut_date' => '2025-02-01']);
+        $this->assertDatabaseHas('idol_debuts', ['idol_idx' => $saved->approved_idol_idx, 'country_code' => 'JP', 'debut_date' => '2025-02']);
         $this->assertSame(4371, (int) DB::table('members')->where('idx', 2)->value('heart_balance'));
         $history = DB::table('heart_histories')->where('member_idx', 2)->first();
         $this->assertSame(4321, (int) $history->amount);
@@ -291,7 +293,7 @@ class AdminIdolRegistrationRequestTest extends TestCase
     {
         $this->database();
         DB::table('idol_registration_request_debuts')->insert([
-            'request_idx' => 12, 'country_code' => 'KR', 'debut_date' => '2020-01-02',
+            'request_idx' => 12, 'country_code' => 'KR', 'debut_date' => '2020-01',
             'created_at' => now(), 'updated_at' => now(),
         ]);
 
@@ -522,13 +524,15 @@ class AdminIdolRegistrationRequestTest extends TestCase
 
         $this->withSession(['member_idx' => 1])->put('/admin/idols/73', [
             'name' => 'Example Idol', 'english_name' => 'Example Idol',
-            'debut_dates' => [['country_code' => 'KR', 'debut_date' => '2020-01-02'], ['country_code' => 'JP', 'debut_date' => '2021-02-03']],
+            'birth_date' => '2000년',
+            'debut_dates' => [['country_code' => 'KR', 'debut_date' => '2020/1'], ['country_code' => 'JP', 'debut_date' => '2021.2.3']],
             'content' => 'Updated profile', 'status' => 'active',
         ])->assertRedirect('/admin/idols/73/edit');
 
-        $this->assertDatabaseHas('idol_debuts', ['idol_idx' => 73, 'country_code' => 'KR', 'debut_date' => '2020-01-02']);
+        $this->assertDatabaseHas('idol_debuts', ['idol_idx' => 73, 'country_code' => 'KR', 'debut_date' => '2020-01']);
         $this->assertDatabaseHas('idol_debuts', ['idol_idx' => 73, 'country_code' => 'JP', 'debut_date' => '2021-02-03']);
 
+        $this->assertDatabaseHas('idols', ['idx' => 73, 'birth_date' => '2000']);
         $savedRowsResponse = $this->withSession(['member_idx' => 1])->get('/admin/idols/73/edit')->assertOk()
             ->assertSee('name="debut_dates[0][country_code]" value="KR"', false)
             ->assertSee('name="debut_dates[1][country_code]" value="JP"', false);
@@ -538,7 +542,7 @@ class AdminIdolRegistrationRequestTest extends TestCase
             'name' => 'Example Idol', 'english_name' => 'Example Idol',
             'content' => 'Basic-only profile edit', 'status' => 'active',
         ])->assertRedirect('/admin/idols/73/edit');
-        $this->assertDatabaseHas('idol_debuts', ['idol_idx' => 73, 'country_code' => 'KR', 'debut_date' => '2020-01-02']);
+        $this->assertDatabaseHas('idol_debuts', ['idol_idx' => 73, 'country_code' => 'KR', 'debut_date' => '2020-01']);
         $this->assertDatabaseHas('idol_debuts', ['idol_idx' => 73, 'country_code' => 'JP', 'debut_date' => '2021-02-03']);
 
         $this->withSession(['member_idx' => 1])->put('/admin/idols/73', [
@@ -851,7 +855,7 @@ class AdminIdolRegistrationRequestTest extends TestCase
         $originalSimplifiedChinese = "简体名称\n原文介绍";
         $originalTraditionalChinese = "繁體名稱\n原文介紹";
         DB::table('idol_registration_request_debuts')->insert([
-            'request_idx' => 12, 'country_code' => 'JP', 'debut_date' => '2020-01-02',
+            'request_idx' => 12, 'country_code' => 'JP', 'debut_date' => '2020-01',
             'created_at' => now(), 'updated_at' => now(),
         ]);
         DB::table('idol_registration_request_localizations')->insert(array_map(
@@ -900,7 +904,7 @@ class AdminIdolRegistrationRequestTest extends TestCase
         $idolIdx = (int) DB::table('idol_registration_requests')->where('idx', 12)->value('approved_idol_idx');
         $this->assertSame('Hana Reviewed', DB::table('idols')->where('idx', $idolIdx)->value('english_name'));
         $this->assertSame('하나 검토', DB::table('idols')->where('idx', $idolIdx)->value('name'));
-        $this->assertDatabaseHas('idol_debuts', ['idol_idx' => $idolIdx, 'country_code' => 'JP', 'debut_date' => '2020-01-02']);
+        $this->assertDatabaseHas('idol_debuts', ['idol_idx' => $idolIdx, 'country_code' => 'JP', 'debut_date' => '2020-01']);
         $this->assertDatabaseHas('idol_localizations', [
             'idol_idx' => $idolIdx, 'language_code' => 'en', 'localized_name' => 'Hana Reviewed',
             'description' => "Reviewed EN\nintro",

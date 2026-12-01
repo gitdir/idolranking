@@ -1,6 +1,23 @@
 <?php
 
 return array (
+    'edit_save' => 'Simpan',
+    'edit_cancel' => 'Batal',
+    'edit_item_tools' => 'Alat edit item taman',
+    'edit_flip' => 'Balik horizontal',
+    'edit_front' => 'Pindahkan ke depan',
+    'edit_back' => 'Pindahkan ke belakang',
+    'zoom_controls' => 'Kontrol zoom taman',
+    'zoom_in' => 'Perbesar',
+    'zoom_out' => 'Perkecil',
+    'zoom_reset' => 'Atur ulang zoom',
+    'top_voted' => 'Idol dan grup pilihan teratas',
+    'affection' => 'Tingkat dukungan',
+    'plant_seed' => 'Tanam benih untuk :name',
+    'planted_pot' => 'Pot yang sudah ditanami',
+    'no_votes' => 'Belum ada riwayat voting.',
+    'sign_in_note' => 'Masuk untuk melihat profil taman dan saldo Heart kamu.',
+    'under_development' => 'Sedang dikembangkan.',
   'page_title' => 'Taman Kipas',
   'page_description' => 'Kunjungi taman penggemar dan lihat sekilas bunga-bunga, buku tamu, dan kartu pengunjung terbaru.',
   'preview_label' => 'Pratinjau Fan Garden · data sampel',

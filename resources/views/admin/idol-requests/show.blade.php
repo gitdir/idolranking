@@ -157,7 +157,7 @@
 
             @if ($isIndividual)
                 <label class="admin-review-full"><span>그룹</span><select name="group_idx" @disabled(!$isPending)><option value="">소속 그룹 없음</option>@foreach ($groups as $group)<option value="{{ $group->idx }}" @selected((string) old('group_idx', $registrationRequest->group_idx) === (string) $group->idx)>{{ $group->name }}</option>@endforeach</select></label>
-                <label><span>생년월일</span><input type="date" name="birth_date" value="{{ old('birth_date', $registrationRequest->birth_date) }}" @disabled(!$isPending)></label>
+                <label><span>생년월일</span>@include('partials.localized-date-input', ['id' => null, 'name' => 'birth_date', 'value' => old('birth_date', $registrationRequest->birth_date), 'locale' => 'ko', 'ariaLabel' => '생년월일', 'disabled' => !$isPending])</label>
                 <label><span>키 (cm)</span><input type="number" name="height_cm" value="{{ old('height_cm', $registrationRequest->height_cm) }}" min="50" max="300" step="0.01" @disabled(!$isPending)></label>
                 <label><span>몸무게 (kg)</span><input type="number" name="weight_kg" value="{{ old('weight_kg', $registrationRequest->weight_kg) }}" min="10" max="500" step="0.01" @disabled(!$isPending)></label>
                 <label><span>혈액형</span><select name="blood_type" @disabled(!$isPending)><option value="">선택 안 함</option>@foreach (['A', 'B', 'AB', 'O'] as $bloodType)<option value="{{ $bloodType }}" @selected(old('blood_type', $registrationRequest->blood_type) === $bloodType)>{{ $bloodType }}</option>@endforeach</select></label>
@@ -166,7 +166,7 @@
 
             <label><span>소속사</span><input name="agency" value="{{ old('agency', $registrationRequest->agency) }}" maxlength="200" @disabled(!$isPending)></label>
             @if ($requestDebuts->isNotEmpty())
-                <section class="admin-review-full admin-request-debuts"><h2>데뷔일</h2><ul>@foreach ($requestDebuts as $debut)<li>{{ \App\Support\Countries::localizedName($debut->country_code, 'ko') }} · {{ \Illuminate\Support\Carbon::parse($debut->debut_date)->format('Y-m-d') }}</li>@endforeach</ul></section>
+                <section class="admin-review-full admin-request-debuts"><h2>데뷔일</h2><ul>@foreach ($requestDebuts as $debut)<li>{{ \App\Support\Countries::localizedName($debut->country_code, 'ko') }} · {{ $debut->debut_date }}</li>@endforeach</ul></section>
             @endif
             @if ($isIndividual)
                 <label><span>포지션</span><input name="position" value="{{ old('position', $registrationRequest->position) }}" maxlength="200" @disabled(!$isPending)></label>

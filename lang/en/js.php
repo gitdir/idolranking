@@ -51,7 +51,7 @@ return [
     'content_required' => 'Please enter the post content.', 'title_required' => 'Please enter a title.', 'idol_required' => 'Please select an idol.',
     'tag_remove' => 'Remove :tag', 'copied' => 'Copied', 'copy_failed' => 'Unable to copy the link. Please copy it manually.',
     'invite_friends' => 'Invite Friends',
-    'idol_duplicate_enter_name' => 'Enter at least 2 characters for the English name.',
+    'idol_duplicate_enter_name' => 'Enter at least 1 characters for the English name.',
     'idol_duplicate_searching' => 'Checking registered idols…',
     'idol_duplicate_results' => 'Found :count possible matches. Please review them.',
     'idol_duplicate_none' => 'No similar candidates found.',
