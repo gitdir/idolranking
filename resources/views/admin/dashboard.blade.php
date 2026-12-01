@@ -5,7 +5,13 @@
 @section('content')
     <div class="admin-page-heading admin-dashboard-heading">
         <div><h1>대시보드</h1><p>서비스 활동과 운영 현황을 확인합니다.</p></div>
-        <form class="admin-period-filter" action="{{ route('admin.index') }}" method="get">
+        <form class="admin-period-filter" action="{{ route('admin.index') }}" method="get" data-admin-period-filter>
+            <div class="admin-period-presets" aria-label="빠른 기간 선택">
+                @foreach ($datePresets as $label => [$presetStart, $presetEnd])
+                    @php $active = $startDate === $presetStart->toDateString() && $endDate === $presetEnd->toDateString(); @endphp
+                    <button type="button" data-start="{{ $presetStart->toDateString() }}" data-end="{{ $presetEnd->toDateString() }}" aria-pressed="{{ $active ? 'true' : 'false' }}">{{ $label }}</button>
+                @endforeach
+            </div>
             <label><span>시작일</span><input type="date" name="start_date" value="{{ $startDate }}" required></label>
             <label><span>종료일</span><input type="date" name="end_date" value="{{ $endDate }}" required></label>
             <button type="submit">검색</button>

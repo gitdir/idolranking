@@ -106,12 +106,15 @@ a { color: inherit; text-decoration: none; }
 .admin-table-footer nav strong { border-color: #6d43ed; background: #6d43ed; color: #fff; font-size: 13px; }
 .admin-table-footer nav span[aria-disabled="true"] { color: #8498bd; }
 td.admin-table-empty, .admin-management-table td.admin-table-empty, .admin-distribution-table td.admin-table-empty { height: 120px; color: #7186af; text-align: center; }
-.admin-dashboard-heading { align-items: center; margin-bottom: 16px; }
-.admin-period-filter { display: flex; align-items: flex-end; gap: 10px; padding: 12px; border: 1px solid #e0e6f1; border-radius: 9px; background: #fff; box-shadow: 0 4px 14px rgba(34,61,114,.04); }
+.admin-dashboard-heading { align-items: center; flex-wrap: wrap; margin-bottom: 16px; }
+.admin-period-filter { display: flex; align-items: flex-end; gap: 8px; padding: 12px; border: 1px solid #e0e6f1; border-radius: 9px; background: #fff; box-shadow: 0 4px 14px rgba(34,61,114,.04); }
+.admin-period-presets { display: flex; align-items: center; gap: 5px; }
 .admin-period-filter label { display: grid; gap: 5px; color: #6078a8; font-size: 11px; font-weight: 700; }
 .admin-period-filter :is(input, button) { height: 38px; border: 1px solid #d6dfef; border-radius: 6px; background: #fff; color: #17346f; font-size: 13px; }
 .admin-period-filter input { min-width: 138px; padding: 7px 10px; }
 .admin-period-filter button { padding: 7px 19px; border-color: #7045ec; background: #7045ec; color: #fff; font-weight: 700; cursor: pointer; }
+.admin-period-presets button { padding-inline: 10px; border-color: #d6c9fa; background: #fff; color: #7045ec; white-space: nowrap; }
+.admin-period-presets button[aria-pressed="true"] { background: #7045ec; color: #fff; }
 .admin-period-label { margin: 0 0 14px; color: #6b82ad; font-size: 13px; }
 .admin-period-label strong { color: #25447d; }
 .admin-metric-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr)); gap: 12px; margin-bottom: 18px; }
@@ -482,7 +485,8 @@ td.admin-table-empty, .admin-management-table td.admin-table-empty, .admin-distr
     .admin-search-field { grid-column: auto; }
     .admin-table-footer { gap: 18px; }
     .admin-dashboard-heading { align-items: stretch; }
-    .admin-period-filter { align-items: stretch; flex-direction: column; }
+    .admin-period-filter { align-items: stretch; flex-wrap: wrap; }
+    .admin-period-presets { flex-wrap: wrap; width: 100%; }
     .admin-period-filter input { width: 100%; }
     .admin-visitor-chart-wrap { height: 260px; }
     .admin-recent-activity li { grid-template-columns: 10px minmax(0, 1fr); }

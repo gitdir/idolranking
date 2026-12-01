@@ -15,6 +15,13 @@ class DashboardController extends Controller
     public function __invoke(Request $request): View
     {
         [$start, $end] = $this->resolveDateRange($request);
+        $today = CarbonImmutable::now(VisitorStatistics::TIMEZONE);
+        $datePresets = [
+            '오늘' => [$today, $today],
+            '어제' => [$today->subDay(), $today->subDay()],
+            '최근7일' => [$today->subDays(6), $today],
+            '최근30일' => [$today->subDays(29), $today],
+        ];
         [$utcStart, $utcEnd] = VisitorStatistics::utcRange($start->toDateString(), $end->toDateString());
         $withinPeriod = fn ($query) => $query->where('created_at', '>=', $utcStart)->where('created_at', '<', $utcEnd);
         $trafficDaily = VisitorStatistics::daily($start->toDateString(), $end->toDateString());
@@ -49,6 +56,7 @@ class DashboardController extends Controller
         return view('admin.dashboard', [
             'startDate' => $start->toDateString(),
             'endDate' => $end->toDateString(),
+            'datePresets' => $datePresets,
             'periodLabel' => $start->format('Y.m.d').' ~ '.$end->format('Y.m.d'),
             'metrics' => $metrics,
             'trafficDaily' => $trafficDaily,

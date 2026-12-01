@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Support\IdolLocalizationResolver;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -1191,6 +1192,28 @@ class AdminIdolRegistrationRequestTest extends TestCase
 
         $this->withSession(['member_idx' => 1])->get('/admin?period=today')
             ->assertOk()->assertSee('data-admin-visitor-chart', false);
+    }
+
+    public function test_dashboard_date_presets_use_kst_and_keep_manual_search(): void
+    {
+        $this->database();
+        $this->travelTo(CarbonImmutable::parse('2026-12-01 16:30:00', 'UTC'));
+
+        $page = $this->withSession(['member_idx' => 1])->get('/admin')->assertOk();
+        foreach ([
+            ['오늘', '2026-12-02', '2026-12-02'],
+            ['어제', '2026-12-01', '2026-12-01'],
+            ['최근7일', '2026-11-26', '2026-12-02'],
+            ['최근30일', '2026-11-03', '2026-12-02'],
+        ] as [$label, $start, $end]) {
+            $page->assertSee('data-start="'.$start.'" data-end="'.$end.'"', false)->assertSee($label);
+        }
+        $page->assertSee('name="start_date" value="2026-11-26"', false)
+            ->assertSee('name="end_date" value="2026-12-02"', false);
+
+        $this->get('/admin?start_date=2026-11-20&end_date=2026-11-21')->assertOk()
+            ->assertSee('name="start_date" value="2026-11-20"', false)
+            ->assertSee('name="end_date" value="2026-11-21"', false);
     }
 
     public function test_regular_member_cannot_view_admin_request_list(): void

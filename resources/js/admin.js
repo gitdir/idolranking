@@ -6,6 +6,25 @@ import './idol-debut-dates';
 import './admin-flower-products';
 import './admin-seed-products';
 
+document.querySelectorAll('[data-admin-period-filter]').forEach((form) => {
+    const start = form.elements.start_date;
+    const end = form.elements.end_date;
+    const presets = form.querySelectorAll('.admin-period-presets button');
+
+    const updateActive = () => presets.forEach((button) => {
+        button.setAttribute('aria-pressed', String(start.value === button.dataset.start && end.value === button.dataset.end));
+    });
+
+    start.addEventListener('change', updateActive);
+    end.addEventListener('change', updateActive);
+    presets.forEach((button) => button.addEventListener('click', () => {
+        start.value = button.dataset.start;
+        end.value = button.dataset.end;
+        updateActive();
+        form.requestSubmit();
+    }));
+});
+
 document.querySelectorAll('[data-site-icon]').forEach((field) => {
     const input = field.querySelector('input[type="file"]');
     const preview = field.querySelector('[data-site-icon-preview]');
