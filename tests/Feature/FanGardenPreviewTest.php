@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -167,6 +168,16 @@ class FanGardenPreviewTest extends TestCase
         DB::table('fan_garden_item_translations')->insert([
             'item_idx' => $variant, 'language_code' => 'en', 'name' => 'Purple tulip',
         ]);
+        $this->postJson($plant, ['idol_idx' => 1])->assertUnprocessable();
+        $disk = Storage::fake('public');
+        foreach (range(2, 6) as $stage) {
+            $path = 'fan-garden/flowers/test-stage-'.$stage.'.webp';
+            $disk->put($path, 'test');
+            DB::table('fan_garden_growth_images')->insert([
+                'item_idx' => $variant, 'growth_stage' => $stage, 'image_path' => $path,
+                'display_width' => 54, 'display_height' => 100,
+            ]);
+        }
         $this->get($index)->assertOk()->assertDontSee('id="garden-shop"', false)
             ->assertViewHas('shopItems', fn ($items) => $items->contains(fn ($item) => $item['name'] === 'Purple tulip'));
         $this->post($plant, ['idol_idx' => 1])->assertRedirect($index);
@@ -190,14 +201,12 @@ class FanGardenPreviewTest extends TestCase
         $this->get($index)->assertOk()->assertViewHas('gardenState', fn ($state) =>
             collect($state['items'])->pluck('image')->all() === array_fill(0, 2, \Illuminate\Support\Facades\Storage::disk('public')->url('fan-garden/flowers/common/step1.webp')));
 
-        DB::table('fan_garden_growth_images')->insert([
-            ['growth_stage' => 2, 'species_code' => 'rose', 'color_code' => 'red', 'image_path' => 'fan-garden/flowers/test-red.webp'],
-            ['growth_stage' => 2, 'species_code' => 'rose', 'color_code' => 'pink', 'image_path' => 'fan-garden/flowers/test-pink.webp'],
-            ['growth_stage' => 2, 'species_code' => 'hydrangea', 'color_code' => 'red', 'image_path' => 'fan-garden/flowers/test-hydrangea.webp'],
-        ]);
+        DB::table('idol_votes')->insert(['member_idx' => 1, 'idol_idx' => 2, 'heart_amount' => 15000]);
+        $votes = DB::table('idol_votes')->get()->all();
         DB::table('fan_garden_flowers')->where('idx', $flower)->update(['growth_stage' => 2]);
         $this->get($index)->assertOk()->assertViewHas('gardenState', fn ($state) =>
-            str_ends_with(collect($state['items'])->firstWhere('key', 'flower:'.$flower)['image'], '/fan-garden/flowers/test-red.webp')
+            str_ends_with(collect($state['items'])->firstWhere('key', 'flower:'.$flower)['image'], '/fan-garden/flowers/test-stage-2.webp')
+            && collect($state['items'])->firstWhere('key', 'flower:'.$flower)['width'] === 54
             && collect($state['items'])->firstWhere('key', 'flower:'.$firstFlower)['image'] === \Illuminate\Support\Facades\Storage::disk('public')->url('fan-garden/flowers/common/step1.webp'));
 
         $this->putJson(route('fan-garden.save', ['member_code' => 'adminCode01']), ['revision' => 2, 'delete_flowers' => [$flower], 'items' => [[
@@ -210,7 +219,7 @@ class FanGardenPreviewTest extends TestCase
         $this->get($index)->assertOk()->assertViewHas('plantTargets', fn ($targets) => $targets->isEmpty());
 
         $this->assertDatabaseHas('fan_gardens', ['member_idx' => 1, 'revision' => 5]);
-        $this->assertDatabaseHas('fan_garden_flowers', ['idx' => $flower, 'replant_vote_baseline' => 125]);
+        $this->assertDatabaseHas('fan_garden_flowers', ['idx' => $flower, 'replant_vote_baseline' => 15125]);
         $this->assertDatabaseCount('fan_garden_placements', 3);
         $this->assertDatabaseCount('daily_check_ins', 0);
         $this->assertDatabaseCount('heart_histories', 0);
@@ -326,6 +335,7 @@ class FanGardenPreviewTest extends TestCase
             'species_code' => 'rose', 'color_code' => 'pink', 'rarity_code' => 'rare',
             'affection' => 72, 'growth_stage' => 2,
         ]);
+        DB::table('idol_votes')->insert(['member_idx' => 1, 'idol_idx' => 1, 'heart_amount' => 15000]);
         DB::table('fan_garden_placements')->insert([
             ['idx' => 1, 'garden_idx' => 1, 'inventory_idx' => null, 'flower_idx' => 1, 'position_x' => 310, 'position_y' => 280, 'z_index' => 0],
             ['idx' => 2, 'garden_idx' => 1, 'inventory_idx' => 11, 'flower_idx' => null, 'position_x' => 200, 'position_y' => 200, 'z_index' => 1],
@@ -358,7 +368,7 @@ class FanGardenPreviewTest extends TestCase
         DB::table('idol_votes')->insert(['member_idx' => 1, 'idol_idx' => 1, 'heart_amount' => 10500]);
         $this->putJson($url, ['revision' => 2, 'items' => []])->assertUnprocessable();
         $this->putJson($url, ['revision' => 2, 'items' => [], 'delete_flowers' => [1]])->assertOk();
-        $this->assertDatabaseHas('fan_garden_flowers', ['idx' => 1, 'replant_vote_baseline' => 10500]);
+        $this->assertDatabaseHas('fan_garden_flowers', ['idx' => 1, 'replant_vote_baseline' => 25500]);
         $this->assertNotNull(DB::table('fan_garden_flowers')->where('idx', 1)->value('deleted_at'));
     }
 
@@ -869,6 +879,202 @@ class FanGardenPreviewTest extends TestCase
         $this->withSession(['member_idx' => 1])->get($url)->assertOk()
             ->assertViewHas('recentVisitors', fn ($visitors) => $visitors->pluck('member_code')->all()
                 === ['visitor2', 'visitor13', 'visitor12', 'visitor11', 'visitor10', 'visitor9', 'visitor8', 'visitor7', 'visitor6', 'visitor5']);
+    }
+
+    public function test_admin_manages_flower_products_and_uploads_stages_without_changing_planted_identity(): void
+    {
+        if (!extension_loaded('imagick') || !\Imagick::queryFormats('WEBP')) {
+            $this->markTestSkipped('Imagick with WebP support is required for the flower upload endpoints.');
+        }
+        $this->database();
+        $disk = Storage::fake('public');
+        DB::table('members')->insert([
+            ['idx' => 1, 'member_code' => 'actualAdmin', 'nickname' => 'Admin', 'member_level' => 10, 'is_dummy' => 0],
+            ['idx' => 2, 'member_code' => 'dummyAdmin', 'nickname' => 'Dummy', 'member_level' => 10, 'is_dummy' => 1],
+        ]);
+        $list = route('admin.flower-products.index');
+        $details = ['product_name' => '하얀 라벤더', 'appearance_weight' => 100];
+        $this->withSession(['member_idx' => 2])->postJson($list, $details)->assertForbidden();
+        $this->withSession(['member_idx' => 1])->get($list)->assertOk()->assertSee('꽃 상품 관리');
+        $idx = $this->postJson($list, $details)->assertCreated()->json('idx');
+        $product = route('admin.flower-products.update', $idx);
+        $this->assertDatabaseHas('fan_garden_items', ['idx' => $idx, 'is_active' => 0, 'is_on_sale' => 0]);
+        $this->patchJson($product, $details + ['is_active' => 1])->assertUnprocessable();
+
+        // 16×12 WebP 애니메이션과 같은 파일의 첫 VP8L 청크로 만든 7×7 정적 WebP.
+        $animation = base64_decode('UklGRogAAABXRUJQVlA4WAoAAAASAAAADwAACwAAQU5JTQYAAAAAAAAAAABBTk1GKgAAAAAAAAAAAAYAAAYAAPoAAANWUDhMEgAAAC8GgAEQDxDzH/MfjPGL6H/4AUFOTUYqAAAABAAAAgAABgAABgAAXgEAAFZQOEwSAAAALwaAARAPEDH/8x+M+Yvof/gB', true);
+        $chunk = substr($animation, strpos($animation, 'VP8L'), 26);
+        $static = 'RIFF'.pack('V', 4 + strlen($chunk)).'WEBP'.$chunk;
+        foreach (range(2, 6) as $stage) {
+            $this->postJson(route('admin.flower-products.images.update', [$idx, $stage]), [
+                'width' => 80, 'image' => UploadedFile::fake()->createWithContent('animated.webp', $animation),
+            ])->assertOk();
+        }
+        $stage2 = route('admin.flower-products.images.update', [$idx, 2]);
+        $images = DB::table('fan_garden_growth_images')->where('item_idx', $idx)->where('growth_stage', 2);
+        $initial = $images->first();
+        $this->assertSame(60, $initial->display_height);
+        $this->assertSame($animation, $disk->get($initial->image_path));
+        $this->postJson($stage2, ['width' => 80, 'image' => UploadedFile::fake()
+            ->createWithContent('truncated.webp', substr($animation, 0, -1))])
+            ->assertUnprocessable()->assertJsonValidationErrors('image');
+        $this->postJson($stage2, ['width' => 900, 'image' => UploadedFile::fake()->createWithContent('static.webp', $static)])
+            ->assertUnprocessable()->assertJsonValidationErrors('width');
+        $this->assertSame($initial->image_path, $images->value('image_path'));
+        $this->postJson($stage2, ['width' => 51, 'image' => UploadedFile::fake()->createWithContent('static.webp', $static)])->assertOk();
+        $replacement = $images->first();
+        $this->assertSame($static, $disk->get($replacement->image_path));
+        $disk->assertMissing($initial->image_path);
+        $this->assertSame(51, $replacement->display_height);
+        $this->postJson($stage2, ['width' => 64])->assertOk();
+        $this->assertSame(64, $images->value('display_height'));
+
+        $other = DB::table('fan_garden_items')->where('item_code', 'system-flower-rose')->value('idx');
+        DB::table('fan_garden_items')->where('idx', $other)->update(['appearance_weight' => 300]);
+        foreach (DB::table('fan_garden_growth_images')->where('item_idx', $idx)->get() as $image) {
+            DB::table('fan_garden_growth_images')->insert([
+                'item_idx' => $other, 'growth_stage' => $image->growth_stage, 'image_path' => $image->image_path,
+                'display_width' => $image->display_width, 'display_height' => $image->display_height,
+            ]);
+        }
+        $updated = ['product_name' => '보라 라벤더', 'is_active' => 1, 'appearance_weight' => 100];
+        $products = collect($this->patchJson($product, $updated)->assertOk()->json('products'))->keyBy('idx');
+        $this->assertSame('25.00', $products[$idx]['probability']);
+        $this->assertSame('75.00', $products[$other]['probability']);
+        $this->assertSame('보라 라벤더', $products[$idx]['name']);
+        DB::table('fan_garden_items')->where('idx', $other)->update(['appearance_weight' => 0]);
+
+        DB::table('idols')->insert(['idx' => 1, 'type' => 'individual', 'status' => 'active', 'name' => 'Idol']);
+        $this->post(route('fan-garden.plant', 'actualAdmin'), ['idol_idx' => 1])->assertRedirect(route('fan-garden.show', 'actualAdmin'));
+        $this->assertDatabaseHas('fan_garden_flowers', ['item_idx' => $idx, 'growth_stage' => 1]);
+        $this->deleteJson($stage2)->assertUnprocessable();
+        $this->assertSame($replacement->image_path, $images->value('image_path'));
+        $flower = DB::table('fan_garden_flowers')->where('item_idx', $idx)->value('idx');
+        DB::table('idol_votes')->insert(['member_idx' => 1, 'idol_idx' => 1, 'heart_amount' => 15000]);
+        DB::table('fan_garden_flowers')->where('idx', $flower)->update(['growth_stage' => 2]);
+        $this->postJson($stage2, ['width' => 400])->assertOk();
+        $this->putJson(route('fan-garden.save', 'actualAdmin'), ['revision' => 1, 'items' => [[
+            'key' => 'flower:'.$flower, 'position_x' => 450, 'position_y' => 330, 'flip_x' => false,
+        ]]])->assertOk();
+        $this->assertDatabaseHas('fan_garden_placements', ['flower_idx' => $flower, 'position_x' => 450, 'position_y' => 330]);
+        $removed = collect($this->deleteJson(route('admin.flower-products.images.destroy', [$other, 2]))
+            ->assertOk()->json('products'))->keyBy('idx');
+        $disk->assertExists($replacement->image_path);
+        $this->assertFalse($removed[$other]['is_active']);
+        $this->assertArrayNotHasKey(2, $removed[$other]['stages']);
+        $this->assertSame('100.00', $removed[$idx]['probability']);
+    }
+
+    public function test_existing_flower_reconciles_stage_and_keeps_placement_and_growth_image(): void
+    {
+        $this->database();
+        $this->editorFixtures();
+        $disk = Storage::fake('public');
+        DB::table('idols')->insert(['idx' => 1, 'status' => 'active', 'type' => 'individual', 'name' => 'Idol']);
+        DB::table('fan_gardens')->insert(['idx' => 1, 'member_idx' => 1]);
+        $itemIdx = $this->flowerItem('rose');
+        DB::table('fan_garden_flowers')->insert([
+            'idx' => 1, 'garden_idx' => 1, 'idol_idx' => 1, 'item_idx' => $itemIdx,
+            'name' => 'Flower', 'species_code' => 'rose', 'color_code' => 'red',
+            'rarity_code' => 'common', 'growth_stage' => 1,
+        ]);
+        DB::table('fan_garden_placements')->insert([
+            'idx' => 1, 'garden_idx' => 1, 'flower_idx' => 1, 'position_x' => 340,
+            'position_y' => 330, 'rotation_angle' => 90, 'flip_x' => 1, 'z_index' => 7,
+        ]);
+        DB::table('idol_votes')->insert(['member_idx' => 1, 'idol_idx' => 1, 'heart_amount' => 40000]);
+        $path = 'fan-garden/flowers/test-growth-stage-4.webp';
+        $disk->put($path, 'test');
+        DB::table('fan_garden_growth_images')->insert([
+            'item_idx' => $itemIdx, 'growth_stage' => 4, 'image_path' => $path,
+            'display_width' => 100, 'display_height' => 180,
+        ]);
+
+        $state = app(\App\Support\FanGarden::class)->read(1, true);
+        $flower = $state['items'][0];
+        $this->assertSame(4, (int) DB::table('fan_garden_flowers')->where('idx', 1)->value('growth_stage'));
+        $this->assertStringEndsWith('/test-growth-stage-4.webp', $flower['image']);
+        $this->assertSame([100, 180, 340.0, 330.0, 90, true, 7], [
+            $flower['width'], $flower['height'], $flower['position_x'], $flower['position_y'],
+            $flower['rotation_angle'], $flower['flip_x'], $flower['z_index'],
+        ]);
+        $this->assertSame(1, DB::table('fan_garden_placements')->where('idx', 1)->count());
+    }
+
+    public function test_flower_upload_converts_png_and_gif_and_preserves_animation_and_shared_files(): void
+    {
+        if (!extension_loaded('imagick') || !\Imagick::queryFormats('WEBP')) {
+            $this->markTestSkipped('Imagick with animated WebP support is required.');
+        }
+        $this->database();
+        $disk = Storage::fake('public');
+        DB::table('members')->insert(['idx' => 1, 'member_code' => 'actualAdmin', 'nickname' => 'Admin', 'member_level' => 10]);
+        $idx = DB::table('fan_garden_items')->where('item_code', 'system-flower-cherry')->value('idx');
+        $stage = route('admin.flower-products.images.update', [$idx, 2]);
+        $images = DB::table('fan_garden_growth_images')->where('item_idx', $idx)->where('growth_stage', 2);
+
+        $png = new \Imagick;
+        $png->newImage(16, 12, 'transparent', 'PNG');
+        $draw = new \ImagickDraw;
+        $draw->setFillColor('rgba(255,0,0,0.5)');
+        $draw->rectangle(4, 3, 10, 8);
+        $png->drawImage($draw);
+        $this->withSession(['member_idx' => 1])->postJson($stage, [
+            'width' => 80, 'image' => UploadedFile::fake()->createWithContent('transparent.png', $png->getImageBlob()),
+        ])->assertOk();
+        $pngPath = $images->value('image_path');
+        $decoded = new \Imagick($disk->path($pngPath));
+        $this->assertSame([16, 12, 'WEBP'], [$decoded->getImageWidth(), $decoded->getImageHeight(), $decoded->getImageFormat()]);
+        $this->assertStringContainsString('VP8L', $disk->get($pngPath));
+        $this->assertEqualsWithDelta(0.5, $decoded->getImagePixelColor(5, 4)->getColorValue(\Imagick::COLOR_ALPHA), 0.01);
+        $this->assertEquals(0, $decoded->getImagePixelColor(0, 0)->getColorValue(\Imagick::COLOR_ALPHA));
+        DB::table('fan_garden_growth_images')->insert([
+            'item_idx' => $idx, 'growth_stage' => 3, 'image_path' => $pngPath, 'display_width' => 80, 'display_height' => 60,
+        ]);
+
+        foreach ([3, 0, 1] as $iterations) {
+            $gif = new \Imagick;
+            foreach ([[0, 'red'], [7, 'red'], [21, 'blue']] as [$delay, $color]) {
+                $frame = new \Imagick;
+                $frame->newImage(16, 12, 'transparent', 'GIF');
+                $frame->setImageDelay($delay);
+                $frame->setImageDispose(\Imagick::DISPOSE_BACKGROUND);
+                $frameDraw = new \ImagickDraw;
+                $frameDraw->setFillColor($color);
+                $frameDraw->rectangle(4, 3, 10, 8);
+                $frame->drawImage($frameDraw);
+                $gif->addImage($frame);
+            }
+            $gif->setFirstIterator();
+            $gif->setImageIterations($iterations);
+            $previous = $images->value('image_path');
+            $this->postJson($stage, [
+                'width' => 80, 'image' => UploadedFile::fake()->createWithContent('animated.gif', $gif->getImagesBlob()),
+            ])->assertOk();
+            $saved = $images->first();
+            $webp = $disk->get($saved->image_path);
+            $this->assertSame(60, $saved->display_height);
+            $this->assertSame($iterations, unpack('v', $webp, strpos($webp, 'ANIM') + 12)[1]);
+            $this->assertSame(3, substr_count($webp, 'ANMF'));
+            $offset = strpos($webp, 'ANMF');
+            foreach ([0, 70, 210] as $delay) {
+                $this->assertSame(pack('V', $delay), substr($webp, $offset + 20, 3)."\0");
+                $offset += 8 + unpack('V', $webp, $offset + 4)[1];
+            }
+            $decoded = new \Imagick($disk->path($saved->image_path));
+            $this->assertSame(3, $decoded->getNumberImages());
+            $this->assertEquals(0, $decoded->getImagePixelColor(0, 0)->getColorValue(\Imagick::COLOR_ALPHA));
+            $decoded->setLastIterator();
+            $this->assertEquals(1, $decoded->getImagePixelColor(5, 4)->getColorValue(\Imagick::COLOR_BLUE));
+            if ($previous !== $pngPath) {
+                $disk->assertMissing($previous);
+            }
+        }
+        $disk->assertExists($pngPath);
+        $this->assertCount(2, $disk->allFiles('fan-garden/flowers/products'));
+        foreach ($disk->allFiles('fan-garden/flowers/products') as $path) {
+            $this->assertStringEndsWith('.webp', $path);
+        }
     }
 
     protected function database(): void

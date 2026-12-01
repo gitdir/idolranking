@@ -71,6 +71,41 @@ if (edit) {
         parent.append(image);
     };
 
+    const replaceImage = async (node, item) => {
+        const current = node.querySelector('.fan-garden-item-art');
+        if (!item.image || current?.getAttribute('src') === item.image) return;
+        const image = new Image();
+        image.src = item.image;
+        try {
+            await image.decode();
+        } catch {
+            if (!item.fallback_image || current) return;
+            image.src = item.fallback_image;
+            try {
+                await image.decode();
+            } catch {
+                return;
+            }
+        }
+        if (!node.isConnected || node.dataset.itemKey !== item.key) return;
+        image.alt = '';
+        image.draggable = false;
+        image.className = item.grounded ? 'fan-garden-item-art fan-garden-item-art--grounded' : 'fan-garden-item-art';
+        if (item.fallback_image) image.dataset.gardenFallback = item.fallback_image;
+        current?.replaceWith(image);
+        if (!current) node.prepend(image);
+    };
+
+    garden.addEventListener('error', event => {
+        const image = event.target;
+        if (!(image instanceof HTMLImageElement) || !image.classList.contains('fan-garden-item-art')) return;
+        const fallback = image.dataset.gardenFallback;
+        if (fallback && image.src !== fallback) image.src = fallback;
+    }, true);
+    for (const image of garden.querySelectorAll('.fan-garden-item-art[data-garden-fallback]')) {
+        if (image.complete && image.naturalWidth === 0) image.src = image.dataset.gardenFallback;
+    }
+
     const paintItem = (node, item) => {
         node.style.left = item.position_x + 'px';
         node.style.top = item.position_y + 'px';
@@ -157,6 +192,7 @@ if (edit) {
                 nodes.set(item.key, node);
             }
             paintItem(node, item);
+            void replaceImage(node, item);
         }
     };
 

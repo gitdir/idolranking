@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use App\Support\RandomDummyActivity;
+use App\Support\FanGarden;
 
 class HeartVoteController extends Controller
 {
@@ -142,6 +143,8 @@ class HeartVoteController extends Controller
                 'memo' => null,
                 'created_at' => $createdAt,
             ]);
+
+            app(FanGarden::class)->updateGrowthAfterVote($activityMemberIdx, $idolIdx);
 
             if ($reservation) {
                 $randomActivities->complete($reservation, 'vote', (int) $voteIdx);

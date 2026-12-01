@@ -822,6 +822,8 @@ CREATE TABLE fan_garden_items (
     item_code VARCHAR(40) NOT NULL COMMENT '상품 코드',
     flower_species_code VARCHAR(32) NULL COMMENT '꽃 아이템의 종 코드',
     flower_color_code VARCHAR(32) NULL COMMENT '꽃 아이템의 색상 코드',
+    appearance_weight INT UNSIGNED NOT NULL DEFAULT 100 COMMENT '꽃 상품 등장 가중치',
+    product_name VARCHAR(200) NULL COMMENT '관리자가 지정한 꽃 상품명',
     category_code VARCHAR(24) NOT NULL COMMENT '저장 카테고리',
     item_type VARCHAR(24) NOT NULL COMMENT '상품 동작 유형',
     image_path VARCHAR(255) NOT NULL COMMENT 'WebP 공개 디스크 상대 경로',
@@ -889,11 +891,17 @@ CREATE TABLE fan_gardens (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='회원당 하나의 정원';
 
 CREATE TABLE fan_garden_growth_images (
+    idx BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '고유 ID',
     growth_stage SMALLINT UNSIGNED NOT NULL COMMENT '이미지를 적용할 꽃 성장 단계',
-    species_code VARCHAR(32) NOT NULL COMMENT '꽃 종 코드, 1단계 공통 이미지는 빈 값',
-    color_code VARCHAR(32) NOT NULL COMMENT '꽃 색상 코드, 1단계 공통 이미지는 빈 값',
+    species_code VARCHAR(32) NOT NULL DEFAULT 'product' COMMENT '꽃 종 코드, 1단계 공통 이미지는 빈 값',
+    color_code VARCHAR(32) NOT NULL DEFAULT 'product' COMMENT '꽃 색상 코드, 1단계 공통 이미지는 빈 값',
     image_path VARCHAR(255) NOT NULL COMMENT 'WebP 성장 이미지의 공개 상대 경로',
-    PRIMARY KEY (growth_stage, species_code, color_code),
+    item_idx BIGINT UNSIGNED NULL COMMENT '꽃 상품 또는 공통 씨앗 ID',
+    display_width SMALLINT UNSIGNED NULL COMMENT '단계별 논리 너비',
+    display_height SMALLINT UNSIGNED NULL COMMENT '단계별 논리 높이',
+    PRIMARY KEY (idx),
+    UNIQUE KEY uq_fg_growth_item_stage (item_idx, growth_stage),
+    CONSTRAINT fk_fg_growth_item FOREIGN KEY (item_idx) REFERENCES fan_garden_items (idx),
     CONSTRAINT ck_fg_growth_image_variant CHECK (
         (growth_stage = 1 AND species_code = '' AND color_code = '')
         OR (growth_stage BETWEEN 2 AND 6 AND species_code <> '' AND color_code <> '')

@@ -39,6 +39,6 @@ VALUES
     ('system-pot', NULL, NULL, 'pots', 'placeable', 'images/fan-garden/default-pot.webp', 68, 57, 1, 1, 1, 1, 0, 0, 60)
 ON DUPLICATE KEY UPDATE idx = fan_garden_items.idx;
 
-INSERT INTO fan_garden_growth_images (growth_stage, species_code, color_code, image_path)
-VALUES (1, '', '', 'fan-garden/flowers/common/step1.webp')
+INSERT INTO fan_garden_growth_images (growth_stage, species_code, color_code, image_path, item_idx)
+SELECT 1, '', '', 'fan-garden/flowers/common/step1.webp', idx FROM fan_garden_items WHERE item_code = 'system-seed'
 ON DUPLICATE KEY UPDATE growth_stage = fan_garden_growth_images.growth_stage;

@@ -16,6 +16,74 @@ final class FanGarden
     private const HEARTS_PER_PERCENT = 100;
     private const PLANTING_HEARTS = 10_000;
 
+    public static function growthStage(int $hearts): int
+    {
+        $stage = 1;
+        foreach (config('fan_garden.growth_thresholds') as $candidate => $threshold) {
+            if ($hearts >= $threshold) {
+                $stage = $candidate;
+            }
+        }
+        return $stage;
+    }
+
+    public function updateGrowthAfterVote(int $ownerIdx, int $idolIdx): void
+    {
+        $gardenIdx = DB::table('fan_gardens')->where('member_idx', $ownerIdx)->value('idx');
+        if ($gardenIdx === null) {
+            return;
+        }
+        $flower = DB::table('fan_garden_flowers')->where('garden_idx', $gardenIdx)
+            ->where('idol_idx', $idolIdx)->whereNull('deleted_at')->lockForUpdate()
+            ->first(['idx', 'garden_idx', 'growth_stage']);
+        if (!$flower) {
+            return;
+        }
+
+        $hearts = $this->growthHearts($ownerIdx, $idolIdx, $flower->garden_idx);
+        $stage = self::growthStage($hearts);
+        if ((int) $flower->growth_stage !== $stage) {
+            DB::table('fan_garden_flowers')->where('idx', $flower->idx)->whereNull('deleted_at')
+                ->update(['growth_stage' => $stage]);
+        }
+    }
+
+    private function growthHearts(int $ownerIdx, int $idolIdx, ?int $gardenIdx = null): int
+    {
+        $gardenIdx ??= DB::table('fan_gardens')->where('member_idx', $ownerIdx)->value('idx');
+        $total = (int) DB::table('idol_votes')->where('member_idx', $ownerIdx)->where('idol_idx', $idolIdx)
+            ->sum('heart_amount');
+        $baseline = $gardenIdx === null ? null : DB::table('fan_garden_flowers')
+            ->where('garden_idx', $gardenIdx)->where('idol_idx', $idolIdx)
+            ->whereNotNull('deleted_at')->whereNotNull('replant_vote_baseline')
+            ->orderByDesc('deleted_at')->orderByDesc('idx')->value('replant_vote_baseline');
+        return max(0, $total - (int) $baseline);
+    }
+
+    private function reconcileGrowth(int $ownerIdx, int $gardenIdx): void
+    {
+        $flowers = DB::table('fan_garden_flowers')->where('garden_idx', $gardenIdx)
+            ->whereNull('deleted_at')->orderBy('idx')->get(['idx', 'idol_idx', 'growth_stage']);
+        if ($flowers->isEmpty()) {
+            return;
+        }
+        $idolIds = $flowers->pluck('idol_idx')->all();
+        $votes = DB::table('idol_votes')->where('member_idx', $ownerIdx)->whereIn('idol_idx', $idolIds)
+            ->groupBy('idol_idx')->selectRaw('idol_idx, SUM(heart_amount) AS hearts')->pluck('hearts', 'idol_idx');
+        $baselines = DB::table('fan_garden_flowers')->where('garden_idx', $gardenIdx)
+            ->whereIn('idol_idx', $idolIds)->whereNotNull('deleted_at')->whereNotNull('replant_vote_baseline')
+            ->orderByDesc('deleted_at')->orderByDesc('idx')->get(['idol_idx', 'replant_vote_baseline'])
+            ->unique('idol_idx')->pluck('replant_vote_baseline', 'idol_idx');
+        foreach ($flowers as $flower) {
+            $hearts = max(0, (int) $votes->get($flower->idol_idx) - (int) $baselines->get($flower->idol_idx));
+            $stage = self::growthStage($hearts);
+            if ((int) $flower->growth_stage !== $stage) {
+                DB::table('fan_garden_flowers')->where('idx', $flower->idx)->whereNull('deleted_at')
+                    ->where('growth_stage', $flower->growth_stage)->update(['growth_stage' => $stage]);
+            }
+        }
+    }
+
     public function topVoted(int $ownerIdx): Collection
     {
         $flowers = DB::table('fan_garden_flowers as flower')
@@ -80,17 +148,16 @@ final class FanGarden
             $gardenIdx = $garden?->idx ?? DB::table('fan_gardens')->insertGetId([
                 'member_idx' => $ownerIdx, 'created_at' => $now, 'updated_at' => $now,
             ]);
-            $catalog = $this->systemItems()->filter(fn ($item) => $item->is_active && $item->item_type === 'flower'
-                && $this->fitsScene($item));
-            if ($catalog->isEmpty()) {
+            $definition = FanGardenFlowerProducts::choose();
+            if ($definition === null) {
                 throw ValidationException::withMessages(['idol_idx' => __('fan_garden.plant_unavailable')]);
             }
-            $definition = $catalog->random();
+            $growthStage = self::growthStage($this->growthHearts($ownerIdx, $idolIdx, $gardenIdx));
             $flowerIdx = DB::table('fan_garden_flowers')->insertGetId([
                 'garden_idx' => $gardenIdx, 'idol_idx' => $idolIdx, 'item_idx' => $definition->idx,
                 'name' => mb_substr($target->name ?: (string) $target->english_name, 0, 100),
-                'species_code' => $definition->flower_species_code, 'color_code' => $definition->flower_color_code,
-                'rarity_code' => 'common', 'growth_stage' => 1, 'planted_at' => $now,
+                'species_code' => $definition->flower_species_code ?? '', 'color_code' => $definition->flower_color_code ?? '',
+                'rarity_code' => '', 'growth_stage' => $growthStage, 'planted_at' => $now,
             ]);
             $placements = DB::table('fan_garden_placements')->where('garden_idx', $gardenIdx);
             $occupied = (clone $placements)->whereNotNull('flower_idx')->pluck('position_x');
@@ -115,10 +182,9 @@ final class FanGarden
             ->leftJoin('fan_garden_item_translations as fallback', fn ($join) => $join->on('fallback.item_idx', '=', 'item.idx')
                 ->where('fallback.language_code', config('app.fallback_locale', 'en')))
             ->where(fn ($query) => $query->where('item.item_code', 'system-seed')->orWhere(fn ($flowers) =>
-                $flowers->where('item.item_type', 'flower')->where('item.category_code', 'flowers')
-                    ->where('item.flower_species_code', '<>', '')->where('item.flower_color_code', '<>', '')))
+                $flowers->where('item.item_type', 'flower')->where('item.category_code', 'flowers')))
             ->orderBy('item.sort_order')->orderBy('item.idx')
-            ->get(['item.*', DB::raw('COALESCE(local.name, fallback.name) AS catalog_name')])->keyBy('item_code');
+            ->get(['item.*', DB::raw('COALESCE(item.product_name, local.name, fallback.name) AS catalog_name')])->keyBy('item_code');
     }
 
     public function flowerInformation(int $ownerIdx, array $items, IdolLocalizationResolver $localizations): array
@@ -142,9 +208,12 @@ final class FanGarden
         $names = $localizations->resolveMany($idols->concat($groups)->unique('idx'));
         $votes = DB::table('idol_votes')->where('member_idx', $ownerIdx)->whereIn('idol_idx', $idolIds)
             ->groupBy('idol_idx')->selectRaw('idol_idx, SUM(heart_amount) AS hearts')->pluck('hearts', 'idol_idx');
-        $baselines = DB::table('fan_garden_flowers')->where('garden_idx', $flowers->first()->garden_idx)
-            ->whereIn('idol_idx', $idolIds)->whereNotNull('deleted_at')->whereNotNull('replant_vote_baseline')
-            ->orderByDesc('deleted_at')->orderByDesc('idx')->get(['idol_idx', 'replant_vote_baseline'])
+        $baselines = DB::table('fan_garden_flowers as flower')
+            ->join('fan_gardens as garden', 'garden.idx', '=', 'flower.garden_idx')
+            ->where('garden.member_idx', $ownerIdx)->whereIn('flower.idol_idx', $idolIds)
+            ->whereNotNull('flower.deleted_at')->whereNotNull('flower.replant_vote_baseline')
+            ->orderByDesc('flower.deleted_at')->orderByDesc('flower.idx')
+            ->get(['flower.idol_idx', 'flower.replant_vote_baseline'])
             ->unique('idol_idx')->pluck('replant_vote_baseline', 'idol_idx');
         $thresholds = config('fan_garden.growth_thresholds');
         $today = BusinessTime::now()->startOfDay();
@@ -200,6 +269,9 @@ final class FanGarden
     public function read(int $ownerIdx, bool $editable): array
     {
         $garden = DB::table('fan_gardens')->where('member_idx', $ownerIdx)->first();
+        if ($garden) {
+            $this->reconcileGrowth($ownerIdx, (int) $garden->idx);
+        }
         $flowers = $this->flowers($garden?->idx);
         $placements = $garden ? DB::table('fan_garden_placements')->where('garden_idx', $garden->idx)
             ->orderBy('z_index')->orderBy('idx')->get() : collect();
@@ -334,8 +406,12 @@ final class FanGarden
                 $halfWidth = ($quarterTurn ? $dimensions['height'] : $dimensions['width']) / 2;
                 $height = $quarterTurn ? $dimensions['width'] : $dimensions['height'];
                 [$left, $top, $right, $bottom] = FanGardenBounds::hitbox($dimensions, $angle, $flip);
-                if ($x - $halfWidth + $left < -.0005 || $x - $halfWidth + $right > self::WIDTH + .0005
-                    || $y - $height + $top < -.0005 || $y - $height + $bottom > self::HEIGHT + .0005) {
+                // 성장이나 상품 이미지 변경 뒤에도 기존 꽃의 위치와 방향은 그대로 저장할 수 있다.
+                $keepsFlowerPlacement = $flower && $previous
+                    && $x === (float) $previous->position_x && $y === (float) $previous->position_y
+                    && $angle === (int) $previous->rotation_angle && $flip === (bool) $previous->flip_x;
+                if (!$keepsFlowerPlacement && ($x - $halfWidth + $left < -.0005 || $x - $halfWidth + $right > self::WIDTH + .0005
+                    || $y - $height + $top < -.0005 || $y - $height + $bottom > self::HEIGHT + .0005)) {
                     $this->invalid();
                 }
 
@@ -485,11 +561,17 @@ final class FanGarden
         return $gardenIdx ? DB::table('fan_garden_flowers as flower')->join('fan_garden_items as item', 'item.idx', '=', 'flower.item_idx')
             ->leftJoin('fan_garden_growth_images as growth', fn ($join) => $join
                 ->on('growth.growth_stage', '=', 'flower.growth_stage')
-                ->on('growth.species_code', '=', DB::raw("CASE WHEN flower.growth_stage = 1 THEN '' ELSE flower.species_code END"))
-                ->on('growth.color_code', '=', DB::raw("CASE WHEN flower.growth_stage = 1 THEN '' ELSE flower.color_code END")))
+                ->on('growth.item_idx', '=', 'flower.item_idx')->whereBetween('growth.growth_stage', [2, 6]))
+            ->leftJoin('fan_garden_items as seed', fn ($join) => $join->where('seed.item_code', 'system-seed')
+                ->where('flower.growth_stage', 1))
+            ->leftJoin('fan_garden_growth_images as seed_image', fn ($join) => $join
+                ->on('seed_image.item_idx', '=', 'seed.idx')->where('seed_image.growth_stage', 1))
             ->where('flower.garden_idx', $gardenIdx)->whereNull('flower.deleted_at')
-            ->selectRaw('COALESCE(growth.image_path, item.image_path) AS image_path')
-            ->addSelect(['flower.*', 'item.item_type', 'item.category_code', 'item.display_width', 'item.display_height',
+            ->selectRaw('COALESCE(growth.image_path, seed_image.image_path, item.image_path) AS image_path')
+            ->selectRaw('item.image_path AS fallback_image_path')
+            ->selectRaw('COALESCE(growth.display_width, item.display_width) AS display_width, COALESCE(growth.display_height, item.display_height) AS display_height')
+            ->orderBy('flower.idx')
+            ->addSelect(['flower.*', 'item.item_type', 'item.category_code',
                 'item.is_flippable', 'item.is_rotatable', 'item.is_removable', 'item.is_deletable'])->get()->keyBy('idx') : collect();
     }
 
@@ -498,7 +580,9 @@ final class FanGarden
         $image = $this->image($item);
         $grounded = $item->item_type === 'flower';
         return [
-            'name' => $item->name, 'image' => $image, 'width' => (int) $item->display_width,
+            'name' => $item->name, 'image' => $image, 'fallback_image' => isset($item->fallback_image_path)
+                ? $this->image((object) ['image_path' => $item->fallback_image_path, 'category_code' => $item->category_code])
+                : null, 'width' => (int) $item->display_width,
             'grounded' => $grounded,
             'visible_bounds' => FanGardenBounds::image($image && $item->item_type !== 'background' ? $item->image_path : null,
                 $item->display_width, $item->display_height, $grounded),
@@ -531,9 +615,13 @@ final class FanGarden
         if (!preg_match('~\A(?:fan-garden|assets/fan-garden|images/fan-garden)/[a-zA-Z0-9_/-]*[a-zA-Z0-9_-]+\.webp\z~D', $path)) {
             return null;
         }
-        return str_starts_with($path, 'fan-garden/')
-            ? (str_starts_with($path, 'fan-garden/'.$item->category_code.'/') ? Storage::disk('public')->url($path) : null)
-            : asset($path);
+        if (str_starts_with($path, 'fan-garden/')) {
+            if (!str_starts_with($path, 'fan-garden/'.$item->category_code.'/')) {
+                return null;
+            }
+            return $path !== '' ? Storage::disk('public')->url($path) : null;
+        }
+        return asset($path);
     }
 
     private function invalid(): never

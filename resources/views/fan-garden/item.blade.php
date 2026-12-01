@@ -9,6 +9,6 @@
             style="left: {{ $item['hitbox'][0] }}px; top: {{ $item['hitbox'][1] }}px; width: {{ $item['hitbox'][2] - $item['hitbox'][0] }}px; height: {{ $item['hitbox'][3] - $item['hitbox'][1] }}px"></span>
     @endif
     @if ($item['image'])
-        <img @class(['fan-garden-item-art', 'fan-garden-item-art--grounded' => $item['grounded']]) src="{{ $item['image'] }}" alt="" draggable="false">
+        <img @class(['fan-garden-item-art', 'fan-garden-item-art--grounded' => $item['grounded']]) src="{{ $item['image'] }}" @if($item['grounded'] && $item['fallback_image']) data-garden-fallback="{{ $item['fallback_image'] }}" @endif alt="" draggable="false">
     @endif
 </div>

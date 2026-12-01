@@ -19,6 +19,8 @@ class HeartVotingTest extends TestCase
         DB::statement("CREATE TABLE idols (idx INTEGER PRIMARY KEY, slug TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT ('test-' || lower(hex(randomblob(8)))), name TEXT, type TEXT, status TEXT DEFAULT 'active')");
         DB::statement("CREATE TABLE idol_votes (idx INTEGER PRIMARY KEY AUTOINCREMENT, member_idx INTEGER, actor_member_idx INTEGER, idol_idx INTEGER, heart_amount INTEGER, country_code_at_vote TEXT, request_key TEXT, created_at TEXT, UNIQUE (member_idx, request_key))");
         DB::statement("CREATE TABLE heart_histories (idx INTEGER PRIMARY KEY AUTOINCREMENT, member_idx INTEGER, amount INTEGER, balance_after INTEGER, reason TEXT, vote_idx INTEGER UNIQUE, comment_idx INTEGER, reversal_of_history_idx INTEGER, operation_key TEXT, actor_member_idx INTEGER, memo TEXT, created_at TEXT, UNIQUE (member_idx, operation_key))");
+        DB::statement('CREATE TABLE fan_gardens (idx INTEGER PRIMARY KEY, member_idx INTEGER)');
+        DB::statement('CREATE TABLE fan_garden_flowers (idx INTEGER PRIMARY KEY, garden_idx INTEGER, idol_idx INTEGER, growth_stage INTEGER, deleted_at TEXT, replant_vote_baseline INTEGER)');
 
         DB::table('members')->insert([
             ['idx' => 1, 'member_code' => 'normalMember', 'heart_balance' => 100, 'member_level' => 1, 'is_dummy' => 0],
@@ -58,6 +60,32 @@ class HeartVotingTest extends TestCase
             'heart_amount' => 1,
             'request_key' => 'vote-request-guest-0001',
         ])->assertUnauthorized();
+    }
+
+    public function test_vote_updates_active_flower_at_thresholds_and_skips_stages(): void
+    {
+        $this->database();
+        DB::table('members')->where('idx', 1)->update(['heart_balance' => 500000]);
+        DB::table('fan_gardens')->insert(['idx' => 1, 'member_idx' => 1]);
+        DB::table('fan_garden_flowers')->insert([
+            'idx' => 1, 'garden_idx' => 1, 'idol_idx' => 10, 'growth_stage' => 1,
+        ]);
+        $this->withSession(['member_idx' => 1]);
+        foreach ([9999 => 1, 10000 => 1, 14999 => 1, 15000 => 2, 25000 => 3,
+            40000 => 4, 70000 => 5, 100000 => 6, 100001 => 6] as $total => $expected) {
+            $existing = (int) DB::table('idol_votes')->where('member_idx', 1)->where('idol_idx', 10)->sum('heart_amount');
+            $amount = $total - $existing;
+            $key = 'growth-vote-'.$total.'-unique';
+            $this->postJson('/votes', ['idol_idx' => 10, 'heart_amount' => $amount, 'request_key' => $key])->assertCreated();
+            $this->assertSame($expected, (int) DB::table('fan_garden_flowers')->where('idx', 1)->value('growth_stage'));
+        }
+        $this->postJson('/votes', ['idol_idx' => 10, 'heart_amount' => 49000,
+            'request_key' => 'growth-vote-skip-unique'])->assertCreated();
+        $this->assertSame(6, (int) DB::table('fan_garden_flowers')->where('idx', 1)->value('growth_stage'));
+        $count = DB::table('idol_votes')->count();
+        $this->postJson('/votes', ['idol_idx' => 10, 'heart_amount' => 49000,
+            'request_key' => 'growth-vote-skip-unique'])->assertOk()->assertJsonPath('data.duplicate', true);
+        $this->assertSame($count, DB::table('idol_votes')->count());
     }
 
     public function test_vote_deducts_balance_and_creates_linked_audit_rows_atomically(): void

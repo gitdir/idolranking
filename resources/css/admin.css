@@ -364,6 +364,30 @@ td.admin-table-empty, .admin-management-table td.admin-table-empty, .admin-distr
 .admin-dialog h2 { margin: 0; color: #17346f; font-size: 21px; }
 .admin-dialog p { margin: 8px 0 18px; color: #7185ad; font-size: 13px; line-height: 1.6; }
 .admin-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+.admin-sidebar-disabled { display: block; padding: 8px 12px; opacity: .65; }
+.admin-flower-table th { white-space: nowrap; }
+.admin-flower-table td { vertical-align: middle; }
+.admin-flower-table img { display: block; width: 42px; height: 42px; object-fit: contain; }
+.admin-flower-table img[hidden], .admin-flower-preview img[hidden] { display: none; }
+.admin-flower-table small { white-space: nowrap; }
+.admin-flower-dialog { width: min(1060px, calc(100% - 28px)); }
+.admin-flower-dialog .admin-flower-details { grid-template-columns: minmax(0, 2fr) minmax(100px, 1fr) minmax(100px, 1fr); margin-top: 16px; }
+.admin-flower-stage-scroll { overflow-x: auto; padding: 6px 2px 10px; }
+.admin-flower-stages { display: grid; grid-template-columns: repeat(5, minmax(158px, 1fr)); gap: 8px; }
+.admin-flower-stages fieldset { min-width: 0; margin: 0; padding: 10px; border: 1px solid #d5deed; border-radius: 6px; color: #385487; font-size: 13px; }
+.admin-flower-stages legend { font-weight: 700; }
+.admin-flower-preview { display: grid; place-items: center; height: 100px; background: #f4f7fc; }
+.admin-flower-preview img { display: block; width: 100%; height: 100px; object-fit: contain; }
+.admin-flower-image-actions { display: flex; align-items: center; gap: 6px; margin: 8px 0; }
+.admin-flower-image-actions .admin-image-upload { min-height: 30px; display: flex; padding: 2px 6px; white-space: nowrap; }
+.admin-flower-image-actions input[type="file"] { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+.admin-flower-image-actions:focus-within .admin-image-upload { outline: 2px solid #7045ec; }
+.admin-flower-stages input[type="number"] { width: 100%; min-width: 0; padding: 5px; border: 1px solid #d5deed; border-radius: 6px; font: inherit; }
+.admin-flower-dialog .admin-flower-error { color: #a52c39; }
+@media (max-width: 560px) {
+    .admin-flower-dialog .admin-flower-details { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .admin-flower-details label:first-child { grid-column: 1 / -1; }
+}
 .admin-settings-tabs { display: flex; gap: 4px; margin-bottom: 16px; overflow-x: auto; white-space: nowrap; border-bottom: 1px solid #dfe6f1; }
 .admin-settings-tabs a { padding: 12px 18px; color: #6078a8; font-size: 14px; font-weight: 700; }
 .admin-settings-tabs a[aria-current="page"] { border-bottom: 2px solid #7045ec; color: #6235ed; }

@@ -3,6 +3,7 @@ import './image-fallback';
 import './social-links';
 import './country-select';
 import './idol-debut-dates';
+import './admin-flower-products';
 
 document.querySelectorAll('[data-site-icon]').forEach((field) => {
     const input = field.querySelector('input[type="file"]');

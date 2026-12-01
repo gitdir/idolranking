@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\AdminFanGardenFlowerProductController;
 use App\Http\Controllers\Admin\ScrapingController as AdminScrapingController;
 use App\Http\Controllers\Admin\InstagramSettingsController as AdminInstagramSettingsController;
 use App\Http\Controllers\Admin\YoutubeSettingsController as AdminYoutubeSettingsController;
@@ -264,6 +265,13 @@ foreach ([
 }
 
 Route::prefix('admin')->name('admin.')->middleware(RequireAdmin::class)->group(function () {
+    Route::prefix('flower-products')->name('flower-products.')->controller(AdminFanGardenFlowerProductController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/', 'store')->name('store');
+        Route::patch('/{idx}', 'update')->whereNumber('idx')->name('update');
+        Route::post('/{idx}/images/{stage}', 'updateImage')->whereNumber(['idx', 'stage'])->name('images.update');
+        Route::delete('/{idx}/images/{stage}', 'deleteImage')->whereNumber(['idx', 'stage'])->name('images.destroy');
+    });
     Route::delete('/attendance/{idx}', [AttendanceController::class, 'destroy'])->whereNumber('idx')->name('attendance.destroy');
     Route::get('/', AdminDashboardController::class)->name('index');
     Route::post('/acting-dummy-member', [ActingDummyMemberController::class, 'update'])->name('acting-dummy-member');

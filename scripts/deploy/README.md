@@ -190,6 +190,14 @@ If a failure happens before application files change, the script attempts to cle
 
 The standalone initial-release and resumed-recovery workflows are historical one-time procedures, not the routine deployment path. Use them only to recover their exact matching interrupted state; they can replace the selected database in initial-release mode. Routine updates use the code-only procedure below and never run SQL.
 
+## Fan Garden flower image uploads
+
+Enable PHP 8.4 Imagick in the Apache or hosting web PHP runtime and in the CLI used to run tests. ImageMagick needs PNG and GIF decoding and a libwebp build that decodes animated WebP and writes lossless WebP frames. The app assembles those frames itself to preserve exact GIF frame boundaries, delays, and repeat counts. No ImageMagick executable or shell access is needed at runtime. For Windows, use the official Imagick build matching the installed PHP version, architecture and thread-safety mode, and load its bundled ImageMagick DLLs before restarting Apache. For Hostinger, enable Imagick on the site's selected PHP version through the hosting controls or administrator.
+
+Use the target CLI to check `php --ri imagick`. Confirm the web handler separately by uploading a transparent PNG, a multi-frame GIF and an animated WebP in the flower admin. Verify that the preview updates, both animations play, and the WebP URLs return `Content-Type: image/webp`. Configure PHP's `upload_max_filesize` for the 8 MiB application limit and `post_max_size` above it for multipart overhead. Check that the PHP upload temp directory and the app's public storage disk are writable. Back up both the DB and public Fan Garden storage before deploying or restoring media.
+
+When an upload fails, check the site's PHP Imagick configuration, supported formats, upload limits, temp and public storage permissions, and application logs. Existing files and DB references remain available on conversion failure. After a committed replacement the previous unreferenced UUID file can be gone. Recover a previous image from the matching media backup, then reconcile its DB path and verify its public response. The basic deployment script preserves the public storage disk. Rollback of the upload code does not restore removed files. Use the same revision of the DB and media backups when restoring both.
+
 ### Public files and uploads
 
 For Fan Garden patch 009, publish the verified lossless WebP replacements alongside the old files before applying SQL. Use protected media staging for the public-disk flowers, and staged release files for the seed button and pot under public_html/images/fan-garden/. Verify HTTP 200 with image/webp before switching database paths, then deploy the WebP-only renderer. Check for any environment-specific legacy uploads before switching.

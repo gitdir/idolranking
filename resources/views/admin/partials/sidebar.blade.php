@@ -23,7 +23,11 @@
             ['admin.activity-logs.index', '관리자 활동 로그'],
             ['admin.ip-access.index', 'IP 접근 제한'],
         ]],
-        ['admin.settings.edit', '관리 설정', 'settings', ['section' => 'general']],
+        ['admin.flower-products.index', '상품관리', 'document', [], [
+            ['admin.flower-products.index', '꽃 상품 관리'],
+            [null, '일반 상품 관리'],
+        ]],
+        ['admin.settings.edit', '환경설정', 'settings', ['section' => 'general']],
     ];
     $adminRoutePatterns = [
         'admin.index' => ['admin.index'],
@@ -44,6 +48,7 @@
         'admin.ip-access.index' => ['admin.ip-access.*'],
         'admin.activity-logs.index' => ['admin.activity-logs.*'],
         'admin.settings.edit' => ['admin.settings.*'],
+        'admin.flower-products.index' => ['admin.flower-products.*'],
     ];
     $isAdminMenuRouteActive = fn (string $routeName): bool => request()->routeIs(...($adminRoutePatterns[$routeName] ?? [$routeName]));
     $activeAdminChildPatterns = [
@@ -77,8 +82,12 @@
                     </button>
                     <div id="admin-sidebar-submenu-{{ str_replace('.', '-', $routeName) }}" class="admin-sidebar-submenu" @if(!$groupIsOpen) hidden @endif>
                         @foreach($children as [$childRoute, $childLabel])
-                            @php($childIsActive = request()->routeIs(...($activeAdminChildPatterns[$childRoute] ?? [$childRoute])))
-                            <a href="{{ route($childRoute) }}" @if($childIsActive) aria-current="page" @endif>{{ $childLabel }}</a>
+                            @if ($childRoute)
+                                @php($childIsActive = request()->routeIs(...($activeAdminChildPatterns[$childRoute] ?? [$childRoute])))
+                                <a href="{{ route($childRoute) }}" @if($childIsActive) aria-current="page" @endif>{{ $childLabel }}</a>
+                            @else
+                                <span class="admin-sidebar-disabled" aria-disabled="true">{{ $childLabel }}</span>
+                            @endif
                         @endforeach
                     </div>
                 </div>
