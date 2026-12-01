@@ -11,6 +11,11 @@ param(
 
     [switch]$Build,
 
+    [string]$BeforeCodePatch,
+    [string]$AfterCodePatch,
+    [string]$SchemaVerifier,
+    [string]$VerifiedBackup,
+
     [string]$SshKeyPath = (Join-Path $env:USERPROFILE '.ssh\idolranking_hostinger_ed25519'),
     [string]$KnownHostsPath = (Join-Path $env:USERPROFILE '.ssh\known_hosts')
 )
@@ -27,6 +32,25 @@ if (Get-Variable -Name PSNativeCommandUseErrorActionPreference -ErrorAction Sile
 
 $ProjectRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $DeployRequested = -not $DryRun -and -not $Build
+$Coordinated = $BeforeCodePatch -or $AfterCodePatch -or $SchemaVerifier -or $VerifiedBackup
+if ($Coordinated -and (-not $DeployRequested -or -not $BeforeCodePatch -or -not $AfterCodePatch -or -not $SchemaVerifier -or -not $VerifiedBackup)) {
+    throw 'Coordinated deployment requires both patches, a committed schema verifier, and a verified backup.'
+}
+if ($Coordinated) {
+    foreach ($patch in @($BeforeCodePatch, $AfterCodePatch)) {
+        if ($patch -cnotmatch '^\d{8}_\d{3}_[a-z0-9_]+\.sql$') { throw 'Use patch filenames from sql/patches.' }
+    }
+    if ([string]::CompareOrdinal($BeforeCodePatch, $AfterCodePatch) -ge 0) { throw 'Release patches must be in ledger order.' }
+    if ($SchemaVerifier -cnotmatch '^[a-z0-9-]+\.php$') { throw 'Use a schema verifier filename from scripts/deploy.' }
+    $backup = Get-Item -LiteralPath $VerifiedBackup
+    $backupManifest = Get-Content -LiteralPath ($backup.FullName + '.json') -Raw | ConvertFrom-Json
+    $backupChecksum = (Get-FileHash -LiteralPath $backup.FullName -Algorithm SHA256).Hash
+    if ($backup.PSIsContainer -or $backup.Length -ne $backupManifest.size -or $backupChecksum -ne $backupManifest.sha256) {
+        throw 'Backup size or checksum does not match its manifest.'
+    }
+    $rehearsal = Get-Content -LiteralPath ($backup.FullName + '.rehearsal.json') -Raw | ConvertFrom-Json
+    if ($backupChecksum -ne $rehearsal.backupSha256) { throw 'The rehearsal does not cover this backup.' }
+}
 $SshKey = [System.IO.Path]::GetFullPath($SshKeyPath)
 $KnownHosts = [System.IO.Path]::GetFullPath($KnownHostsPath)
 $SshExe = (Get-Command ssh.exe -ErrorAction Stop).Source
@@ -151,11 +175,10 @@ function Invoke-RemoteScript {
     )
 
     $scriptText = Get-Content -LiteralPath $ScriptPath -Raw
-    $encoded = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($scriptText))
     # Quote each fixed-path/validated argument so spaces or shell metacharacters
     # cannot change the remote helper's argument boundaries.
     $remoteArguments = ($Arguments | ForEach-Object { "'$_'" }) -join ' '
-    $remoteCommand = "printf '%s' '$encoded' | base64 -d | bash -s -- $remoteArguments"
+    $remoteCommand = "bash -s -- $remoteArguments"
     $ttyOption = if ($AllocateTty) { '-tt' } else { '-T' }
     $options = @(
         $ttyOption, '-p', '65002', '-i', $SshKey,
@@ -169,7 +192,7 @@ function Invoke-RemoteScript {
         '-o', 'PreferredAuthentications=publickey',
         '-o', 'ConnectTimeout=12'
     )
-    & $SshExe @options $Target $remoteCommand
+    $scriptText.Replace("`r`n", "`n") | & $SshExe @options $Target $remoteCommand
     if ($LASTEXITCODE -ne 0) { throw "Remote deployment script failed with exit code $LASTEXITCODE." }
 }
 
@@ -304,6 +327,18 @@ try {
     }
 
     $remoteArgs = @($RemoteApp, $RemotePublic, $Commit.ToLowerInvariant(), $BaseUrlText, $stageBuild, 'deploy')
+    if ($Coordinated) {
+        $beforeHash = (Get-FileHash -LiteralPath (Join-Path $sourceRoot "sql\patches\$BeforeCodePatch")).Hash.ToLowerInvariant()
+        $afterHash = (Get-FileHash -LiteralPath (Join-Path $sourceRoot "sql\patches\$AfterCodePatch")).Hash.ToLowerInvariant()
+        if ($beforeHash -ne $rehearsal.beforeSha256 -or $afterHash -ne $rehearsal.afterSha256) {
+            throw 'Release SQL checksums differ from the isolated rehearsal.'
+        }
+        $verifierHash = (Get-FileHash -LiteralPath (Join-Path $sourceRoot "scripts\deploy\$SchemaVerifier")).Hash
+        if ($verifierHash -ne $rehearsal.verifierSha256) {
+            throw 'The exact release verifier differs from the isolated rehearsal.'
+        }
+        $remoteArgs += @($BeforeCodePatch, $beforeHash, $AfterCodePatch, $afterHash, $SchemaVerifier, $backupChecksum.ToLowerInvariant())
+    }
     Invoke-RemoteScript -ScriptPath $RemoteScript -Arguments $remoteArgs -AllocateTty:$false
     Write-Host "Deployment completed for $($Commit.ToLowerInvariant()). Private staged source remains at $stageRoot."
 }

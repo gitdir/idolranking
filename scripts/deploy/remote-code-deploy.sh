@@ -12,8 +12,8 @@ fail() {
     exit 1
 }
 
-if [[ $# -ne 6 ]]; then
-    fail 'Expected APP_DIR PUBLIC_DIR COMMIT BASE_URL ASSET_STAGE MODE.'
+if [[ $# -ne 6 && $# -ne 12 ]]; then
+    fail 'Expected APP_DIR PUBLIC_DIR COMMIT BASE_URL ASSET_STAGE MODE and optional coordinated release arguments.'
 fi
 
 APP_DIR=$1
@@ -22,6 +22,24 @@ RELEASE_COMMIT=$3
 BASE_URL=$4
 ASSET_STAGE=$5
 MODE=$6
+coordinated=0
+if [[ $# -eq 12 ]]; then
+    coordinated=1
+    before_patch=$7
+    before_hash=$8
+    after_patch=$9
+    after_hash=${10}
+    verifier=${11}
+    backup_hash=${12}
+    for patch in "$before_patch" "$after_patch"; do
+        [[ "$patch" =~ ^[0-9]{8}_[0-9]{3}_[a-z0-9_]+\.sql$ ]] || fail 'Invalid release patch name.'
+    done
+    [[ "$before_patch" < "$after_patch" && "$verifier" =~ ^[a-z0-9-]+\.php$ ]] || fail 'Invalid patch order or verifier.'
+    for checksum in "$before_hash" "$after_hash" "$backup_hash"; do
+        [[ "$checksum" =~ ^[a-f0-9]{64}$ ]] || fail 'Invalid coordinated release checksum.'
+    done
+    [[ "$MODE" == deploy ]] || fail 'Coordinated release requires deploy mode.'
+fi
 base_url=${BASE_URL%/}
 
 EXPECTED_APP='/home/u624668418/domains/idolranking.com/idolranking'
@@ -91,7 +109,7 @@ if [[ "$MODE" == 'dry-run' ]]; then
     exit 0
 fi
 
-if [[ $# -ne 6 || "$ASSET_STAGE" != "$HOME"/.idolranking-staging-*/build ]]; then
+if [[ "$ASSET_STAGE" != "$HOME"/.idolranking-staging-*/build ]]; then
     fail 'Asset stage must be a private per-run directory under the production home.'
 fi
 stage_root=${ASSET_STAGE%/build}
@@ -166,6 +184,12 @@ recovery_http_check() {
 asset_failure() {
     local message=$1 after_env_checksum
     log "ERROR: $message"
+    if (( coordinated )); then
+        if (( maintenance_active == 0 )); then
+            smoke_fail "$message"
+        fi
+        fail "$message Coordinated release requires manual recovery."
+    fi
 
     if (( maintenance_active == 0 )); then
         fail "$message Application routes already passed; leaving the site online."
@@ -260,12 +284,38 @@ if [[ "$current_commit" != "$RELEASE_COMMIT" ]]; then
         || fail 'Requested release is behind or diverged from production; refusing non-fast-forward deployment.'
 fi
 
+if (( coordinated )); then
+    release_stage="$stage_root/schema"
+    mkdir -m 700 -- "$release_stage"
+    git show "$RELEASE_COMMIT:scripts/deploy/release-database.php" > "$release_stage/database.php"
+    git show "$RELEASE_COMMIT:scripts/deploy/$verifier" > "$release_stage/verify.php"
+    for patch in "$before_patch" "$after_patch"; do
+        git show "$RELEASE_COMMIT:sql/patches/$patch" > "$release_stage/$patch"
+    done
+    "$PHP" "$release_stage/database.php" check "$release_stage/$before_patch" "$before_hash"
+    "$PHP" "$release_stage/database.php" check "$release_stage/$after_patch" "$after_hash"
+    log "Coordinated deployment backup SHA-256: $backup_hash"
+    sha256sum "$PUBLIC_DIR/index.php" "$PUBLIC_DIR/.htaccess" > "$release_stage/entry.sha256"
+    if [[ -f "$PUBLIC_DIR/build/manifest.json" ]]; then
+        cp -- "$PUBLIC_DIR/build/manifest.json" "$release_stage/previous-manifest.json"
+    fi
+fi
+
 maintenance_active=1
 "$PHP" artisan down --retry=60
 maintenance_state=$(maintenance_status) \
     || fail 'Could not verify Laravel entered maintenance mode.'
 [[ "$maintenance_state" == 'down' ]] \
     || fail 'Laravel did not enter maintenance mode; stopping before release changes.'
+
+if (( coordinated )); then
+    # Laravel skips scheduled events in maintenance. Allow already-started runs
+    # and their children to drain before executing any schema changes.
+    "$PHP" "$release_stage/database.php" drain
+    "$PHP" "$release_stage/verify.php" before "$release_stage/preservation.json"
+    release_mutated=1
+    "$PHP" "$release_stage/database.php" apply "$release_stage/$before_patch" "$before_hash"
+fi
 
 if [[ "$current_commit" != "$RELEASE_COMMIT" ]]; then
     git merge --ff-only "$RELEASE_COMMIT"
@@ -279,6 +329,12 @@ if [[ -n "$composer_changes" ]]; then
     "$PHP" "$COMPOSER" install --working-dir="$APP_DIR" --no-dev --optimize-autoloader --no-interaction --prefer-dist
 else
     log 'Composer definitions are unchanged; skipping dependency installation.'
+fi
+
+if (( coordinated )); then
+    "$PHP" artisan route:clear
+    "$PHP" "$release_stage/verify.php" intermediate "$release_stage/preservation.json"
+    "$PHP" "$release_stage/database.php" apply "$release_stage/$after_patch" "$after_hash"
 fi
 
 log 'Refreshing Laravel caches with PHP 8.4.'
@@ -392,6 +448,12 @@ while IFS= read -r css_asset; do
         || asset_failure 'A manifest CSS file is not mode 644 after permission normalization.'
 done <<< "$css_assets"
 
+if (( coordinated )); then
+    sha256sum --check --status "$release_stage/entry.sha256"
+    [[ "$(git rev-parse HEAD)" == "$RELEASE_COMMIT" ]] || fail 'Production HEAD changed during the coordinated release.'
+    "$PHP" "$release_stage/verify.php" after "$release_stage/preservation.json"
+fi
+
 "$PHP" artisan up
 maintenance_state=$(maintenance_status) \
     || fail 'Could not verify Laravel left maintenance mode.'
@@ -432,13 +494,17 @@ check_2xx 'group rankings' "$base_url/ranking/group"
 
 check_2xx 'Fan Garden preview' "$base_url/fan-garden"
 
-for garden_asset in garden_grass_tile.webp seeds.png; do
+garden_images=(garden_grass_tile.webp seeds.png)
+if (( coordinated )); then
+    garden_images+=(cherry-blossom.svg rose.svg hydrangea.svg sunflower.svg default-pot.svg)
+fi
+for garden_asset in "${garden_images[@]}"; do
     response=$(curl --silent --show-error --max-time 30 --output /dev/null \
         --write-out '%{http_code} %{content_type}' "$base_url/images/fan-garden/$garden_asset") \
         || asset_failure "Fan Garden image request failed: $garden_asset."
     [[ "${response%% *}" == '200' ]] || asset_failure "Fan Garden image returned HTTP ${response%% *}: $garden_asset."
     case "$garden_asset:${response#* }" in
-        *.webp:image/webp*|*.png:image/png*) ;;
+        *.webp:image/webp*|*.png:image/png*|*.svg:image/svg+xml*) ;;
         *) asset_failure "Fan Garden image response has an unexpected Content-Type: $garden_asset." ;;
     esac
     log "Smoke test passed: Fan Garden image $garden_asset."

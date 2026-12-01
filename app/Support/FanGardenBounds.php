@@ -1,0 +1,100 @@
+<?php
+
+namespace App\Support;
+
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Storage;
+
+final class FanGardenBounds
+{
+    // 각 기본 SVG를 투명 캔버스에 렌더링해 얻은 이미지 크기와 알파 경계.
+    private const SVG_BOUNDS = [
+        'images/fan-garden/cherry-blossom.svg' => [180, 147, 26.75, 8, 156, 143],
+        'images/fan-garden/rose.svg' => [180, 147, 25.75, 16, 138, 146.5],
+        'images/fan-garden/hydrangea.svg' => [180, 147, 33.5, 19, 136, 146],
+        'images/fan-garden/sunflower.svg' => [180, 147, 27, 3, 153, 147],
+        'images/fan-garden/default-pot.svg' => [68, 57, 0, 0, 68, 57],
+    ];
+
+    public static function image(?string $path, float $width, float $height, bool $bottom = false): array
+    {
+        if (!$path) {
+            return [0, 0, $width, $height];
+        }
+
+        $source = self::SVG_BOUNDS[$path] ?? self::localImage($path);
+        if (!$source) {
+            return [0, 0, $width, $height];
+        }
+        [$w, $h, $left, $top, $right, $end] = $source;
+        $scale = min($width / $w, $height / $h);
+        $x = ($width - $w * $scale) / 2;
+        $y = ($height - $h * $scale) / ($bottom ? 1 : 2);
+
+        return [$x + $left * $scale, $y + $top * $scale, $x + $right * $scale, $y + $end * $scale];
+    }
+
+    public static function hitbox(array $item, int $angle, bool $flip): array
+    {
+        [$left, $top, $right, $bottom] = $item['visible_bounds'];
+        $width = $item['width'];
+        $height = $item['height'];
+        if ($flip) {
+            [$left, $right] = [$width - $right, $width - $left];
+        }
+
+        return match ($angle) {
+            90 => [$height - $bottom, $left, $height - $top, $right],
+            180 => [$width - $right, $height - $bottom, $width - $left, $height - $top],
+            270 => [$top, $width - $right, $bottom, $width - $left],
+            default => [$left, $top, $right, $bottom],
+        };
+    }
+
+    private static function localImage(string $path): ?array
+    {
+        $file = str_starts_with($path, 'fan-garden/') ? Storage::disk('public')->path($path) : public_path($path);
+        if (!is_file($file)) {
+            return null;
+        }
+
+        $key = 'fan-garden:alpha:'.hash('sha256', $file.'|'.filemtime($file).'|'.filesize($file));
+
+        return Cache::remember($key, now()->addDays(30), static function () use ($file): array {
+            $info = @getimagesize($file);
+            if (!$info || !$info[0] || !$info[1]) {
+                return [];
+            }
+            [$w, $h, $type] = $info;
+            $full = [$w, $h, 0, 0, $w, $h];
+            if (!extension_loaded('gd') || !in_array($type, [IMAGETYPE_PNG, IMAGETYPE_WEBP], true)
+                || $w * $h > 16_777_216) {
+                return $full;
+            }
+            $decode = $type === IMAGETYPE_PNG ? 'imagecreatefrompng' : 'imagecreatefromwebp';
+            $image = function_exists($decode) ? @$decode($file) : false;
+            if (!$image) {
+                return $full;
+            }
+            if (!imageistruecolor($image)) {
+                imagepalettetotruecolor($image);
+            }
+            $left = $w;
+            $top = $h;
+            $right = $bottom = 0;
+            for ($y = 0; $y < $h; $y++) {
+                for ($x = 0; $x < $w; $x++) {
+                    if ((imagecolorat($image, $x, $y) >> 24 & 127) === 127) {
+                        continue;
+                    }
+                    $left = min($left, $x);
+                    $top = min($top, $y);
+                    $right = max($right, $x + 1);
+                    $bottom = $y + 1;
+                }
+            }
+
+            return $right > 0 ? [$w, $h, $left, $top, $right, $bottom] : $full;
+        });
+    }
+}

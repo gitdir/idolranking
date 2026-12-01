@@ -103,23 +103,16 @@
 .fan-garden-plots { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
 [data-garden-plot] { position: absolute; width: var(--garden-item-width); height: var(--garden-item-height); transform: translate(-50%, -100%); }
 [data-garden-quarter-turn] { width: var(--garden-item-height); height: var(--garden-item-width); }
-[data-garden-editing] [data-garden-plot] { pointer-events: auto; cursor: grab; }
-[data-garden-item-dragging] [data-garden-plot][aria-pressed="true"] { cursor: grabbing; }
-[data-garden-plot][aria-pressed="true"] { outline: 2px solid #1641bf; outline-offset: 3px; border-radius: 3px; }
-.fan-garden-pot { display: block; width: 100%; aspect-ratio: 68 / 57; background: linear-gradient(90deg, #a9502b, #e38b54 45%, #b65b34); clip-path: polygon(0 0, 100% 0, 100% 23%, 90% 23%, 78% 100%, 22% 100%, 10% 23%, 0 23%); box-shadow: inset 0 9px #f2a775; }
-[data-garden-flipped] > .fan-garden-item-art { transform: scaleX(-1); }
-.fan-garden-item-art { display: block; width: 100%; height: 100%; object-fit: contain; }
+.fan-garden-item-hitbox { position: absolute; z-index: 1; }
+[data-garden-editing] .fan-garden-item-hitbox { pointer-events: auto; cursor: grab; }
+[data-garden-item-dragging] [aria-pressed="true"] > .fan-garden-item-hitbox { cursor: grabbing; }
+[data-garden-plot][aria-pressed="true"] > .fan-garden-item-hitbox,
+[data-garden-plot]:focus-visible > .fan-garden-item-hitbox { outline: 2px solid #1641bf; }
+[data-garden-plot]:focus-visible { outline: none; }
 [data-garden-flipped] { --garden-item-flip: -1; }
-[data-garden-ordinary] > .fan-garden-item-art { position: absolute; top: 50%; left: 50%; width: var(--garden-item-width); height: var(--garden-item-height); transform: translate(-50%, -50%) rotate(var(--garden-item-angle)) scaleX(var(--garden-item-flip, 1)); }
-.fan-garden-flower-art, .fan-garden-item-pot { display: block; width: 100%; object-fit: contain; }
-.fan-garden-flower-art { height: 41px; padding-top: 0; position: absolute; top: 28px; left: 0; }
-.fan-garden-item-pot, .fan-garden-item-art > .fan-garden-pot { position: absolute; bottom: 0; height: 57px; }
-.fan-garden-placed-name { position: absolute; inset: 0 0 auto; display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; text-align: center; font-size: 11px; line-height: 14px; font-weight: 700; }
-.fan-garden-inventory { position: absolute; top: 14px; left: 14px; max-width: calc(100% - 180px); display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px; border: 1px solid var(--garden-line); border-radius: 9px; background: #fff; font-size: 12px; }
-.fan-garden-inventory select { min-width: 0; max-width: 150px; }
-.fan-garden-inventory button:not(:disabled) { cursor: pointer; }
-.fan-garden-inventory [role="alert"] { flex-basis: 100%; margin: 0; color: #9e2030; }
-.fan-garden-inventory[hidden], .fan-garden-inventory small:empty { display: none; }
+.fan-garden-item-art { display: block; position: absolute; top: 50%; left: 50%; width: var(--garden-item-width); height: var(--garden-item-height); object-fit: contain; transform: translate(-50%, -50%) rotate(var(--garden-item-angle)) scaleX(var(--garden-item-flip, 1)); }
+.fan-garden-item-art--grounded { object-position: center bottom; }
+.fan-garden-edit-error { margin: 6px 0 0; color: #9e2030; font-size: 12px; }
 .fan-garden-item-tools button:disabled { opacity: .45; cursor: default; }
 .fan-garden-item-tools button[hidden] { display: none; }
 .fan-garden-edit-button { position: absolute; top: 14px; right: 14px; box-sizing: border-box; width: 42px; height: 42px; padding: 0; border: 1px solid #d3dfc1; border-radius: 50%; background: #fcfdf5; color: #42613b; box-shadow: 0 2px 5px rgb(42 62 35 / 12%); }
@@ -160,6 +153,10 @@
 .fan-garden-note, .fan-garden-placeholder { margin: 12px 0 0; color: #536c9d; font-size: 13px; overflow-wrap: anywhere; }
 .fan-garden-sidebar .fan-garden-note, .fan-garden-placeholder { padding: 12px; border-radius: 8px; background: #f2f4fc; white-space: pre-line; }
 .fan-garden-sidebar .fan-garden-button { margin-top: 12px; }
+.fan-garden-plant-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block: 10px; }
+.fan-garden-plant-form[hidden] { display: none; }
+.fan-garden-plant-form select { min-width: 0; max-width: 100%; }
+.fan-garden-plant-form .fan-garden-button { margin-top: 0; }
 .fan-garden-shop-item svg { width: 14px; height: 14px; fill: var(--pink); }
 .fan-garden-vote-list { display: grid; gap: 12px; margin: 12px 0 0; padding: 0; list-style: none; font-size: 13px; }
 .fan-garden-vote-list li { display: grid; grid-template-columns: 40px minmax(0, 1fr) 30px; align-items: center; gap: 10px; }
@@ -204,7 +201,6 @@
     .fan-garden-zoom-value { font-variant-numeric: tabular-nums; }
     .fan-garden-zoom-slider { min-width: 0; height: 36px; margin: 0; }
     .fan-garden-zoom button { position: relative; width: 100%; height: auto; aspect-ratio: 1; }
-    .fan-garden-inventory { max-width: calc(100% - 28px); }
     .fan-garden-sidebar { grid-row: 2; }
     .fan-garden-owner > .member-post-avatar-link { flex: 0 0 70px; }
     .fan-garden-owner .member-post-avatar { width: 70px; height: 70px; }

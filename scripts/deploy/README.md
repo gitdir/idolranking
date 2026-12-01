@@ -198,6 +198,34 @@ The production `public_html/index.php` and `.htaccess` are never copied. `APP_PU
 
 Keep `public/llms.txt` in English and link only to current public features at their canonical URLs. Homepage meta descriptions have dedicated translations in `lang/*/seo.php`. The English homepage still prefers the admin social description, then the admin site description, then the English homepage fallback. Localized meta descriptions are independent of the existing Open Graph and JSON-LD descriptions.
 
+## Coordinated schema and code deployment
+
+Use one coordinated deployment when a forward patch, new code, and a second forward patch have to run in that order. Confirm the Hostinger Cron still runs one `schedule:run` per minute and that no separate worker or scheduled command accesses this checkout. The release keeps the existing deployment flock for the entire operation. Laravel file maintenance suppresses new scheduled events, and the preflight verifies the synchronous queue and waits for existing scheduler/worker processes to drain. The public site reopens only after both ledger entries, asset publication, cache refresh, the release verifier, and the preserved entry-point checks pass.
+
+Use the existing backup directory and verify the dump's byte count and SHA-256. In the same verified SSH checkout, `release-database.php backup` streams the native MariaDB dump on stdout using the configured connection. Capture the stream byte-for-byte in the ACL-restricted backup directory and create the same-name `.json` sidecar with `size` and `sha256`. The connection password stays in the native client's environment for its lifetime. Continue to use the existing tunnel procedure when the hosting database client cannot reach the configured endpoint.
+
+For Fan Garden 004/005, run `rehearse-fan-garden.ps1 -Backup <dump> -MariaDbBin <MariaDB-11.8.9-bin> -ExpectedTables <production-count>` from the release source. It starts a temporary loopback-only server in the restricted backup directory, restores the dump, checks the table count, and exercises both patch transitions with representative garden records. It writes a rehearsal sidecar with the backup and patch checksums.
+
+```powershell
+.\scripts\deploy\deploy.ps1 -Commit <full-pushed-SHA> -BaseUrl https://idolranking.com `
+  -BeforeCodePatch 20261201_004_unify_fan_garden_item_master.sql `
+  -AfterCodePatch 20261201_005_separate_fan_garden_pots.sql `
+  -SchemaVerifier verify-fan-garden-release.php -VerifiedBackup <dump>
+```
+
+Review the recovery path before starting. Keep the previous deployed SHA, the verified dump, and the private stage containing the prior Vite manifest. If a failure follows any attempted patch, keep maintenance enabled, inspect the actual schema and ledger, and reconcile any partial DDL before retrying. If code must return to the prior behavior after only 004, retain the additive catalog schema and the ledger entry. If 005 succeeded, restore compatibility before running the prior code, using a reviewed, separately recorded forward repair that adds the original nullable `pot_inventory_idx`, its `uq_fg_flower_pot` unique key, and `fk_fg_flowers_5` referencing `fan_garden_inventory(idx)`. The Fan Garden preflight requires zero old links, so the restored column starts with the expected NULLs. Keep 004's catalog references and any newer rows, and retain both patch history entries. Restore the prior code and release assets through a forward Git revert or continue with a forward fix. Verify the resulting schema and code together, refresh Laravel caches, then reopen. A full production restore requires separate approval.
+
+The forward repair for a fully applied 005 is:
+
+```sql
+ALTER TABLE fan_garden_flowers
+    ADD COLUMN pot_inventory_idx BIGINT UNSIGNED NULL AFTER growth_stage,
+    ADD UNIQUE KEY uq_fg_flower_pot (pot_inventory_idx),
+    ADD CONSTRAINT fk_fg_flowers_5 FOREIGN KEY (pot_inventory_idx) REFERENCES fan_garden_inventory (idx);
+```
+
+While still in maintenance, a recovery operator holds the same `~/.idolranking-deploy/deploy.lock` and drains the scheduler before taking either recovery path. For this release a rollback restores the saved Vite manifest and the four modified Fan Garden SVGs from the previous production SHA, then verifies their paths and permissions. The old hashed Vite files remain available because asset publication is additive. Apply the verified forward Git revert with fast-forward semantics, then refresh config, route and view caches. Bring the app up only after checking that the selected code can read the restored schema. Keep the backup and private stage available for review.
+
 ## Explicit SQL patch mode
 
 Run `database-operation.ps1` separately. It accepts one conventionally named file under `sql/patches`, requires the exact SHA-256, the target database and user, `-Approved`, and an exact typed confirmation. The remote helper shares the code-deployment lock, enters maintenance mode, verifies the checksum, checks `schema_patch_history`, runs only that file, records the patch only after successful import, refreshes Laravel caches, then smoke-tests the site. By default, the server-side MariaDB client prompts for the password interactively; it is never an argument or stored in a file. The direct mode accepts only local/private database hosts and does not open a public database port.

@@ -1,6 +1,9 @@
 <?php
 
 return array (
+    'plant_target' => 'Escolha um ídolo ou grupo',
+    'plant_unavailable' => 'Esta opção está indisponível ou seu jardim já tem três flores.',
+    'plant_confirm_delete' => 'Excluir esta flor ao salvar?',
     'edit_inventory' => 'Itens próprios',
     'edit_place' => 'Aplicar',
     'edit_remove' => 'Remover do jardim',

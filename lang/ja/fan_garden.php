@@ -1,6 +1,9 @@
 <?php
 
 return array (
+    'plant_target' => 'アイドルまたはグループを選択',
+    'plant_unavailable' => 'この対象には植えられないか、庭にすでに花が3本あります。',
+    'plant_confirm_delete' => '保存時にこの花を削除しますか？',
     'edit_inventory' => '所持アイテム',
     'edit_place' => '適用',
     'edit_remove' => '庭から外す',

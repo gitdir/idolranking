@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'plant_target' => 'Choose an idol or group',
+    'plant_unavailable' => 'This target is unavailable or your garden already has three flowers.',
+    'plant_confirm_delete' => 'Delete this flower when you save?',
     'edit_inventory' => 'Owned items',
     'edit_place' => 'Apply',
     'edit_remove' => 'Remove from garden',

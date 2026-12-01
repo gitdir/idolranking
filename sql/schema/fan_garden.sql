@@ -7,6 +7,9 @@ CREATE TABLE fan_garden_items (
     display_width SMALLINT UNSIGNED NOT NULL COMMENT '논리 너비',
     display_height SMALLINT UNSIGNED NOT NULL COMMENT '논리 높이',
     is_rotatable TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '90도 단위 시계 방향 회전 허용 여부',
+    is_flippable TINYINT UNSIGNED NOT NULL DEFAULT 1 COMMENT '좌우 반전 허용 여부',
+    is_removable TINYINT UNSIGNED NOT NULL DEFAULT 1 COMMENT '배치 제거 허용 여부',
+    is_deletable TINYINT UNSIGNED NOT NULL DEFAULT 1 COMMENT '영구 삭제 허용 여부',
     heart_price BIGINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '하트 가격',
     duration_days SMALLINT UNSIGNED NULL COMMENT '소유자에게 제공되는 사용 기간',
     is_on_sale TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '판매 여부',
@@ -67,24 +70,23 @@ CREATE TABLE fan_garden_flowers (
     idx BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '고유 ID',
     garden_idx BIGINT UNSIGNED NOT NULL COMMENT '소유 정원 ID',
     idol_idx BIGINT UNSIGNED NOT NULL COMMENT '연결된 아이돌 또는 그룹 ID',
+    item_idx BIGINT UNSIGNED NOT NULL COMMENT '꽃 아이템 마스터 ID',
     name VARCHAR(100) NOT NULL COMMENT '회원 지정 꽃 이름',
     species_code VARCHAR(32) NOT NULL COMMENT '꽃 종 코드',
     color_code VARCHAR(32) NOT NULL COMMENT '꽃 색상 코드',
     rarity_code VARCHAR(24) NOT NULL COMMENT '희귀도 코드',
     affection INT UNSIGNED NOT NULL DEFAULT 0 COMMENT '꽃 애정도',
     growth_stage SMALLINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '성장 단계',
-    pot_inventory_idx BIGINT UNSIGNED NULL COMMENT '연결된 화분 소유품 ID',
     planted_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '심은 시각',
     deleted_at DATETIME(6) NULL COMMENT '꽃 삭제 시각',
     replant_vote_baseline BIGINT UNSIGNED NULL COMMENT '꽃 삭제 시 해당 대상 누적 투표량',
     active_idol_idx BIGINT UNSIGNED GENERATED ALWAYS AS (CASE WHEN deleted_at IS NULL THEN idol_idx END) STORED COMMENT '활성 꽃의 대상 중복 방지 키',
     PRIMARY KEY (idx),
     UNIQUE KEY uq_fg_active_flower (garden_idx, active_idol_idx),
-    UNIQUE KEY uq_fg_flower_pot (pot_inventory_idx),
     KEY ix_fg_flower_history (garden_idx, idol_idx, deleted_at),
     CONSTRAINT fk_fg_flowers_3 FOREIGN KEY (garden_idx) REFERENCES fan_gardens (idx),
     CONSTRAINT fk_fg_flowers_4 FOREIGN KEY (idol_idx) REFERENCES idols (idx),
-    CONSTRAINT fk_fg_flowers_5 FOREIGN KEY (pot_inventory_idx) REFERENCES fan_garden_inventory (idx)
+    CONSTRAINT fk_fg_flowers_item FOREIGN KEY (item_idx) REFERENCES fan_garden_items (idx)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='정원에 심은 꽃과 재심기 이력';
 
 CREATE TABLE fan_garden_placements (

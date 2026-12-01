@@ -145,6 +145,7 @@ Route::get('/search', SearchController::class)->name('search');
 Route::get('/get-hearts', GetHeartsController::class)->name('get-hearts');
 Route::get('/fan-garden', \App\Http\Controllers\FanGardenController::class)->name('fan-garden.index');
 Route::put('/fan-garden', [\App\Http\Controllers\FanGardenController::class, 'save'])->name('fan-garden.save');
+Route::post('/fan-garden/plant', [\App\Http\Controllers\FanGardenController::class, 'plant'])->name('fan-garden.plant');
 Route::get('/attendance', [AttendanceController::class, 'index'])->name('attendance');
 Route::get('/quizzes', [QuizController::class, 'index'])->name('quizzes.index');
 Route::get('/quizzes/create', [QuizController::class, 'create'])->middleware(RequireMember::class)->name('quizzes.create');

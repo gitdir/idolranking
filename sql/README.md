@@ -29,6 +29,10 @@ The baseline schemas store birth and debut dates as VARCHAR(10). Birth dates rem
 
 ## Existing databases and future patches
 
+팬 가든 화분 분리 패치 `20261201_005_separate_fan_garden_pots.sql`은 `_004` 이후 적용한다. 꽃과 화분의 연결 열·외래 키·고유 인덱스만 제거한다. 기존 꽃 이력, 화분 소유품과 독립 배치가 유지되는지 확인한다.
+
+팬 가든 기존 DB에는 회전 패치 이후 `20261201_004_unify_fan_garden_item_master.sql`을 적용한다. 적용 전후 꽃·배치 건수, 좌표와 각도를 비교하고 모든 꽃의 마스터 외래 키를 확인한다. 신규 DB는 최신 스키마와 `deploy/mariadb11_seed.sql`을 사용한다.
+
 Patch `20261130_005_enable_attendance_soft_deletion.sql` makes `members.heart_balance` and `heart_histories.balance_after` signed before adding nullable `daily_check_ins.deleted_at`. Verify both columns fit in signed BIGINT before applying. The existing attendance member/date uniqueness and Heart reversal unique keys stay in place. Fresh installations already have these definitions in both schema snapshots. Apply to existing databases after confirming the column is missing and recording the patch only after all three statements succeed.
 
 Public identifiers: apply `20261130_003_add_public_identifiers.sql` to add nullable unique columns, run `php artisan public-ids:backfill` and confirm zero missing identifiers, then apply `20261130_004_require_public_identifiers.sql`. Keep this order for existing databases; never rerun the backfill to change assigned identifiers. Fresh installations use the updated canonical schema. Public idol/group URLs use immutable English-name slugs, and Fan Post URLs use case-sensitive random 12-character codes. Internal `idx` relationships remain unchanged.

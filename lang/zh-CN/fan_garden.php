@@ -1,6 +1,9 @@
 <?php
 
 return array (
+    'plant_target' => '选择偶像或组合',
+    'plant_unavailable' => '无法为该对象种花，或花园中已有三朵花。',
+    'plant_confirm_delete' => '保存时删除这朵花吗？',
     'edit_inventory' => '拥有的物品',
     'edit_place' => '应用',
     'edit_remove' => '从花园移除',

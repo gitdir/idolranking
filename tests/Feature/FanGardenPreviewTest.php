@@ -87,6 +87,67 @@ class FanGardenPreviewTest extends TestCase
         }
     }
 
+    public function test_only_actual_administrator_can_plant_at_zero_affection_in_own_garden(): void
+    {
+        $this->database();
+        DB::table('members')->insert([
+            ['idx' => 1, 'member_code' => 'adminCode01', 'nickname' => 'Admin', 'heart_balance' => 70, 'member_level' => 10, 'is_dummy' => 0],
+            ['idx' => 2, 'member_code' => 'dummyCode01', 'nickname' => 'Dummy', 'heart_balance' => 90, 'member_level' => 1, 'is_dummy' => 1],
+        ]);
+        foreach (range(1, 5) as $id) {
+            DB::table('idols')->insert([
+                'idx' => $id, 'name' => 'Target '.$id, 'english_name' => 'Target '.$id, 'slug' => 'target-'.$id,
+                'type' => $id === 2 ? 'group' : 'individual', 'status' => $id === 5 ? 'inactive' : 'active',
+            ]);
+        }
+        DB::table('idol_votes')->insert(['member_idx' => 1, 'idol_idx' => 2, 'heart_amount' => 125]);
+        $votes = DB::table('idol_votes')->get()->all();
+        $plant = route('fan-garden.plant');
+        $index = route('fan-garden.index');
+        $this->postJson($plant, ['idol_idx' => 1])->assertForbidden();
+        $this->withSession(['member_idx' => 2, 'acting_dummy_member_idx' => 1])
+            ->get($index)->assertOk()->assertDontSee('garden-plant-seed');
+        $this->postJson($plant, ['idol_idx' => 1])->assertForbidden();
+        $this->withSession([
+            'member_idx' => 1, 'acting_dummy_member_idx' => 2,
+            'acting_dummy_member_enabled' => true, 'acting_dummy_member_actor_idx' => 1,
+        ]);
+        foreach (array_keys(config('locales.public')) as $locale) {
+            $this->withSession(['locale' => $locale])->get($index)->assertOk()
+                ->assertSee(__('fan_garden.plant_target', [], $locale))
+                ->assertSee(__('fan_garden.plant_a_flower', [], $locale));
+        }
+        $this->get($index)->assertOk()->assertSee('garden-plant-seed')
+            ->assertViewHas('plantTargets', fn ($targets) => $targets->has(1) && $targets->has(2) && !$targets->has(5))
+            ->assertViewHas('topVoted', fn ($rows) => $rows[0]['affection']['label'] === '1.25%' && $rows[0]['affection']['can_plant']);
+        $this->postJson($plant.'?member_code=dummyCode01', ['idol_idx' => 1])->assertForbidden();
+        $this->postJson($plant, ['idol_idx' => 5])->assertUnprocessable();
+        $this->post($plant, ['idol_idx' => 1])->assertRedirect($index);
+        $this->postJson($plant, ['idol_idx' => 1])->assertUnprocessable();
+        $this->post($plant, ['idol_idx' => 2])->assertRedirect($index);
+        $this->get($index)->assertOk()->assertViewHas('topVoted', fn ($rows) => !$rows[0]['affection']['can_plant']);
+
+        $flower = DB::table('fan_garden_flowers')->where('idol_idx', 2)->value('idx');
+        $firstFlower = DB::table('fan_garden_flowers')->where('idol_idx', 1)->value('idx');
+        $this->putJson(route('fan-garden.save'), ['revision' => 2, 'delete_flowers' => [$flower], 'items' => [[
+            'key' => 'flower:'.$firstFlower, 'position_x' => 450, 'position_y' => 330, 'flip_x' => false,
+        ]]])->assertOk()->assertJsonPath('affection.2.label', '0%')->assertJsonPath('affection.2.can_plant', true);
+        $this->get($index)->assertOk()->assertViewHas('topVoted', fn ($rows) => $rows[0]['affection']['label'] === '0%' && $rows[0]['affection']['can_plant']);
+        $this->post($plant, ['idol_idx' => 2])->assertRedirect($index);
+        $this->post($plant, ['idol_idx' => 3])->assertRedirect($index);
+        $this->postJson($plant, ['idol_idx' => 4])->assertUnprocessable();
+        $this->get($index)->assertOk()->assertViewHas('plantTargets', fn ($targets) => $targets->isEmpty());
+
+        $this->assertDatabaseHas('fan_gardens', ['member_idx' => 1, 'revision' => 5]);
+        $this->assertDatabaseHas('fan_garden_flowers', ['idx' => $flower, 'replant_vote_baseline' => 125]);
+        $this->assertDatabaseCount('fan_garden_placements', 3);
+        $this->assertDatabaseCount('daily_check_ins', 0);
+        $this->assertDatabaseCount('heart_histories', 0);
+        $this->assertDatabaseHas('members', ['idx' => 1, 'heart_balance' => 70]);
+        $this->assertDatabaseHas('members', ['idx' => 2, 'heart_balance' => 90]);
+        $this->assertEquals($votes, DB::table('idol_votes')->get()->all());
+    }
+
     public function test_fan_garden_uses_the_authenticated_members_public_profile_and_balance(): void
     {
         $this->database();
@@ -190,7 +251,8 @@ class FanGardenPreviewTest extends TestCase
         DB::table('fan_gardens')->insert(['idx' => 1, 'member_idx' => 1]);
         DB::table('fan_garden_flowers')->insert([
             'idx' => 1, 'garden_idx' => 1, 'idol_idx' => 1, 'name' => 'Fixture flower',
-            'species_code' => 'rose', 'color_code' => 'pink', 'rarity_code' => 'rare', 'pot_inventory_idx' => 10,
+            'item_idx' => $this->flowerItem('rose'),
+            'species_code' => 'rose', 'color_code' => 'pink', 'rarity_code' => 'rare',
             'affection' => 72, 'growth_stage' => 2,
         ]);
         DB::table('fan_garden_placements')->insert([
@@ -199,11 +261,9 @@ class FanGardenPreviewTest extends TestCase
         ]);
         $flower = ['key' => 'flower:1', 'position_x' => 310, 'position_y' => 280, 'flip_x' => false];
         $url = route('fan-garden.save');
-        DB::table('fan_garden_items')->where('idx', 1)->update(['is_rotatable' => 1]);
-        $this->withSession(['member_idx' => 1])->putJson($url, ['revision' => 0, 'items' => [$flower + ['rotation_angle' => 90]]])
-            ->assertUnprocessable();
-        $this->putJson($url, ['revision' => 0, 'items' => [$flower, $this->placement(11)], 'background_id' => 13])
-            ->assertOk()->assertJsonPath('background_id', 13);
+        $this->withSession(['member_idx' => 1])->putJson($url, [
+            'revision' => 0, 'items' => [$flower + ['rotation_angle' => 90], $this->placement(11)], 'background_id' => 13,
+        ])->assertOk()->assertJsonPath('background_id', 13)->assertJsonPath('items.0.rotation_angle', 90);
         $this->assertNotNull(DB::table('fan_garden_inventory')->where('idx', 13)->value('activated_at'));
 
         DB::table('fan_garden_inventory')->whereIn('idx', [10, 11, 13])
@@ -213,12 +273,13 @@ class FanGardenPreviewTest extends TestCase
         $this->assertNull($preview['background']);
         $this->assertSame([], $preview['inventory']);
         $this->assertCount(1, $preview['items']);
-        $this->assertNull($preview['items'][0]['pot']);
+        $this->assertTrue($preview['items'][0]['grounded']);
+        $this->assertStringEndsWith('/rose.svg', $preview['items'][0]['image']);
         $this->putJson($url, ['revision' => 1, 'items' => [$flower, $this->placement(11)]])->assertUnprocessable();
         $this->assertSame(3, $service->expire());
         $this->assertSame(0, $service->expire());
         $this->assertDatabaseHas('fan_garden_flowers', ['idx' => 1, 'name' => 'Fixture flower', 'rarity_code' => 'rare',
-            'pot_inventory_idx' => null, 'deleted_at' => null, 'affection' => 72, 'growth_stage' => 2]);
+            'deleted_at' => null, 'affection' => 72, 'growth_stage' => 2]);
         $this->assertDatabaseHas('fan_garden_placements', ['idx' => 1, 'flower_idx' => 1, 'position_x' => 310, 'position_y' => 280]);
         $this->assertDatabaseMissing('fan_garden_placements', ['idx' => 2]);
         $this->assertDatabaseHas('fan_gardens', ['idx' => 1, 'background_inventory_idx' => null, 'revision' => 2]);
@@ -238,7 +299,7 @@ class FanGardenPreviewTest extends TestCase
         $service = app(\App\Support\FanGarden::class);
         $service->save(1, 1, false, ['revision' => 0, 'items' => [$this->placement(10), $this->placement(11)]]);
         DB::table('fan_garden_item_transactions')->insert([
-            'member_idx' => 1, 'actor_member_idx' => 1, 'item_idx' => 1, 'inventory_idx' => 11,
+            'member_idx' => 1, 'actor_member_idx' => 1, 'item_idx' => 101, 'inventory_idx' => 11,
             'transaction_type' => 'delete', 'operation_key' => 'fan_garden:delete:11',
         ]);
 
@@ -257,6 +318,38 @@ class FanGardenPreviewTest extends TestCase
         $this->assertDatabaseMissing('fan_garden_item_transactions', ['operation_key' => 'fan_garden:delete:10']);
     }
 
+    public function test_detaching_deleting_and_expiring_overlapping_pots_preserves_flower_state(): void
+    {
+        $this->database();
+        $this->editorFixtures();
+        $this->activateGarden(1);
+        DB::table('idols')->insert(['idx' => 1, 'status' => 'active', 'type' => 'individual']);
+        DB::table('fan_gardens')->insert(['idx' => 1, 'member_idx' => 1]);
+        DB::table('fan_garden_flowers')->insert([
+            'idx' => 1, 'garden_idx' => 1, 'idol_idx' => 1, 'item_idx' => $this->flowerItem('rose'),
+            'name' => 'Ground flower', 'species_code' => 'rose', 'color_code' => 'red',
+            'rarity_code' => 'common', 'affection' => 72, 'growth_stage' => 2,
+        ]);
+        $flower = ['key' => 'flower:1', 'position_x' => 200, 'position_y' => 200, 'flip_x' => true, 'rotation_angle' => 90];
+        $pot = array_replace($this->placement(11), ['position_x' => 200, 'position_y' => 200]);
+        $timedPot = $this->placement(10);
+        $url = route('fan-garden.save');
+        $this->withSession(['member_idx' => 1])->putJson($url, ['revision' => 0, 'items' => [$pot, $timedPot, $flower]])
+            ->assertOk()->assertJsonPath('items.0.grounded', false)->assertJsonPath('items.2.grounded', true);
+        $original = DB::table('fan_garden_flowers')->where('idx', 1)->first();
+        $this->putJson($url, ['revision' => 1, 'items' => [$timedPot, $flower]])
+            ->assertOk()->assertJsonPath('items.1.z_index', 2);
+        $this->putJson($url, ['revision' => 2, 'items' => [$timedPot, $flower], 'delete_items' => [11]])
+            ->assertOk()->assertJsonPath('items.1.rotation_angle', 90)->assertJsonPath('items.1.flip_x', true);
+        DB::table('fan_garden_inventory')->where('idx', 10)->update(['expires_at' => now()->subDay()]);
+        $this->assertSame(1, app(\App\Support\FanGarden::class)->expire());
+        $this->assertEquals($original, DB::table('fan_garden_flowers')->where('idx', 1)->first());
+        $this->assertDatabaseHas('fan_garden_placements', [
+            'flower_idx' => 1, 'position_x' => 200, 'position_y' => 200, 'rotation_angle' => 90, 'flip_x' => 1, 'z_index' => 2,
+        ]);
+        $this->assertDatabaseCount('fan_garden_placements', 1);
+    }
+
     public function test_quarter_turns_persist_with_flip_and_use_rotated_bounds(): void
     {
         $this->database();
@@ -268,11 +361,11 @@ class FanGardenPreviewTest extends TestCase
             'key' => 'item:10', 'rotation_angle' => $angle, 'position_x' => $x, 'position_y' => $y, 'flip_x' => true,
         ];
         $this->putJson($url, ['revision' => 0, 'items' => [$rotated(90)]])->assertUnprocessable();
-        DB::table('fan_garden_items')->where('idx', 1)->update(['is_rotatable' => 1]);
+        DB::table('fan_garden_items')->where('idx', 101)->update(['is_rotatable' => 1]);
         foreach ([45, 360, -90] as $invalid) {
             $this->putJson($url, ['revision' => 0, 'items' => [$rotated($invalid)]])->assertUnprocessable();
         }
-        $this->putJson($url, ['revision' => 0, 'items' => [$rotated(0, 30, 68)]])->assertUnprocessable();
+        $this->putJson($url, ['revision' => 0, 'items' => [$rotated(0, 33.999, 68)]])->assertUnprocessable();
         $this->putJson($url, ['revision' => 0, 'items' => [$rotated(90, 30, 67.999)]])->assertUnprocessable();
         $this->putJson($url, ['revision' => 0, 'items' => [$rotated(270, 28.499, 68)]])->assertUnprocessable();
 
@@ -284,6 +377,28 @@ class FanGardenPreviewTest extends TestCase
             $this->get('/fan-garden')->assertOk()->assertSee('--garden-item-angle: '.$angle.'deg', false);
         }
         $this->assertDatabaseHas('fan_garden_placements', ['inventory_idx' => 10, 'rotation_angle' => 270, 'flip_x' => 1]);
+    }
+
+    public function test_raster_bounds_exclude_asymmetric_transparency_and_follow_flip_and_rotation(): void
+    {
+        if (!extension_loaded('gd')) {
+            $this->markTestSkipped('GD is required to create the transparent PNG fixture.');
+        }
+        $disk = Storage::fake('public');
+        $path = 'fan-garden/decorations/asymmetric.png';
+        $disk->makeDirectory(dirname($path));
+        $image = imagecreatetruecolor(20, 10);
+        imagealphablending($image, false);
+        imagesavealpha($image, true);
+        imagefill($image, 0, 0, imagecolorallocatealpha($image, 0, 0, 0, 127));
+        imagefilledrectangle($image, 2, 1, 9, 5, imagecolorallocate($image, 100, 150, 200));
+        imagepng($image, $disk->path($path));
+
+        $bounds = \App\Support\FanGardenBounds::image($path, 60, 50);
+        $this->assertEquals([6, 13, 30, 28], $bounds);
+        $item = ['visible_bounds' => $bounds, 'width' => 60, 'height' => 50];
+        $this->assertEquals([22, 30, 37, 54], \App\Support\FanGardenBounds::hitbox($item, 90, true));
+        $this->assertEquals([13, 6, 28, 30], \App\Support\FanGardenBounds::hitbox($item, 270, true));
     }
 
     public function test_affection_uses_the_same_votes_before_and_after_planting_and_resets_only_on_commit(): void
@@ -312,6 +427,7 @@ class FanGardenPreviewTest extends TestCase
         DB::table('fan_gardens')->insert(['idx' => 1, 'member_idx' => 1]);
         $plantFixture = function (int $id): void {
             DB::table('fan_garden_flowers')->insert([
+                'item_idx' => $this->flowerItem('rose'),
                 'idx' => $id, 'garden_idx' => 1, 'idol_idx' => 1, 'name' => 'Test Flower',
                 'species_code' => 'rose', 'color_code' => 'pink', 'rarity_code' => 'normal',
             ]);
@@ -386,22 +502,72 @@ class FanGardenPreviewTest extends TestCase
             ['idx' => 2, 'member_code' => 'memberCode02', 'nickname' => 'Visitor', 'heart_balance' => 900],
         ]);
         DB::table('fan_garden_items')->insert([
-            ['idx' => 1, 'item_code' => 'test-pot', 'category_code' => 'pots', 'item_type' => 'placeable',
-                'image_path' => 'images/fan-garden/rose.svg', 'display_width' => 68, 'display_height' => 57, 'is_active' => 0],
-            ['idx' => 2, 'item_code' => 'test-bg', 'category_code' => 'backgrounds', 'item_type' => 'background',
+            ['idx' => 101, 'item_code' => 'test-pot', 'category_code' => 'pots', 'item_type' => 'placeable',
+                'image_path' => 'images/fan-garden/default-pot.svg', 'display_width' => 68, 'display_height' => 57, 'is_active' => 0],
+            ['idx' => 102, 'item_code' => 'test-bg', 'category_code' => 'backgrounds', 'item_type' => 'background',
                 'image_path' => 'images/fan-garden/garden_grass_tile.webp', 'display_width' => 512, 'display_height' => 512, 'is_active' => 1],
         ]);
         DB::table('fan_garden_inventory')->insert([
-            ['idx' => 10, 'member_idx' => 1, 'item_idx' => 1, 'acquisition_type' => 'grant', 'duration_days' => 3],
-            ['idx' => 11, 'member_idx' => 1, 'item_idx' => 1, 'acquisition_type' => 'grant', 'duration_days' => null],
-            ['idx' => 12, 'member_idx' => 2, 'item_idx' => 1, 'acquisition_type' => 'grant', 'duration_days' => null],
-            ['idx' => 13, 'member_idx' => 1, 'item_idx' => 2, 'acquisition_type' => 'grant', 'duration_days' => 3],
+            ['idx' => 10, 'member_idx' => 1, 'item_idx' => 101, 'acquisition_type' => 'grant', 'duration_days' => 3],
+            ['idx' => 11, 'member_idx' => 1, 'item_idx' => 101, 'acquisition_type' => 'grant', 'duration_days' => null],
+            ['idx' => 12, 'member_idx' => 2, 'item_idx' => 101, 'acquisition_type' => 'grant', 'duration_days' => null],
+            ['idx' => 13, 'member_idx' => 1, 'item_idx' => 102, 'acquisition_type' => 'grant', 'duration_days' => 3],
         ]);
     }
 
     private function placement(int $id, bool $flip = false): array
     {
         return ['key' => 'item:'.$id, 'position_x' => 200.125, 'position_y' => 200.75, 'flip_x' => $flip];
+    }
+
+    private function flowerItem(string $species): int
+    {
+        return DB::table('fan_garden_items')->where('item_code', 'system-flower-'.$species)->value('idx');
+    }
+
+    public function test_master_permissions_control_flower_and_owned_item_edits_without_resetting_saved_orientation(): void
+    {
+        $this->database();
+        $this->editorFixtures();
+        $this->activateGarden(1);
+        DB::table('idols')->insert(['idx' => 1, 'status' => 'active', 'type' => 'individual']);
+        DB::table('fan_gardens')->insert(['idx' => 1, 'member_idx' => 1]);
+        $master = $this->flowerItem('rose');
+        DB::table('fan_garden_flowers')->insert([
+            'idx' => 1, 'garden_idx' => 1, 'idol_idx' => 1, 'item_idx' => $master, 'name' => 'Master flower',
+            'species_code' => 'rose', 'color_code' => 'red', 'rarity_code' => 'common',
+        ]);
+        $flowers = DB::table('fan_garden_items')->where('idx', $master);
+        $owned = DB::table('fan_garden_items')->where('idx', 101);
+        $flowers->update(['display_width' => 70, 'display_height' => 130]);
+        $url = route('fan-garden.save');
+        $flower = ['key' => 'flower:1', 'position_x' => 65, 'position_y' => 70, 'flip_x' => true, 'rotation_angle' => 90];
+        $pot = $this->placement(11);
+        $this->withSession(['member_idx' => 1])->putJson($url, ['revision' => 0, 'items' => [$flower, $pot]])
+            ->assertOk()->assertJsonPath('items.0.width', 70)->assertJsonPath('items.0.height', 130)
+            ->assertJsonPath('items.0.rotation_angle', 90)->assertJsonPath('items.0.flip_x', true)
+            ->assertJsonPath('items.0.is_removable', false);
+
+        $flowers->update(['is_rotatable' => 0, 'is_flippable' => 0, 'is_deletable' => 0]);
+        $owned->update(['is_removable' => 0, 'is_deletable' => 0]);
+        $this->get(route('fan-garden.index'))->assertOk()->assertViewHas('gardenState', fn ($state) =>
+            $state['items'][0]['rotation_angle'] === 90 && $state['items'][0]['flip_x'] && !$state['items'][0]['is_rotatable']);
+        foreach (['rotation_angle' => 270, 'flip_x' => false, 'position_x' => 64] as $field => $value) {
+            $this->putJson($url, ['revision' => 1, 'items' => [array_replace($flower, [$field => $value]), $pot]])->assertUnprocessable();
+        }
+        $this->putJson($url, ['revision' => 1, 'items' => [$flower]])->assertUnprocessable();
+        $this->putJson($url, ['revision' => 1, 'items' => [$flower], 'delete_items' => [11]])->assertUnprocessable();
+        $this->putJson($url, ['revision' => 1, 'items' => [$pot], 'delete_flowers' => [1]])->assertUnprocessable();
+        $this->putJson($url, ['revision' => 1, 'items' => [array_replace($flower, ['position_x' => 200]), $pot]])->assertOk();
+
+        $flowers->update(['is_removable' => 1]);
+        $this->putJson($url, ['revision' => 2, 'items' => [$pot]])->assertOk()
+            ->assertJsonPath('active_flower_count', 1)->assertJsonPath('flowers.0.key', 'flower:1');
+        $this->assertDatabaseHas('fan_garden_flowers', ['idx' => 1, 'deleted_at' => null, 'replant_vote_baseline' => null]);
+        $this->assertDatabaseMissing('fan_garden_placements', ['flower_idx' => 1]);
+        $this->putJson($url, ['revision' => 3, 'items' => [$pot, array_replace($flower, [
+            'position_y' => 200, 'flip_x' => false, 'rotation_angle' => 0,
+        ])]])->assertOk()->assertJsonPath('items.1.key', 'flower:1');
     }
 
     protected function database(): void
@@ -424,5 +590,7 @@ class FanGardenPreviewTest extends TestCase
         $schema = preg_replace('/(?: CHARACTER SET ascii COLLATE ascii_bin| UNSIGNED| ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci)/', '', $schema);
         $schema = str_replace('CURRENT_TIMESTAMP(6)', 'CURRENT_TIMESTAMP', $schema);
         DB::unprepared(preg_replace('/,\s*\);/', "\n);", $schema));
+        [, $catalog] = explode('INSERT INTO fan_garden_items', file_get_contents(base_path('sql/deploy/mariadb11_seed.sql')), 2);
+        DB::unprepared('INSERT INTO fan_garden_items'.strstr($catalog, 'ON DUPLICATE KEY', true).';');
     }
 }

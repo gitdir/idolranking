@@ -9,8 +9,10 @@ use Illuminate\Validation\ValidationException;
 
 final class FanGarden
 {
+    private const FLOWER_COLORS = ['cherry' => 'pink', 'rose' => 'red', 'hydrangea' => 'blue', 'sunflower' => 'yellow'];
     public const WIDTH = 900;
     public const HEIGHT = 440;
+    public const MAX_FLOWERS = 3;
     private const HEARTS_PER_PERCENT = 100;
     private const PLANTING_HEARTS = 10_000;
 
@@ -31,7 +33,7 @@ final class FanGarden
             ->orderByDesc('hearts')->orderBy('i.idx')->limit(5)->get();
     }
 
-    public function affection(object $target, bool $canPlant): array
+    public function affection(object $target, bool $canPlant, bool $canTestPlanting = false): array
     {
         $hearts = max(0, (int) $target->hearts - (int) $target->affection_baseline);
         $fraction = $hearts % self::HEARTS_PER_PERCENT;
@@ -42,8 +44,81 @@ final class FanGarden
             'hearts' => $hearts,
             'label' => $label,
             'progress' => min($hearts, self::PLANTING_HEARTS) / self::HEARTS_PER_PERCENT,
-            'can_plant' => $canPlant && $target->active_flower_idx === null && $hearts >= self::PLANTING_HEARTS,
+            'can_plant' => $canPlant && $target->active_flower_idx === null && ($canTestPlanting || $hearts >= self::PLANTING_HEARTS),
         ];
+    }
+
+    public function plantTargets(int $ownerIdx): Collection
+    {
+        return $this->eligibleTargets($ownerIdx)->orderBy('english_name')->orderBy('idx')
+            ->get(['idx', 'name', 'english_name']);
+    }
+
+    private function eligibleTargets(int $ownerIdx): \Illuminate\Database\Query\Builder
+    {
+        return DB::table('idols')->where('status', 'active')->whereIn('type', ['individual', 'group'])
+            ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('fan_garden_flowers as flower')
+                ->join('fan_gardens as garden', 'garden.idx', '=', 'flower.garden_idx')
+                ->where('garden.member_idx', $ownerIdx)->whereColumn('flower.idol_idx', 'idols.idx')
+                ->whereNull('flower.deleted_at'));
+    }
+
+    public function plant(int $ownerIdx, int $idolIdx): void
+    {
+        DB::transaction(function () use ($ownerIdx, $idolIdx): void {
+            $owner = DB::table('members')->where('idx', $ownerIdx)->where('status', 'active')
+                ->where('member_level', 10)->where('is_dummy', 0)->whereNull('deleted_at')->lockForUpdate()->first(['idx']);
+            abort_unless($owner, 403);
+            $garden = DB::table('fan_gardens')->where('member_idx', $ownerIdx)->lockForUpdate()->first();
+            $flowers = $this->flowers($garden?->idx);
+            $target = $this->eligibleTargets($ownerIdx)->where('idx', $idolIdx)->lockForUpdate()->first(['name', 'english_name']);
+            if (!$target || $flowers->count() >= self::MAX_FLOWERS) {
+                throw ValidationException::withMessages(['idol_idx' => __('fan_garden.plant_unavailable')]);
+            }
+
+            $now = now('UTC');
+            $gardenIdx = $garden?->idx ?? DB::table('fan_gardens')->insertGetId([
+                'member_idx' => $ownerIdx, 'created_at' => $now, 'updated_at' => $now,
+            ]);
+            $catalog = $this->systemItems()->filter(fn ($item) => $item->is_active && $item->item_type === 'flower'
+                && $this->fitsScene($item));
+            if ($catalog->isEmpty()) {
+                throw ValidationException::withMessages(['idol_idx' => __('fan_garden.plant_unavailable')]);
+            }
+            $code = $catalog->keys()->random();
+            $species = substr($code, strlen('system-flower-'));
+            $flowerIdx = DB::table('fan_garden_flowers')->insertGetId([
+                'garden_idx' => $gardenIdx, 'idol_idx' => $idolIdx, 'item_idx' => $catalog[$code]->idx,
+                'name' => mb_substr($target->name ?: $target->english_name, 0, 100),
+                'species_code' => $species, 'color_code' => self::FLOWER_COLORS[$species],
+                'rarity_code' => 'common', 'planted_at' => $now,
+            ]);
+            $placements = DB::table('fan_garden_placements')->where('garden_idx', $gardenIdx);
+            $occupied = (clone $placements)->whereNotNull('flower_idx')->pluck('position_x');
+            $halfWidth = $catalog[$code]->display_width / 2;
+            $x = collect([450, 340, 560])->map(fn ($slot) => min(self::WIDTH - $halfWidth, max($halfWidth, $slot)))
+                ->sortByDesc(fn ($slot) => $occupied->map(fn ($x) => abs($x - $slot))->min() ?? self::WIDTH)->first();
+            DB::table('fan_garden_placements')->insert([
+                'garden_idx' => $gardenIdx, 'flower_idx' => $flowerIdx, 'position_x' => $x, 'position_y' => max(330, $catalog[$code]->display_height),
+                'z_index' => ((clone $placements)->max('z_index') ?? -1) + 1,
+                'created_at' => $now, 'updated_at' => $now,
+            ]);
+            DB::table('fan_gardens')->where('idx', $gardenIdx)->increment('revision', 1, ['updated_at' => $now]);
+            AdminActivityLogger::record($ownerIdx, 'fan_garden_planted', 'fan_garden', $gardenIdx);
+        }, 3);
+    }
+
+    public function systemItems(): Collection
+    {
+        $codes = array_map(fn ($species) => 'system-flower-'.$species, array_keys(self::FLOWER_COLORS));
+
+        return DB::table('fan_garden_items')->whereIn('item_code', [...$codes, 'system-seed'])
+            ->orderBy('sort_order')->orderBy('idx')->get()->keyBy('item_code');
+    }
+
+    public function itemImage(?object $item): ?string
+    {
+        return $item ? $this->image($item) : null;
     }
 
     public function canEdit(object $owner, bool $isAdmin): bool
@@ -57,7 +132,6 @@ final class FanGarden
         $garden = DB::table('fan_gardens')->where('member_idx', $ownerIdx)->first();
         $inventory = $this->inventory($ownerIdx);
         $flowers = $this->flowers($garden?->idx);
-        $pots = $flowers->pluck('pot_inventory_idx')->filter()->all();
         $background = $this->background($inventory->get($garden?->background_inventory_idx));
         $placements = $garden ? DB::table('fan_garden_placements')->where('garden_idx', $garden->idx)
             ->orderBy('z_index')->orderBy('idx')->get() : collect();
@@ -66,9 +140,9 @@ final class FanGarden
             $flower = $flowers->get($placement->flower_idx);
             $item = $inventory->get($placement->inventory_idx);
             if ($flower) {
-                $display = $this->flowerDisplay($flower, $inventory);
+                $display = $this->itemDisplay($flower);
                 $key = 'flower:'.$flower->idx;
-            } elseif ($this->isPlaceable($item) && !in_array((int) $item->idx, $pots, true)) {
+            } elseif ($this->isPlaceable($item)) {
                 $display = $this->itemDisplay($item);
                 $key = 'item:'.$item->idx;
             } else {
@@ -78,7 +152,8 @@ final class FanGarden
             $items[] = $display + [
                 'key' => $key, 'position_x' => (float) $placement->position_x,
                 'position_y' => (float) $placement->position_y, 'flip_x' => (bool) $placement->flip_x,
-                'rotation_angle' => $display['is_rotatable'] ? (int) $placement->rotation_angle : 0,
+                'rotation_angle' => (int) $placement->rotation_angle,
+                'hitbox' => FanGardenBounds::hitbox($display, (int) $placement->rotation_angle, (bool) $placement->flip_x),
                 'z_index' => (int) $placement->z_index,
             ];
         }
@@ -92,8 +167,10 @@ final class FanGarden
                 'inventory' => $inventory->filter(fn ($item) => in_array($item->item_type, ['placeable', 'background'], true))
                     ->map(fn ($item) => $this->itemDisplay($item) + [
                         'id' => (int) $item->idx, 'type' => $item->item_type,
-                        'attached' => in_array((int) $item->idx, $pots, true),
                     ])->values()->all(),
+                'flowers' => $flowers->map(fn ($flower) => $this->itemDisplay($flower) + [
+                    'key' => 'flower:'.$flower->idx,
+                ])->values()->all(),
             ];
         }
 
@@ -111,25 +188,31 @@ final class FanGarden
             $now = now('UTC');
             $inventory = $this->inventory($ownerIdx, $now);
             $flowers = $this->flowers($garden?->idx);
-            $pots = $flowers->pluck('pot_inventory_idx')->filter()->all();
             $deleted = array_map('intval', $data['delete_items'] ?? []);
             $deletedFlowers = array_map('intval', $data['delete_flowers'] ?? []);
             $backgroundId = isset($data['background_id']) ? (int) $data['background_id'] : null;
+            $existingBackground = $inventory->get($garden?->background_inventory_idx);
             if ($backgroundId !== null && (!$this->background($inventory->get($backgroundId)) || in_array($backgroundId, $deleted, true))) {
+                $this->invalid();
+            }
+            if ($existingBackground && (int) $existingBackground->idx !== $backgroundId
+                && !$existingBackground->is_removable && !in_array((int) $existingBackground->idx, $deleted, true)) {
                 $this->invalid();
             }
             foreach ($deleted as $id) {
                 $item = $inventory->get($id);
-                if (!$item || !in_array($item->item_type, ['placeable', 'background'], true)) {
+                if (!$item?->is_deletable || !in_array($item->item_type, ['placeable', 'background'], true)) {
                     $this->invalid();
                 }
             }
             foreach ($deletedFlowers as $id) {
-                if (!$flowers->has($id)) {
+                if (!$flowers->get($id)?->is_deletable) {
                     $this->invalid();
                 }
             }
 
+            $existing = $garden ? DB::table('fan_garden_placements')->where('garden_idx', $garden->idx)->orderBy('z_index')->orderBy('idx')->get()
+                ->keyBy(fn ($row) => $row->flower_idx === null ? 'item:'.$row->inventory_idx : 'flower:'.$row->flower_idx) : collect();
             $rows = [];
             $activate = $backgroundId === null ? [] : [$backgroundId];
             foreach ($data['items'] as $index => $position) {
@@ -138,8 +221,8 @@ final class FanGarden
                 $flower = $kind === 'flower' ? $flowers->get($id) : null;
                 $item = $kind === 'item' ? $inventory->get($id) : null;
                 if ($flower && !in_array($id, $deletedFlowers, true)) {
-                    $dimensions = $this->flowerDisplay($flower, $inventory);
-                } elseif ($this->isPlaceable($item) && !in_array($id, $pots, true) && !in_array($id, $deleted, true)) {
+                    $dimensions = $this->itemDisplay($flower);
+                } elseif ($this->isPlaceable($item) && !in_array($id, $deleted, true)) {
                     $dimensions = $this->itemDisplay($item);
                     $activate[] = $id;
                 } else {
@@ -148,26 +231,42 @@ final class FanGarden
 
                 $x = round((float) $position['position_x'], 3);
                 $y = round((float) $position['position_y'], 3);
-                $angle = (int) ($position['rotation_angle'] ?? 0);
-                if (!in_array($angle, [0, 90, 180, 270], true) || ($angle !== 0 && !$dimensions['is_rotatable'])) {
+                $previous = $existing->get($position['key']);
+                $angle = (int) ($position['rotation_angle'] ?? $previous?->rotation_angle ?? 0);
+                $flip = (bool) $position['flip_x'];
+                if (!in_array($angle, [0, 90, 180, 270], true)
+                    || (!$dimensions['is_rotatable'] && $angle !== (int) $previous?->rotation_angle)
+                    || (!$dimensions['is_flippable'] && $flip !== (bool) $previous?->flip_x)) {
                     $this->invalid();
                 }
                 $quarterTurn = $angle % 180 === 90;
                 $halfWidth = ($quarterTurn ? $dimensions['height'] : $dimensions['width']) / 2;
                 $height = $quarterTurn ? $dimensions['width'] : $dimensions['height'];
-                if ($x < $halfWidth || $x > self::WIDTH - $halfWidth || $y < $height || $y > self::HEIGHT) {
+                [$left, $top, $right, $bottom] = FanGardenBounds::hitbox($dimensions, $angle, $flip);
+                if ($x - $halfWidth + $left < -.0005 || $x - $halfWidth + $right > self::WIDTH + .0005
+                    || $y - $height + $top < -.0005 || $y - $height + $bottom > self::HEIGHT + .0005) {
                     $this->invalid();
                 }
 
                 $rows[$position['key']] = [
                     'inventory_idx' => $item?->idx, 'flower_idx' => $flower?->idx,
-                    'position_x' => $x, 'position_y' => $y, 'flip_x' => (bool) $position['flip_x'],
+                    'position_x' => $x, 'position_y' => $y, 'flip_x' => $flip,
                     'rotation_angle' => $angle,
                     'z_index' => $index, 'updated_at' => $now,
                 ];
             }
-            foreach ($flowers as $flower) {
-                if (!isset($rows['flower:'.$flower->idx]) && !in_array((int) $flower->idx, $deletedFlowers, true)) {
+            $removed = $existing->except(array_keys($rows));
+            if ($existing->only(array_keys($rows))->keys()->all() === array_keys($rows)) {
+                foreach ($rows as $key => &$row) {
+                    $row['z_index'] = (int) $existing[$key]->z_index;
+                }
+                unset($row);
+            }
+            foreach ($removed as $placement) {
+                $asset = $placement->flower_idx ? $flowers->get($placement->flower_idx) : $inventory->get($placement->inventory_idx);
+                $permanent = $placement->flower_idx ? $deletedFlowers : $deleted;
+                $id = (int) ($placement->flower_idx ?? $placement->inventory_idx);
+                if ($asset && !$asset->is_removable && !in_array($id, $permanent, true)) {
                     $this->invalid();
                 }
             }
@@ -185,15 +284,12 @@ final class FanGarden
                     ->groupBy('idol_idx')->selectRaw('idol_idx, SUM(heart_amount) AS total')->pluck('total', 'idol_idx');
                 foreach ($flowers->only($deletedFlowers) as $flower) {
                     DB::table('fan_garden_flowers')->where('idx', $flower->idx)->update([
-                        'deleted_at' => $now, 'pot_inventory_idx' => null,
+                        'deleted_at' => $now,
                         'replant_vote_baseline' => (int) ($totals[$flower->idol_idx] ?? 0),
                     ]);
                 }
             }
-            $existing = DB::table('fan_garden_placements')->where('garden_idx', $gardenIdx)->get()
-                ->keyBy(fn ($row) => $row->flower_idx === null ? 'item:'.$row->inventory_idx : 'flower:'.$row->flower_idx);
-            $removed = $existing->except(array_keys($rows))->pluck('idx');
-            DB::table('fan_garden_placements')->where('garden_idx', $gardenIdx)->whereIn('idx', $removed)->delete();
+            DB::table('fan_garden_placements')->where('garden_idx', $gardenIdx)->whereIn('idx', $removed->pluck('idx'))->delete();
             foreach ($rows as $key => $row) {
                 if ($existing->has($key)) {
                     DB::table('fan_garden_placements')->where('idx', $existing[$key]->idx)->update($row);
@@ -219,11 +315,16 @@ final class FanGarden
 
             $state = $this->read($ownerIdx, true);
             if ($deletedFlowers !== []) {
+                $canPlant = $state['active_flower_count'] < self::MAX_FLOWERS;
+                $canTestPlanting = $isAdmin && $actorIdx === $ownerIdx;
                 $state['affection'] = $this->topVoted($ownerIdx)
-                    ->mapWithKeys(fn ($target) => [(string) $target->idx => $this->affection($target, $state['active_flower_count'] < 3)])
+                    ->mapWithKeys(fn ($target) => [(string) $target->idx => $this->affection($target, $canPlant, $canTestPlanting)])
                     ->all();
+                $replantTargets = $canPlant && $canTestPlanting
+                    ? $this->eligibleTargets($ownerIdx)->whereIn('idx', $flowers->only($deletedFlowers)->pluck('idol_idx'))->pluck('idx')->flip()
+                    : collect();
                 foreach ($flowers->only($deletedFlowers) as $flower) {
-                    $state['affection'][$flower->idol_idx] = ['hearts' => 0, 'label' => '0%', 'progress' => 0, 'can_plant' => false];
+                    $state['affection'][$flower->idol_idx] = ['hearts' => 0, 'label' => '0%', 'progress' => 0, 'can_plant' => $replantTargets->has($flower->idol_idx)];
                 }
             }
 
@@ -261,8 +362,6 @@ final class FanGarden
     {
         if ($gardenIdx) {
             DB::table('fan_garden_placements')->where('garden_idx', $gardenIdx)->where('inventory_idx', $item->idx)->delete();
-            DB::table('fan_garden_flowers')->where('garden_idx', $gardenIdx)->where('pot_inventory_idx', $item->idx)
-                ->update(['pot_inventory_idx' => null]);
             DB::table('fan_gardens')->where('idx', $gardenIdx)->where('background_inventory_idx', $item->idx)
                 ->update(['background_inventory_idx' => null]);
         }
@@ -284,33 +383,32 @@ final class FanGarden
             ->where('inv.member_idx', $ownerIdx)->whereNull('inv.deleted_at')->whereNull('inv.expired_at')
             ->where(fn ($query) => $query->whereNull('inv.expires_at')->orWhere('inv.expires_at', '>', $now ?? now('UTC')))
             ->orderBy('item.sort_order')->orderBy('inv.idx')
-            ->get(['inv.*', 'item.item_type', 'item.category_code', 'item.image_path', 'item.display_width', 'item.display_height', 'item.is_rotatable',
+            ->get(['inv.*', 'item.item_type', 'item.category_code', 'item.image_path', 'item.display_width', 'item.display_height',
+                'item.is_flippable', 'item.is_rotatable', 'item.is_removable', 'item.is_deletable',
                 DB::raw('COALESCE(local.name, fallback.name, item.item_code) AS name')])->keyBy('idx');
     }
 
     private function flowers(?int $gardenIdx)
     {
-        return $gardenIdx ? DB::table('fan_garden_flowers')->where('garden_idx', $gardenIdx)
-            ->whereNull('deleted_at')->get()->keyBy('idx') : collect();
+        return $gardenIdx ? DB::table('fan_garden_flowers as flower')->join('fan_garden_items as item', 'item.idx', '=', 'flower.item_idx')
+            ->where('flower.garden_idx', $gardenIdx)->whereNull('flower.deleted_at')
+            ->get(['flower.*', 'item.item_type', 'item.category_code', 'item.image_path', 'item.display_width', 'item.display_height',
+                'item.is_flippable', 'item.is_rotatable', 'item.is_removable', 'item.is_deletable'])->keyBy('idx') : collect();
     }
 
     private function itemDisplay(object $item): array
     {
+        $image = $this->image($item);
+        $grounded = $item->item_type === 'flower';
         return [
-            'name' => $item->name, 'image' => $this->image($item), 'width' => (int) $item->display_width,
-            'is_rotatable' => (bool) $item->is_rotatable && $item->item_type === 'placeable',
-            'height' => (int) $item->display_height, 'expires_at' => $item->expires_at ? \Illuminate\Support\Carbon::parse($item->expires_at, 'UTC')->toIso8601String() : null,
-        ];
-    }
-
-    private function flowerDisplay(object $flower, $inventory): array
-    {
-        $pot = $inventory->get($flower->pot_inventory_idx);
-        $art = ['cherry' => 'cherry-blossom.svg', 'rose' => 'rose.svg', 'hydrangea' => 'hydrangea.svg', 'sunflower' => 'sunflower.svg'];
-        return [
-            'name' => $flower->name, 'width' => 68, 'height' => 126, 'is_rotatable' => false,
-            'image' => asset('images/fan-garden/'.($art[$flower->species_code] ?? $art['cherry'])),
-            'pot' => $this->isPlaceable($pot) && $pot->category_code === 'pots' ? $this->image($pot) : null, 'expires_at' => null,
+            'name' => $item->name, 'image' => $image, 'width' => (int) $item->display_width,
+            'grounded' => $grounded,
+            'visible_bounds' => FanGardenBounds::image($image && $item->item_type !== 'background' ? $item->image_path : null,
+                $item->display_width, $item->display_height, $grounded),
+            'is_flippable' => (bool) $item->is_flippable, 'is_rotatable' => (bool) $item->is_rotatable,
+            'is_removable' => (bool) $item->is_removable, 'is_deletable' => (bool) $item->is_deletable,
+            'height' => (int) $item->display_height, 'expires_at' => isset($item->expires_at)
+                ? \Illuminate\Support\Carbon::parse($item->expires_at, 'UTC')->toIso8601String() : null,
         ];
     }
 
@@ -321,8 +419,12 @@ final class FanGarden
 
     private function isPlaceable(?object $item): bool
     {
-        return $item !== null && $item->item_type === 'placeable'
-            && (int) $item->display_width >= 1 && (int) $item->display_width <= self::WIDTH
+        return $item?->item_type === 'placeable' && $this->fitsScene($item);
+    }
+
+    private function fitsScene(object $item): bool
+    {
+        return (int) $item->display_width >= 1 && (int) $item->display_width <= self::WIDTH
             && (int) $item->display_height >= 1 && (int) $item->display_height <= self::HEIGHT;
     }
 

@@ -23,18 +23,23 @@ class FanGardenController extends Controller
         $canEdit = $canManageGarden && $gardens->canEdit($member, $isAdmin);
         $ownerHeartBalance = $canManageGarden ? (int) $member->heart_balance : null;
         $gardenState = $member ? $gardens->read((int) $member->idx, $canEdit) : ['items' => [], 'background' => null];
+        $canTestPlanting = $isAdmin && $isOwner;
+        $plantTargets = $canTestPlanting && $gardenState['active_flower_count'] < FanGarden::MAX_FLOWERS
+            ? $gardens->plantTargets((int) $member->idx) : collect();
+        $plantNames = $localizations->resolveMany($plantTargets);
+        $systemItems = $gardens->systemItems();
         $topVoted = [];
         if ($member) {
             $rows = $gardens->topVoted((int) $member->idx);
             $names = $localizations->resolveMany($rows);
             $images = $ranking->representativeImageUrls($rows->pluck('idx')->all(), ...BusinessTime::month());
-            $canPlant = $canEdit && $gardenState['active_flower_count'] < 3;
+            $canPlant = $canEdit && $gardenState['active_flower_count'] < FanGarden::MAX_FLOWERS;
             $topVoted = $rows->map(fn (object $row): array => [
                 'idx' => (int) $row->idx,
                 'name' => $names[$row->idx]['name'],
                 'url' => PublicUrl::idol($row),
                 'image' => $images[$row->idx] ?? ManagedImageStorage::publicUrl($row->image_path),
-                'affection' => $gardens->affection($row, $canPlant),
+                'affection' => $gardens->affection($row, $canPlant, $canTestPlanting),
             ])->all();
         }
 
@@ -47,18 +52,31 @@ class FanGardenController extends Controller
             'gardenSaveUrl' => $canEdit ? route('fan-garden.save', ['member_code' => $member->member_code]) : null,
             'ownerHeartBalance' => $ownerHeartBalance,
             'topVoted' => $topVoted,
-            'shopItems' => [
-                ['flower' => 'cherry', 'image' => 'cherry-blossom.svg', 'hearts' => 500],
-                ['flower' => 'rose', 'image' => 'rose.svg', 'hearts' => 500],
-                ['flower' => 'hydrangea', 'image' => 'hydrangea.svg', 'hearts' => 500],
-                ['flower' => 'sunflower', 'image' => 'sunflower.svg', 'hearts' => 700],
-            ],
+            'canTestPlanting' => $canTestPlanting,
+            'plantTargets' => $plantTargets->mapWithKeys(fn ($target) => [$target->idx => $plantNames[$target->idx]['name']]),
+            'seedImage' => $gardens->itemImage($systemItems->get('system-seed')),
+            'shopItems' => $systemItems->filter(fn ($item) => $item->item_type === 'flower')->map(fn ($item) => [
+                'flower' => substr($item->item_code, strlen('system-flower-')),
+                'image' => $gardens->itemImage($item), 'hearts' => $item->heart_price,
+            ]),
             'seo' => [
                 'title' => __('fan_garden.page_title').' | IDOL RANKING',
                 'description' => __('fan_garden.page_description'),
                 'robots' => 'noindex, follow',
             ],
         ]);
+    }
+
+    public function plant(Request $request, FanGarden $gardens)
+    {
+        $viewer = $request->attributes->get('currentMember');
+        abort_unless($this->isAdmin($viewer), 403);
+        $owner = $this->owner($request, $viewer, true, true);
+        abort_unless((int) $owner->idx === (int) $viewer->idx, 403);
+        $data = $request->validate(['idol_idx' => ['required', 'integer', 'min:1']]);
+        $gardens->plant((int) $viewer->idx, (int) $data['idol_idx']);
+
+        return redirect()->route('fan-garden.index');
     }
 
     public function save(Request $request, FanGarden $gardens)

@@ -26,3 +26,15 @@ WHERE action_code = 'daily_attendance';
 INSERT INTO heart_reward_settings (action_code, action_name, heart_amount, min_heart_amount, max_heart_amount, daily_limit, is_enabled)
 SELECT 'quiz_perfect', 'Quiz Perfect Score', 20, 10, 30, 0, 1
 WHERE NOT EXISTS (SELECT 1 FROM heart_reward_settings WHERE action_code = 'quiz_perfect');
+
+INSERT INTO fan_garden_items
+    (item_code, category_code, item_type, image_path, display_width, display_height,
+     is_flippable, is_rotatable, is_removable, is_deletable, is_on_sale, heart_price, sort_order)
+VALUES
+    ('system-flower-cherry', 'flowers', 'flower', 'images/fan-garden/cherry-blossom.svg', 68, 126, 1, 1, 0, 1, 0, 500, 10),
+    ('system-flower-rose', 'flowers', 'flower', 'images/fan-garden/rose.svg', 68, 126, 1, 1, 0, 1, 0, 500, 20),
+    ('system-flower-hydrangea', 'flowers', 'flower', 'images/fan-garden/hydrangea.svg', 68, 126, 1, 1, 0, 1, 0, 500, 30),
+    ('system-flower-sunflower', 'flowers', 'flower', 'images/fan-garden/sunflower.svg', 68, 126, 1, 1, 0, 1, 0, 700, 40),
+    ('system-seed', 'flowers', 'consumable', 'images/fan-garden/seeds.png', 22, 22, 0, 0, 0, 0, 0, 0, 50),
+    ('system-pot', 'pots', 'placeable', 'images/fan-garden/default-pot.svg', 68, 57, 1, 1, 1, 1, 0, 0, 60)
+ON DUPLICATE KEY UPDATE idx = fan_garden_items.idx;

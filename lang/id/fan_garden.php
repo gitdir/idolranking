@@ -1,6 +1,9 @@
 <?php
 
 return array (
+    'plant_target' => 'Pilih idola atau grup',
+    'plant_unavailable' => 'Pilihan ini tidak tersedia atau kebunmu sudah memiliki tiga bunga.',
+    'plant_confirm_delete' => 'Hapus bunga ini saat menyimpan?',
     'edit_inventory' => 'Item milik Anda',
     'edit_place' => 'Terapkan',
     'edit_remove' => 'Keluarkan dari taman',
