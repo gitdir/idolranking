@@ -78,6 +78,13 @@ class IdolDetailTest extends TestCase
         $this->assertStringContainsString('/fan-post/aa1234567890</loc>', $sitemap);
         $this->assertStringContainsString('/group/test-group</loc>', $sitemap);
         $this->assertStringNotContainsString('/idol/102</loc>', $sitemap);
+        foreach ([1003, 1004] as $excludedPost) {
+            $this->assertStringNotContainsString(\App\Support\PublicUrl::fanPost($excludedPost).'</loc>', $sitemap);
+        }
+        DB::table('idols')->where('idx', 101)->update(['status' => 'inactive']);
+        $sitemap = $this->get('/sitemap.xml')->assertOk()->streamedContent();
+        $this->assertStringNotContainsString('/idol/test-idol</loc>', $sitemap);
+        $this->assertStringNotContainsString('/fan-post/Aa1234567890</loc>', $sitemap);
     }
 
     public function test_duplicate_english_names_use_group_name_then_random_suffix(): void

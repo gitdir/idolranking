@@ -6,11 +6,31 @@ final class StructuredData
 {
     public static function homepage(string $title, string $description, string $url): array
     {
+        $websiteId = $url.'#website';
+        $organizationId = $url.'#organization';
+
         return [
-            ['@context' => 'https://schema.org', '@type' => 'WebSite', '@id' => $url.'#website',
-                'url' => $url, 'name' => $title, 'description' => $description, 'inLanguage' => app()->getLocale()],
-            ['@context' => 'https://schema.org', '@type' => 'Organization', '@id' => $url.'#organization',
-                'name' => 'IDOL RANKING', 'url' => $url],
+            ['@context' => 'https://schema.org', '@type' => 'WebSite', '@id' => $websiteId,
+                'url' => $url, 'name' => 'IDOL RANKING', 'description' => $description,
+                'inLanguage' => app()->getLocale(), 'publisher' => ['@id' => $organizationId]],
+            ['@context' => 'https://schema.org', '@type' => 'Organization', '@id' => $organizationId,
+                'name' => 'IDOL RANKING', 'url' => $url, 'description' => $description,
+                'contactPoint' => ['@type' => 'ContactPoint', 'email' => SiteSettings::SUPPORT_EMAIL]],
+            self::page('WebPage', $title, $description, $url, $websiteId),
+        ];
+    }
+
+    public static function fanPostCollection(string $title, string $description, string $url): array
+    {
+        return self::page('CollectionPage', $title, $description, $url, route('home').'#website');
+    }
+
+    private static function page(string $type, string $title, string $description, string $url, string $websiteId): array
+    {
+        return [
+            '@context' => 'https://schema.org', '@type' => $type, '@id' => $url.'#webpage',
+            'url' => $url, 'name' => $title, 'description' => $description,
+            'inLanguage' => app()->getLocale(), 'isPartOf' => ['@id' => $websiteId],
         ];
     }
 

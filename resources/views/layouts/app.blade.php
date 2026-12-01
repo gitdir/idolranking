@@ -44,7 +44,11 @@
     <meta property="og:image" content="{{ $seoImageUrl }}">
     <meta property="og:url" content="{{ $canonicalUrl }}">
     @if(!str_contains(strtolower($pageSeo['robots'] ?? ''), 'noindex'))
-        <x-structured-data :data="$structuredData ?? (request()->routeIs('home') ? \App\Support\StructuredData::homepage($seoTitle, $seoDescription, route('home')) : null)" />
+        <x-structured-data :data="$structuredData ?? match (true) {
+            $isHomepage => \App\Support\StructuredData::homepage($seoTitle, $metaDescription, $canonicalUrl),
+            request()->routeIs('fan-posts.index') => \App\Support\StructuredData::fanPostCollection($seoTitle, $metaDescription, $canonicalUrl),
+            default => null,
+        }" />
     @endif
     <link rel="icon" href="{{ \App\Support\SiteIcons::url(($publicSettings['favicon_path'] ?? null) ?: 'favicon.ico') }}">
     @if ($publicSettings['apple_touch_icon_path'] ?? null)

@@ -8,6 +8,8 @@ use Illuminate\Support\Facades\Schema;
 
 class SiteSettings
 {
+    public const SUPPORT_EMAIL = 'help@idolranking.com';
+
     private const CACHE_KEY = 'site_settings.public.v1';
 
     public static function all(): array

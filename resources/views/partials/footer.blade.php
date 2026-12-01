@@ -44,9 +44,9 @@
             <div class="footer-language-selector-slot" data-mobile-language-selector-slot></div>
 
             <div class="footer-contact-group">
-                <a class="footer-email" href="mailto:help@idolranking.com">
+                <a class="footer-email" href="mailto:{{ \App\Support\SiteSettings::SUPPORT_EMAIL }}">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg>
-                    <span>help@idolranking.com</span>
+                    <span>{{ \App\Support\SiteSettings::SUPPORT_EMAIL }}</span>
                 </a>
             </div>
         </div>

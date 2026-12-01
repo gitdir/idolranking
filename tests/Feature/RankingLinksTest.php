@@ -118,9 +118,21 @@ class RankingLinksTest extends TestCase
         foreach (array_keys(config('locales.public')) as $locale) {
             $description = __('seo.homepage_description', [], $locale);
             $this->assertNotSame('seo.homepage_description', $description);
-            $this->withSession(['locale' => $locale])->get(route('home'))->assertOk()
+            $response = $this->withSession(['locale' => $locale])->get(route('home'))->assertOk()
+                ->assertSee('<html lang="'.$locale.'">', false)
                 ->assertSee('<meta name="description" content="'.e($description).'">', false)
                 ->assertSee('<meta property="og:description" content="'.e(__('seo.description', [], $locale)).'">', false);
+            preg_match_all('~<script type="application/ld\+json">(.*?)</script>~s', $response->getContent(), $scripts);
+            $this->assertCount(1, $scripts[1]);
+            [$website, $organization, $page] = json_decode($scripts[1][0], true, flags: JSON_THROW_ON_ERROR);
+            $this->assertSame('WebSite', $website['@type']);
+            $this->assertSame('Organization', $organization['@type']);
+            $this->assertSame('WebPage', $page['@type']);
+            $this->assertSame($organization['@id'], $website['publisher']['@id']);
+            $this->assertSame($website['@id'], $page['isPartOf']['@id']);
+            $this->assertSame($locale, $page['inLanguage']);
+            $this->assertSame($description, $organization['description']);
+            $this->assertSame('help@idolranking.com', $organization['contactPoint']['email']);
         }
 
         DB::statement('CREATE TABLE site_settings (setting_key TEXT PRIMARY KEY, setting_value TEXT)');
@@ -133,6 +145,15 @@ class RankingLinksTest extends TestCase
             ->assertSee('<meta name="description" content="Admin social description">', false);
         $this->withSession(['locale' => 'ko'])->get(route('home'))->assertOk()
             ->assertSee('<meta name="description" content="'.e(__('seo.homepage_description', [], 'ko')).'">', false);
+
+        $listingUrl = route('fan-posts.index', ['sort' => 'liked']);
+        $listing = $this->get($listingUrl)->assertOk()
+            ->assertSee('<link rel="canonical" href="'.e($listingUrl).'">', false);
+        preg_match('~<script type="application/ld\+json">(.*?)</script>~s', $listing->getContent(), $script);
+        $collection = json_decode($script[1], true, flags: JSON_THROW_ON_ERROR);
+        $this->assertSame('CollectionPage', $collection['@type']);
+        $this->assertSame($listingUrl.'#webpage', $collection['@id']);
+        $this->assertSame(route('home').'#website', $collection['isPartOf']['@id']);
     }
 
     public function test_home_fan_post_continuation_preserves_sort_and_includes_the_first_unseen_post(): void
