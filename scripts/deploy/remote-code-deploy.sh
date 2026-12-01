@@ -365,7 +365,7 @@ if ! rsync -rlt --checksum --omit-dir-times --no-owner --no-group --chmod=Du=rwx
     --exclude='manifest.json' "$ASSET_STAGE/" "$PUBLIC_DIR/build/"; then
     asset_failure 'Could not publish staged Vite assets.'
 fi
-if ! rsync -rlt --checksum --omit-dir-times --no-owner --no-group --chmod=Du=rwx,Dgo=rx,Fu=rw,Fgo=r \
+if ! rsync -rlt --perms --checksum --omit-dir-times --no-owner --no-group --chmod=Du=rwx,Dgo=rx,Fu=rw,Fgo=r \
     "$stage_root/images/" "$PUBLIC_DIR/images/"; then
     asset_failure 'Could not publish staged application images.'
 fi
@@ -448,19 +448,6 @@ while IFS= read -r css_asset; do
         || asset_failure 'A manifest CSS file is not mode 644 after permission normalization.'
 done <<< "$css_assets"
 
-if (( coordinated )); then
-    sha256sum --check --status "$release_stage/entry.sha256"
-    [[ "$(git rev-parse HEAD)" == "$RELEASE_COMMIT" ]] || fail 'Production HEAD changed during the coordinated release.'
-    "$PHP" "$release_stage/verify.php" after "$release_stage/preservation.json"
-fi
-
-"$PHP" artisan up
-maintenance_state=$(maintenance_status) \
-    || fail 'Could not verify Laravel left maintenance mode.'
-[[ "$maintenance_state" == 'up' ]] \
-    || fail 'Laravel remains in maintenance mode after artisan up.'
-maintenance_active=0
-
 check_2xx() {
     label=$1
     url=$2
@@ -488,12 +475,6 @@ smoke_fail() {
     fail 'Post-deployment smoke test failed; inspect before reopening the site.'
 }
 
-check_2xx 'homepage' "$base_url/"
-check_2xx 'idol rankings' "$base_url/ranking/idol"
-check_2xx 'group rankings' "$base_url/ranking/group"
-
-check_2xx 'Fan Garden preview' "$base_url/fan-garden"
-
 garden_images=(garden_grass_tile.webp seeds.png)
 if (( coordinated )); then
     garden_images+=(cherry-blossom.svg rose.svg hydrangea.svg sunflower.svg default-pot.svg)
@@ -509,6 +490,24 @@ for garden_asset in "${garden_images[@]}"; do
     esac
     log "Smoke test passed: Fan Garden image $garden_asset."
 done
+
+if (( coordinated )); then
+    sha256sum --check --status "$release_stage/entry.sha256"
+    [[ "$(git rev-parse HEAD)" == "$RELEASE_COMMIT" ]] || fail 'Production HEAD changed during the coordinated release.'
+    "$PHP" "$release_stage/verify.php" after "$release_stage/preservation.json"
+fi
+
+"$PHP" artisan up
+maintenance_state=$(maintenance_status) \
+    || fail 'Could not verify Laravel left maintenance mode.'
+[[ "$maintenance_state" == 'up' ]] \
+    || fail 'Laravel remains in maintenance mode after artisan up.'
+maintenance_active=0
+
+check_2xx 'homepage' "$base_url/"
+check_2xx 'idol rankings' "$base_url/ranking/idol"
+check_2xx 'group rankings' "$base_url/ranking/group"
+check_2xx 'Fan Garden preview' "$base_url/fan-garden"
 
 response=$(curl --silent --show-error --max-time 30 --output /dev/null \
     --write-out '%{http_code} %{content_type}' "$base_url/llms.txt") \
