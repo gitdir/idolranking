@@ -822,7 +822,7 @@ CREATE TABLE fan_garden_items (
     item_code VARCHAR(40) NOT NULL COMMENT '상품 코드',
     flower_species_code VARCHAR(32) NULL COMMENT '꽃 아이템의 종 코드',
     flower_color_code VARCHAR(32) NULL COMMENT '꽃 아이템의 색상 코드',
-    appearance_weight INT UNSIGNED NOT NULL DEFAULT 100 COMMENT '꽃 상품 등장 가중치',
+    appearance_weight INT UNSIGNED NOT NULL DEFAULT 100 COMMENT '씨앗 또는 꽃 상품 선택 가중치',
     product_name VARCHAR(200) NULL COMMENT '관리자가 지정한 꽃 상품명',
     category_code VARCHAR(24) NOT NULL COMMENT '저장 카테고리',
     item_type VARCHAR(24) NOT NULL COMMENT '상품 동작 유형',
@@ -912,6 +912,7 @@ CREATE TABLE fan_garden_flowers (
     idx BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '고유 ID',
     garden_idx BIGINT UNSIGNED NOT NULL COMMENT '소유 정원 ID',
     idol_idx BIGINT UNSIGNED NOT NULL COMMENT '연결된 아이돌 또는 그룹 ID',
+    seed_item_idx BIGINT UNSIGNED NULL COMMENT '심을 때 선택한 씨앗 상품 ID',
     item_idx BIGINT UNSIGNED NOT NULL COMMENT '꽃 아이템 마스터 ID',
     name VARCHAR(100) NOT NULL COMMENT '회원 지정 꽃 이름',
     species_code VARCHAR(32) NOT NULL COMMENT '꽃 종 코드',
@@ -928,8 +929,20 @@ CREATE TABLE fan_garden_flowers (
     KEY ix_fg_flower_history (garden_idx, idol_idx, deleted_at),
     CONSTRAINT fk_fg_flowers_3 FOREIGN KEY (garden_idx) REFERENCES fan_gardens (idx),
     CONSTRAINT fk_fg_flowers_4 FOREIGN KEY (idol_idx) REFERENCES idols (idx),
-    CONSTRAINT fk_fg_flowers_item FOREIGN KEY (item_idx) REFERENCES fan_garden_items (idx)
+    CONSTRAINT fk_fg_flowers_item FOREIGN KEY (item_idx) REFERENCES fan_garden_items (idx),
+    CONSTRAINT fk_fg_flowers_seed_item FOREIGN KEY (seed_item_idx) REFERENCES fan_garden_items (idx)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='정원에 심은 꽃과 재심기 이력';
+
+CREATE TABLE fan_garden_seed_flower_weights (
+    seed_item_idx BIGINT UNSIGNED NOT NULL COMMENT '씨앗 상품 ID',
+    flower_item_idx BIGINT UNSIGNED NOT NULL COMMENT '꽃 상품 ID',
+    multiplier DECIMAL(8,3) NOT NULL COMMENT '씨앗별 꽃 가중치 배수',
+    PRIMARY KEY (seed_item_idx, flower_item_idx),
+    KEY ix_fg_seed_flower_weight_flower (flower_item_idx),
+    CONSTRAINT fk_fg_seed_flower_weight_seed FOREIGN KEY (seed_item_idx) REFERENCES fan_garden_items (idx),
+    CONSTRAINT fk_fg_seed_flower_weight_flower FOREIGN KEY (flower_item_idx) REFERENCES fan_garden_items (idx),
+    CONSTRAINT ck_fg_seed_flower_multiplier CHECK (multiplier >= 0 AND multiplier <> 1)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='기본값 1을 제외한 씨앗별 꽃 가중치 배수';
 
 CREATE TABLE fan_garden_placements (
     idx BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '고유 ID',

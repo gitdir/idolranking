@@ -170,6 +170,7 @@ class FanGardenPreviewTest extends TestCase
         ]);
         $this->postJson($plant, ['idol_idx' => 1])->assertUnprocessable();
         $disk = Storage::fake('public');
+        $disk->put('fan-garden/flowers/common/step1.webp', 'seed');
         foreach (range(2, 6) as $stage) {
             $path = 'fan-garden/flowers/test-stage-'.$stage.'.webp';
             $disk->put($path, 'test');
@@ -718,7 +719,7 @@ class FanGardenPreviewTest extends TestCase
         $flower = ['key' => 'flower:1', 'position_x' => 65, 'position_y' => 70, 'flip_x' => true, 'rotation_angle' => 90];
         $pot = $this->placement(11);
         $this->withSession(['member_idx' => 1])->putJson($url, ['revision' => 0, 'items' => [$flower, $pot]])
-            ->assertOk()->assertJsonPath('items.0.width', 70)->assertJsonPath('items.0.height', 130)
+            ->assertOk()->assertJsonPath('items.0.width', 22)->assertJsonPath('items.0.height', 22)
             ->assertJsonPath('items.0.rotation_angle', 90)->assertJsonPath('items.0.flip_x', true)
             ->assertJsonPath('items.0.is_removable', false);
 
@@ -726,7 +727,7 @@ class FanGardenPreviewTest extends TestCase
         $owned->update(['is_removable' => 0, 'is_deletable' => 0]);
         $this->get(route('fan-garden.show', ['member_code' => 'memberCode01']))->assertOk()->assertViewHas('gardenState', fn ($state) =>
             $state['items'][0]['rotation_angle'] === 90 && $state['items'][0]['flip_x'] && !$state['items'][0]['is_rotatable']);
-        foreach (['rotation_angle' => 270, 'flip_x' => false, 'position_x' => 64] as $field => $value) {
+        foreach (['rotation_angle' => 270, 'flip_x' => false] as $field => $value) {
             $this->putJson($url, ['revision' => 1, 'items' => [array_replace($flower, [$field => $value]), $pot]])->assertUnprocessable();
         }
         $this->putJson($url, ['revision' => 1, 'items' => [$flower]])->assertUnprocessable();
@@ -888,6 +889,7 @@ class FanGardenPreviewTest extends TestCase
         }
         $this->database();
         $disk = Storage::fake('public');
+        $disk->put('fan-garden/flowers/common/step1.webp', 'seed');
         DB::table('members')->insert([
             ['idx' => 1, 'member_code' => 'actualAdmin', 'nickname' => 'Admin', 'member_level' => 10, 'is_dummy' => 0],
             ['idx' => 2, 'member_code' => 'dummyAdmin', 'nickname' => 'Dummy', 'member_level' => 10, 'is_dummy' => 1],
@@ -1075,6 +1077,153 @@ class FanGardenPreviewTest extends TestCase
         foreach ($disk->allFiles('fan-garden/flowers/products') as $path) {
             $this->assertStringEndsWith('.webp', $path);
         }
+    }
+
+    public function test_seed_weights_select_persist_and_render_the_selected_products(): void
+    {
+        $this->database();
+        $disk = Storage::fake('public');
+        $disk->put('fan-garden/flowers/common/step1.webp', 'seed');
+        DB::table('members')->insert(['idx' => 1, 'member_code' => 'seedAdmin01', 'nickname' => 'Admin', 'member_level' => 10]);
+        DB::table('idols')->insert([
+            ['idx' => 1, 'slug' => 'seed-target-one', 'name' => 'Target One', 'english_name' => 'Target One', 'type' => 'individual', 'status' => 'active'],
+            ['idx' => 2, 'slug' => 'seed-target-two', 'name' => 'Target Two', 'english_name' => 'Target Two', 'type' => 'individual', 'status' => 'active'],
+        ]);
+        $defaultSeed = DB::table('fan_garden_items')->where('item_code', 'system-seed')->value('idx');
+        DB::table('fan_garden_items')->where('idx', $defaultSeed)->update(['appearance_weight' => 0]);
+        $seed = DB::table('fan_garden_items')->insertGetId([
+            'item_code' => 'test-seed', 'item_type' => 'seed', 'category_code' => 'flowers',
+            'product_name' => '테스트 씨앗', 'image_path' => 'fan-garden/flowers/common/step1.webp',
+            'display_width' => 22, 'display_height' => 22, 'appearance_weight' => 100,
+        ]);
+        $seedImage = "fan-garden/flowers/seeds/{$seed}/123e4567-e89b-12d3-a456-426614174000.webp";
+        $disk->put($seedImage, 'seed image');
+        DB::table('fan_garden_items')->where('idx', $seed)->update(['image_path' => $seedImage, 'display_width' => 30, 'display_height' => 40]);
+        $flowers = DB::table('fan_garden_items')->where('item_type', 'flower')->orderBy('idx')->pluck('idx');
+        $first = $flowers[0];
+        $second = $flowers[1];
+        DB::table('fan_garden_items')->whereNotIn('idx', [$first, $second])->where('item_type', 'flower')->update(['is_active' => 0]);
+        foreach ([$first, $second] as $flowerIdx) {
+            foreach (range(2, 6) as $stage) {
+                $path = "fan-garden/flowers/test-{$flowerIdx}-stage-{$stage}.webp";
+                $disk->put($path, 'flower image');
+                DB::table('fan_garden_growth_images')->insert([
+                    'item_idx' => $flowerIdx, 'growth_stage' => $stage, 'image_path' => $path,
+                    'display_width' => 50, 'display_height' => 80,
+                ]);
+            }
+        }
+        DB::table('fan_garden_items')->where('idx', $defaultSeed)->update(['appearance_weight' => 100]);
+        DB::table('fan_garden_items')->where('idx', $seed)->update(['appearance_weight' => 300]);
+        $seedCatalog = \App\Support\FanGardenSeedProducts::catalog()['seeds'];
+        $this->assertEquals(25, 100 * $seedCatalog->firstWhere('idx', $defaultSeed)->eligible_weight / $seedCatalog->sum('eligible_weight'));
+        $this->assertEquals(75, 100 * $seedCatalog->firstWhere('idx', $seed)->eligible_weight / $seedCatalog->sum('eligible_weight'));
+        DB::table('fan_garden_items')->where('idx', $defaultSeed)->update(['appearance_weight' => 0]);
+        DB::table('fan_garden_items')->where('idx', $seed)->update(['appearance_weight' => 100]);
+
+        $url = route('admin.seed-products.flower-weights.update', $seed);
+        $this->withSession(['member_idx' => 1])->putJson($url, ['multipliers' => [
+            $first => '0.5', $second => '2',
+        ]])->assertOk();
+        $this->assertDatabaseCount('fan_garden_seed_flower_weights', 2);
+        $catalog = \App\Support\FanGardenSeedProducts::catalog()['seeds']->firstWhere('idx', $seed);
+        $this->assertEquals(20.0, 100 * $catalog->flowers[0]->effective_units / $catalog->flower_weight_total);
+        $this->assertEquals(80.0, 100 * $catalog->flowers[1]->effective_units / $catalog->flower_weight_total);
+        $newFlower = $this->postJson(route('admin.flower-products.store'), [
+            'product_name' => '새 꽃', 'appearance_weight' => 100,
+        ])->assertCreated()->json('idx');
+        $this->assertSame('1.000', \App\Support\FanGardenSeedProducts::catalog()['seeds']
+            ->firstWhere('idx', $seed)->flowers->firstWhere('idx', $newFlower)->multiplier);
+        $this->assertDatabaseMissing('fan_garden_seed_flower_weights', ['seed_item_idx' => $seed, 'flower_item_idx' => $newFlower]);
+        $this->putJson($url, ['multipliers' => [$first => '1', $second => '10']])->assertOk();
+        $this->assertDatabaseCount('fan_garden_seed_flower_weights', 1);
+        $this->assertDatabaseHas('fan_garden_seed_flower_weights', [
+            'seed_item_idx' => $seed, 'flower_item_idx' => $second, 'multiplier' => 10,
+        ]);
+        $this->putJson($url, ['multipliers' => [$first => '0', $second => '0.5']])->assertOk();
+        $this->assertDatabaseHas('fan_garden_seed_flower_weights', [
+            'seed_item_idx' => $seed, 'flower_item_idx' => $second, 'multiplier' => 0.5,
+        ]);
+        $this->get(route('admin.seed-products.index'))->assertOk()->assertViewHas('products', fn ($rows) =>
+            collect($rows)->firstWhere('idx', $seed)['probability'] === '100.00'
+            && collect($rows)->firstWhere('idx', $seed)['flowers'][1]['probability'] === '100.00');
+
+        $garden = app(\App\Support\FanGarden::class);
+        $garden->plant(1, 1);
+        $planted = DB::table('fan_garden_flowers')->where('idol_idx', 1)->first();
+        $this->assertSame([$seed, $second], [(int) $planted->seed_item_idx, (int) $planted->item_idx]);
+        $stageOne = $garden->read(1, true)['items'][0];
+        $this->assertSame([30, 40], [$stageOne['width'], $stageOne['height']]);
+        $this->assertStringEndsWith('123e4567-e89b-12d3-a456-426614174000.webp', $stageOne['image']);
+        $this->assertStringNotContainsString("test-{$second}-stage-2.webp", json_encode($stageOne));
+        $this->assertArrayNotHasKey('item_idx', $stageOne);
+        $this->assertStringNotContainsString("test-{$second}-stage-2.webp", (string) $stageOne['fallback_image']);
+        $changedSeedImage = "fan-garden/flowers/seeds/{$seed}/123e4567-e89b-12d3-a456-426614174001.webp";
+        $disk->put($changedSeedImage, 'replacement seed');
+        DB::table('fan_garden_items')->where('idx', $seed)->update([
+            'image_path' => $changedSeedImage, 'display_width' => 36, 'display_height' => 48,
+        ]);
+        $changedStageOne = $garden->read(1, true)['items'][0];
+        $this->assertSame([36, 48], [$changedStageOne['width'], $changedStageOne['height']]);
+        $this->assertStringEndsWith('123e4567-e89b-12d3-a456-426614174001.webp', $changedStageOne['image']);
+        $placement = DB::table('fan_garden_placements')->where('flower_idx', $planted->idx)->first();
+        DB::table('idol_votes')->insert(['member_idx' => 1, 'idol_idx' => 1, 'heart_amount' => 15000]);
+        $stageTwo = $garden->read(1, true)['items'][0];
+        $this->assertStringEndsWith("test-{$second}-stage-2.webp", $stageTwo['image']);
+        $this->assertSame([50, 80, (float) $placement->position_x, (float) $placement->position_y, (int) $placement->z_index], [
+            $stageTwo['width'], $stageTwo['height'], $stageTwo['position_x'], $stageTwo['position_y'], $stageTwo['z_index'],
+        ]);
+        $this->assertDatabaseHas('fan_garden_flowers', ['idx' => $planted->idx, 'growth_stage' => 2, 'seed_item_idx' => $seed, 'item_idx' => $second]);
+        $this->putJson($url, ['multipliers' => [$first => '0', $second => '0']])->assertOk();
+        $this->postJson(route('fan-garden.plant', 'seedAdmin01'), ['idol_idx' => 2])->assertUnprocessable();
+        $this->assertDatabaseHas('fan_garden_flowers', ['idx' => $planted->idx, 'item_idx' => $second]);
+        DB::table('fan_garden_items')->where('idx', $seed)->update(['is_active' => 0]);
+        $this->assertStringEndsWith("test-{$second}-stage-2.webp", $garden->read(1, true)['items'][0]['image']);
+    }
+
+    public function test_seed_upload_replaces_only_the_final_webp_after_success(): void
+    {
+        if (!extension_loaded('imagick') || !\Imagick::queryFormats('WEBP')) {
+            $this->markTestSkipped('Imagick with WebP support is required for seed image uploads.');
+        }
+        $this->database();
+        $disk = Storage::fake('public');
+        DB::table('members')->insert(['idx' => 1, 'member_code' => 'seedAdmin01', 'nickname' => 'Admin', 'member_level' => 10]);
+        $this->withSession(['member_idx' => 1]);
+        $idx = $this->postJson(route('admin.seed-products.store'), [
+            'product_name' => '새 씨앗', 'appearance_weight' => 100,
+        ])->assertCreated()->json('idx');
+        $this->patchJson(route('admin.seed-products.update', $idx), [
+            'product_name' => '새 씨앗', 'appearance_weight' => 100, 'is_active' => 1,
+        ])->assertUnprocessable();
+        $imageRoute = route('admin.seed-products.image.update', $idx);
+        $png = new \Imagick;
+        $png->newImage(16, 12, 'transparent', 'PNG');
+        $this->postJson($imageRoute, ['width' => 80, 'image' => UploadedFile::fake()
+            ->createWithContent('seed.png', $png->getImageBlob())])->assertOk();
+        $initial = DB::table('fan_garden_items')->where('idx', $idx)->first();
+        $this->assertSame([80, 60], [(int) $initial->display_width, (int) $initial->display_height]);
+        $this->assertStringContainsString('VP8L', $disk->get($initial->image_path));
+        $this->postJson($imageRoute, ['width' => 80, 'image' => UploadedFile::fake()
+            ->createWithContent('broken.webp', 'invalid')])->assertUnprocessable();
+        $this->assertSame($initial->image_path, DB::table('fan_garden_items')->where('idx', $idx)->value('image_path'));
+        $gif = new \Imagick;
+        foreach (['red', 'blue'] as $color) {
+            $frame = new \Imagick;
+            $frame->newImage(16, 12, $color, 'GIF');
+            $frame->setImageDelay(7);
+            $gif->addImage($frame);
+        }
+        $this->postJson($imageRoute, ['width' => 64, 'image' => UploadedFile::fake()
+            ->createWithContent('seed.gif', $gif->getImagesBlob())])->assertOk();
+        $replacement = DB::table('fan_garden_items')->where('idx', $idx)->first();
+        $this->assertSame([64, 48], [(int) $replacement->display_width, (int) $replacement->display_height]);
+        $this->assertSame(2, substr_count($disk->get($replacement->image_path), 'ANMF'));
+        $disk->assertMissing($initial->image_path);
+        $this->assertCount(1, $disk->allFiles("fan-garden/flowers/seeds/{$idx}"));
+        $this->patchJson(route('admin.seed-products.update', $idx), [
+            'product_name' => '새 씨앗', 'appearance_weight' => 100, 'is_active' => 1,
+        ])->assertOk();
     }
 
     protected function database(): void

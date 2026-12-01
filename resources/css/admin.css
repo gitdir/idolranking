@@ -384,6 +384,16 @@ td.admin-table-empty, .admin-management-table td.admin-table-empty, .admin-distr
 .admin-flower-image-actions:focus-within .admin-image-upload { outline: 2px solid #7045ec; }
 .admin-flower-stages input[type="number"] { width: 100%; min-width: 0; padding: 5px; border: 1px solid #d5deed; border-radius: 6px; font: inherit; }
 .admin-flower-dialog .admin-flower-error { color: #a52c39; }
+.admin-seed-table td:last-child { white-space: nowrap; }
+.admin-seed-table td:last-child button + button { margin-left: 6px; }
+.admin-seed-image-fields { display: grid; grid-template-columns: 120px minmax(120px, 1fr) 120px 120px; gap: 12px; align-items: end; margin-top: 18px; }
+.admin-seed-image-fields .admin-flower-preview { height: 110px; }
+.admin-seed-image-fields label { display: grid; gap: 6px; color: #385487; font-size: 13px; }
+.admin-seed-image-fields input[type="number"], .admin-seed-weights-dialog input[type="number"] { width: 100%; min-width: 0; padding: 6px; border: 1px solid #d5deed; border-radius: 6px; font: inherit; }
+.admin-seed-weights-dialog { width: min(960px, calc(100% - 28px)); }
+.admin-seed-weights-dialog .admin-table-scroll { max-height: 55vh; overflow: auto; }
+.admin-seed-weights-dialog td:nth-child(4) { min-width: 100px; }
+@media (max-width: 767px) { .admin-seed-image-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 560px) {
     .admin-flower-dialog .admin-flower-details { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .admin-flower-details label:first-child { grid-column: 1 / -1; }

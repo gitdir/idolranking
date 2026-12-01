@@ -35,9 +35,12 @@ VALUES
     ('system-flower-rose', 'rose', 'red', 'flowers', 'flower', 'fan-garden/flowers/legacy/rose.webp', 68, 126, 1, 1, 0, 1, 0, 500, 20),
     ('system-flower-hydrangea', 'hydrangea', 'blue', 'flowers', 'flower', 'fan-garden/flowers/legacy/hydrangea.webp', 68, 126, 1, 1, 0, 1, 0, 500, 30),
     ('system-flower-sunflower', 'sunflower', 'yellow', 'flowers', 'flower', 'fan-garden/flowers/legacy/sunflower.webp', 68, 126, 1, 1, 0, 1, 0, 700, 40),
-    ('system-seed', NULL, NULL, 'flowers', 'consumable', 'images/fan-garden/seeds.webp', 22, 22, 0, 0, 0, 0, 0, 0, 50),
+    ('system-seed', NULL, NULL, 'flowers', 'seed', 'fan-garden/flowers/common/step1.webp', 22, 22, 0, 0, 0, 0, 0, 0, 50),
     ('system-pot', NULL, NULL, 'pots', 'placeable', 'images/fan-garden/default-pot.webp', 68, 57, 1, 1, 1, 1, 0, 0, 60)
 ON DUPLICATE KEY UPDATE idx = fan_garden_items.idx;
+
+UPDATE fan_garden_items SET product_name = '기본 씨앗', appearance_weight = 100
+WHERE item_code = 'system-seed';
 
 INSERT INTO fan_garden_growth_images (growth_stage, species_code, color_code, image_path, item_idx)
 SELECT 1, '', '', 'fan-garden/flowers/common/step1.webp', idx FROM fan_garden_items WHERE item_code = 'system-seed'

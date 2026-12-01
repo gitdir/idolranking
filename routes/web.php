@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AdminFanGardenFlowerProductController;
+use App\Http\Controllers\AdminFanGardenSeedProductController;
 use App\Http\Controllers\Admin\ScrapingController as AdminScrapingController;
 use App\Http\Controllers\Admin\InstagramSettingsController as AdminInstagramSettingsController;
 use App\Http\Controllers\Admin\YoutubeSettingsController as AdminYoutubeSettingsController;
@@ -265,6 +266,13 @@ foreach ([
 }
 
 Route::prefix('admin')->name('admin.')->middleware(RequireAdmin::class)->group(function () {
+    Route::prefix('seed-products')->name('seed-products.')->controller(AdminFanGardenSeedProductController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/', 'store')->name('store');
+        Route::patch('/{idx}', 'update')->whereNumber('idx')->name('update');
+        Route::post('/{idx}/image', 'updateImage')->whereNumber('idx')->name('image.update');
+        Route::put('/{idx}/flower-weights', 'updateWeights')->whereNumber('idx')->name('flower-weights.update');
+    });
     Route::prefix('flower-products')->name('flower-products.')->controller(AdminFanGardenFlowerProductController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::post('/', 'store')->name('store');

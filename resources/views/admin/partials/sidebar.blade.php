@@ -23,7 +23,8 @@
             ['admin.activity-logs.index', '관리자 활동 로그'],
             ['admin.ip-access.index', 'IP 접근 제한'],
         ]],
-        ['admin.flower-products.index', '상품관리', 'document', [], [
+        ['admin.seed-products.index', '상품관리', 'document', [], [
+            ['admin.seed-products.index', '씨앗 상품 관리'],
             ['admin.flower-products.index', '꽃 상품 관리'],
             [null, '일반 상품 관리'],
         ]],
@@ -49,6 +50,7 @@
         'admin.activity-logs.index' => ['admin.activity-logs.*'],
         'admin.settings.edit' => ['admin.settings.*'],
         'admin.flower-products.index' => ['admin.flower-products.*'],
+        'admin.seed-products.index' => ['admin.seed-products.*', 'admin.flower-products.*'],
     ];
     $isAdminMenuRouteActive = fn (string $routeName): bool => request()->routeIs(...($adminRoutePatterns[$routeName] ?? [$routeName]));
     $activeAdminChildPatterns = [

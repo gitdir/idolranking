@@ -148,13 +148,15 @@ final class FanGarden
             $gardenIdx = $garden?->idx ?? DB::table('fan_gardens')->insertGetId([
                 'member_idx' => $ownerIdx, 'created_at' => $now, 'updated_at' => $now,
             ]);
-            $definition = FanGardenFlowerProducts::choose();
-            if ($definition === null) {
+            $selection = FanGardenSeedProducts::choose();
+            if ($selection === null) {
                 throw ValidationException::withMessages(['idol_idx' => __('fan_garden.plant_unavailable')]);
             }
+            [$seed, $definition] = $selection;
             $growthStage = self::growthStage($this->growthHearts($ownerIdx, $idolIdx, $gardenIdx));
             $flowerIdx = DB::table('fan_garden_flowers')->insertGetId([
                 'garden_idx' => $gardenIdx, 'idol_idx' => $idolIdx, 'item_idx' => $definition->idx,
+                'seed_item_idx' => $seed->idx,
                 'name' => mb_substr($target->name ?: (string) $target->english_name, 0, 100),
                 'species_code' => $definition->flower_species_code ?? '', 'color_code' => $definition->flower_color_code ?? '',
                 'rarity_code' => '', 'growth_stage' => $growthStage, 'planted_at' => $now,
@@ -562,14 +564,15 @@ final class FanGarden
             ->leftJoin('fan_garden_growth_images as growth', fn ($join) => $join
                 ->on('growth.growth_stage', '=', 'flower.growth_stage')
                 ->on('growth.item_idx', '=', 'flower.item_idx')->whereBetween('growth.growth_stage', [2, 6]))
-            ->leftJoin('fan_garden_items as seed', fn ($join) => $join->where('seed.item_code', 'system-seed')
-                ->where('flower.growth_stage', 1))
+            ->leftJoin('fan_garden_items as seed', 'seed.idx', '=', 'flower.seed_item_idx')
+            ->leftJoin('fan_garden_items as default_seed', fn ($join) => $join->where('default_seed.item_code', 'system-seed'))
             ->leftJoin('fan_garden_growth_images as seed_image', fn ($join) => $join
-                ->on('seed_image.item_idx', '=', 'seed.idx')->where('seed_image.growth_stage', 1))
+                ->on('seed_image.item_idx', '=', 'default_seed.idx')->where('seed_image.growth_stage', 1))
             ->where('flower.garden_idx', $gardenIdx)->whereNull('flower.deleted_at')
-            ->selectRaw('COALESCE(growth.image_path, seed_image.image_path, item.image_path) AS image_path')
-            ->selectRaw('item.image_path AS fallback_image_path')
-            ->selectRaw('COALESCE(growth.display_width, item.display_width) AS display_width, COALESCE(growth.display_height, item.display_height) AS display_height')
+            ->selectRaw('CASE WHEN flower.growth_stage = 1 THEN COALESCE(seed.image_path, default_seed.image_path, seed_image.image_path) ELSE COALESCE(growth.image_path, item.image_path) END AS image_path')
+            ->selectRaw('CASE WHEN flower.growth_stage = 1 THEN COALESCE(seed_image.image_path, default_seed.image_path, seed.image_path) ELSE item.image_path END AS fallback_image_path')
+            ->selectRaw('CASE WHEN flower.growth_stage = 1 THEN COALESCE(seed.display_width, default_seed.display_width, item.display_width) ELSE COALESCE(growth.display_width, item.display_width) END AS display_width')
+            ->selectRaw('CASE WHEN flower.growth_stage = 1 THEN COALESCE(seed.display_height, default_seed.display_height, item.display_height) ELSE COALESCE(growth.display_height, item.display_height) END AS display_height')
             ->orderBy('flower.idx')
             ->addSelect(['flower.*', 'item.item_type', 'item.category_code',
                 'item.is_flippable', 'item.is_rotatable', 'item.is_removable', 'item.is_deletable'])->get()->keyBy('idx') : collect();

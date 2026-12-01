@@ -33,14 +33,14 @@ if (Get-Variable -Name PSNativeCommandUseErrorActionPreference -ErrorAction Sile
 $ProjectRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $DeployRequested = -not $DryRun -and -not $Build
 $Coordinated = $BeforeCodePatch -or $AfterCodePatch -or $SchemaVerifier -or $VerifiedBackup
-if ($Coordinated -and (-not $DeployRequested -or -not $BeforeCodePatch -or -not $AfterCodePatch -or -not $SchemaVerifier -or -not $VerifiedBackup)) {
-    throw 'Coordinated deployment requires both patches, a committed schema verifier, and a verified backup.'
+if ($Coordinated -and (-not $DeployRequested -or -not $BeforeCodePatch -or -not $SchemaVerifier -or -not $VerifiedBackup)) {
+    throw 'Coordinated deployment requires a before-code patch, a committed schema verifier, and a verified backup.'
 }
 if ($Coordinated) {
-    foreach ($patch in @($BeforeCodePatch, $AfterCodePatch)) {
+    foreach ($patch in @($BeforeCodePatch, $AfterCodePatch) | Where-Object { $_ }) {
         if ($patch -cnotmatch '^\d{8}_\d{3}_[a-z0-9_]+\.sql$') { throw 'Use patch filenames from sql/patches.' }
     }
-    if ([string]::CompareOrdinal($BeforeCodePatch, $AfterCodePatch) -ge 0) { throw 'Release patches must be in ledger order.' }
+    if ($AfterCodePatch -and [string]::CompareOrdinal($BeforeCodePatch, $AfterCodePatch) -ge 0) { throw 'Release patches must be in ledger order.' }
     if ($SchemaVerifier -cnotmatch '^[a-z0-9-]+\.php$') { throw 'Use a schema verifier filename from scripts/deploy.' }
     $backup = Get-Item -LiteralPath $VerifiedBackup
     $backupManifest = Get-Content -LiteralPath ($backup.FullName + '.json') -Raw | ConvertFrom-Json
@@ -337,15 +337,22 @@ try {
     $remoteArgs = @($RemoteApp, $RemotePublic, $Commit.ToLowerInvariant(), $BaseUrlText, $stageBuild, 'deploy')
     if ($Coordinated) {
         $beforeHash = (Get-FileHash -LiteralPath (Join-Path $sourceRoot "sql\patches\$BeforeCodePatch")).Hash.ToLowerInvariant()
-        $afterHash = (Get-FileHash -LiteralPath (Join-Path $sourceRoot "sql\patches\$AfterCodePatch")).Hash.ToLowerInvariant()
-        if ($beforeHash -ne $rehearsal.beforeSha256 -or $afterHash -ne $rehearsal.afterSha256) {
+        if ($beforeHash -ne $rehearsal.beforeSha256) {
             throw 'Release SQL checksums differ from the isolated rehearsal.'
+        }
+        if ($AfterCodePatch) {
+            $afterHash = (Get-FileHash -LiteralPath (Join-Path $sourceRoot "sql\patches\$AfterCodePatch")).Hash.ToLowerInvariant()
+            if ($afterHash -ne $rehearsal.afterSha256) { throw 'Release SQL checksums differ from the isolated rehearsal.' }
         }
         $verifierHash = (Get-FileHash -LiteralPath (Join-Path $sourceRoot "scripts\deploy\$SchemaVerifier")).Hash
         if ($verifierHash -ne $rehearsal.verifierSha256) {
             throw 'The exact release verifier differs from the isolated rehearsal.'
         }
-        $remoteArgs += @($BeforeCodePatch, $beforeHash, $AfterCodePatch, $afterHash, $SchemaVerifier, $backupChecksum.ToLowerInvariant())
+        if ($AfterCodePatch) {
+            $remoteArgs += @($BeforeCodePatch, $beforeHash, $AfterCodePatch, $afterHash, $SchemaVerifier, $backupChecksum.ToLowerInvariant())
+        } else {
+            $remoteArgs += @($BeforeCodePatch, $beforeHash, $SchemaVerifier, $backupChecksum.ToLowerInvariant())
+        }
     }
     Invoke-RemoteScript -ScriptPath $RemoteScript -Arguments $remoteArgs -AllocateTty:$false
     Write-Host "Deployment completed for $($Commit.ToLowerInvariant()). Private staged source remains at $stageRoot."

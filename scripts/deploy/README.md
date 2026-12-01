@@ -212,6 +212,16 @@ Keep `public/llms.txt` in English and link only to current public features at th
 
 ## Coordinated schema and code deployment
 
+For the seed product release, the existing coordinator also accepts one `-BeforeCodePatch` without an after-code patch. Back up the current production database into the restricted backup directory and restore it with the same MariaDB 11.8.9 version before touching production. Run `rehearse-seed-release.ps1 -Backup <dump> -MariaDbBin <11.8.9-bin> -ExpectedTables <production-count> -AppRoot <local-checkout>`; it verifies existing records and the seed backfill on an isolated loopback server and writes the checksum sidecar. The release command is:
+
+```powershell
+.\scripts\deploy\deploy.ps1 -Commit <full-pushed-SHA> -BaseUrl https://idolranking.com `
+  -BeforeCodePatch 20261202_002_manage_fan_garden_seeds.sql `
+  -SchemaVerifier verify-fan-garden-seeds.php -VerifiedBackup <dump>
+```
+
+The coordinator holds the existing lock and maintenance mode from preflight through the seed patch, exact code SHA, assets, caches, and verifier. It records the patch only after successful SQL execution. On failure, keep maintenance active, inspect the actual schema and ledger, and use a forward repair or the preserved backup and prior commit for a separately reviewed recovery. The default seed image must already be available under public storage.
+
 Use one coordinated deployment when a forward patch, new code, and a second forward patch have to run in that order. Confirm the Hostinger Cron still runs one `schedule:run` per minute and that no separate worker or scheduled command accesses this checkout. The release keeps the existing deployment flock for the entire operation. Laravel file maintenance suppresses new scheduled events, and the preflight verifies the synchronous queue and waits for existing scheduler/worker processes to drain. The public site reopens only after both ledger entries, asset publication, cache refresh, the release verifier, and the preserved entry-point checks pass.
 
 Use the existing backup directory and verify the dump's byte count and SHA-256. In the same verified SSH checkout, `release-database.php backup` streams the native MariaDB dump on stdout using the configured connection. Capture the stream byte-for-byte in the ACL-restricted backup directory and create the same-name `.json` sidecar with `size` and `sha256`. The connection password stays in the native client's environment for its lifetime. Continue to use the existing tunnel procedure when the hosting database client cannot reach the configured endpoint.

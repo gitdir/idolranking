@@ -12,7 +12,7 @@ fail() {
     exit 1
 }
 
-if [[ $# -ne 6 && $# -ne 12 ]]; then
+if [[ $# -ne 6 && $# -ne 10 && $# -ne 12 ]]; then
     fail 'Expected APP_DIR PUBLIC_DIR COMMIT BASE_URL ASSET_STAGE MODE and optional coordinated release arguments.'
 fi
 
@@ -23,19 +23,27 @@ BASE_URL=$4
 ASSET_STAGE=$5
 MODE=$6
 coordinated=0
-if [[ $# -eq 12 ]]; then
+if [[ $# -eq 10 || $# -eq 12 ]]; then
     coordinated=1
     before_patch=$7
     before_hash=$8
-    after_patch=$9
-    after_hash=${10}
-    verifier=${11}
-    backup_hash=${12}
-    for patch in "$before_patch" "$after_patch"; do
+    after_patch=''
+    after_hash=''
+    if [[ $# -eq 12 ]]; then
+        after_patch=$9
+        after_hash=${10}
+        verifier=${11}
+        backup_hash=${12}
+    else
+        verifier=$9
+        backup_hash=${10}
+    fi
+    for patch in "$before_patch" ${after_patch:+"$after_patch"}; do
         [[ "$patch" =~ ^[0-9]{8}_[0-9]{3}_[a-z0-9_]+\.sql$ ]] || fail 'Invalid release patch name.'
     done
-    [[ "$before_patch" < "$after_patch" && "$verifier" =~ ^[a-z0-9-]+\.php$ ]] || fail 'Invalid patch order or verifier.'
-    for checksum in "$before_hash" "$after_hash" "$backup_hash"; do
+    [[ -z "$after_patch" || "$before_patch" < "$after_patch" ]] || fail 'Invalid patch order.'
+    [[ "$verifier" =~ ^[a-z0-9-]+\.php$ ]] || fail 'Invalid release verifier.'
+    for checksum in "$before_hash" ${after_hash:+"$after_hash"} "$backup_hash"; do
         [[ "$checksum" =~ ^[a-f0-9]{64}$ ]] || fail 'Invalid coordinated release checksum.'
     done
     [[ "$MODE" == deploy ]] || fail 'Coordinated release requires deploy mode.'
@@ -289,11 +297,13 @@ if (( coordinated )); then
     mkdir -m 700 -- "$release_stage"
     git show "$RELEASE_COMMIT:scripts/deploy/release-database.php" > "$release_stage/database.php"
     git show "$RELEASE_COMMIT:scripts/deploy/$verifier" > "$release_stage/verify.php"
-    for patch in "$before_patch" "$after_patch"; do
+    for patch in "$before_patch" ${after_patch:+"$after_patch"}; do
         git show "$RELEASE_COMMIT:sql/patches/$patch" > "$release_stage/$patch"
     done
     "$PHP" "$release_stage/database.php" check "$release_stage/$before_patch" "$before_hash"
-    "$PHP" "$release_stage/database.php" check "$release_stage/$after_patch" "$after_hash"
+    if [[ -n "$after_patch" ]]; then
+        "$PHP" "$release_stage/database.php" check "$release_stage/$after_patch" "$after_hash"
+    fi
     log "Coordinated deployment backup SHA-256: $backup_hash"
     sha256sum "$PUBLIC_DIR/index.php" "$PUBLIC_DIR/.htaccess" > "$release_stage/entry.sha256"
     if [[ -f "$PUBLIC_DIR/build/manifest.json" ]]; then
@@ -331,7 +341,7 @@ else
     log 'Composer definitions are unchanged; skipping dependency installation.'
 fi
 
-if (( coordinated )); then
+if [[ -n "${after_patch:-}" ]]; then
     "$PHP" artisan route:clear
     "$PHP" "$release_stage/verify.php" intermediate "$release_stage/preservation.json"
     "$PHP" "$release_stage/database.php" apply "$release_stage/$after_patch" "$after_hash"

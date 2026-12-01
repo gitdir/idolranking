@@ -28,7 +28,7 @@ storage/app/public/
 
 정원 전용 런타임 이미지는 WebP로 저장한다. 변환본은 무손실이며 유효한 WebP 업로드는 원본을 그대로 사용한다. 변환 시 픽셀 치수·가로세로 비율·색상·알파·투명 여백을 유지한다. 정적 파일은 정적으로 유지하고, 애니메이션 WebP는 프레임·표시 시간·반복 정보를 유지한다. 브라우저는 기존 이미지와 배경 요소에서 애니메이션을 재생한다. 편집 히트박스는 정적 이미지의 알파 경계 또는 애니메이션의 전체 캔버스를 사용한다.
 
-1단계 공통 씨앗은 `storage/app/public/fan-garden/flowers/common/step1.webp`에서 제공한다. `docs/ui/step1.png`는 원본으로 보존한다. 심기 버튼 아이콘은 `public/images/fan-garden/seeds.webp`다.
+기본 씨앗 상품 이미지는 `storage/app/public/fan-garden/flowers/common/step1.webp`에서 제공한다. 다른 씨앗 상품은 각자 저장된 이미지를 사용한다. `docs/ui/step1.png`는 원본으로 보존한다. 심기 버튼 아이콘은 `public/images/fan-garden/seeds.webp`다.
 
 ## 관리자 관리
 
@@ -57,3 +57,7 @@ storage/app/public/
 정원 편집은 하트 차감 없이 서버에 저장한다. 현재 관리자 심기와 일반 회원 심기 계획은 [팬 가든 DB 구조](fan-garden-database.md#관리자-심기-테스트)를 따른다.
 
 상점 구매와 아이템 관리는 후속 기능이다. 구매가 도입되면 누적 투표량과 회원 Heart 잔액을 별도로 취급하고, 차감과 지급 이력을 기존 Heart 트랜잭션 및 중복 방지 정책에 따라 함께 기록한다.
+
+## 씨앗 상품 이미지 (2026-12-02)
+
+기본 씨앗은 `fan-garden/flowers/common/step1.webp`를 사용한다. 새 씨앗 이미지는 `storage/app/public/fan-garden/flowers/seeds/{item_idx}/{uuid}.webp`에 최종 WebP만 저장한다. 꽃 단계 이미지와 동일한 `FanGardenWebp` 검증·무손실 변환을 사용하며 PNG, 정적·애니메이션 GIF, 정적·애니메이션 WebP를 지원한다. 너비와 원본 비율로 계산한 높이는 업로드나 너비 변경 시 즉시 저장한다. 교체 전 파일은 DB 커밋 후 다른 참조가 없는 UUID 파일일 때만 정리한다. 기존 꽃에 연결된 씨앗 이미지는 상품을 미사용으로 바꿔도 유지한다.

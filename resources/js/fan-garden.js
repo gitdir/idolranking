@@ -100,10 +100,16 @@ if (edit) {
         const image = event.target;
         if (!(image instanceof HTMLImageElement) || !image.classList.contains('fan-garden-item-art')) return;
         const fallback = image.dataset.gardenFallback;
-        if (fallback && image.src !== fallback) image.src = fallback;
+        if (fallback && !image.dataset.gardenFallbackAttempted && image.getAttribute('src') !== fallback) {
+            image.dataset.gardenFallbackAttempted = '1';
+            image.src = fallback;
+        }
     }, true);
     for (const image of garden.querySelectorAll('.fan-garden-item-art[data-garden-fallback]')) {
-        if (image.complete && image.naturalWidth === 0) image.src = image.dataset.gardenFallback;
+        if (image.complete && image.naturalWidth === 0 && image.getAttribute('src') !== image.dataset.gardenFallback) {
+            image.dataset.gardenFallbackAttempted = '1';
+            image.src = image.dataset.gardenFallback;
+        }
     }
 
     const paintItem = (node, item) => {

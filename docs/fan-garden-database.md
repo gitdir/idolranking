@@ -31,8 +31,9 @@ erDiagram
 | `fan_garden_items` | 상품·카테고리·동작 코드, VARCHAR(255) 상대 경로, SMALLINT UNSIGNED 논리 너비·높이와 기간, BIGINT UNSIGNED 하트 가격, 판매·활성 상태, 순서, 시각 | 상품 코드 UNIQUE, 카테고리·활성·판매·순서 |
 | `fan_garden_item_translations` | 상품 FK, 언어 코드, 이름·설명, 시각 | 상품·언어 UNIQUE |
 | `fan_garden_inventory` | 회원·상품 FK, 획득 종류, 기간 스냅샷과 획득·활성·만료·삭제 시각 | 회원과 사용 가능 상태, 아직 처리하지 않은 만료 시각 |
-| `fan_garden_flowers` | 정원·아이돌·아이템 마스터 FK, 이름·종·색·희귀도·단계, 심기·삭제 시각, BIGINT UNSIGNED 삭제 기준 투표량 | 정원·활성 대상 UNIQUE, 정원·대상·삭제 이력 |
+| `fan_garden_flowers` | 정원·아이돌·꽃 상품·선택된 씨앗 상품 FK, 이름·종·색·희귀도·단계, 심기·삭제 시각, BIGINT UNSIGNED 삭제 기준 투표량 | 정원·활성 대상 UNIQUE, 정원·대상·삭제 이력 |
 | `fan_garden_growth_images` | 상품 FK, 성장 단계, 단계별 치수, 상대 이미지 경로, 호환용 종·색 코드 | `idx` 기본 키, 상품·단계 UNIQUE |
+| `fan_garden_seed_flower_weights` | 씨앗·꽃 상품 FK와 기본값 1 이외의 소수 배수 | 씨앗·꽃 상품 복합 기본 키 |
 | `fan_garden_placements` | 정원, 소유품 또는 꽃 FK, DECIMAL(10,3) 하단 중앙 좌표, 좌우 반전, 레이어, 시각 | 소유품 UNIQUE, 꽃 UNIQUE, 정원·레이어·ID |
 | `fan_garden_item_transactions` | 소유자·실제 작업자·상품·소유품·기존 하트 이력 FK, 처리 유형·사유, 하트 금액과 시각 | 멱등성 키 UNIQUE, 회원·ID |
 | `fan_garden_gifts` | 발송인·수신인·상품·기존 하트 이력·수령 소유품 FK, 가격·기간 스냅샷, 상태와 시각 | 수령품과 멱등성 키 UNIQUE, 수신인·상태·발송 시각 |
@@ -93,13 +94,13 @@ erDiagram
 |---|---|---|---|
 | `system-flower-cherry`, `system-flower-rose`, `system-flower-hydrangea`, `system-flower-sunflower` | 꽃 | 68×126 | 1 / 1 / 0 / 1 |
 | `system-pot` | 독립 배치형 화분 | 68×57 | 1 / 1 / 1 / 1 |
-| `system-seed` | 소모품 이미지 정의 | 22×22 | 0 / 0 / 0 / 0 |
+| `system-seed` | 기본 씨앗 상품 | 22×22 | 0 / 0 / 0 / 0 |
 
 꽃과 씨앗은 판매 대상이 아니며 씨앗은 심기에 사용하는 소모품이다. 화분은 일반 배치형 장식처럼 가격·판매 상태·자체 편집 권한을 관리한다. 기존 화분 정의의 판매 상태는 유지한다. 심으면 꽃만 생성·배치된다. 기존 장착 관계를 제거하는 패치는 꽃 이력, 화분 소유품과 이미 독립 배치된 아이템을 유지한다. 장착 관계만 있던 화분은 보유 상태로 남는다.
 
 각 권한은 `is_flippable`, `is_rotatable`, `is_removable`, `is_deletable`에 `TINYINT UNSIGNED NOT NULL`로 저장한다. 페이지 새로고침 시 최신 설정을 읽으며 저장 시 다시 확인한다. 재실행 가능한 패치는 등록된 코드의 설정값과 이미 연결된 꽃을 보존한다. 기존 꽃의 종에 별도 그림이 없으면 원래 종·색을 보존하고 기존 기본 그림의 정의에 연결한다.
 
-성장 이미지 테이블에서 공통 1단계는 `system-seed`의 상품 ID를 참조한다. 2~6단계는 꽃 상품 ID와 단계로 조회하며 `(item_idx, growth_stage)` UNIQUE로 중복을 막는다. 기존 이미지의 원본 행은 호환 이력으로 보존한다. 단계 이미지가 없는 기존 꽃은 아이템 마스터의 이미지와 치수를 사용한다. 단계 이미지가 있는 꽃은 단계별 치수를 사용하며 기존 배치 좌표와 편집 권한을 유지한다.
+1단계는 꽃 기록의 씨앗 상품 ID로 아이템 마스터의 이미지와 치수를 조회한다. 2~6단계는 꽃 상품 ID와 단계로 조회하며 `(item_idx, growth_stage)` UNIQUE로 중복을 막는다. 기존 이미지의 원본 행은 호환 이력으로 보존한다. 단계 이미지가 없는 기존 꽃은 꽃 아이템 마스터의 이미지와 치수를 사용한다. 기존 배치 좌표와 편집 권한은 유지한다.
 
 ## 관리자 심기 테스트
 
@@ -118,3 +119,9 @@ erDiagram
 로컬 DB에서는 연결 호스트가 루프백인지 확인하고, DB별 패치 잠금에서 `005` 적용 여부와 `006` 미적용을 확인한다. 검토한 SQL의 SHA-256을 대조해 적용한다. 네 열의 한국어 COMMENT, 복합 키, 공통 씨앗 경로와 기존 데이터 보존을 검증한 뒤 `schema_patch_history.notes`에 SHA-256을 남긴다.
 
 기존 DB는 스키마와 이력을 확인하고 검증한 백업을 만든 뒤 새 패치 한 건만 적용한다. SHA-256과 적용 이력을 확인하고 부분 실패 시 실제 스키마부터 조사한다. 신규 DB는 전체 기준 스키마를 사용한다. 운영 코드 롤아웃 전에 패치를 검증하고, 앱의 공개 업로드와 환경 설정을 보존한다. `storage/app/public/fan-garden/` 미디어는 SQL과 같은 복구 시점의 보관 자료에 연결하고, 복원 후 상대 경로와 응답을 확인한다.
+
+## 씨앗 상품과 선택 배수 (2026-12-02)
+
+`fan_garden_items`의 `item_type=seed`, `category_code=flowers` 행이 씨앗 상품이다. 기존 `system-seed` 행은 기본 씨앗으로 유지하며 `fan-garden/flowers/common/step1.webp`와 가중치 100을 사용한다. `fan_garden_flowers.seed_item_idx`는 선택된 씨앗을 참조한다. 기존 꽃에는 기본 씨앗 ID를 배정하며 꽃 `item_idx`, 애정도, 성장 단계, 배치는 변경하지 않는다.
+
+`fan_garden_seed_flower_weights`는 `(seed_item_idx, flower_item_idx)` 복합 기본키와 두 상품 FK를 사용한다. `multiplier DECIMAL(8,3)`에는 0 이상인 기본값 1 이외의 배수만 저장한다. 새 꽃은 관련 행 없이 모든 씨앗에서 배수 1을 적용받는다. 상품을 미사용으로 바꿔도 기존 상품과 꽃 이력을 보존한다. 기존 DB에는 꽃 상품 패치 `20261202_001` 다음에 `20261202_002_manage_fan_garden_seeds.sql`을 적용한다. 이 절은 위의 공통 씨앗 설명보다 최신 정책이다.
