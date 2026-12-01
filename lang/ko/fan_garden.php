@@ -1,9 +1,18 @@
 <?php
 
 return [
+    'edit_inventory' => '보유 아이템',
+    'edit_place' => '적용',
+    'edit_remove' => '정원에서 제거',
+    'edit_default_background' => '기본 배경',
+    'edit_conflict' => '정원이 변경되었습니다. 새로고침 후 다시 저장해 주세요.',
+    'edit_invalid' => '정원을 저장할 수 없습니다. 아이템 상태와 배치를 확인해 주세요.',
+    'edit_confirm_delete' => '저장할 때 이 아이템을 영구 삭제하시겠습니까? 하트는 반환되지 않습니다.',
+    'edit_confirm_flower' => '저장할 때 이 꽃을 삭제하시겠습니까? 다시 심으려면 해당 대상에게 하트 10,000개를 추가로 투표해야 합니다.',
     'edit_save' => '저장',
     'edit_cancel' => '취소',
     'edit_item_tools' => '정원 아이템 도구',
+    'edit_rotate' => '시계 방향으로 90도 회전',
     'edit_flip' => '좌우 반전',
     'edit_front' => '맨 앞으로',
     'edit_back' => '맨 뒤로',

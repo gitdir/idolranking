@@ -1,9 +1,18 @@
 <?php
 
 return array (
+    'edit_inventory' => 'Itens próprios',
+    'edit_place' => 'Aplicar',
+    'edit_remove' => 'Remover do jardim',
+    'edit_default_background' => 'Fundo padrão',
+    'edit_conflict' => 'O jardim foi alterado. Recarregue a página antes de salvar.',
+    'edit_invalid' => 'Não foi possível salvar o jardim. Confira os itens e a posição.',
+    'edit_confirm_delete' => 'Excluir este item permanentemente ao salvar? Os Hearts não serão devolvidos.',
+    'edit_confirm_flower' => 'Excluir esta flor ao salvar? Para replantá-la, é preciso votar mais 10.000 Hearts no mesmo alvo.',
     'edit_save' => 'Salvar',
     'edit_cancel' => 'Cancelar',
     'edit_item_tools' => 'Ferramentas do item',
+    'edit_rotate' => 'Girar 90° no sentido horário',
     'edit_flip' => 'Virar na horizontal',
     'edit_front' => 'Trazer para frente',
     'edit_back' => 'Enviar para trás',

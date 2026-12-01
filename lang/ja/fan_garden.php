@@ -1,9 +1,18 @@
 <?php
 
 return array (
+    'edit_inventory' => '所持アイテム',
+    'edit_place' => '適用',
+    'edit_remove' => '庭から外す',
+    'edit_default_background' => '既定の背景',
+    'edit_conflict' => '庭が変更されました。再読み込みしてから保存してください。',
+    'edit_invalid' => '庭を保存できません。アイテムと配置を確認してください。',
+    'edit_confirm_delete' => '保存時にこのアイテムを完全に削除しますか？ハートは返還されません。',
+    'edit_confirm_flower' => '保存時にこの花を削除しますか？植え直しには同じ対象に追加で10,000ハートの投票が必要です。',
     'edit_save' => '保存',
     'edit_cancel' => 'キャンセル',
     'edit_item_tools' => 'ガーデンアイテム編集',
+    'edit_rotate' => '時計回りに90度回転',
     'edit_flip' => '左右反転',
     'edit_front' => '最前面へ',
     'edit_back' => '最背面へ',

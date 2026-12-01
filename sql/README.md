@@ -21,6 +21,12 @@ The seed preserves the `watch_ads` reward configuration (50 Hearts, daily limit 
 
 The baseline schemas store birth and debut dates as VARCHAR(10). Birth dates remain nullable and recorded debut dates remain required. Apply patch `20261201_001_support_partial_idol_dates.sql` once on existing databases before accepting partial values. Before applying it, check the four source columns for zero dates or invalid legacy parts. Verify row counts, NULL counts, and existing values after conversion. The patch changes column types and does not backfill missing months or days.
 
+## 팬 가든 스키마
+
+[팬 가든 DB 구조](../docs/fan-garden-database.md)에 여덟 테이블의 관계와 저장·만료 규칙을 정리했다. 기존 DB에는 20261201_002_create_fan_garden.sql을 이력·잠금·SHA-256 확인 후 한 번만 적용한다. 부분 실패 시 실제 테이블 상태를 먼저 점검한다. 신규 DB는 팬 가든 테이블을 포함한 전체 스키마를 사용한다. 이 패치는 기존 회원·하트·정원 이미지 데이터를 수정하지 않는다.
+
+팬 가든 테이블이 이미 있는 DB에는 `20261201_003_add_fan_garden_item_rotation.sql`을 별도로 적용한다. 상품의 회전 허용 여부와 배치 각도를 추가하며 기존 값의 기본은 비허용과 0°다.
+
 ## Existing databases and future patches
 
 Patch `20261130_005_enable_attendance_soft_deletion.sql` makes `members.heart_balance` and `heart_histories.balance_after` signed before adding nullable `daily_check_ins.deleted_at`. Verify both columns fit in signed BIGINT before applying. The existing attendance member/date uniqueness and Heart reversal unique keys stay in place. Fresh installations already have these definitions in both schema snapshots. Apply to existing databases after confirming the column is missing and recording the patch only after all three statements succeed.

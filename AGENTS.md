@@ -54,16 +54,18 @@
 
 - 팬 가든 이미지의 저장 위치, 관리자 등록, Git·배포·백업 규칙은 [팬 가든 자산 관리 정책](docs/fan-garden-assets.md)을 따른다. 고정 자산은 `public/assets/fan-garden/`, 관리자 업로드는 `storage/app/public/fan-garden/`에 둔다.
 
-- [팬 가든 편집 정책](docs/fan-garden-editor.md)에 따라 자유 이동, 좌우 반전, 맨 앞으로, 맨 뒤로만 지원한다. 배치는 논리 좌표로 저장하고, 저장·취소는 브라우저 탭의 편집 세션에 적용한다.
+- [편집 정책](docs/fan-garden-editor.md)과 [DB 구조](docs/fan-garden-database.md)를 따른다. 이동, 좌우 반전, 맨 앞으로·뒤로, 배치 제거와 영구 삭제는 논리 좌표와 정원 리비전으로 검증해 저장할 때만 원자적으로 반영한다.
+- [통합 애정도](docs/fan-garden-database.md#통합-애정도)는 대상별 실제 투표 하트에서 마지막 꽃 삭제 기준을 뺀 값이다. 100하트당 1%, 10,000하트가 심기 기준이며 상한은 없다. 심기로 차감하지 않고, 꽃 삭제가 저장될 때만 해당 대상의 기준점을 갱신한다. 투표와 삭제는 동일한 회원 행 잠금을 사용한다.
+- 아이템 회전은 상품에서 허용한 경우에만 시계 방향 90° 단위로 적용한다. 꽃과 장착 화분은 회전하지 않는다. 회전과 경계 검증은 [편집 정책](docs/fan-garden-editor.md)을 따른다.
 - 팬 가든 소유자의 하트 잔액은 소유자 또는 실제 로그인 관리자에게만 공개한다. 서버에서 권한을 판정하고 HTML·JavaScript 데이터·API 응답에 동일하게 적용한다. [팬 가든 하트 잔액 공개 범위](docs/fan-garden-editor.md#하트-잔액-공개-범위)를 따른다.
 
 - 정원은 900×440 논리 좌표에서 배경과 소품을 함께 렌더링한다. 표시 배율 100~300%는 장면의 실제 최소·최대 배율 사이에 매핑하며, 편집·확대 버튼은 장면 밖에 둔다. 마우스 휠은 커서를 기준으로 확대하고, 같은 방향으로 더 확대·축소할 수 없을 때는 페이지가 스크롤된다.
 
-- 팬 가든은 `/fan-garden` 직접 접근 전용 개발 미리보기다. 공개 메뉴와 사이트맵에서 제외하고 `noindex, follow`를 유지한다. 애정도는 대상별 누적 투표 하트 1개당 1도, 최대 100도로 표시한다. 100도에서 씨앗을 누르면 대상별 한 번, 최대 화분 3개를 해당 브라우저 탭의 세션에 배치한다. 서버 저장, 성장, 구매, 선물, 방명록·방문 기록 저장 및 하트 잔액 변경은 후속 범위다.
+- 팬 가든은 /fan-garden 직접 접근 전용이다. 공개 메뉴·사이트맵 제외와 noindex를 유지한다. 일반 회원 편집은 누적 출석 100일 이후 허용한다. 꽃은 대상별 누적 투표 하트 10,000개, 최대 3개, 삭제 후 같은 대상에게 추가 10,000개가 기준이다. 새 심기·성장·구매·선물·방명록·방문은 후속 범위다.
 
 ## 스케줄러·스크래핑
 
-- Hostinger Cron은 현재 Laravel checkout에서 매분 `php artisan schedule:run` **한 개**만 등록한다. `routes/console.php`의 분당 6개 명령은 한 프로세스에서 순차 `Artisan::call()`로 실행하며 공통 비중첩 잠금과 각 명령의 ON/OFF·간격·개별 잠금·멱등성을 유지한다. 하나의 실패가 다른 명령을 막지 않는다. 일·주간 일정은 유지한다. 운영 DB 계정은 `max_connections_per_hour=500`; 별도 분당 PHP 프로세스, 중복 Cron 또는 영속 PDO를 추가하지 않는다. Cron 등록 확인은 Hostinger UI에서 수행한다.
+- Hostinger Cron은 현재 Laravel checkout에서 매분 `php artisan schedule:run` **한 개**만 등록한다. `routes/console.php`의 분당 7개 명령은 한 프로세스에서 순차 `Artisan::call()`로 실행하며 공통 비중첩 잠금과 각 명령의 ON/OFF·간격·개별 잠금·멱등성을 유지한다. 하나의 실패가 다른 명령을 막지 않는다. 일·주간 일정은 유지한다. 운영 DB 계정은 `max_connections_per_hour=500`; 별도 분당 PHP 프로세스, 중복 Cron 또는 영속 PDO를 추가하지 않는다. Cron 등록 확인은 Hostinger UI에서 수행한다.
 - 커뮤니티 Browser 수집은 Node.js 20+, Playwright, 해당 PHP/Scheduler 계정의 Chromium 설치와 `20261128_004_add_scrape_collection_method.sql` 패치가 필요하다. Windows 기본 브라우저는 설치된 Chrome이다. 운영 Node.js는 설치된 것으로 가정하지 않는다. HTTP 수집은 별도 Node가 필요 없다. 자세한 복구 절차는 `docs/PROJECT_RECOVERY.md`에 있다. 외부 접근 통제·CAPTCHA를 우회하지 않는다.
 
 ## 배포 권한과 운영 안전장치

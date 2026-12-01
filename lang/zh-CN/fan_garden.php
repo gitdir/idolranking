@@ -1,9 +1,18 @@
 <?php
 
 return array (
+    'edit_inventory' => '拥有的物品',
+    'edit_place' => '应用',
+    'edit_remove' => '从花园移除',
+    'edit_default_background' => '默认背景',
+    'edit_conflict' => '花园已更新，请刷新后再保存。',
+    'edit_invalid' => '无法保存花园。请检查物品和摆放位置。',
+    'edit_confirm_delete' => '保存时永久删除此物品？不会退还爱心。',
+    'edit_confirm_flower' => '保存时删除此花？重新种植需要为同一对象追加投出 10,000 颗爱心。',
     'edit_save' => '保存',
     'edit_cancel' => '取消',
     'edit_item_tools' => '花园物品工具',
+    'edit_rotate' => '顺时针旋转90度',
     'edit_flip' => '水平翻转',
     'edit_front' => '移到最前',
     'edit_back' => '移到最后',

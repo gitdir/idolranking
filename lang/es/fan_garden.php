@@ -1,9 +1,18 @@
 <?php
 
 return array (
+    'edit_inventory' => 'Objetos propios',
+    'edit_place' => 'Aplicar',
+    'edit_remove' => 'Quitar del jardín',
+    'edit_default_background' => 'Fondo predeterminado',
+    'edit_conflict' => 'El jardín ha cambiado. Recarga antes de guardar.',
+    'edit_invalid' => 'No se pudo guardar el jardín. Revisa los objetos y su ubicación.',
+    'edit_confirm_delete' => '¿Eliminar este objeto definitivamente al guardar? Los Hearts no se reembolsan.',
+    'edit_confirm_flower' => '¿Eliminar esta flor al guardar? Para volver a plantarla se necesitan 10 000 Hearts adicionales en votos para el mismo objetivo.',
     'edit_save' => 'Guardar',
     'edit_cancel' => 'Cancelar',
     'edit_item_tools' => 'Herramientas del objeto',
+    'edit_rotate' => 'Girar 90° a la derecha',
     'edit_flip' => 'Voltear horizontalmente',
     'edit_front' => 'Traer al frente',
     'edit_back' => 'Enviar al fondo',

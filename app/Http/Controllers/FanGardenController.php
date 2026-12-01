@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Support\BusinessTime;
+use App\Support\FanGarden;
 use App\Support\IdolLocalizationResolver;
 use App\Support\ManagedImageStorage;
 use App\Support\PublicRanking;
@@ -12,36 +13,38 @@ use Illuminate\Support\Facades\DB;
 
 class FanGardenController extends Controller
 {
-    public function __invoke(Request $request, IdolLocalizationResolver $localizations, PublicRanking $ranking)
+    public function __invoke(Request $request, IdolLocalizationResolver $localizations, PublicRanking $ranking, FanGarden $gardens)
     {
         $viewer = $request->attributes->get('currentMember');
-        // 현재 미리보기는 로그인 회원 자신의 정원만 제공한다.
-        $member = $viewer;
+        $isAdmin = $this->isAdmin($viewer);
+        $member = $this->owner($request, $viewer, $isAdmin);
         $isOwner = $viewer !== null && $member !== null && (int) $viewer->idx === (int) $member->idx;
-        $isAdmin = $viewer !== null && (int) $viewer->member_level === 10 && (int) $viewer->is_dummy === 0;
-        $ownerHeartBalance = $member !== null && ($isOwner || $isAdmin) ? (int) $member->heart_balance : null;
+        $canManageGarden = $member !== null && ($isOwner || $isAdmin);
+        $canEdit = $canManageGarden && $gardens->canEdit($member, $isAdmin);
+        $ownerHeartBalance = $canManageGarden ? (int) $member->heart_balance : null;
+        $gardenState = $member ? $gardens->read((int) $member->idx, $canEdit) : ['items' => [], 'background' => null];
         $topVoted = [];
         if ($member) {
-            $rows = DB::table('idol_votes as v')
-                ->join('idols as i', 'i.idx', '=', 'v.idol_idx')
-                ->where('v.member_idx', $member->idx)
-                ->where('i.status', 'active')
-                ->groupBy('i.idx', 'i.slug', 'i.type', 'i.name', 'i.english_name', 'i.image_path')
-                ->orderByDesc('hearts')->orderBy('i.idx')->limit(5)
-                ->get(['i.idx', 'i.slug', 'i.type', 'i.name', 'i.english_name', 'i.image_path', DB::raw('SUM(v.heart_amount) as hearts')]);
+            $rows = $gardens->topVoted((int) $member->idx);
             $names = $localizations->resolveMany($rows);
             $images = $ranking->representativeImageUrls($rows->pluck('idx')->all(), ...BusinessTime::month());
+            $canPlant = $canEdit && $gardenState['active_flower_count'] < 3;
             $topVoted = $rows->map(fn (object $row): array => [
+                'idx' => (int) $row->idx,
                 'name' => $names[$row->idx]['name'],
                 'url' => PublicUrl::idol($row),
                 'image' => $images[$row->idx] ?? ManagedImageStorage::publicUrl($row->image_path),
-                'hearts' => (int) $row->hearts,
+                'affection' => $gardens->affection($row, $canPlant),
             ])->all();
         }
 
         return view('fan-garden.index', [
             'member' => $member,
             'isOwner' => $isOwner,
+            'canManageGarden' => $canManageGarden,
+            'canEdit' => $canEdit,
+            'gardenState' => $gardenState,
+            'gardenSaveUrl' => $canEdit ? route('fan-garden.save', ['member_code' => $member->member_code]) : null,
             'ownerHeartBalance' => $ownerHeartBalance,
             'topVoted' => $topVoted,
             'shopItems' => [
@@ -56,5 +59,55 @@ class FanGardenController extends Controller
                 'robots' => 'noindex, follow',
             ],
         ]);
+    }
+
+    public function save(Request $request, FanGarden $gardens)
+    {
+        $viewer = $request->attributes->get('currentMember');
+        abort_unless($viewer, 403);
+        $isAdmin = $this->isAdmin($viewer);
+        $member = $this->owner($request, $viewer, $isAdmin, true);
+        $data = $request->validate([
+            'revision' => ['required', 'integer', 'min:0', 'max:4294967294'],
+            'background_id' => ['nullable', 'integer', 'min:1'],
+            'items' => ['present', 'array', 'list', 'max:300'],
+            'items.*' => ['array:key,position_x,position_y,flip_x,rotation_angle'],
+            'items.*.key' => ['required', 'string', 'distinct', 'regex:/\A(?:item|flower):[1-9][0-9]{0,17}\z/'],
+            'items.*.position_x' => ['required', 'numeric', 'between:0,900'],
+            'items.*.position_y' => ['required', 'numeric', 'between:0,440'],
+            'items.*.flip_x' => ['required', 'boolean'],
+            'items.*.rotation_angle' => ['sometimes', 'integer', 'in:0,90,180,270'],
+            'delete_items' => ['sometimes', 'array', 'list', 'max:300'],
+            'delete_items.*' => ['integer', 'min:1', 'distinct'],
+            'delete_flowers' => ['sometimes', 'array', 'list', 'max:3'],
+            'delete_flowers.*' => ['integer', 'min:1', 'distinct'],
+        ]);
+
+        return response()->json($gardens->save((int) $member->idx, (int) $viewer->idx, $isAdmin, $data));
+    }
+
+    private function isAdmin(?object $viewer): bool
+    {
+        return $viewer !== null && (int) $viewer->member_level === 10 && (int) $viewer->is_dummy === 0;
+    }
+
+    private function owner(Request $request, ?object $viewer, bool $isAdmin, bool $strict = false): ?object
+    {
+        $code = $request->query('member_code');
+        if ($viewer === null || $code === null || $code === $viewer->member_code) {
+            return $viewer;
+        }
+        if (!$isAdmin) {
+            abort_if($strict, 403);
+
+            return $viewer;
+        }
+        abort_unless(is_string($code) && preg_match('/\A[A-Za-z0-9]{1,12}\z/', $code), 404);
+        $owner = DB::table('members')->where('member_code', $code)->where('status', 'active')
+            ->where('member_level', '>', 0)->whereNull('deleted_at')
+            ->first(['idx', 'member_code', 'nickname', 'country_code', 'profile_image_path', 'heart_balance']);
+        abort_unless($owner, 404);
+
+        return $owner;
     }
 }

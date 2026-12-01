@@ -1,13 +1,14 @@
 const viewport = document.querySelector('[data-garden-viewport]');
 
 if (viewport) {
+    const stage = viewport.parentElement;
     const scene = viewport.querySelector('[data-garden-scene]');
     const grass = scene.querySelector('.fan-garden-background');
-    const controls = viewport.querySelector('[data-garden-controls]');
-    const slider = controls.querySelector('[data-garden-zoom-slider]');
-    const zoomValue = controls.querySelector('[data-garden-zoom-value]');
-    const minPercent = Number(slider.min);
-    const maxPercent = Number(slider.max);
+    const controls = stage.querySelector('[data-garden-controls]');
+    const slider = controls?.querySelector('[data-garden-zoom-slider]');
+    const zoomValue = controls?.querySelector('[data-garden-zoom-value]');
+    const minPercent = Number(slider?.min ?? 100);
+    const maxPercent = Number(slider?.max ?? 300);
     const minFitRatio = 0.85 * 0.85 * (2 / 3);
     // 변경 전 250%는 실제 최소·최대 배율 사이의 75% 지점이다.
     const maxFitRatio = (0.85 + (3 - 0.85) * 0.75) * (2 / 3);
@@ -42,6 +43,7 @@ if (viewport) {
         y = zoomed ? constrainOffset(y, clipHeight, height, grassY) : (viewHeight - height * scale) / 2;
         scene.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
         viewport.toggleAttribute('data-garden-zoomed', zoomed);
+        if (!controls) return;
         controls.querySelector('[data-garden-zoom="out"]').disabled = !zoomed;
         controls.querySelector('[data-garden-zoom="reset"]').disabled = !zoomed;
         controls.querySelector('[data-garden-zoom="in"]').disabled = scale >= maxScale - epsilon;
@@ -91,26 +93,28 @@ if (viewport) {
     const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
     const center = () => ({ x: viewWidth / 2, y: viewHeight / 2 });
 
-    slider.addEventListener('input', () => {
+    slider?.addEventListener('input', () => {
         const progress = (slider.valueAsNumber - minPercent) / (maxPercent - minPercent);
         if (fit) zoomTo(fit + (maxScale - fit) * progress, center());
     });
 
-    controls.addEventListener('click', (event) => {
+    controls?.addEventListener('click', (event) => {
         const action = event.target.closest('[data-garden-zoom]')?.dataset.gardenZoom;
         if (!action || !fit) return;
         const target = action === 'reset' ? fit : scale * (action === 'in' ? 1.25 : 0.8);
         zoomTo(target, center());
     });
 
-    viewport.addEventListener('wheel', (event) => {
+    stage.addEventListener('wheel', (event) => {
         if (!fit || event.ctrlKey || !event.cancelable) return;
+        const anchor = point(event);
+        if (anchor.x < 0 || anchor.y < 0 || anchor.x >= viewWidth || anchor.y >= viewHeight) return;
         const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? viewHeight : 1;
         const target = clamp(scale * Math.exp(-event.deltaY * unit / 480), fit, maxScale);
         if (Math.abs(target - scale) < epsilon) return;
 
         event.preventDefault();
-        zoomTo(target, point(event));
+        zoomTo(target, anchor);
     }, { passive: false });
 
     viewport.addEventListener('pointerdown', (event) => {

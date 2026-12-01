@@ -19,6 +19,10 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
+Artisan::command('fan-garden:expire', function (): void {
+    $this->info('Expired garden items: '.app(\App\Support\FanGarden::class)->expire());
+})->purpose('Expire activated Fan Garden inventory');
+
 // 매일 03:20: 보관 기간(기본 90일)이 지난 member_access_logs 상세 기록을 삭제합니다.
 // 보관 일수는 tracking.access_log_retention_days 설정으로 바꿀 수 있으며, 장기 방문자 집계 데이터는 삭제하지 않습니다.
 Schedule::call(function (): void {
@@ -47,6 +51,7 @@ Schedule::call(static function (): bool {
         'fan-posts:publish-queued',
         'fan-posts:boost-views',
         'dummy-members:auto-vote',
+        'fan-garden:expire',
         'fan-posts:collect-instagram',
         'fan-posts:collect-youtube',
         'fan-posts:collect-communities',

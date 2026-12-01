@@ -1,9 +1,18 @@
 <?php
 
 return [
+    'edit_inventory' => 'Owned items',
+    'edit_place' => 'Apply',
+    'edit_remove' => 'Remove from garden',
+    'edit_default_background' => 'Default background',
+    'edit_conflict' => 'The garden has changed. Reload before saving again.',
+    'edit_invalid' => 'Could not save the garden. Check item availability and placement.',
+    'edit_confirm_delete' => 'Permanently delete this item when you save? Hearts will not be refunded.',
+    'edit_confirm_flower' => 'Delete this flower when you save? Replanting requires 10,000 additional Heart votes for this target.',
     'edit_save' => 'Save',
     'edit_cancel' => 'Cancel',
     'edit_item_tools' => 'Garden item tools',
+    'edit_rotate' => 'Rotate 90° clockwise',
     'edit_flip' => 'Flip horizontally',
     'edit_front' => 'Bring to front',
     'edit_back' => 'Send to back',

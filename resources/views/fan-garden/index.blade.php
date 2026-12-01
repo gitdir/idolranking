@@ -2,63 +2,98 @@
 @section('title', $seo['title'])
 
 @section('content')
-    <div class="fan-garden-page" @if ($member) data-fan-garden-member="{{ $member->member_code }}" @endif>
+    <div class="fan-garden-page" @if ($canManageGarden) data-fan-garden-member="{{ $member->member_code }}" @endif>
+        @if ($canEdit)
+            <script type="application/json" data-garden-state>@json($gardenState)</script>
+        @endif
         <h1 class="sr-only">{{ __('fan_garden.page_title') }}</h1>
         <div class="fan-garden-layout">
             <div class="fan-garden-left">
-                <section class="fan-garden-canvas" data-garden-viewport aria-label="{{ __('fan_garden.page_title') }}">
-                    <div class="fan-garden-scene" data-garden-scene>
-                        <div class="fan-garden-background" aria-hidden="true"
-                            style="background-image: url('{{ asset('images/fan-garden/garden_grass_tile.webp') }}')"></div>
-                        <div class="fan-garden-plots" aria-live="polite">
-                            @for ($slot = 0; $slot < 3; $slot++)
-                                <div data-garden-plot aria-label="{{ __('fan_garden.planted_pot') }}" hidden><span class="fan-garden-pot" role="img" aria-label="{{ __('fan_garden.planted_pot') }}"></span></div>
-                            @endfor
+                <div class="fan-garden-stage">
+                    <section class="fan-garden-canvas" data-garden-viewport aria-label="{{ __('fan_garden.page_title') }}">
+                        <div class="fan-garden-scene" data-garden-scene>
+                            <div class="fan-garden-background" aria-hidden="true"
+                                data-default-background="{{ asset('images/fan-garden/garden_grass_tile.webp') }}"
+                                style="background-image: url('{{ $gardenState['background'] ?? asset('images/fan-garden/garden_grass_tile.webp') }}')"></div>
+                            <div class="fan-garden-plots" aria-live="polite">
+                                @foreach ($gardenState['items'] as $item)
+                                    @include('fan-garden.item', ['item' => $item])
+                                @endforeach
+                            </div>
                         </div>
-                    </div>
-                    <button type="button" class="fan-garden-edit-button"
-                        aria-label="{{ __('fan_garden.edit_garden') }}" title="{{ __('fan_garden.edit_garden') }}"
-                        @if ($member) data-garden-edit @else data-sign-in-open data-sign-in-return-url="{{ route('fan-garden.index') }}" aria-haspopup="dialog" aria-controls="sign-in-modal" @endif>
-                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
-                            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-                            <path d="M10 3h4l.6 2.4 1.5.9 2.4-.7 2 3.5-1.8 1.7v2.4l1.8 1.7-2 3.5-2.4-.7-1.5.9L14 21h-4l-.6-2.4-1.5-.9-2.4.7-2-3.5 1.8-1.7v-2.4L3.5 9.1l2-3.5 2.4.7 1.5-.9L10 3z"/>
-                            <circle cx="12" cy="12" r="3"/>
-                        </svg>
-                    </button>
-                    @if ($member)
-                        <div class="fan-garden-edit-actions" data-garden-editor-controls data-garden-edit-actions hidden>
-                            <button type="button" class="fan-garden-button" data-garden-save>
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>
-                                {{ __('fan_garden.edit_save') }}
+                        @if ($canEdit)
+                            <form class="fan-garden-inventory" data-garden-inventory data-garden-editor-controls
+                                action="{{ $gardenSaveUrl }}" data-conflict="{{ __('fan_garden.edit_conflict') }}"
+                                data-invalid="{{ __('fan_garden.edit_invalid') }}" data-confirm-delete="{{ __('fan_garden.edit_confirm_delete') }}"
+                                data-confirm-flower="{{ __('fan_garden.edit_confirm_flower') }}" hidden>
+                                @csrf
+                                <select data-garden-choice aria-label="{{ __('fan_garden.edit_inventory') }}">
+                                    <option value="">{{ __('fan_garden.edit_inventory') }}</option>
+                                    <option value="default">{{ __('fan_garden.edit_default_background') }}</option>
+                                </select>
+                                <button type="button" data-garden-add>{{ __('fan_garden.edit_place') }}</button>
+                                <button type="button" data-garden-delete-owned>{{ __('fan_garden.delete') }}</button>
+                                <small data-garden-duration></small>
+                                <p data-garden-error role="alert" hidden></p>
+                            </form>
+                            <div class="fan-garden-item-tools" data-garden-editor-controls data-garden-item-tools role="group" aria-label="{{ __('fan_garden.edit_item_tools') }}" hidden>
+                                <button type="button" data-garden-item-action="flip" aria-label="{{ __('fan_garden.edit_flip') }}" title="{{ __('fan_garden.edit_flip') }}" aria-pressed="false">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M4 16h5V8zm16 0h-5V8z"/></svg>
+                                </button>
+                                <button type="button" data-garden-item-action="rotate" aria-label="{{ __('fan_garden.edit_rotate') }}" title="{{ __('fan_garden.edit_rotate') }}" hidden>
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4v6h-6m6 0a8 8 0 1 0 0 5"/></svg>
+                                </button>
+                                <button type="button" data-garden-item-action="front" aria-label="{{ __('fan_garden.edit_front') }}" title="{{ __('fan_garden.edit_front') }}">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14M12 20V8m-5 5 5-5 5 5"/></svg>
+                                </button>
+                                <button type="button" data-garden-item-action="back" aria-label="{{ __('fan_garden.edit_back') }}" title="{{ __('fan_garden.edit_back') }}">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20h14M12 4v12m-5-5 5 5 5-5"/></svg>
+                                </button>
+                                <button type="button" data-garden-item-action="remove" aria-label="{{ __('fan_garden.edit_remove') }}" title="{{ __('fan_garden.edit_remove') }}">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
+                                </button>
+                                <button type="button" data-garden-item-action="delete" aria-label="{{ __('fan_garden.delete') }}" title="{{ __('fan_garden.delete') }}">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7m4-7v7"/></svg>
+                                </button>
+                            </div>
+                        @endif
+                    </section>
+                    @if ($canManageGarden)
+                        <div class="fan-garden-controller-row">
+                            <div class="fan-garden-zoom" data-garden-controls role="group" aria-label="{{ __('fan_garden.zoom_controls') }}">
+                                <span class="fan-garden-zoom-value" data-garden-zoom-value aria-hidden="true">100%</span>
+                                <input class="fan-garden-zoom-slider" type="range" min="100" max="300" value="100" data-garden-zoom-slider
+                                    aria-label="{{ __('fan_garden.zoom_controls') }}" aria-valuetext="100%">
+                                <button type="button" data-garden-zoom="out" aria-label="{{ __('fan_garden.zoom_out') }}" disabled>−</button>
+                                <button type="button" data-garden-zoom="in" aria-label="{{ __('fan_garden.zoom_in') }}">+</button>
+                                <button type="button" data-garden-zoom="reset" aria-label="{{ __('fan_garden.zoom_reset') }}" disabled>
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg>
+                                </button>
+                            </div>
+                            @if ($canEdit)
+                            <button type="button" class="fan-garden-edit-button"
+                                aria-label="{{ __('fan_garden.edit_garden') }}" title="{{ __('fan_garden.edit_garden') }}"
+                                data-garden-edit>
+                                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+                                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                                    <path d="M10 3h4l.6 2.4 1.5.9 2.4-.7 2 3.5-1.8 1.7v2.4l1.8 1.7-2 3.5-2.4-.7-1.5.9L14 21h-4l-.6-2.4-1.5-.9-2.4.7-2-3.5 1.8-1.7v-2.4L3.5 9.1l2-3.5 2.4.7 1.5-.9L10 3z"/>
+                                    <circle cx="12" cy="12" r="3"/>
+                                </svg>
                             </button>
-                            <button type="button" class="fan-garden-button" data-garden-cancel>
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
-                                {{ __('fan_garden.edit_cancel') }}
-                            </button>
-                        </div>
-                        <div class="fan-garden-item-tools" data-garden-editor-controls data-garden-item-tools role="group" aria-label="{{ __('fan_garden.edit_item_tools') }}" hidden>
-                            <button type="button" data-garden-item-action="flip" aria-label="{{ __('fan_garden.edit_flip') }}" title="{{ __('fan_garden.edit_flip') }}" aria-pressed="false">
-                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M4 16h5V8zm16 0h-5V8z"/></svg>
-                            </button>
-                            <button type="button" data-garden-item-action="front" aria-label="{{ __('fan_garden.edit_front') }}" title="{{ __('fan_garden.edit_front') }}">
-                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14M12 20V8m-5 5 5-5 5 5"/></svg>
-                            </button>
-                            <button type="button" data-garden-item-action="back" aria-label="{{ __('fan_garden.edit_back') }}" title="{{ __('fan_garden.edit_back') }}">
-                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20h14M12 4v12m-5-5 5 5 5-5"/></svg>
-                            </button>
+                            <div class="fan-garden-edit-actions" data-garden-editor-controls data-garden-edit-actions hidden>
+                                <button type="button" class="fan-garden-button" data-garden-save>
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>
+                                    {{ __('fan_garden.edit_save') }}
+                                </button>
+                                <button type="button" class="fan-garden-button" data-garden-cancel>
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+                                    {{ __('fan_garden.edit_cancel') }}
+                                </button>
+                            </div>
+                            @endif
                         </div>
                     @endif
-                    <div class="fan-garden-zoom" data-garden-controls role="group" aria-label="{{ __('fan_garden.zoom_controls') }}">
-                        <span class="fan-garden-zoom-value" data-garden-zoom-value aria-hidden="true">100%</span>
-                        <input class="fan-garden-zoom-slider" type="range" min="100" max="300" value="100" data-garden-zoom-slider
-                            aria-label="{{ __('fan_garden.zoom_controls') }}" aria-valuetext="100%">
-                        <button type="button" data-garden-zoom="out" aria-label="{{ __('fan_garden.zoom_out') }}" disabled>−</button>
-                        <button type="button" data-garden-zoom="in" aria-label="{{ __('fan_garden.zoom_in') }}">+</button>
-                        <button type="button" data-garden-zoom="reset" aria-label="{{ __('fan_garden.zoom_reset') }}" disabled>
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg>
-                        </button>
-                    </div>
-                </section>
+                </div>
                 <div class="fan-garden-bottom-grid">
                     <section class="fan-garden-card" id="garden-shop" aria-labelledby="garden-shop-title">
                         <h2 id="garden-shop-title">{{ __('fan_garden.garden_shop') }}</h2>
@@ -127,7 +162,7 @@
                             <p class="fan-garden-note">{{ __('fan_garden.affection') }}</p>
                             <ol class="fan-garden-vote-list" role="list">
                                 @foreach ($topVoted as $idol)
-                                    <li>
+                                    <li data-garden-affection="{{ $idol['idx'] }}">
                                         <a class="fan-garden-vote-avatar" href="{{ $idol['url'] }}" tabindex="-1" aria-hidden="true">
                                             <img src="{{ $idol['image'] }}" width="40" height="40" alt="" loading="lazy">
                                         </a>
@@ -135,18 +170,18 @@
                                             <div class="fan-garden-vote-heading">
                                                 <a href="{{ $idol['url'] }}">{{ $idol['name'] }}</a>
                                             </div>
-                                            @php($affection = min(100, max(0, $idol['hearts'])))
+                                            @php($affection = $idol['affection'])
                                             <div class="fan-garden-vote-progress">
                                                 <div class="fan-garden-vote-meter" role="meter" aria-valuemin="0"
-                                                    aria-valuemax="100" aria-valuenow="{{ $affection }}" aria-valuetext="{{ $affection }}°"
+                                                    aria-valuemax="100" aria-valuenow="{{ $affection['progress'] }}" aria-valuetext="{{ $affection['label'] }}"
                                                     aria-label="{{ $idol['name'] }} · {{ __('fan_garden.affection') }}">
-                                                    <span style="width: {{ $affection }}%"></span>
+                                                    <span style="width: {{ $affection['progress'] }}%"></span>
                                                 </div>
-                                                <span class="fan-garden-vote-degree" aria-hidden="true">{{ $affection }}°</span>
+                                                <span class="fan-garden-vote-degree" aria-hidden="true">{{ $affection['label'] }}</span>
                                             </div>
                                         </div>
                                         <button class="fan-garden-seed" type="button" data-garden-seed="{{ $idol['url'] }}"
-                                            data-garden-ripe="{{ $affection === 100 ? 'true' : 'false' }}"
+                                            data-garden-ripe="{{ $affection['can_plant'] ? 'true' : 'false' }}"
                                             aria-label="{{ __('fan_garden.plant_seed', ['name' => $idol['name']]) }}" disabled>
                                             <img src="{{ asset('images/fan-garden/seeds.png') }}" width="22" height="22" alt="">
                                         </button>
@@ -158,8 +193,12 @@
                         @endif
                     </section>
                     <div class="fan-garden-toolbar">
-                        <button type="button" class="fan-garden-button" disabled>{{ __('fan_garden.random_garden') }}</button>
-                        <a class="fan-garden-button fan-garden-button--pink" href="#garden-shop">{{ __('fan_garden.garden_shop') }}</a>
+                        <button type="button" class="fan-garden-random-button" disabled>
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M3 7h3c4 0 6 10 10 10h5m-4-4 4 4-4 4M3 17h3c1.5 0 2.7-1.4 3.8-3.2M14 8.4C14.6 7.5 15.3 7 16 7h5m-4-4 4 4-4 4"/>
+                            </svg>
+                            {{ __('fan_garden.random_garden') }}
+                        </button>
                     </div>
                 </aside>
                 <section class="fan-garden-card" aria-labelledby="garden-visitors-title">

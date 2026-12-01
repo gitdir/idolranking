@@ -1,9 +1,18 @@
 <?php
 
 return array (
+    'edit_inventory' => 'Item milik Anda',
+    'edit_place' => 'Terapkan',
+    'edit_remove' => 'Keluarkan dari taman',
+    'edit_default_background' => 'Latar bawaan',
+    'edit_conflict' => 'Taman telah berubah. Muat ulang sebelum menyimpan.',
+    'edit_invalid' => 'Taman tidak dapat disimpan. Periksa item dan penempatannya.',
+    'edit_confirm_delete' => 'Hapus item ini secara permanen saat menyimpan? Hearts tidak dikembalikan.',
+    'edit_confirm_flower' => 'Hapus bunga ini saat menyimpan? Menanam kembali memerlukan 10.000 Hearts tambahan untuk memilih target yang sama.',
     'edit_save' => 'Simpan',
     'edit_cancel' => 'Batal',
     'edit_item_tools' => 'Alat edit item taman',
+    'edit_rotate' => 'Putar 90° searah jarum jam',
     'edit_flip' => 'Balik horizontal',
     'edit_front' => 'Pindahkan ke depan',
     'edit_back' => 'Pindahkan ke belakang',
