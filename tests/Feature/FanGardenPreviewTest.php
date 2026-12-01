@@ -529,6 +529,69 @@ class FanGardenPreviewTest extends TestCase
             ->assertOk()->assertDontSee('data-garden-state', false)->assertDontSee('data-item-key', false);
     }
 
+    public function test_flower_information_is_public_and_nicknames_are_scoped_to_the_owner_or_real_admin(): void
+    {
+        $this->database();
+        $this->editorFixtures();
+        $this->travelTo(\Carbon\CarbonImmutable::parse('2026-12-01 15:05:00', 'UTC'));
+        DB::table('members')->insert([
+            ['idx' => 3, 'member_code' => 'adminCode03', 'nickname' => 'Admin', 'member_level' => 10, 'is_dummy' => 0],
+            ['idx' => 4, 'member_code' => 'dummyCode04', 'nickname' => 'Dummy', 'member_level' => 10, 'is_dummy' => 1],
+        ]);
+        foreach ([1 => 'Idol One', 2 => 'Idol Two', 3 => 'Idol Three', 4 => 'The Group'] as $id => $name) {
+            DB::table('idols')->insert(['idx' => $id, 'slug' => 'flower-idol-'.$id, 'english_name' => $name, 'status' => 'active', 'type' => $id === 4 ? 'group' : 'individual']);
+        }
+        DB::table('idol_group_members')->insert(['individual_idx' => 1, 'group_idx' => 4]);
+        DB::table('fan_gardens')->insert(['idx' => 1, 'member_idx' => 1]);
+        foreach ([1 => '2026-12-01 15:01:00', 2 => '2026-12-01 14:59:00', 3 => '2026-11-29 15:00:00'] as $id => $planted) {
+            DB::table('fan_garden_flowers')->insert([
+                'idx' => $id, 'garden_idx' => 1, 'idol_idx' => $id, 'item_idx' => $this->flowerItem('rose'),
+                'name' => '', 'species_code' => 'rose', 'color_code' => 'red', 'rarity_code' => 'common',
+                'growth_stage' => $id === 3 ? 6 : 1, 'planted_at' => $planted,
+            ]);
+            DB::table('fan_garden_placements')->insert([
+                'garden_idx' => 1, 'flower_idx' => $id, 'position_x' => 100 + 150 * $id, 'position_y' => 220, 'z_index' => $id,
+            ]);
+        }
+        DB::table('fan_garden_flowers')->insert([
+            'idx' => 4, 'garden_idx' => 1, 'idol_idx' => 1, 'item_idx' => $this->flowerItem('rose'), 'name' => '',
+            'species_code' => 'rose', 'color_code' => 'red', 'rarity_code' => 'common',
+            'deleted_at' => '2026-11-30 00:00:00', 'replant_vote_baseline' => 500,
+        ]);
+        DB::table('idol_votes')->insert([
+            ['idol_idx' => 1, 'member_idx' => 1, 'heart_amount' => 10500],
+            ['idol_idx' => 3, 'member_idx' => 1, 'heart_amount' => 125000],
+        ]);
+        $index = route('fan-garden.index', ['member_code' => 'memberCode01']);
+        $rename = route('fan-garden.nickname', ['member_code' => 'memberCode01']);
+        $view = $this->withSession(['locale' => 'en'])->get($index)->assertOk()->assertSee('data-garden-flower="1"', false)
+            ->assertDontSee('data-flower-add', false)->assertViewHas('ownerHeartBalance', null);
+        $flowers = $view->viewData('flowerInformation');
+        $this->assertSame('The Group', $flowers[1]['group']);
+        $this->assertSame('First Meeting', $flowers[1]['duration']);
+        $this->assertSame('+1 Day', $flowers[2]['duration']);
+        $this->assertSame('+2 Days', $flowers[3]['duration']);
+        $this->assertSame('Seed 1/6', $flowers[1]['stage']);
+        $this->assertSame('100°', $flowers[1]['affection']);
+        $this->assertSame('150°', $flowers[1]['next']);
+        $this->assertEqualsWithDelta(66.67, $flowers[1]['progress'], 0.01);
+        $this->assertSame('Fully Bloomed 6/6', $flowers[3]['stage']);
+        $this->assertSame('1,250°', $flowers[3]['affection']);
+        $this->assertNull($flowers[3]['next']);
+
+        $this->putJson($rename, ['flower_idx' => 1, 'nickname' => 'Bloom'])->assertForbidden();
+        $this->withSession(['member_idx' => 2])->putJson($rename, ['flower_idx' => 1, 'nickname' => 'Bloom'])->assertForbidden();
+        $this->withSession(['member_idx' => 4])->putJson($rename, ['flower_idx' => 1, 'nickname' => 'Bloom'])->assertForbidden();
+        $this->withSession(['member_idx' => 1])->get($index)->assertOk()->assertSee('data-flower-add', false);
+        $this->putJson($rename, ['flower_idx' => 1, 'nickname' => str_repeat('가', 21)])->assertUnprocessable();
+        $this->putJson($rename, ['flower_idx' => 1, 'nickname' => 'Bloom'])->assertOk()->assertJsonPath('nickname', 'Bloom');
+        $this->withSession(['member_idx' => 3])->putJson($rename, ['flower_idx' => 2, 'nickname' => 'Bloom'])->assertOk();
+        $this->assertDatabaseCount('fan_garden_placements', 3);
+        $this->putJson($rename, ['flower_idx' => 4, 'nickname' => 'Bloom'])->assertNotFound();
+        $this->putJson($rename, ['flower_idx' => 1, 'nickname' => null])->assertOk()->assertJsonPath('nickname', '');
+        $this->assertDatabaseHas('fan_garden_flowers', ['idx' => 2, 'name' => 'Bloom']);
+    }
+
     protected function editorFixtures(): void
     {
         DB::table('members')->insert([
@@ -609,6 +672,7 @@ class FanGardenPreviewTest extends TestCase
         DB::statement("CREATE TABLE members (idx INTEGER PRIMARY KEY, member_code TEXT, email TEXT, nickname TEXT, country_code TEXT, profile_image_path TEXT, heart_balance INTEGER DEFAULT 0, member_level INTEGER DEFAULT 1, is_dummy INTEGER DEFAULT 0, status TEXT DEFAULT 'active', deleted_at TEXT)");
         DB::statement('CREATE TABLE idols (idx INTEGER PRIMARY KEY, slug TEXT, type TEXT, status TEXT, name TEXT, english_name TEXT, image_path TEXT)');
         DB::statement('CREATE TABLE idol_votes (idol_idx INTEGER, member_idx INTEGER, heart_amount INTEGER)');
+        DB::statement('CREATE TABLE idol_group_members (individual_idx INTEGER, group_idx INTEGER)');
         DB::statement('CREATE TABLE idol_localizations (idol_idx INTEGER, language_code TEXT, localized_name TEXT, description TEXT, agency TEXT, position TEXT, genre TEXT, leader TEXT)');
         DB::statement('CREATE TABLE fan_posts (idx INTEGER PRIMARY KEY, fan_post_code TEXT, idol_idx INTEGER, member_idx INTEGER, status TEXT, deleted_at TEXT, media_type TEXT, image_path TEXT, youtube_video_id TEXT, created_at TEXT, published_at TEXT)');
         DB::statement('CREATE TABLE fan_post_likes (fan_post_idx INTEGER, member_idx INTEGER, created_at TEXT)');

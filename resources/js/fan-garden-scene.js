@@ -9,6 +9,7 @@ if (viewport) {
     const zoomValue = controls?.querySelector('[data-garden-zoom-value]');
     const minPercent = Number(slider?.min ?? 100);
     const maxPercent = Number(slider?.max ?? 300);
+    const initialProgress = (Number(viewport.dataset.gardenInitialZoom) - minPercent) / (maxPercent - minPercent);
     const minFitRatio = 0.85 * 0.85 * (2 / 3);
     // 변경 전 250%는 실제 최소·최대 배율 사이의 75% 지점이다.
     const maxFitRatio = (0.85 + (3 - 0.85) * 0.75) * (2 / 3);
@@ -53,6 +54,7 @@ if (viewport) {
     };
 
     const zoomTo = (target, from, to = from) => {
+        viewport.dispatchEvent(new Event('garden:scene-gesture'));
         const next = clamp(target, fit, maxScale);
         // 확대 전 입력 기준점 아래에 있던 장면 좌표를 유지한다.
         x = to.x - (from.x - x) * next / scale;
@@ -64,7 +66,7 @@ if (viewport) {
     const resize = () => {
         const centerX = fit ? (viewWidth / 2 - x) / scale : width / 2;
         const centerY = fit ? (viewHeight / 2 - y) / scale : height / 2;
-        const zoom = fit ? scale / fit : 1;
+        const zoom = fit ? scale / fit : null;
         viewWidth = viewport.clientWidth;
         viewHeight = viewport.clientHeight;
         if (!viewWidth || !viewHeight) return;
@@ -79,7 +81,7 @@ if (viewport) {
         grassY = Math.ceil((clipHeight - (viewHeight + height * fit) / 2) / fit);
         grass.style.inset = `-${grassY}px -${grassX}px`;
         grass.style.backgroundPosition = `${grassX}px ${grassY}px`;
-        scale = fit * zoom;
+        scale = zoom === null ? fit + (maxScale - fit) * initialProgress : fit * zoom;
         x = viewWidth / 2 - centerX * scale;
         y = viewHeight / 2 - centerY * scale;
         render();
@@ -139,6 +141,7 @@ if (viewport) {
             const before = distance(pointer.current, other);
             if (before > 0) zoomTo(scale * distance(next, other) / before, midpoint(pointer.current, other), midpoint(next, other));
         } else if (zoomPercent() > minPercent && (next.x !== pointer.current.x || next.y !== pointer.current.y)) {
+            if (!dragged) viewport.dispatchEvent(new Event('garden:scene-gesture'));
             if (!dragged) viewport.setPointerCapture(event.pointerId);
             dragged = true;
             viewport.setAttribute('data-garden-dragging', '');

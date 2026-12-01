@@ -2,6 +2,52 @@
 @section('title', $seo['title'])
 
 @section('content')
+    @php($initialZoom = 200)
+    <script type="application/json" id="garden-flower-information">@json($flowerInformation)</script>
+    <aside id="garden-flower-info" class="fan-garden-flower-info" aria-label="{{ __('fan_garden.flower_information') }}" hidden>
+        <div class="fan-garden-flower-heading">
+            <strong data-flower-nickname></strong>
+            @if ($gardenNicknameUrl)
+                <button type="button" data-flower-rename aria-label="{{ __('fan_garden.nickname_edit') }}" title="{{ __('fan_garden.nickname_edit') }}">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m5 16-1 4 4-1L20 7l-3-3L5 16Zm10-10 3 3"/></svg>
+                </button>
+                <button type="button" data-flower-add>{{ __('fan_garden.nickname_add') }}</button>
+            @endif
+            <span data-flower-duration></span>
+        </div>
+        <div class="fan-garden-flower-idol">
+            <span data-flower-idol></span><span data-flower-group></span>
+        </div>
+        <div class="fan-garden-flower-growth">
+            <strong data-flower-stage></strong>
+            <span class="fan-garden-flower-affection">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                    <path d="M20.8 8.7c0 4.4-5.3 8-8.8 10.2-3.5-2.2-8.8-5.8-8.8-10.2a4.5 4.5 0 0 1 8-2.8l.8 1 .8-1a4.5 4.5 0 0 1 8 2.8Z"/>
+                </svg>
+                <span data-flower-affection></span>
+            </span>
+        </div>
+        <div data-flower-next>
+            <progress max="100" value="0" aria-label="{{ __('fan_garden.growth_progress') }}"></progress>
+            <div class="fan-garden-flower-growth"><span data-flower-current></span><span data-flower-threshold></span></div>
+        </div>
+    </aside>
+    @if ($gardenNicknameUrl)
+        <x-confirmation-dialog id="garden-flower-nickname" title-id="garden-flower-nickname-title">
+            <h2 id="garden-flower-nickname-title">{{ __('fan_garden.nickname_edit') }}</h2>
+            <form class="fan-garden-nickname-form" data-url="{{ $gardenNicknameUrl }}" data-csrf="{{ csrf_token() }}"
+                data-error="{{ __('fan_garden.nickname_error') }}">
+                <input type="text" name="nickname" aria-labelledby="garden-flower-nickname-title" aria-describedby="garden-nickname-count" autofocus>
+                <output id="garden-nickname-count">0 / 20</output>
+                <p role="alert" hidden></p>
+                <div class="drawer-logout-actions">
+                    <button type="button" data-nickname-cancel>{{ __('fan_garden.edit_cancel') }}</button>
+                    <button type="submit">{{ __('fan_garden.edit_save') }}</button>
+                </div>
+            </form>
+        </x-confirmation-dialog>
+    @endif
     <div class="fan-garden-page" @if ($canManageGarden) data-fan-garden-member="{{ $member->member_code }}" @endif>
         @if ($canEdit)
             <script type="application/json" data-garden-state>@json($gardenState)</script>
@@ -10,7 +56,7 @@
         <div class="fan-garden-layout">
             <div class="fan-garden-left">
                 <div class="fan-garden-stage">
-                    <section class="fan-garden-canvas" data-garden-viewport aria-label="{{ __('fan_garden.page_title') }}">
+                    <section class="fan-garden-canvas" data-garden-viewport data-garden-initial-zoom="{{ $initialZoom }}" aria-label="{{ __('fan_garden.page_title') }}">
                         <div class="fan-garden-scene" data-garden-scene>
                             <div class="fan-garden-background" aria-hidden="true"
                                 data-default-background="{{ asset('images/fan-garden/garden_grass_tile.webp') }}"
@@ -47,12 +93,12 @@
                     @if ($canManageGarden)
                         <div class="fan-garden-controller-row">
                             <div class="fan-garden-zoom" data-garden-controls role="group" aria-label="{{ __('fan_garden.zoom_controls') }}">
-                                <span class="fan-garden-zoom-value" data-garden-zoom-value aria-hidden="true">100%</span>
-                                <input class="fan-garden-zoom-slider" type="range" min="100" max="300" value="100" data-garden-zoom-slider
-                                    aria-label="{{ __('fan_garden.zoom_controls') }}" aria-valuetext="100%">
-                                <button type="button" data-garden-zoom="out" aria-label="{{ __('fan_garden.zoom_out') }}" disabled>−</button>
+                                <span class="fan-garden-zoom-value" data-garden-zoom-value aria-hidden="true">{{ $initialZoom }}%</span>
+                                <input class="fan-garden-zoom-slider" type="range" min="100" max="300" value="{{ $initialZoom }}" data-garden-zoom-slider
+                                    aria-label="{{ __('fan_garden.zoom_controls') }}" aria-valuetext="{{ $initialZoom }}%">
+                                <button type="button" data-garden-zoom="out" aria-label="{{ __('fan_garden.zoom_out') }}">−</button>
                                 <button type="button" data-garden-zoom="in" aria-label="{{ __('fan_garden.zoom_in') }}">+</button>
-                                <button type="button" data-garden-zoom="reset" aria-label="{{ __('fan_garden.zoom_reset') }}" disabled>
+                                <button type="button" data-garden-zoom="reset" aria-label="{{ __('fan_garden.zoom_reset') }}">
                                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg>
                                 </button>
                             </div>

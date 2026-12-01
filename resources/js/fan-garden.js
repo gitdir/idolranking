@@ -87,8 +87,10 @@ if (edit) {
             node.setAttribute('role', 'button');
             node.setAttribute('aria-pressed', String(item === selected));
         } else {
-            node.removeAttribute('tabindex');
-            node.removeAttribute('role');
+            if (!node.hasAttribute('data-garden-flower')) {
+                node.removeAttribute('tabindex');
+                node.removeAttribute('role');
+            }
             node.removeAttribute('aria-pressed');
         }
     };
@@ -97,6 +99,13 @@ if (edit) {
         const node = document.createElement('div');
         node.dataset.gardenPlot = '';
         node.dataset.itemKey = item.key;
+        if (item.grounded) {
+            node.dataset.gardenFlower = item.key.slice(7);
+            node.setAttribute('role', 'button');
+            node.tabIndex = 0;
+            node.setAttribute('aria-controls', 'garden-flower-info');
+            node.setAttribute('aria-expanded', 'false');
+        }
         node.setAttribute('aria-label', item.name);
         if (item.image) {
             const style = item.grounded ? 'fan-garden-item-art fan-garden-item-art--grounded' : 'fan-garden-item-art';

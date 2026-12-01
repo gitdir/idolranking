@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Collection;
@@ -87,7 +88,7 @@ final class FanGarden
             $definition = $catalog->random();
             $flowerIdx = DB::table('fan_garden_flowers')->insertGetId([
                 'garden_idx' => $gardenIdx, 'idol_idx' => $idolIdx, 'item_idx' => $definition->idx,
-                'name' => mb_substr($target->name ?: $target->english_name, 0, 100),
+                'name' => '',
                 'species_code' => $definition->flower_species_code, 'color_code' => $definition->flower_color_code,
                 'rarity_code' => 'common', 'growth_stage' => 1, 'planted_at' => $now,
             ]);
@@ -120,6 +121,71 @@ final class FanGarden
             ->get(['item.*', DB::raw('COALESCE(local.name, fallback.name) AS catalog_name')])->keyBy('item_code');
     }
 
+    public function flowerInformation(int $ownerIdx, array $items, IdolLocalizationResolver $localizations): array
+    {
+        $ids = collect($items)->where('grounded', true)->pluck('key')->map(fn ($key) => (int) substr($key, 7));
+        if ($ids->isEmpty()) {
+            return [];
+        }
+        $flowers = DB::table('fan_garden_flowers')->whereIn('idx', $ids)->whereNull('deleted_at')->orderBy('idx')
+            ->get(['idx', 'garden_idx', 'idol_idx', 'name', 'growth_stage', 'planted_at']);
+        if ($flowers->isEmpty()) {
+            return [];
+        }
+        $idolIds = $flowers->pluck('idol_idx')->unique();
+        $idols = DB::table('idols')->whereIn('idx', $idolIds)->orderBy('idx')->get(['idx', 'name', 'english_name']);
+        $groups = DB::table('idol_group_members as membership')->join('idols as idol_group', 'idol_group.idx', '=', 'membership.group_idx')
+            ->whereIn('membership.individual_idx', $idolIds)->where('idol_group.status', 'active')
+            ->orderBy('membership.individual_idx')->orderBy('membership.group_idx')
+            ->get(['membership.individual_idx', 'idol_group.idx', 'idol_group.name', 'idol_group.english_name']);
+        $groupsByIdol = $groups->groupBy('individual_idx');
+        $names = $localizations->resolveMany($idols->concat($groups)->unique('idx'));
+        $votes = DB::table('idol_votes')->where('member_idx', $ownerIdx)->whereIn('idol_idx', $idolIds)
+            ->groupBy('idol_idx')->selectRaw('idol_idx, SUM(heart_amount) AS hearts')->pluck('hearts', 'idol_idx');
+        $baselines = DB::table('fan_garden_flowers')->where('garden_idx', $flowers->first()->garden_idx)
+            ->whereIn('idol_idx', $idolIds)->whereNotNull('deleted_at')->whereNotNull('replant_vote_baseline')
+            ->orderByDesc('deleted_at')->orderByDesc('idx')->get(['idol_idx', 'replant_vote_baseline'])
+            ->unique('idol_idx')->pluck('replant_vote_baseline', 'idol_idx');
+        $thresholds = config('fan_garden.growth_thresholds');
+        $today = BusinessTime::now()->startOfDay();
+        $degrees = static fn (int $hearts): string => rtrim(rtrim(number_format($hearts / self::HEARTS_PER_PERCENT, 2), '0'), '.').'°';
+
+        return $flowers->mapWithKeys(function (object $flower) use ($names, $groupsByIdol, $votes, $baselines, $thresholds, $today, $degrees): array {
+            $stage = max(1, min(count($thresholds), (int) $flower->growth_stage));
+            $next = $thresholds[$stage + 1] ?? null;
+            $hearts = max(0, (int) $votes->get($flower->idol_idx) - (int) $baselines->get($flower->idol_idx));
+            $plantedDay = CarbonImmutable::parse($flower->planted_at, 'UTC')->setTimezone(BusinessTime::ZONE)->startOfDay();
+            $days = max(0, (int) $plantedDay->diffInDays($today));
+            $group = $groupsByIdol->get($flower->idol_idx)?->first();
+
+            return [(string) $flower->idx => [
+                'nickname' => $flower->name,
+                'idol' => $names[$flower->idol_idx]['name'] ?? '',
+                'group' => $group ? $names[$group->idx]['name'] : null,
+                'duration' => trans_choice('fan_garden.flower_duration', min($days, 2), ['days' => $days]),
+                'stage' => __('fan_garden.growth_stage_'.$stage).' '.$stage.'/'.count($thresholds),
+                'affection' => $degrees($hearts),
+                'next' => $next === null ? null : $degrees($next),
+                'progress' => $next === null ? null : min(100, $hearts / $next * 100),
+            ]];
+        })->all();
+    }
+
+    public function renameFlower(int $ownerIdx, int $flowerIdx, string $nickname): void
+    {
+        DB::transaction(function () use ($ownerIdx, $flowerIdx, $nickname): void {
+            $owner = DB::table('members')->where('idx', $ownerIdx)->where('status', 'active')
+                ->where('member_level', '>', 0)->whereNull('deleted_at')->lockForUpdate()->first(['idx']);
+            abort_unless($owner, 404);
+            $gardenIdx = DB::table('fan_gardens')->where('member_idx', $ownerIdx)->value('idx');
+            abort_unless($gardenIdx, 404);
+            $flower = DB::table('fan_garden_flowers')->where('idx', $flowerIdx)
+                ->where('garden_idx', $gardenIdx)->whereNull('deleted_at');
+            abort_unless($flower->exists(), 404);
+            $flower->update(['name' => $nickname]);
+        }, 3);
+    }
+
     public function itemImage(?object $item): ?string
     {
         return $item ? $this->image($item) : null;
@@ -131,10 +197,10 @@ final class FanGarden
             ->whereNull('deleted_at')->distinct()->count('check_in_date') >= 100;
     }
 
-    public function read(int $ownerIdx, bool $editable): array
+    public function read(int $ownerIdx, bool $editable, bool $flowersOnly = false): array
     {
         $garden = DB::table('fan_gardens')->where('member_idx', $ownerIdx)->first();
-        $inventory = $this->inventory($ownerIdx);
+        $inventory = $flowersOnly ? collect() : $this->inventory($ownerIdx);
         $flowers = $this->flowers($garden?->idx);
         $background = $this->background($inventory->get($garden?->background_inventory_idx));
         $placements = $garden ? DB::table('fan_garden_placements')->where('garden_idx', $garden->idx)

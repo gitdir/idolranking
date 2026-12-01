@@ -18,11 +18,23 @@ class FanGardenController extends Controller
         $viewer = $request->attributes->get('currentMember');
         $isAdmin = $this->isAdmin($viewer);
         $member = $this->owner($request, $viewer, $isAdmin);
+        $publicOwnerIdx = null;
+        $code = $request->query('member_code');
+        if (!$isAdmin && is_string($code) && $code !== $member?->member_code && preg_match('/\A[A-Za-z0-9]{1,12}\z/', $code)) {
+            $publicOwnerIdx = DB::table('fan_gardens as garden')->join('members as owner', 'owner.idx', '=', 'garden.member_idx')
+                ->where('owner.member_code', $code)->where('owner.status', 'active')
+                ->where('owner.member_level', '>', 0)->whereNull('owner.deleted_at')->value('owner.idx');
+            if ($publicOwnerIdx !== null) {
+                $member = null;
+            }
+        }
         $isOwner = $viewer !== null && $member !== null && (int) $viewer->idx === (int) $member->idx;
         $canManageGarden = $member !== null && ($isOwner || $isAdmin);
         $canEdit = $canManageGarden && $gardens->canEdit($member, $isAdmin);
         $ownerHeartBalance = $canManageGarden ? (int) $member->heart_balance : null;
-        $gardenState = $member ? $gardens->read((int) $member->idx, $canEdit) : ['items' => [], 'background' => null];
+        $ownerIdx = $member?->idx ?? $publicOwnerIdx;
+        $gardenState = $ownerIdx !== null
+            ? $gardens->read((int) $ownerIdx, $canEdit, flowersOnly: $publicOwnerIdx !== null) : ['items' => [], 'background' => null];
         $canTestPlanting = $isAdmin && $isOwner;
         $plantTargets = $canTestPlanting && $gardenState['active_flower_count'] < FanGarden::MAX_FLOWERS
             ? $gardens->plantTargets((int) $member->idx) : collect();
@@ -49,6 +61,8 @@ class FanGardenController extends Controller
             'canManageGarden' => $canManageGarden,
             'canEdit' => $canEdit,
             'gardenState' => $gardenState,
+            'flowerInformation' => $ownerIdx === null ? [] : $gardens->flowerInformation((int) $ownerIdx, $gardenState['items'], $localizations),
+            'gardenNicknameUrl' => $canManageGarden ? route('fan-garden.nickname', ['member_code' => $member->member_code]) : null,
             'gardenSaveUrl' => $canEdit ? route('fan-garden.save', ['member_code' => $member->member_code]) : null,
             'ownerHeartBalance' => $ownerHeartBalance,
             'topVoted' => $topVoted,
@@ -103,6 +117,21 @@ class FanGardenController extends Controller
         ]);
 
         return response()->json($gardens->save((int) $member->idx, (int) $viewer->idx, $isAdmin, $data));
+    }
+
+    public function nickname(Request $request, FanGarden $gardens)
+    {
+        $viewer = $request->attributes->get('currentMember');
+        abort_unless($viewer, 403);
+        $owner = $this->owner($request, $viewer, $this->isAdmin($viewer), true);
+        $data = $request->validate([
+            'flower_idx' => ['required', 'integer', 'min:1'],
+            'nickname' => ['present', 'nullable', 'string', 'max:20'],
+        ]);
+        $nickname = trim($data['nickname'] ?? '');
+        $gardens->renameFlower((int) $owner->idx, (int) $data['flower_idx'], $nickname);
+
+        return response()->json(['nickname' => $nickname]);
     }
 
     private function isAdmin(?object $viewer): bool

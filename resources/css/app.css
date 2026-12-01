@@ -105,6 +105,7 @@
 [data-garden-quarter-turn] { width: var(--garden-item-height); height: var(--garden-item-width); }
 .fan-garden-item-hitbox { position: absolute; z-index: 1; }
 [data-garden-editing] .fan-garden-item-hitbox { pointer-events: auto; cursor: grab; }
+.fan-garden-canvas:not([data-garden-editing]) [data-garden-flower] > .fan-garden-item-hitbox { pointer-events: auto; cursor: pointer; }
 [data-garden-item-dragging] [aria-pressed="true"] > .fan-garden-item-hitbox { cursor: grabbing; }
 [data-garden-plot][aria-pressed="true"] > .fan-garden-item-hitbox,
 [data-garden-plot]:focus-visible > .fan-garden-item-hitbox { outline: 2px solid #1641bf; }
@@ -112,6 +113,32 @@
 [data-garden-flipped] { --garden-item-flip: -1; }
 .fan-garden-item-art { display: block; position: absolute; top: 50%; left: 50%; width: var(--garden-item-width); height: var(--garden-item-height); object-fit: contain; transform: translate(-50%, -50%) rotate(var(--garden-item-angle)) scaleX(var(--garden-item-flip, 1)); }
 .fan-garden-item-art--grounded { object-position: center bottom; }
+.fan-garden-flower-info { position: fixed; z-index: 90; box-sizing: border-box; width: min(240px, calc(100vw - 16px)); padding: 10px 12px; border: 1px solid #d3dfc1; border-radius: 9px; background: #fffdf1; color: #334b2d; box-shadow: 0 4px 16px rgb(42 62 35 / 17%); font-size: 13px; overflow-wrap: anywhere; }
+.fan-garden-flower-info::after { position: absolute; top: 100%; left: var(--flower-arrow-x, 50%); width: 9px; height: 9px; border-right: 1px solid #d3dfc1; border-bottom: 1px solid #d3dfc1; background: #fffdf1; content: ''; transform: translate(-50%, -50%) rotate(45deg); }
+.fan-garden-flower-info[data-below]::after { top: 0; transform: translate(-50%, -50%) rotate(225deg); }
+.fan-garden-flower-heading, .fan-garden-flower-idol, .fan-garden-flower-growth { display: flex; align-items: center; gap: 5px; }
+.fan-garden-flower-heading { line-height: 1.25; }
+.fan-garden-flower-heading strong, .fan-garden-flower-idol span { min-width: 0; }
+.fan-garden-flower-heading strong { color: #cc276a; }
+[data-flower-duration] { margin-inline-start: auto; flex: none; color: #526047; font-size: 11px; }
+.fan-garden-flower-heading button { padding: 1px 2px; border: 0; background: transparent; color: #cc276a; font: inherit; cursor: pointer; }
+.fan-garden-flower-heading button svg { display: block; }
+[data-flower-add] { text-decoration: underline; }
+.fan-garden-flower-idol { margin-top: 4px; color: #536a4d; }
+[data-flower-idol] { font-size: 12px; }
+[data-flower-idol]:not([hidden]) + [data-flower-group]:not([hidden])::before { margin-inline-end: 5px; content: '·'; }
+.fan-garden-flower-growth { justify-content: space-between; }
+.fan-garden-flower-idol + .fan-garden-flower-growth { margin-top: 7px; padding-top: 7px; border-top: 1px solid #e3ead8; }
+.fan-garden-flower-affection { display: inline-flex; align-items: center; gap: 5px; color: #d94370; font-size: 18px; font-weight: 700; line-height: 1; }
+.fan-garden-flower-affection svg { flex: none; }
+.fan-garden-flower-info progress { display: block; width: 100%; height: 4px; margin: 6px 0 3px; overflow: hidden; border: 0; border-radius: 4px; appearance: none; background: #e3ead8; color: #649050; }
+.fan-garden-flower-info progress::-webkit-progress-bar { background: #e3ead8; }
+.fan-garden-flower-info progress::-webkit-progress-value { background: #649050; }
+.fan-garden-flower-info progress::-moz-progress-bar { background: #649050; }
+[data-flower-next] { font-size: 11px; }
+.fan-garden-nickname-form { margin-top: 12px; }
+.fan-garden-nickname-form input { box-sizing: border-box; width: 100%; padding: 8px; border: 1px solid #d3dfc1; border-radius: 6px; font: inherit; }
+.fan-garden-nickname-form output { display: block; margin: 4px 0 10px; text-align: right; font-size: 12px; }
 .fan-garden-edit-error { margin: 6px 0 0; color: #9e2030; font-size: 12px; }
 .fan-garden-item-tools button:disabled { opacity: .45; cursor: default; }
 .fan-garden-item-tools button[hidden] { display: none; }
