@@ -11,7 +11,6 @@
                 <button type="button" data-flower-rename aria-label="{{ __('fan_garden.nickname_edit') }}" title="{{ __('fan_garden.nickname_edit') }}">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m5 16-1 4 4-1L20 7l-3-3L5 16Zm10-10 3 3"/></svg>
                 </button>
-                <button type="button" data-flower-add>{{ __('fan_garden.nickname_add') }}</button>
             @endif
             <span data-flower-duration></span>
         </div>
@@ -34,23 +33,26 @@
         </div>
     </aside>
     @if ($gardenNicknameUrl)
-        <x-confirmation-dialog id="garden-flower-nickname" title-id="garden-flower-nickname-title">
-            <h2 id="garden-flower-nickname-title">{{ __('fan_garden.nickname_edit') }}</h2>
-            <form class="fan-garden-nickname-form" data-url="{{ $gardenNicknameUrl }}" data-csrf="{{ csrf_token() }}"
-                data-error="{{ __('fan_garden.nickname_error') }}">
-                <input type="text" name="nickname" aria-labelledby="garden-flower-nickname-title" aria-describedby="garden-nickname-count" autofocus>
-                <output id="garden-nickname-count">0 / 20</output>
-                <p role="alert" hidden></p>
-                <div class="drawer-logout-actions">
-                    <button type="button" data-nickname-cancel>{{ __('fan_garden.edit_cancel') }}</button>
-                    <button type="submit">{{ __('fan_garden.edit_save') }}</button>
-                </div>
-            </form>
-        </x-confirmation-dialog>
+        @include('fan-garden.text-edit-dialog', [
+            'id' => 'garden-flower-nickname', 'label' => __('fan_garden.nickname_edit'), 'field' => 'nickname',
+            'url' => $gardenNicknameUrl, 'error' => __('fan_garden.nickname_error'), 'limit' => 20,
+        ])
     @endif
     <div class="fan-garden-page" @if ($canManageGarden) data-fan-garden-member="{{ $member->member_code }}" @endif>
         @if ($canEdit)
             <script type="application/json" data-garden-state>@json($gardenState)</script>
+            <x-confirmation-dialog id="garden-flower-delete-confirmation" title-id="garden-flower-delete-title" description-id="garden-flower-delete-description">
+                <h2 id="garden-flower-delete-title">{{ __('fan_garden.flower_delete_title') }}</h2>
+                <div id="garden-flower-delete-description">
+                    <p>{{ __('fan_garden.flower_delete_message') }}</p>
+                    <p class="fan-garden-flower-delete-warning">{{ __('fan_garden.flower_delete_warning') }}</p>
+                    <p>{{ __('fan_garden.flower_delete_note') }}</p>
+                </div>
+                <form method="dialog" class="drawer-logout-actions">
+                    <button type="button" data-garden-flower-delete-cancel autofocus>{{ __('fan_garden.edit_cancel') }}</button>
+                    <button type="submit" value="delete">{{ __('fan_garden.flower_delete_action') }}</button>
+                </form>
+            </x-confirmation-dialog>
         @endif
         <h1 class="sr-only">{{ __('fan_garden.page_title') }}</h1>
         <div class="fan-garden-layout">
@@ -125,8 +127,7 @@
                             </div>
                             <div class="fan-garden-edit-actions" data-garden-editor-controls data-garden-edit-actions
                                 data-save-url="{{ $gardenSaveUrl }}" data-csrf="{{ csrf_token() }}" data-conflict="{{ __('fan_garden.edit_conflict') }}"
-                                data-invalid="{{ __('fan_garden.edit_invalid') }}" data-confirm-delete="{{ __('fan_garden.edit_confirm_delete') }}"
-                                data-confirm-flower="{{ __($canTestPlanting ? 'fan_garden.plant_confirm_delete' : 'fan_garden.edit_confirm_flower') }}" hidden>
+                                data-invalid="{{ __('fan_garden.edit_invalid') }}" data-confirm-delete="{{ __('fan_garden.edit_confirm_delete') }}" hidden>
                                 <button type="button" class="fan-garden-button" data-garden-save>
                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>
                                     {{ __('fan_garden.edit_save') }}
@@ -164,21 +165,34 @@
                         <p class="fan-garden-note">{{ __('fan_garden.preview_unavailable') }}</p>
                     </section>
 
-                    <section class="fan-garden-card" aria-labelledby="garden-guestbook-title">
-                        <h2 id="garden-guestbook-title">{{ __('fan_garden.garden_guestbook') }}</h2>
-                        <div class="fan-garden-guestbook-compose">
-                            <input aria-label="{{ __('fan_garden.garden_guestbook') }}" placeholder="{{ __('fan_garden.guestbook_placeholder') }}" disabled>
-                            <button type="button" class="fan-garden-button fan-garden-button--pink" disabled>{{ __('fan_garden.submit') }}</button>
-                        </div>
-                        <p class="fan-garden-placeholder">{{ __('fan_garden.under_development') }}</p>
-                    </section>
+                    @include('fan-garden.guestbook')
                 </div>
             </div>
 
             <div class="fan-garden-right">
                 <aside class="fan-garden-sidebar">
                     <section class="fan-garden-card" aria-labelledby="garden-info-title">
-                        <h2 id="garden-info-title">{{ __('fan_garden.my_garden_info') }}</h2>
+                        @if ($gardenTitle !== null)
+                            <h2 id="garden-info-title" class="fan-garden-info-title">
+                                <svg class="fan-garden-title-sprout" width="20" height="20" viewBox="0 0 24 24"
+                                    stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                                    <path d="M4.8 13.5 6.1 20a2 2 0 0 0 2 1.6h7.8a2 2 0 0 0 2-1.6l1.3-6.5Z" fill="#fff0d5" stroke="#a77a5f"/>
+                                    <rect x="3.2" y="10.5" width="17.6" height="4.2" rx="1.7" fill="#fff8e8" stroke="#a77a5f"/>
+                                    <path d="M12 10.5V7.8" fill="none" stroke="#51763b"/>
+                                    <path d="M12 8.4C8.4 8.7 5.4 6.5 5.3 2.9c3.7-.1 6.3 2.1 6.7 5.5Zm0 0c.4-3.4 3-5.6 6.7-5.5-.1 3.6-3.1 5.8-6.7 5.5Z" fill="#a8c766" stroke="#51763b"/>
+                                    <path d="M12 19.9 9.8 18a1.3 1.3 0 0 1 2.2-1.4 1.3 1.3 0 0 1 2.2 1.4Z" fill="#ec809a"/>
+                                </svg>
+                                <span data-garden-title aria-live="polite">{{ $gardenTitle }}</span>
+                                @if ($canManageGarden)
+                                    <button type="button" data-garden-title-edit aria-label="{{ __('fan_garden.garden_title_edit') }}"
+                                        title="{{ __('fan_garden.garden_title_edit') }}" aria-haspopup="dialog" aria-controls="garden-title-dialog">
+                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m5 16-1 4 4-1L20 7l-3-3L5 16Zm10-10 3 3"/></svg>
+                                    </button>
+                                @endif
+                            </h2>
+                        @else
+                            <h2 id="garden-info-title">{{ __('fan_garden.my_garden_info') }}</h2>
+                        @endif
                         @if ($member)
                             <div class="fan-garden-owner">
                                 <x-member-avatar :member-code="$member->member_code" :nickname="$member->nickname"
@@ -205,10 +219,11 @@
                                 data-sign-in-return-url="{{ route('fan-garden.index') }}" aria-haspopup="dialog" aria-controls="sign-in-modal">{{ __('ui.sign_in') }}</button>
                         @endif
                     </section>
+                    @if (!$member || $canManageGarden)
                     <section class="fan-garden-card" aria-labelledby="garden-top-voted-title">
                         <h2 id="garden-top-voted-title">{{ __('fan_garden.top_voted') }}</h2>
                         @if ($canTestPlanting)
-                            <form id="garden-plant-seed" method="post" action="{{ route('fan-garden.plant') }}" hidden>@csrf</form>
+                            <form id="garden-plant-seed" method="post" action="{{ route('fan-garden.plant', ['member_code' => $member->member_code]) }}" hidden>@csrf</form>
                             <x-confirmation-dialog id="garden-plant-confirmation" title-id="garden-plant-confirmation-title">
                                 <p id="garden-plant-confirmation-title">{{ __('fan_garden.plant_confirmation') }}</p>
                                 <form method="dialog" class="drawer-logout-actions">
@@ -220,7 +235,7 @@
                                 <p class="fan-garden-note" role="alert">{{ $message }}</p>
                             @enderror
                             @if ($plantTargets->isNotEmpty())
-                                <form class="fan-garden-plant-form" data-garden-plant-form method="post" action="{{ route('fan-garden.plant') }}">
+                                <form class="fan-garden-plant-form" data-garden-plant-form method="post" action="{{ route('fan-garden.plant', ['member_code' => $member->member_code]) }}">
                                     @csrf
                                     <select name="idol_idx" required aria-label="{{ __('fan_garden.plant_target') }}">
                                         <option value="">{{ __('fan_garden.plant_target') }}</option>
@@ -270,13 +285,14 @@
                             <p class="fan-garden-note">{{ $member ? __('fan_garden.no_votes') : __('fan_garden.sign_in_note') }}</p>
                         @endif
                     </section>
+                    @endif
                     <div class="fan-garden-toolbar">
-                        <button type="button" class="fan-garden-random-button" disabled>
+                        <a href="{{ route('fan-garden.random', $member ? ['from' => $member->member_code] : []) }}" class="fan-garden-random-button">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <path d="M3 7h3c4 0 6 10 10 10h5m-4-4 4 4-4 4M3 17h3c1.5 0 2.7-1.4 3.8-3.2M14 8.4C14.6 7.5 15.3 7 16 7h5m-4-4 4 4-4 4"/>
                             </svg>
                             {{ __('fan_garden.random_garden') }}
-                        </button>
+                        </a>
                     </div>
                 </aside>
                 <section class="fan-garden-card" aria-labelledby="garden-visitors-title">
@@ -286,4 +302,11 @@
             </div>
         </div>
     </div>
+    @if ($canManageGarden)
+        @include('fan-garden.text-edit-dialog', [
+            'id' => 'garden-title-dialog', 'label' => __('fan_garden.garden_title_edit'), 'field' => 'title',
+            'url' => route('fan-garden.title', ['member_code' => $member->member_code]), 'error' => __('fan_garden.garden_title_error'),
+            'limit' => $gardenTitleLimit, 'value' => $customGardenTitle,
+        ])
+    @endif
 @endsection

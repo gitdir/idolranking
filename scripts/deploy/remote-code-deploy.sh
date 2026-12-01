@@ -398,7 +398,7 @@ for background in bg01.png bg02.png bg03.png bg04.png; do
         asset_failure "Could not set the ranking background image mode: $background."
     fi
 done
-for garden_asset in garden_grass_tile.webp seeds.png; do
+for garden_asset in garden_grass_tile.webp seeds.webp; do
     garden_path="$PUBLIC_DIR/images/fan-garden/$garden_asset"
     if [[ -L "$garden_path" || ! -f "$garden_path" ]] \
         || ! chmod 644 -- "$garden_path"; then
@@ -489,9 +489,9 @@ smoke_fail() {
     fail 'Post-deployment smoke test failed; inspect before reopening the site.'
 }
 
-garden_images=(garden_grass_tile.webp seeds.png)
+garden_images=(garden_grass_tile.webp seeds.webp)
 if (( coordinated )); then
-    garden_images+=(cherry-blossom.svg rose.svg hydrangea.svg sunflower.svg default-pot.svg)
+    garden_images+=(cherry-blossom.webp rose.webp hydrangea.webp sunflower.webp default-pot.webp)
 fi
 for garden_asset in "${garden_images[@]}"; do
     response=$(curl --silent --show-error --max-time 30 --output /dev/null \
@@ -499,7 +499,7 @@ for garden_asset in "${garden_images[@]}"; do
         || asset_failure "Fan Garden image request failed: $garden_asset."
     [[ "${response%% *}" == '200' ]] || asset_failure "Fan Garden image returned HTTP ${response%% *}: $garden_asset."
     case "$garden_asset:${response#* }" in
-        *.webp:image/webp*|*.png:image/png*|*.svg:image/svg+xml*) ;;
+        *.webp:image/webp*) ;;
         *) asset_failure "Fan Garden image response has an unexpected Content-Type: $garden_asset." ;;
     esac
     log "Smoke test passed: Fan Garden image $garden_asset."

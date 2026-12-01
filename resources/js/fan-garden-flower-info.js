@@ -9,7 +9,6 @@ if (viewport && card && information) {
     const input = form?.elements.nickname;
     const save = form?.querySelector('[type="submit"]');
     const alert = form?.querySelector('[role="alert"]');
-    const add = card.querySelector('[data-flower-add]');
     const rename = card.querySelector('[data-flower-rename]');
     const field = name => card.querySelector(`[data-flower-${name}]`);
     let anchor = null;
@@ -52,13 +51,9 @@ if (viewport && card && information) {
 
     const paint = () => {
         const info = flowers[anchor.dataset.gardenFlower];
-        field('nickname').textContent = info.nickname || (add ? '' : info.idol);
-        field('nickname').hidden = !field('nickname').textContent;
-        if (add) add.hidden = Boolean(info.nickname);
-        if (rename) rename.hidden = !info.nickname;
+        field('nickname').textContent = info.nickname || info.idol;
         field('duration').textContent = info.duration;
         field('idol').textContent = info.idol;
-        field('idol').hidden = !info.nickname && !add;
         field('group').textContent = info.group ?? '';
         field('group').hidden = !info.group;
         field('stage').textContent = info.stage;
@@ -148,10 +143,9 @@ if (viewport && card && information) {
             count();
             dialog.showModal();
         };
-        add.addEventListener('click', openDialog);
         rename.addEventListener('click', openDialog);
         input.addEventListener('input', count);
-        dialog.querySelector('[data-nickname-cancel]').addEventListener('click', () => dialog.close());
+        dialog.querySelector('[data-garden-text-cancel]').addEventListener('click', () => dialog.close());
         dialog.addEventListener('click', event => {
             if (event.target === dialog && !saving) dialog.close();
         });
@@ -164,7 +158,7 @@ if (viewport && card && information) {
             if (save.disabled) return;
             saving = true;
             count();
-            const cancel = dialog.querySelector('[data-nickname-cancel]');
+            const cancel = dialog.querySelector('[data-garden-text-cancel]');
             cancel.disabled = true;
             alert.hidden = true;
             const id = dialog.dataset.flowerId;
@@ -182,7 +176,7 @@ if (viewport && card && information) {
                 dialog.close();
                 if (anchor?.dataset.gardenFlower === id) {
                     paint();
-                    (data.nickname ? rename : add).focus();
+                    rename.focus();
                 }
             } catch (error) {
                 alert.textContent = error instanceof SyntaxError ? form.dataset.error : error.message || form.dataset.error;

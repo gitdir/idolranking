@@ -79,7 +79,7 @@ class RedirectMissingPublicPages
 
         $path = trim($request->path(), '/');
         if ($path === '' || $request->is('api', 'api/*', 'admin', 'admin/*', 'auth/*', 'up',
-            'build/*', 'images/*', 'storage/*', 'data/*', 'assets/*')
+            'build/*', 'images/*', 'storage/*', 'data/*', 'assets/*', 'fan-garden/*')
             || preg_match('/\.(?:css|js|mjs|map|png|jpe?g|webp|gif|svg|ico|avif|woff2?|ttf|otf|eot|pdf|txt|xml|json|webmanifest|mp4|webm|mp3|wav|zip)$/i', $path)) {
             return false;
         }
@@ -88,7 +88,7 @@ class RedirectMissingPublicPages
 
         return $route === null || in_array($route->getName(), [
             'idol.show', 'group.show', 'fan-post.show', 'idol.legacy', 'fan-post.legacy', 'member.fan-posts', 'quizzes.show',
-            'ranking.idol', 'ranking.group', 'fan-garden.index',
+            'ranking.idol', 'ranking.group',
         ], true);
     }
 }

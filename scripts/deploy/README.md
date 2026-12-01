@@ -192,6 +192,8 @@ The standalone initial-release and resumed-recovery workflows are historical one
 
 ### Public files and uploads
 
+For Fan Garden patch 009, publish the verified lossless WebP replacements alongside the old files before applying SQL. Use protected media staging for the public-disk flowers, and staged release files for the seed button and pot under public_html/images/fan-garden/. Verify HTTP 200 with image/webp before switching database paths, then deploy the WebP-only renderer. Check for any environment-specific legacy uploads before switching.
+
 The production `public_html/index.php` and `.htaccess` are never copied. `APP_PUBLIC_PATH` points Laravel at `public_html`, so Vite assets go to `public_html/build`. App-owned images and the favicon are synchronized additively. The fixed Fan Garden UI tree is published under `public_html/assets/fan-garden/`. Flower files belong to the public storage disk and are prepared with the protected media workflow. Before applying patch `008`, verify the shared seed and migrated catalog images through `/storage/fan-garden/flowers/`. Keep these files in the media backup. No `--delete` option is used.
 
 `robots.txt`, `ads.txt`, and `llms.txt` are required release-owned public files and are published from the reviewed commit. The deployment checks that `/llms.txt` returns HTTP 200 with `text/plain`. A pre-existing symlink for one of these files is accepted only when it points to the corresponding file in the application's `public/` directory. `public_html/storage`, storage links, uploads, private moderator evidence, server-specific configuration, and all other public-root files are untouched. User-upload synchronization is deliberately not part of an ordinary code deployment.

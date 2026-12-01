@@ -100,7 +100,7 @@ SET @idol = (SELECT idx FROM idols WHERE status='active' ORDER BY idx LIMIT 1);
 INSERT INTO fan_gardens (member_idx,revision) VALUES (@owner,3);
 SET @garden = LAST_INSERT_ID();
 INSERT INTO fan_garden_items (item_code,category_code,item_type,image_path,display_width,display_height)
-VALUES ('rehearsal-pot','pots','placeable','images/fan-garden/default-pot.svg',68,57);
+VALUES ('rehearsal-pot','pots','placeable','images/fan-garden/default-pot.webp',68,57);
 SET @item = LAST_INSERT_ID();
 INSERT INTO fan_garden_inventory (member_idx,item_idx,acquisition_type) VALUES (@owner,@item,'rehearsal');
 SET @inventory = LAST_INSERT_ID();

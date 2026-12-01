@@ -144,9 +144,15 @@ Route::get('/fan-posts', PublicFanPostController::class)->name('fan-posts.index'
 Route::get('/search', SearchController::class)->name('search');
 Route::get('/get-hearts', GetHeartsController::class)->name('get-hearts');
 Route::get('/fan-garden', \App\Http\Controllers\FanGardenController::class)->name('fan-garden.index');
-Route::put('/fan-garden', [\App\Http\Controllers\FanGardenController::class, 'save'])->name('fan-garden.save');
-Route::post('/fan-garden/plant', [\App\Http\Controllers\FanGardenController::class, 'plant'])->name('fan-garden.plant');
-Route::put('/fan-garden/flower-nickname', [\App\Http\Controllers\FanGardenController::class, 'nickname'])->name('fan-garden.nickname');
+Route::get('/fan-garden/discover/random', [\App\Http\Controllers\FanGardenController::class, 'random'])->name('fan-garden.random');
+Route::get('/fan-garden/{member_code}', [\App\Http\Controllers\FanGardenController::class, 'show'])->whereAlphaNumeric('member_code')->name('fan-garden.show');
+Route::put('/fan-garden/{member_code}', [\App\Http\Controllers\FanGardenController::class, 'save'])->whereAlphaNumeric('member_code')->name('fan-garden.save');
+Route::post('/fan-garden/{member_code}/plant', [\App\Http\Controllers\FanGardenController::class, 'plant'])->whereAlphaNumeric('member_code')->name('fan-garden.plant');
+Route::put('/fan-garden/{member_code}/flower-nickname', [\App\Http\Controllers\FanGardenController::class, 'nickname'])->whereAlphaNumeric('member_code')->name('fan-garden.nickname');
+Route::put('/fan-garden/{member_code}/title', [\App\Http\Controllers\FanGardenController::class, 'title'])->whereAlphaNumeric('member_code')->name('fan-garden.title');
+Route::post('/fan-garden/{member_code}/guestbook', [\App\Http\Controllers\FanGardenController::class, 'writeGuestbook'])->whereAlphaNumeric('member_code')->name('fan-garden.guestbook.store');
+Route::delete('/fan-garden/{member_code}/guestbook/{entry}', [\App\Http\Controllers\FanGardenController::class, 'deleteGuestbook'])->whereAlphaNumeric('member_code')->whereNumber('entry')->name('fan-garden.guestbook.destroy');
+Route::post('/fan-garden/{member_code}/guestbook/{entry}/report', [\App\Http\Controllers\FanGardenController::class, 'reportGuestbook'])->whereAlphaNumeric('member_code')->whereNumber('entry')->name('fan-garden.guestbook.report');
 Route::get('/attendance', [AttendanceController::class, 'index'])->name('attendance');
 Route::get('/quizzes', [QuizController::class, 'index'])->name('quizzes.index');
 Route::get('/quizzes/create', [QuizController::class, 'create'])->middleware(RequireMember::class)->name('quizzes.create');

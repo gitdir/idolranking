@@ -53,12 +53,14 @@ if (edit) {
     const rotate = tools.querySelector('[data-garden-item-action="rotate"]');
     const remove = tools.querySelector('[data-garden-item-action="remove"]');
     const deletePlaced = tools.querySelector('[data-garden-item-action="delete"]');
+    const flowerDeleteDialog = garden.querySelector('#garden-flower-delete-confirmation');
     const nodes = new Map([...layer.children].map(node => [node.dataset.itemKey, node]));
     let state = JSON.parse(garden.querySelector('[data-garden-state]').textContent);
     let draft = null;
     let selected = null;
     let drag = null;
     let saving = false;
+    let pendingFlower = null;
 
     const addImage = (parent, src, className) => {
         const image = document.createElement('img');
@@ -301,11 +303,11 @@ if (edit) {
         if (selected?.key === key) selected = null;
     };
 
-    const deleteItem = key => {
-        const [kind, id] = key.split(':');
-        if (!window.confirm(kind === 'flower' ? actions.dataset.confirmFlower : actions.dataset.confirmDelete)) return;
-        draft[kind === 'flower' ? 'delete_flowers' : 'delete_items'].push(Number(id));
-        if (kind === 'item' && draft.background_id === Number(id)) {
+    const markDeleted = key => {
+        const [kind, rawId] = key.split(':');
+        const id = Number(rawId);
+        draft[kind === 'flower' ? 'delete_flowers' : 'delete_items'].push(id);
+        if (kind === 'item' && draft.background_id === id) {
             draft.background_id = null;
             draft.background = null;
         }
@@ -313,12 +315,30 @@ if (edit) {
         render();
     };
 
+    flowerDeleteDialog.querySelector('[data-garden-flower-delete-cancel]').addEventListener('click', () => flowerDeleteDialog.close());
+    flowerDeleteDialog.addEventListener('click', event => {
+        if (event.target === flowerDeleteDialog) flowerDeleteDialog.close();
+    });
+    flowerDeleteDialog.addEventListener('close', () => {
+        const key = pendingFlower;
+        pendingFlower = null;
+        if (flowerDeleteDialog.returnValue !== 'delete' || !draft || !key || saving) return;
+        markDeleted(key);
+        saveButton.focus();
+    });
+
     tools.addEventListener('click', event => {
         const button = event.target.closest('[data-garden-item-action]');
         const action = button?.dataset.gardenItemAction;
         if (!selected || !action || button.disabled || button.hidden || drag || saving) return;
         if (action === 'delete') {
-            deleteItem(selected.key);
+            if (selected.key.startsWith('flower:')) {
+                pendingFlower = selected.key;
+                flowerDeleteDialog.returnValue = '';
+                flowerDeleteDialog.showModal();
+            } else if (window.confirm(actions.dataset.confirmDelete)) {
+                markDeleted(selected.key);
+            }
             return;
         }
         if (action === 'flip') {

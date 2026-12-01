@@ -1,3 +1,7 @@
+:where(:focus:not(:focus-visible)) {
+    outline: none;
+}
+
 :where(
     a[href],
     button,

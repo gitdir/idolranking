@@ -88,7 +88,7 @@ final class FanGarden
             $definition = $catalog->random();
             $flowerIdx = DB::table('fan_garden_flowers')->insertGetId([
                 'garden_idx' => $gardenIdx, 'idol_idx' => $idolIdx, 'item_idx' => $definition->idx,
-                'name' => '',
+                'name' => mb_substr($target->name ?: (string) $target->english_name, 0, 100),
                 'species_code' => $definition->flower_species_code, 'color_code' => $definition->flower_color_code,
                 'rarity_code' => 'common', 'growth_stage' => 1, 'planted_at' => $now,
             ]);
@@ -197,14 +197,16 @@ final class FanGarden
             ->whereNull('deleted_at')->distinct()->count('check_in_date') >= 100;
     }
 
-    public function read(int $ownerIdx, bool $editable, bool $flowersOnly = false): array
+    public function read(int $ownerIdx, bool $editable): array
     {
         $garden = DB::table('fan_gardens')->where('member_idx', $ownerIdx)->first();
-        $inventory = $flowersOnly ? collect() : $this->inventory($ownerIdx);
         $flowers = $this->flowers($garden?->idx);
-        $background = $this->background($inventory->get($garden?->background_inventory_idx));
         $placements = $garden ? DB::table('fan_garden_placements')->where('garden_idx', $garden->idx)
             ->orderBy('z_index')->orderBy('idx')->get() : collect();
+        $placedInventoryIds = $placements->pluck('inventory_idx')->push($garden?->background_inventory_idx)->filter()->unique()->all();
+        $inventory = $editable || $placedInventoryIds !== []
+            ? $this->inventory($ownerIdx, ids: $editable ? null : $placedInventoryIds) : collect();
+        $background = $this->background($inventory->get($garden?->background_inventory_idx));
         $items = [];
         foreach ($placements as $placement) {
             $flower = $flowers->get($placement->flower_idx);
@@ -228,7 +230,7 @@ final class FanGarden
             ];
         }
 
-        $state = ['items' => $items, 'background' => $background];
+        $state = ['items' => $items, 'background' => $background, 'title' => $garden?->title];
         if ($editable) {
             $state += [
                 'revision' => (int) ($garden?->revision ?? 0),
@@ -245,6 +247,25 @@ final class FanGarden
         }
 
         return $state;
+    }
+
+    public function updateTitle(int $ownerIdx, ?string $title): void
+    {
+        DB::transaction(function () use ($ownerIdx, $title): void {
+            $owner = DB::table('members')->where('idx', $ownerIdx)->where('status', 'active')
+                ->where('member_level', '>', 0)->whereNull('deleted_at')->lockForUpdate()->first(['idx']);
+            abort_unless($owner, 404);
+            $now = now('UTC');
+            if ($title === null) {
+                DB::table('fan_gardens')->where('member_idx', $ownerIdx)
+                    ->update(['title' => null, 'updated_at' => $now]);
+                return;
+            }
+
+            DB::table('fan_gardens')->upsert([
+                'member_idx' => $ownerIdx, 'title' => $title, 'created_at' => $now, 'updated_at' => $now,
+            ], ['member_idx'], ['title', 'updated_at']);
+        }, 3);
     }
 
     public function save(int $ownerIdx, int $actorIdx, bool $isAdmin, array $data): array
@@ -444,13 +465,14 @@ final class FanGarden
         ]);
     }
 
-    private function inventory(int $ownerIdx, $now = null)
+    private function inventory(int $ownerIdx, $now = null, ?array $ids = null)
     {
         $language = app()->getLocale();
         return DB::table('fan_garden_inventory as inv')->join('fan_garden_items as item', 'item.idx', '=', 'inv.item_idx')
             ->leftJoin('fan_garden_item_translations as local', fn ($join) => $join->on('local.item_idx', '=', 'item.idx')->where('local.language_code', $language))
             ->leftJoin('fan_garden_item_translations as fallback', fn ($join) => $join->on('fallback.item_idx', '=', 'item.idx')->where('fallback.language_code', config('app.fallback_locale', 'en')))
             ->where('inv.member_idx', $ownerIdx)->whereNull('inv.deleted_at')->whereNull('inv.expired_at')
+            ->when($ids !== null, fn ($query) => $query->whereIn('inv.idx', $ids))
             ->where(fn ($query) => $query->whereNull('inv.expires_at')->orWhere('inv.expires_at', '>', $now ?? now('UTC')))
             ->orderBy('item.sort_order')->orderBy('inv.idx')
             ->get(['inv.*', 'item.item_type', 'item.category_code', 'item.image_path', 'item.display_width', 'item.display_height',
@@ -506,7 +528,7 @@ final class FanGarden
     private function image(object $item): ?string
     {
         $path = (string) $item->image_path;
-        if (!preg_match('~\A(?:fan-garden|assets/fan-garden|images/fan-garden)/[a-zA-Z0-9_/-]*[a-zA-Z0-9_-]+\.(?:svg|webp|png|jpe?g)\z~D', $path)) {
+        if (!preg_match('~\A(?:fan-garden|assets/fan-garden|images/fan-garden)/[a-zA-Z0-9_/-]*[a-zA-Z0-9_-]+\.webp\z~D', $path)) {
             return null;
         }
         return str_starts_with($path, 'fan-garden/')

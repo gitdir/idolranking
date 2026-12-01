@@ -29,5 +29,7 @@ import './voting-trend';
 import './fan-garden';
 import './fan-garden-scene';
 import './fan-garden-flower-info';
+import './fan-garden-guestbook';
+import './fan-garden-title';
 import './quizzes';
 import '../css/quizzes.css';

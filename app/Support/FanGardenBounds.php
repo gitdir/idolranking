@@ -7,13 +7,13 @@ use Illuminate\Support\Facades\Storage;
 
 final class FanGardenBounds
 {
-    // 각 기본 SVG를 투명 캔버스에 렌더링해 얻은 이미지 크기와 알파 경계.
-    private const SVG_BOUNDS = [
-        'images/fan-garden/cherry-blossom.svg' => [180, 147, 26.75, 8, 156, 143],
-        'images/fan-garden/rose.svg' => [180, 147, 25.75, 16, 138, 146.5],
-        'images/fan-garden/hydrangea.svg' => [180, 147, 33.5, 19, 136, 146],
-        'images/fan-garden/sunflower.svg' => [180, 147, 27, 3, 153, 147],
-        'images/fan-garden/default-pot.svg' => [68, 57, 0, 0, 68, 57],
+    // 기존 고정 자산의 측정 경계를 유지해 교체 후에도 편집 히트박스를 보존한다.
+    private const FIXED_BOUNDS = [
+        'images/fan-garden/cherry-blossom.webp' => [180, 147, 26.75, 8, 156, 143],
+        'images/fan-garden/rose.webp' => [180, 147, 25.75, 16, 138, 146.5],
+        'images/fan-garden/hydrangea.webp' => [180, 147, 33.5, 19, 136, 146],
+        'images/fan-garden/sunflower.webp' => [180, 147, 27, 3, 153, 147],
+        'images/fan-garden/default-pot.webp' => [68, 57, 0, 0, 68, 57],
     ];
 
     public static function image(?string $path, float $width, float $height, bool $bottom = false): array
@@ -24,7 +24,7 @@ final class FanGardenBounds
 
         $boundsPath = str_starts_with($path, 'fan-garden/flowers/legacy/')
             ? 'images/fan-garden/'.basename($path) : $path;
-        $source = self::SVG_BOUNDS[$boundsPath] ?? self::localImage($path);
+        $source = self::FIXED_BOUNDS[$boundsPath] ?? self::localImage($path);
         if (!$source) {
             return [0, 0, $width, $height];
         }
@@ -69,12 +69,15 @@ final class FanGardenBounds
             }
             [$w, $h, $type] = $info;
             $full = [$w, $h, 0, 0, $w, $h];
-            if (!extension_loaded('gd') || !in_array($type, [IMAGETYPE_PNG, IMAGETYPE_WEBP], true)
-                || $w * $h > 16_777_216) {
+            if (!function_exists('imagecreatefromwebp') || $type !== IMAGETYPE_WEBP || $w * $h > 16_777_216) {
                 return $full;
             }
-            $decode = $type === IMAGETYPE_PNG ? 'imagecreatefrompng' : 'imagecreatefromwebp';
-            $image = function_exists($decode) ? @$decode($file) : false;
+            // Animated WebP uses the full canvas so every frame stays inside the hitbox.
+            $header = @file_get_contents($file, false, null, 0, 21);
+            if (is_string($header) && strlen($header) === 21 && substr($header, 12, 4) === 'VP8X' && (ord($header[20]) & 0x02)) {
+                return $full;
+            }
+            $image = @imagecreatefromwebp($file);
             if (!$image) {
                 return $full;
             }

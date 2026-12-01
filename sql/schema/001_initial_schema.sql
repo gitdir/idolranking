@@ -824,7 +824,7 @@ CREATE TABLE fan_garden_items (
     flower_color_code VARCHAR(32) NULL COMMENT '꽃 아이템의 색상 코드',
     category_code VARCHAR(24) NOT NULL COMMENT '저장 카테고리',
     item_type VARCHAR(24) NOT NULL COMMENT '상품 동작 유형',
-    image_path VARCHAR(255) NOT NULL COMMENT '공개 디스크 상대 경로',
+    image_path VARCHAR(255) NOT NULL COMMENT 'WebP 공개 디스크 상대 경로',
     display_width SMALLINT UNSIGNED NOT NULL COMMENT '논리 너비',
     display_height SMALLINT UNSIGNED NOT NULL COMMENT '논리 높이',
     is_rotatable TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '90도 단위 시계 방향 회전 허용 여부',
@@ -877,6 +877,7 @@ CREATE TABLE fan_garden_inventory (
 CREATE TABLE fan_gardens (
     idx BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '고유 ID',
     member_idx BIGINT UNSIGNED NOT NULL COMMENT '정원 소유자 회원 ID',
+    title VARCHAR(50) NULL COMMENT '회원 지정 가든 제목',
     background_inventory_idx BIGINT UNSIGNED NULL COMMENT '적용된 배경 소유품 ID',
     revision INT UNSIGNED NOT NULL DEFAULT 0 COMMENT '편집 충돌 방지 리비전',
     created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '생성 시각',
@@ -891,7 +892,7 @@ CREATE TABLE fan_garden_growth_images (
     growth_stage SMALLINT UNSIGNED NOT NULL COMMENT '이미지를 적용할 꽃 성장 단계',
     species_code VARCHAR(32) NOT NULL COMMENT '꽃 종 코드, 1단계 공통 이미지는 빈 값',
     color_code VARCHAR(32) NOT NULL COMMENT '꽃 색상 코드, 1단계 공통 이미지는 빈 값',
-    image_path VARCHAR(255) NOT NULL COMMENT '성장 이미지의 공개 상대 경로',
+    image_path VARCHAR(255) NOT NULL COMMENT 'WebP 성장 이미지의 공개 상대 경로',
     PRIMARY KEY (growth_stage, species_code, color_code),
     CONSTRAINT ck_fg_growth_image_variant CHECK (
         (growth_stage = 1 AND species_code = '' AND color_code = '')
@@ -988,3 +989,29 @@ CREATE TABLE fan_garden_gifts (
     CONSTRAINT fk_fg_gifts_6 FOREIGN KEY (heart_history_idx) REFERENCES heart_histories (idx),
     CONSTRAINT fk_fg_gifts_7 FOREIGN KEY (inventory_idx) REFERENCES fan_garden_inventory (idx)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='상점 선물과 수령 이력';
+
+CREATE TABLE fan_garden_guestbook_entries (
+    idx BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '방명록 글 ID',
+    owner_member_idx BIGINT UNSIGNED NOT NULL COMMENT '정원 소유 회원 ID',
+    author_member_idx BIGINT UNSIGNED NOT NULL COMMENT '작성 회원 ID',
+    body VARCHAR(1000) NOT NULL COMMENT '방명록 본문',
+    created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '작성 시각',
+    deleted_at DATETIME(6) NULL COMMENT '삭제 시각',
+    PRIMARY KEY (idx),
+    KEY ix_fg_guestbook_owner (owner_member_idx, deleted_at, created_at, idx),
+    KEY ix_fg_guestbook_author (author_member_idx),
+    CONSTRAINT fk_fg_guestbook_owner FOREIGN KEY (owner_member_idx) REFERENCES members (idx),
+    CONSTRAINT fk_fg_guestbook_author FOREIGN KEY (author_member_idx) REFERENCES members (idx)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='팬 가든 방명록';
+
+CREATE TABLE fan_garden_guestbook_reports (
+    entry_idx BIGINT UNSIGNED NOT NULL COMMENT '신고한 방명록 글 ID',
+    reporter_member_idx BIGINT UNSIGNED NOT NULL COMMENT '신고 회원 ID',
+    reason VARCHAR(32) NOT NULL COMMENT '신고 사유 코드',
+    details VARCHAR(2000) NULL COMMENT '신고 상세 내용',
+    created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '신고 시각',
+    PRIMARY KEY (entry_idx, reporter_member_idx),
+    KEY ix_fg_guestbook_report_member (reporter_member_idx),
+    CONSTRAINT fk_fg_guestbook_report_entry FOREIGN KEY (entry_idx) REFERENCES fan_garden_guestbook_entries (idx),
+    CONSTRAINT fk_fg_guestbook_report_member FOREIGN KEY (reporter_member_idx) REFERENCES members (idx)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='팬 가든 방명록 신고';

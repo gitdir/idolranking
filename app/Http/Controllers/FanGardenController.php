@@ -4,44 +4,73 @@ namespace App\Http\Controllers;
 
 use App\Support\BusinessTime;
 use App\Support\FanGarden;
+use App\Support\FanGardenGuestbook;
 use App\Support\IdolLocalizationResolver;
 use App\Support\ManagedImageStorage;
 use App\Support\PublicRanking;
 use App\Support\PublicUrl;
 use Illuminate\Http\Request;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class FanGardenController extends Controller
 {
+    private const TITLE_LIMIT = 50;
+
     public function __invoke(Request $request, IdolLocalizationResolver $localizations, PublicRanking $ranking, FanGarden $gardens)
     {
         $viewer = $request->attributes->get('currentMember');
-        $isAdmin = $this->isAdmin($viewer);
-        $member = $this->owner($request, $viewer, $isAdmin);
-        $publicOwnerIdx = null;
-        $code = $request->query('member_code');
-        if (!$isAdmin && is_string($code) && $code !== $member?->member_code && preg_match('/\A[A-Za-z0-9]{1,12}\z/', $code)) {
-            $publicOwnerIdx = DB::table('fan_gardens as garden')->join('members as owner', 'owner.idx', '=', 'garden.member_idx')
-                ->where('owner.member_code', $code)->where('owner.status', 'active')
-                ->where('owner.member_level', '>', 0)->whereNull('owner.deleted_at')->value('owner.idx');
-            if ($publicOwnerIdx !== null) {
-                $member = null;
-            }
+
+        if ($viewer !== null) {
+            return redirect()->route('fan-garden.show', ['member_code' => $viewer->member_code]);
         }
+
+        return $this->renderGarden($request, null, $localizations, $ranking, $gardens);
+    }
+
+    public function show(Request $request, string $member_code, IdolLocalizationResolver $localizations, PublicRanking $ranking, FanGarden $gardens)
+    {
+        return $this->renderGarden($request, $this->owner($member_code), $localizations, $ranking, $gardens);
+    }
+
+    public function random(Request $request)
+    {
+        $from = $request->query('from');
+        $members = $this->accessibleMembers()->join('fan_gardens', 'fan_gardens.member_idx', '=', 'members.idx');
+        if (is_string($from) && $from !== '') {
+            $members->where('members.member_code', '<>', $from);
+        }
+        $code = $members->inRandomOrder()->value('members.member_code');
+        if ($code === null && is_string($from) && $from !== '') {
+            $code = $this->accessibleMembers()->where('member_code', $from)->value('member_code');
+        }
+
+        return $code === null
+            ? redirect()->route('fan-garden.index')
+            : redirect()->route('fan-garden.show', ['member_code' => $code]);
+    }
+
+    private function renderGarden(Request $request, ?object $member, IdolLocalizationResolver $localizations, PublicRanking $ranking, FanGarden $gardens)
+    {
+        $viewer = $request->attributes->get('currentMember');
+        $isAdmin = $this->isAdmin($viewer);
         $isOwner = $viewer !== null && $member !== null && (int) $viewer->idx === (int) $member->idx;
-        $canManageGarden = $member !== null && ($isOwner || $isAdmin);
+        $canManageGarden = $member !== null && $this->canManageGarden($viewer, $member);
         $canEdit = $canManageGarden && $gardens->canEdit($member, $isAdmin);
-        $ownerHeartBalance = $canManageGarden ? (int) $member->heart_balance : null;
-        $ownerIdx = $member?->idx ?? $publicOwnerIdx;
+        $ownerIdx = $member?->idx;
+        $ownerHeartBalance = $canManageGarden
+            ? (int) ($isOwner ? $viewer->heart_balance : DB::table('members')->where('idx', $ownerIdx)->value('heart_balance'))
+            : null;
         $gardenState = $ownerIdx !== null
-            ? $gardens->read((int) $ownerIdx, $canEdit, flowersOnly: $publicOwnerIdx !== null) : ['items' => [], 'background' => null];
+            ? $gardens->read((int) $ownerIdx, $canEdit) : ['items' => [], 'background' => null];
         $canTestPlanting = $isAdmin && $isOwner;
         $plantTargets = $canTestPlanting && $gardenState['active_flower_count'] < FanGarden::MAX_FLOWERS
             ? $gardens->plantTargets((int) $member->idx) : collect();
         $plantNames = $localizations->resolveMany($plantTargets);
         $systemItems = $gardens->systemItems();
         $topVoted = [];
-        if ($member) {
+        if ($canManageGarden) {
             $rows = $gardens->topVoted((int) $member->idx);
             $names = $localizations->resolveMany($rows);
             $images = $ranking->representativeImageUrls($rows->pluck('idx')->all(), ...BusinessTime::month());
@@ -55,14 +84,20 @@ class FanGardenController extends Controller
             ])->all();
         }
 
+        $customTitle = $gardenState['title'] ?? null;
+
         return view('fan-garden.index', [
             'member' => $member,
+            'guestbook' => $ownerIdx === null ? null : FanGardenGuestbook::page((int) $ownerIdx),
             'isOwner' => $isOwner,
             'canManageGarden' => $canManageGarden,
             'canEdit' => $canEdit,
             'gardenState' => $gardenState,
             'flowerInformation' => $ownerIdx === null ? [] : $gardens->flowerInformation((int) $ownerIdx, $gardenState['items'], $localizations),
             'gardenNicknameUrl' => $canManageGarden ? route('fan-garden.nickname', ['member_code' => $member->member_code]) : null,
+            'gardenTitle' => $member === null ? null : ($customTitle ?? $this->defaultTitle($member)),
+            'customGardenTitle' => $customTitle,
+            'gardenTitleLimit' => self::TITLE_LIMIT,
             'gardenSaveUrl' => $canEdit ? route('fan-garden.save', ['member_code' => $member->member_code]) : null,
             'ownerHeartBalance' => $ownerHeartBalance,
             'topVoted' => $topVoted,
@@ -82,24 +117,25 @@ class FanGardenController extends Controller
         ]);
     }
 
-    public function plant(Request $request, FanGarden $gardens)
+    public function plant(Request $request, string $member_code, FanGarden $gardens)
     {
         $viewer = $request->attributes->get('currentMember');
         abort_unless($this->isAdmin($viewer), 403);
-        $owner = $this->owner($request, $viewer, true, true);
+        $owner = $this->owner($member_code);
         abort_unless((int) $owner->idx === (int) $viewer->idx, 403);
         $data = $request->validate(['idol_idx' => ['required', 'integer', 'min:1']]);
         $gardens->plant((int) $viewer->idx, (int) $data['idol_idx']);
 
-        return redirect()->route('fan-garden.index');
+        return redirect()->route('fan-garden.show', ['member_code' => $owner->member_code]);
     }
 
-    public function save(Request $request, FanGarden $gardens)
+    public function save(Request $request, string $member_code, FanGarden $gardens)
     {
         $viewer = $request->attributes->get('currentMember');
         abort_unless($viewer, 403);
         $isAdmin = $this->isAdmin($viewer);
-        $member = $this->owner($request, $viewer, $isAdmin, true);
+        $member = $this->owner($member_code);
+        abort_unless($this->canManageGarden($viewer, $member), 403);
         $data = $request->validate([
             'revision' => ['required', 'integer', 'min:0', 'max:4294967294'],
             'background_id' => ['nullable', 'integer', 'min:1'],
@@ -119,11 +155,12 @@ class FanGardenController extends Controller
         return response()->json($gardens->save((int) $member->idx, (int) $viewer->idx, $isAdmin, $data));
     }
 
-    public function nickname(Request $request, FanGarden $gardens)
+    public function nickname(Request $request, string $member_code, FanGarden $gardens)
     {
         $viewer = $request->attributes->get('currentMember');
         abort_unless($viewer, 403);
-        $owner = $this->owner($request, $viewer, $this->isAdmin($viewer), true);
+        $owner = $this->owner($member_code);
+        abort_unless($this->canManageGarden($viewer, $owner), 403);
         $data = $request->validate([
             'flower_idx' => ['required', 'integer', 'min:1'],
             'nickname' => ['present', 'nullable', 'string', 'max:20'],
@@ -134,28 +171,116 @@ class FanGardenController extends Controller
         return response()->json(['nickname' => $nickname]);
     }
 
+    public function title(Request $request, string $member_code, FanGarden $gardens)
+    {
+        $owner = $this->owner($member_code);
+        abort_unless($this->canManageGarden($request->attributes->get('currentMember'), $owner), 403);
+        $data = $request->validate([
+            'title' => ['bail', 'present', 'nullable', 'string', 'max:'.self::TITLE_LIMIT, 'not_regex:/[\r\n]/'],
+        ], [
+            'title.max' => __('fan_garden.garden_title_too_long', ['max' => self::TITLE_LIMIT]),
+            'title.not_regex' => __('fan_garden.garden_title_error'),
+        ]);
+        $title = $data['title'] ?? null;
+        $gardens->updateTitle((int) $owner->idx, $title);
+
+        return response()->json(['title' => $title ?? $this->defaultTitle($owner), 'custom_title' => $title]);
+    }
+
+    private function defaultTitle(object $owner): string
+    {
+        return filled($owner->nickname) ? __('fan_garden.garden_default_title', ['nickname' => $owner->nickname]) : __('fan_garden.page_title');
+    }
+
+    public function writeGuestbook(Request $request, string $member_code)
+    {
+        $viewer = $request->attributes->get('currentMember');
+        abort_unless($viewer, 403);
+        $owner = $this->owner($member_code);
+        $body = $request->input('guestbook_body');
+        if (is_string($body)) {
+            $request->merge(['guestbook_body' => str_replace(["\r\n", "\r"], "\n", $body)]);
+        }
+        $data = $request->validate([
+            'guestbook_body' => ['bail', 'required', 'string', 'max:'.FanGardenGuestbook::MAX_LENGTH,
+                function ($attribute, $value, $fail) {
+                    if (FanGardenGuestbook::containsLink($value)) {
+                        $fail(__('fan_garden.guestbook_links_forbidden'));
+                    }
+                }],
+        ], ['guestbook_body.max' => __('fan_garden.guestbook_too_long', ['max' => FanGardenGuestbook::MAX_LENGTH])]);
+        DB::table('fan_garden_guestbook_entries')->insert([
+            'owner_member_idx' => $owner->idx, 'author_member_idx' => $viewer->idx,
+            'body' => $data['guestbook_body'], 'created_at' => now('UTC'),
+        ]);
+
+        return redirect()->route('fan-garden.show', ['member_code' => $owner->member_code])->withFragment('garden-guestbook');
+    }
+
+    public function deleteGuestbook(Request $request, string $member_code, string $entry)
+    {
+        $viewer = $request->attributes->get('currentMember');
+        abort_unless($viewer, 403);
+        $owner = $this->owner($member_code);
+        $record = FanGardenGuestbook::visibleEntries((int) $owner->idx)->where('entry.idx', $entry)->first(['entry.author_member_idx']);
+        abort_unless($record, 404);
+        abort_unless(FanGardenGuestbook::mayDelete($viewer, (int) $record->author_member_idx), 403);
+        DB::table('fan_garden_guestbook_entries')->where('idx', $entry)->where('owner_member_idx', $owner->idx)
+            ->whereNull('deleted_at')->update(['deleted_at' => now('UTC')]);
+
+        return redirect()->route('fan-garden.show', ['member_code' => $owner->member_code])->withFragment('garden-guestbook');
+    }
+
+    public function reportGuestbook(Request $request, string $member_code, string $entry)
+    {
+        $viewer = $request->attributes->get('currentMember');
+        abort_unless($viewer, 403);
+        $owner = $this->owner($member_code);
+        $data = $request->validate([
+            'reason' => ['required', Rule::in(['spam', 'harassment_hate', 'inappropriate_content', 'other'])],
+            'details' => ['nullable', 'string', 'max:2000', 'required_if:reason,other'],
+        ]);
+
+        return DB::transaction(function () use ($owner, $entry, $viewer, $data) {
+            $record = FanGardenGuestbook::visibleEntries((int) $owner->idx)->where('entry.idx', $entry)
+                ->lockForUpdate()->first(['entry.author_member_idx']);
+            abort_unless($record, 404, __('ui.comment_not_found'));
+            abort_if((int) $record->author_member_idx === (int) $viewer->idx, 422, __('ui.cannot_report_own_comment'));
+            $reports = DB::table('fan_garden_guestbook_reports');
+            if ($reports->where('entry_idx', $entry)->where('reporter_member_idx', $viewer->idx)->exists()) {
+                return response()->json(['success' => false, 'message' => __('ui.already_reported_comment')], 409);
+            }
+            DB::table('fan_garden_guestbook_reports')->insert([
+                'entry_idx' => $entry, 'reporter_member_idx' => $viewer->idx,
+                'reason' => $data['reason'], 'details' => $data['details'] ?? null, 'created_at' => now('UTC'),
+            ]);
+
+            return response()->json(['success' => true, 'message' => __('ui.report_submitted_thanks')], 201);
+        }, 3);
+    }
+
+    private function canManageGarden(?object $viewer, object $owner): bool
+    {
+        return $viewer !== null && ((int) $viewer->idx === (int) $owner->idx || $this->isAdmin($viewer));
+    }
+
     private function isAdmin(?object $viewer): bool
     {
         return $viewer !== null && (int) $viewer->member_level === 10 && (int) $viewer->is_dummy === 0;
     }
 
-    private function owner(Request $request, ?object $viewer, bool $isAdmin, bool $strict = false): ?object
+    private function owner(string $code): object
     {
-        $code = $request->query('member_code');
-        if ($viewer === null || $code === null || $code === $viewer->member_code) {
-            return $viewer;
-        }
-        if (!$isAdmin) {
-            abort_if($strict, 403);
-
-            return $viewer;
-        }
-        abort_unless(is_string($code) && preg_match('/\A[A-Za-z0-9]{1,12}\z/', $code), 404);
-        $owner = DB::table('members')->where('member_code', $code)->where('status', 'active')
-            ->where('member_level', '>', 0)->whereNull('deleted_at')
-            ->first(['idx', 'member_code', 'nickname', 'country_code', 'profile_image_path', 'heart_balance']);
+        $owner = $this->accessibleMembers()->where('member_code', $code)
+            ->first(['idx', 'member_code', 'nickname', 'country_code', 'profile_image_path']);
         abort_unless($owner, 404);
 
         return $owner;
+    }
+
+    private function accessibleMembers(): Builder
+    {
+        return DB::table('members')->where('members.status', 'active')
+            ->where('members.member_level', '>', 0)->whereNull('members.deleted_at');
     }
 }
