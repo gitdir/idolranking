@@ -37,9 +37,9 @@ final class FanGardenGuestbook
             ->fragment('garden-guestbook');
     }
 
-    public static function mayDelete(?object $viewer, int $authorIdx): bool
+    public static function mayDelete(?object $viewer, int $ownerIdx, int $authorIdx): bool
     {
-        return $viewer !== null && ((int) $viewer->idx === $authorIdx
+        return $viewer !== null && (in_array((int) $viewer->idx, [$ownerIdx, $authorIdx], true)
             || ((int) $viewer->member_level === 10 && (int) $viewer->is_dummy === 0));
     }
 }

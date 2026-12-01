@@ -101,7 +101,7 @@ class FanGardenPreviewTest extends TestCase
             $this->withSession(['locale' => $locale])->get(route('fan-garden.index'))->assertOk()
                 ->assertSee('<html lang="'.$locale.'">', false)
                 ->assertSee(__('fan_garden.sign_in_note', [], $locale))
-                ->assertSee(__('fan_garden.under_development', [], $locale));
+                ->assertSee(__('fan_garden.recent_visitors_empty', [], $locale));
             $this->get($garden)->assertOk()->assertSee(__('fan_garden.garden_default_title', ['nickname' => 'Garden Member'], $locale))
                 ->assertDontSee('data-garden-state', false)
                 ->assertDontSee('id="garden-flower-delete-confirmation"', false);
@@ -167,7 +167,8 @@ class FanGardenPreviewTest extends TestCase
         DB::table('fan_garden_item_translations')->insert([
             'item_idx' => $variant, 'language_code' => 'en', 'name' => 'Purple tulip',
         ]);
-        $this->get($index)->assertOk()->assertSee('Purple tulip');
+        $this->get($index)->assertOk()->assertDontSee('id="garden-shop"', false)
+            ->assertViewHas('shopItems', fn ($items) => $items->contains(fn ($item) => $item['name'] === 'Purple tulip'));
         $this->post($plant, ['idol_idx' => 1])->assertRedirect($index);
         $this->assertDatabaseHas('fan_garden_flowers', [
             'idol_idx' => 1, 'item_idx' => $variant, 'species_code' => 'tulip', 'color_code' => 'purple',
@@ -800,16 +801,18 @@ class FanGardenPreviewTest extends TestCase
         $report = route('fan-garden.guestbook.report', $entry);
         $delete = route('fan-garden.guestbook.destroy', $entry);
         $this->postJson($report, ['reason' => 'spam'])->assertUnprocessable();
-        $this->withSession(['member_idx' => 1])->get($show)->assertOk()
+        $this->withSession(['member_idx' => 4])->get($show)->assertOk()
             ->assertDontSee('data-guestbook-delete=', false)->assertSee('data-comment-report-open', false);
         $this->deleteJson($delete)->assertForbidden();
+        $this->withSession(['member_idx' => 1])->get($show)->assertOk()
+            ->assertSee('data-guestbook-delete=', false)->assertSee('data-comment-report-open', false);
         $this->postJson($report, ['reason' => 'spam'])->assertCreated();
         $this->postJson($report, ['reason' => 'spam'])->assertConflict();
         $this->assertDatabaseHas('fan_garden_guestbook_reports', ['reporter_member_idx' => 1, 'entry_idx' => 1]);
         $this->withSession(['member_idx' => 3, 'acting_dummy_member_idx' => 4])->get($show)->assertOk()
             ->assertSee('data-guestbook-delete=', false)->assertSee('data-comment-report-open', false);
         $this->delete(route('fan-garden.guestbook.destroy', ['member_code' => 'memberCode02', 'entry' => 1]))->assertNotFound();
-        $this->delete($delete)->assertRedirect($show.'#garden-guestbook');
+        $this->withSession(['member_idx' => 1])->delete($delete)->assertRedirect($show.'#garden-guestbook');
         $this->get($show)->assertOk()->assertDontSee('Hello!');
         $this->assertDatabaseCount('fan_garden_guestbook_reports', 1);
     }
@@ -829,6 +832,43 @@ class FanGardenPreviewTest extends TestCase
             ->assertDontSee('Garden note 01.')->assertDontSee('data-comment-report-open', false)
             ->assertDontSee('data-guestbook-delete=', false);
         $this->get($url.'?guestbook_page=2')->assertOk()->assertSee('Garden note 01.')->assertDontSee('Garden note 02.');
+    }
+
+    public function test_recent_visitors_records_unique_other_members_and_throttles_refreshes(): void
+    {
+        $this->database();
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-01 12:00:00', 'UTC'));
+        foreach (range(1, 14) as $idx) {
+            DB::table('members')->insert(['idx' => $idx, 'member_code' => 'visitor'.$idx, 'nickname' => 'Visitor '.$idx]);
+        }
+        DB::table('fan_gardens')->insert(['idx' => 1, 'member_idx' => 1]);
+        $url = route('fan-garden.show', 'visitor1');
+        $this->withSession(['locale' => 'en'])->get($url)->assertOk()->assertSee('No recent visitors yet.');
+        $this->withSession(['member_idx' => 1])->get($url)->assertOk();
+        $this->withSession(['member_idx' => 2])->head($url)->assertOk();
+        $this->get(route('fan-garden.show', 'visitor3'))->assertOk();
+        $this->assertDatabaseCount('fan_garden_visitors', 0);
+        $this->assertDatabaseCount('fan_gardens', 1);
+
+        $this->get($url)->assertOk()->assertSee('target="_blank" rel="noopener noreferrer"', false)
+            ->assertSee(route('member.fan-posts', 'visitor2'));
+        $this->travel(30)->seconds();
+        $this->get($url)->assertOk();
+        $this->assertDatabaseHas('fan_garden_visitors', ['visitor_member_idx' => 2, 'last_visited_at' => '2026-12-01 12:00:00']);
+        $this->travel(31)->seconds();
+        $this->get($url)->assertOk();
+        $this->assertDatabaseCount('fan_garden_visitors', 1);
+        $this->assertDatabaseHas('fan_garden_visitors', ['visitor_member_idx' => 2, 'last_visited_at' => '2026-12-01 12:01:01']);
+
+        foreach (range(3, 14) as $idx) {
+            DB::table('fan_garden_visitors')->insert([
+                'garden_idx' => 1, 'visitor_member_idx' => $idx, 'last_visited_at' => sprintf('2026-12-01 12:00:%02d', $idx),
+            ]);
+        }
+        DB::table('members')->where('idx', 14)->update(['status' => 'inactive']);
+        $this->withSession(['member_idx' => 1])->get($url)->assertOk()
+            ->assertViewHas('recentVisitors', fn ($visitors) => $visitors->pluck('member_code')->all()
+                === ['visitor2', 'visitor13', 'visitor12', 'visitor11', 'visitor10', 'visitor9', 'visitor8', 'visitor7', 'visitor6', 'visitor5']);
     }
 
     protected function database(): void

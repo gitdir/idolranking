@@ -13,13 +13,13 @@
             data-link-error="{{ __('fan_garden.guestbook_links_forbidden') }}"
             data-length-error="{{ __('fan_garden.guestbook_too_long', ['max' => $limit]) }}">
             @csrf
-            <textarea id="garden-guestbook-message" name="guestbook_body" rows="2" required
-                aria-label="{{ __('fan_garden.guestbook_placeholder') }}" aria-describedby="garden-guestbook-counter garden-guestbook-error"
-                placeholder="{{ __('fan_garden.guestbook_placeholder') }}">{{ is_string(old('guestbook_body')) ? old('guestbook_body') : '' }}</textarea>
             <div class="fan-garden-guestbook-actions">
-                <output id="garden-guestbook-counter" for="garden-guestbook-message" data-max="{{ $limit }}">0 / {{ $limit }}</output>
+                <input type="text" id="garden-guestbook-message" name="guestbook_body" required
+                    aria-label="{{ __('fan_garden.guestbook_placeholder') }}" aria-describedby="garden-guestbook-counter garden-guestbook-error"
+                    placeholder="{{ __('fan_garden.guestbook_placeholder') }}" value="{{ is_string(old('guestbook_body')) ? old('guestbook_body') : '' }}">
                 <button class="fan-garden-button fan-garden-button--pink" type="submit">{{ __('fan_garden.submit') }}</button>
             </div>
+            <output id="garden-guestbook-counter" for="garden-guestbook-message" data-max="{{ $limit }}">0 / {{ $limit }}</output>
             <p id="garden-guestbook-error" class="fan-garden-edit-error" role="alert" @if (!$errors->has('guestbook_body')) hidden @endif>{{ $errors->first('guestbook_body') }}</p>
         </form>
     @elseif ($member)
@@ -32,7 +32,7 @@
             @foreach ($guestbook as $entry)
                 @php
                     $mayReport = $viewer && (int) $viewer->idx !== (int) $entry->author_member_idx;
-                    $mayDelete = \App\Support\FanGardenGuestbook::mayDelete($viewer, (int) $entry->author_member_idx);
+                    $mayDelete = \App\Support\FanGardenGuestbook::mayDelete($viewer, (int) $member->idx, (int) $entry->author_member_idx);
                     $canReport = $canReport || $mayReport;
                     $canDelete = $canDelete || $mayDelete;
                     $routeParams = ['member_code' => $member->member_code, 'entry' => $entry->idx];

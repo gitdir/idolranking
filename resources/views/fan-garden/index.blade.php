@@ -144,7 +144,7 @@
                         <p class="fan-garden-edit-error" data-garden-error role="alert" hidden></p>
                     @endif
                 </div>
-                <div class="fan-garden-bottom-grid">
+                {{-- Garden Shop preview is retained for future development.
                     <section class="fan-garden-card" id="garden-shop" aria-labelledby="garden-shop-title">
                         <h2 id="garden-shop-title">{{ __('fan_garden.garden_shop') }}</h2>
                         <div class="fan-garden-shop-tabs" role="group" aria-label="{{ __('fan_garden.shop_categories') }}">
@@ -165,8 +165,8 @@
                         <p class="fan-garden-note">{{ __('fan_garden.preview_unavailable') }}</p>
                     </section>
 
-                    @include('fan-garden.guestbook')
-                </div>
+                --}}
+                @include('fan-garden.guestbook')
             </div>
 
             <div class="fan-garden-right">
@@ -248,7 +248,6 @@
                             @endif
                         @endif
                         @if ($topVoted)
-                            <p class="fan-garden-note">{{ __('fan_garden.affection') }}</p>
                             <ol class="fan-garden-vote-list" role="list">
                                 @foreach ($topVoted as $idol)
                                     <li data-garden-affection="{{ $idol['idx'] }}">
@@ -297,7 +296,21 @@
                 </aside>
                 <section class="fan-garden-card" aria-labelledby="garden-visitors-title">
                     <h2 id="garden-visitors-title">{{ __('fan_garden.recent_visitors') }}</h2>
-                    <p class="fan-garden-placeholder">{{ __('fan_garden.under_development') }}</p>
+                    @if ($recentVisitors->isEmpty())
+                        <p class="fan-garden-note">{{ __('fan_garden.recent_visitors_empty') }}</p>
+                    @else
+                        @php([$before, $after] = explode(':nickname', __('fan_garden.recent_visitor_message'), 2))
+                        <ul class="fan-garden-visitor-list">
+                            @foreach ($recentVisitors as $visitor)
+                                @php($visitedAt = \Illuminate\Support\Carbon::parse($visitor->last_visited_at, 'UTC'))
+                                <li>
+                                    <span>{{ $before }}<a href="{{ route('member.fan-posts', ['member_code' => $visitor->member_code]) }}"
+                                        target="_blank" rel="noopener noreferrer" translate="no">{{ $visitor->nickname }}</a>{{ $after }}</span>
+                                    <time datetime="{{ $visitedAt->toIso8601String() }}">{{ $visitedAt->diffForHumans() }}</time>
+                                </li>
+                            @endforeach
+                        </ul>
+                    @endif
                 </section>
             </div>
         </div>

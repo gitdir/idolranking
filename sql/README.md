@@ -4,7 +4,7 @@ SQL files are the source of truth for database deployment. Laravel migrations an
 
 ## Fresh installation
 
-`deploy/mariadb11_schema.sql` is the authoritative fresh-install schema snapshot and production baseline. It currently contains 67 application tables plus `schema_patch_history` (68 tables total), 115 named foreign-key constraints, and no application records. Run it first, then run `deploy/mariadb11_seed.sql` for essential Heart reward configuration:
+`deploy/mariadb11_schema.sql` is the authoritative fresh-install schema snapshot and production baseline. It currently contains 68 application tables plus `schema_patch_history` (69 tables total), 117 named foreign-key constraints, and no application records. Run it first, then run `deploy/mariadb11_seed.sql` for essential Heart reward configuration:
 
 ```sh
 mariadb --default-character-set=utf8mb4 -u DB_USER -p DB_NAME < sql/deploy/mariadb11_schema.sql
@@ -22,6 +22,8 @@ The seed preserves the `watch_ads` reward configuration (50 Hearts, daily limit 
 The baseline schemas store birth and debut dates as VARCHAR(10). Birth dates remain nullable and recorded debut dates remain required. Apply patch `20261201_001_support_partial_idol_dates.sql` once on existing databases before accepting partial values. Before applying it, check the four source columns for zero dates or invalid legacy parts. Verify row counts, NULL counts, and existing values after conversion. The patch changes column types and does not backfill missing months or days.
 
 ## 팬 가든 스키마
+
+`20261201_012_create_fan_garden_visitors.sql`은 기존 정원과 회원을 참조하는 최근 방문자 테이블을 추가한다.
 
 `20261201_011_add_fan_garden_title.sql`은 `fan_gardens`에 선택 가든 제목 열을 추가한다. 기존 제목은 NULL로 시작하며 기존 배치와 리비전은 보존한다.
 

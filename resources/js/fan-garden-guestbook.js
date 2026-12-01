@@ -8,15 +8,13 @@ if (compose) {
     const limit = Number(counter.dataset.max);
     const links = new RegExp(compose.dataset.linkPattern, 'iu');
 
-    const resize = () => {
-        body.style.height = 'auto';
-        body.style.height = body.scrollHeight + body.offsetHeight - body.clientHeight + 'px';
+    const count = () => {
         const length = [...body.value].length;
         counter.value = length + ' / ' + limit;
         return length;
     };
     const validate = () => {
-        const length = resize();
+        const length = count();
         const value = body.value.normalize('NFKC').replace(/[。｡．]/gu, '.').replace(/\p{Cf}/gu, '');
         const message = length > limit ? compose.dataset.lengthError : links.test(value) ? compose.dataset.linkError : '';
         error.textContent = message;
@@ -25,9 +23,8 @@ if (compose) {
         return !message;
     };
 
-    resize();
+    count();
     body.addEventListener('input', validate);
-    window.addEventListener('resize', resize);
     compose.addEventListener('submit', event => {
         if (!validate()) {
             event.preventDefault();

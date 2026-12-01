@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Support\BusinessTime;
 use App\Support\FanGarden;
 use App\Support\FanGardenGuestbook;
+use App\Support\FanGardenVisitors;
 use App\Support\IdolLocalizationResolver;
 use App\Support\ManagedImageStorage;
 use App\Support\PublicRanking;
@@ -89,6 +90,10 @@ class FanGardenController extends Controller
         return view('fan-garden.index', [
             'member' => $member,
             'guestbook' => $ownerIdx === null ? null : FanGardenGuestbook::page((int) $ownerIdx),
+            'recentVisitors' => $ownerIdx === null ? collect() : FanGardenVisitors::recent(
+                (int) $ownerIdx,
+                $viewer !== null && $request->isMethod('GET') ? (int) $viewer->idx : null,
+            ),
             'isOwner' => $isOwner,
             'canManageGarden' => $canManageGarden,
             'canEdit' => $canEdit,
@@ -224,7 +229,7 @@ class FanGardenController extends Controller
         $owner = $this->owner($member_code);
         $record = FanGardenGuestbook::visibleEntries((int) $owner->idx)->where('entry.idx', $entry)->first(['entry.author_member_idx']);
         abort_unless($record, 404);
-        abort_unless(FanGardenGuestbook::mayDelete($viewer, (int) $record->author_member_idx), 403);
+        abort_unless(FanGardenGuestbook::mayDelete($viewer, (int) $owner->idx, (int) $record->author_member_idx), 403);
         DB::table('fan_garden_guestbook_entries')->where('idx', $entry)->where('owner_member_idx', $owner->idx)
             ->whereNull('deleted_at')->update(['deleted_at' => now('UTC')]);
 
