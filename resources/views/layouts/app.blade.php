@@ -21,6 +21,9 @@
             : $seoDescription;
         $seoImage = $pageSeo['image'] ?? ($publicSettings['social_image_path'] ?? null);
         $seoImageUrl = \App\Support\ManagedImageStorage::publicUrl($seoImage);
+        if (app()->isProduction()) {
+            $seoImageUrl = preg_replace('/^http:/i', 'https:', $seoImageUrl);
+        }
         $canonicalUrl = $pageSeo['url'] ?? request()->url();
         $authenticatedMember = request()->attributes->get('currentMember');
         $activityMember = request()->attributes->get('activityMember');
@@ -43,6 +46,10 @@
     @if($seoDescription)<meta property="og:description" content="{{ $seoDescription }}">@endif
     <meta property="og:image" content="{{ $seoImageUrl }}">
     <meta property="og:url" content="{{ $canonicalUrl }}">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="{{ $seoTitle }}">
+    @if($seoDescription)<meta name="twitter:description" content="{{ $seoDescription }}">@endif
+    <meta name="twitter:image" content="{{ $seoImageUrl }}">
     @if(!str_contains(strtolower($pageSeo['robots'] ?? ''), 'noindex'))
         <x-structured-data :data="$structuredData ?? match (true) {
             $isHomepage => \App\Support\StructuredData::homepage($seoTitle, $metaDescription, $canonicalUrl),

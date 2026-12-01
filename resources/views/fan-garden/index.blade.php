@@ -222,6 +222,7 @@
                     @if (!$member || $canManageGarden)
                     <section class="fan-garden-card" aria-labelledby="garden-top-voted-title">
                         <h2 id="garden-top-voted-title">{{ __('fan_garden.top_voted') }}</h2>
+                        <p class="fan-garden-vote-description">{{ __('fan_garden.top_voted_description') }}</p>
                         @if ($canTestPlanting)
                             <form id="garden-plant-seed" method="post" action="{{ route('fan-garden.plant', ['member_code' => $member->member_code]) }}" hidden>@csrf</form>
                             <x-confirmation-dialog id="garden-plant-confirmation" title-id="garden-plant-confirmation-title">
@@ -275,7 +276,7 @@
                                             data-garden-ripe="{{ $affection['can_plant'] ? 'true' : 'false' }}"
                                             aria-label="{{ __('fan_garden.plant_seed', ['name' => $idol['name']]) }}"
                                             @disabled(!$canTestPlanting || !$affection['can_plant'])>
-                                            <img src="{{ $seedImage }}" width="22" height="22" alt="">
+                                            <img src="{{ asset('images/fan-garden/seeds.webp') }}" width="22" height="22" alt="">
                                         </button>
                                     </li>
                                 @endforeach
