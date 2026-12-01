@@ -178,7 +178,8 @@ function Invoke-RemoteScript {
     # Quote each fixed-path/validated argument so spaces or shell metacharacters
     # cannot change the remote helper's argument boundaries.
     $remoteArguments = ($Arguments | ForEach-Object { "'$_'" }) -join ' '
-    $remoteCommand = "bash -s -- $remoteArguments"
+    # Windows PowerShell appends CRLF to native pipeline input.
+    $remoteCommand = "tr -d '\r' | bash -s -- $remoteArguments"
     $ttyOption = if ($AllocateTty) { '-tt' } else { '-T' }
     $options = @(
         $ttyOption, '-p', '65002', '-i', $SshKey,
