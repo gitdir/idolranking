@@ -40,8 +40,8 @@ final class AdminFanGardenFlowerProductController extends Controller
         ])['is_active'];
 
         DB::transaction(function () use ($idx, $data, $active): void {
-            $this->lockProduct($idx);
-            if ($active && !Products::complete(Products::stages([$idx])->get())) {
+            $product = $this->lockProduct($idx);
+            if ($active && !Products::hasPlantableImages($product, Products::stages([$idx])->get())) {
                 throw ValidationException::withMessages(['is_active' => '사용하려면 2~6단계 이미지와 표시 크기를 모두 등록해 주세요.']);
             }
             Products::query()->where('idx', $idx)->update($data + ['is_active' => $active, 'is_on_sale' => 0, 'updated_at' => now('UTC')]);
@@ -137,9 +137,11 @@ final class AdminFanGardenFlowerProductController extends Controller
         return response()->json(['products' => $this->products()]);
     }
 
-    private function lockProduct(int $idx): void
+    private function lockProduct(int $idx): object
     {
-        abort_unless(Products::query()->where('idx', $idx)->lockForUpdate()->first(['idx']), 404);
+        $product = Products::query()->where('idx', $idx)->lockForUpdate()->first();
+        abort_unless($product, 404);
+        return $product;
     }
 
     private function removeUnusedImage(string $path): void

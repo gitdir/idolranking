@@ -32,6 +32,20 @@ final class FanGardenFlowerProducts
             && Storage::disk('public')->exists($stage->image_path));
     }
 
+    public static function hasPlantableImages(object $product, Collection $stages): bool
+    {
+        if (self::complete($stages)) {
+            return true;
+        }
+
+        // 기존 시스템 꽃은 성장 그림이 등록되기 전에도 상품 기본 그림으로 표시할 수 있다.
+        return str_starts_with($product->item_code, 'system-flower-')
+            && (int) $product->display_width >= 1 && (int) $product->display_width <= FanGarden::WIDTH
+            && (int) $product->display_height >= 1 && (int) $product->display_height <= FanGarden::HEIGHT
+            && preg_match('~\Afan-garden/flowers/legacy/[a-zA-Z0-9_-]+\.webp\z~D', $product->image_path)
+            && Storage::disk('public')->exists($product->image_path);
+    }
+
     public static function catalog(bool $forPlanting = false): Collection
     {
         $items = self::query()->orderBy('idx');
@@ -45,7 +59,8 @@ final class FanGardenFlowerProducts
 
         return $products->each(function ($product) use ($images): void {
             $product->stages = $images->get($product->idx, collect())->keyBy('growth_stage');
-            $product->eligible_weight = $product->is_active && $product->appearance_weight > 0 && self::complete($product->stages)
+            $product->eligible_weight = $product->is_active && $product->appearance_weight > 0
+                && self::hasPlantableImages($product, $product->stages)
                 ? (int) $product->appearance_weight : 0;
         });
     }

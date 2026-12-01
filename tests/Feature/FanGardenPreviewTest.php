@@ -1079,6 +1079,51 @@ class FanGardenPreviewTest extends TestCase
         }
     }
 
+    public function test_admin_can_plant_a_legacy_flower_before_growth_images_are_registered(): void
+    {
+        $this->database();
+        $disk = Storage::fake('public');
+        $disk->put('fan-garden/flowers/common/step1.webp', 'seed');
+        $disk->put('fan-garden/flowers/legacy/cherry-blossom.webp', 'legacy flower');
+        DB::table('members')->insert([
+            'idx' => 1, 'member_code' => 'legacyAdmin01', 'nickname' => 'Admin', 'member_level' => 10,
+        ]);
+        DB::table('idols')->insert([
+            'idx' => 1, 'slug' => 'legacy-target', 'name' => 'Legacy Target',
+            'english_name' => 'Legacy Target', 'type' => 'individual', 'status' => 'active',
+        ]);
+        DB::table('fan_garden_items')->where('item_type', 'flower')
+            ->where('item_code', '<>', 'system-flower-cherry')->update(['is_active' => 0]);
+        $legacy = DB::table('fan_garden_items')->where('item_code', 'system-flower-cherry')->first();
+        $seed = DB::table('fan_garden_items')->where('item_code', 'system-seed')->first();
+        $this->assertDatabaseCount('fan_garden_growth_images', 1);
+        $this->assertSame(100, \App\Support\FanGardenFlowerProducts::catalog()->firstWhere('idx', $legacy->idx)->eligible_weight);
+        $this->assertSame(100, \App\Support\FanGardenSeedProducts::catalog()['seeds']->firstWhere('idx', $seed->idx)->eligible_weight);
+        $this->withSession(['member_idx' => 1])->patchJson(route('admin.flower-products.update', $legacy->idx), [
+            'product_name' => '기존 벚꽃', 'appearance_weight' => 100, 'is_active' => 1,
+        ])->assertOk();
+
+        $this->post(route('fan-garden.plant', 'legacyAdmin01'), ['idol_idx' => 1])
+            ->assertRedirect(route('fan-garden.show', 'legacyAdmin01'));
+        $flower = DB::table('fan_garden_flowers')->where('idol_idx', 1)->first();
+        $this->assertSame([(int) $seed->idx, (int) $legacy->idx, 1],
+            [(int) $flower->seed_item_idx, (int) $flower->item_idx, (int) $flower->growth_stage]);
+        $garden = app(\App\Support\FanGarden::class);
+        $stageOne = $garden->read(1, true)['items'][0];
+        $this->assertStringEndsWith('common/step1.webp', $stageOne['image']);
+        $placement = DB::table('fan_garden_placements')->where('flower_idx', $flower->idx)->first();
+
+        DB::table('idol_votes')->insert(['member_idx' => 1, 'idol_idx' => 1, 'heart_amount' => 15000]);
+        $stageTwo = $garden->read(1, true)['items'][0];
+        $this->assertStringEndsWith('legacy/cherry-blossom.webp', $stageTwo['image']);
+        $this->assertSame([68, 126, (float) $placement->position_x, (float) $placement->position_y],
+            [$stageTwo['width'], $stageTwo['height'], $stageTwo['position_x'], $stageTwo['position_y']]);
+        $this->assertDatabaseHas('fan_garden_flowers', ['idx' => $flower->idx, 'growth_stage' => 2]);
+
+        $disk->delete('fan-garden/flowers/legacy/cherry-blossom.webp');
+        $this->assertSame(0, \App\Support\FanGardenFlowerProducts::catalog()->firstWhere('idx', $legacy->idx)->eligible_weight);
+    }
+
     public function test_seed_weights_select_persist_and_render_the_selected_products(): void
     {
         $this->database();
