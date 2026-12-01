@@ -17,7 +17,7 @@ use Illuminate\Validation\Rule;
 
 class FanGardenController extends Controller
 {
-    private const TITLE_LIMIT = 50;
+    private const TITLE_LIMIT = 30;
 
     public function __invoke(Request $request, IdolLocalizationResolver $localizations, PublicRanking $ranking, FanGarden $gardens)
     {

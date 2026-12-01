@@ -765,11 +765,11 @@ class FanGardenPreviewTest extends TestCase
         $this->withSession(['member_idx' => 2])->putJson($edit, ['title' => 'Visitor title'])->assertForbidden();
         $this->assertDatabaseCount('fan_gardens', 0);
         $this->withSession(['member_idx' => 1, 'locale' => 'en'])->get($show)->assertOk()
-            ->assertSee('data-garden-title-edit', false)->assertSee('0 / 50');
-        $this->putJson($edit, ['title' => str_repeat('a', 51)])->assertUnprocessable();
+            ->assertSee('data-garden-title-edit', false)->assertSee('0 / 30');
+        $this->putJson($edit, ['title' => str_repeat('a', 31)])->assertUnprocessable();
         $this->putJson($edit, ['title' => null])->assertOk()->assertJsonPath('title', "Garden Owner's Garden");
         $this->assertDatabaseCount('fan_gardens', 0);
-        $custom = str_pad('<b>Custom Garden</b>', 50, '!');
+        $custom = str_pad('<b>Custom Garden</b>', 30, '!');
         $this->putJson($edit, ['title' => $custom])->assertOk()->assertJsonPath('title', $custom);
         $this->get($show)->assertOk()->assertSee($custom)->assertDontSee($custom, false);
         $this->assertDatabaseHas('fan_gardens', ['member_idx' => 1, 'title' => $custom, 'revision' => 0]);

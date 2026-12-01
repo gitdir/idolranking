@@ -190,10 +190,10 @@
 .fan-garden-note, .fan-garden-placeholder { margin: 12px 0 0; color: #536c9d; font-size: 13px; overflow-wrap: anywhere; }
 .fan-garden-sidebar .fan-garden-note, .fan-garden-placeholder { padding: 12px; border-radius: 8px; background: #f2f4fc; white-space: pre-line; }
 .fan-garden-sidebar .fan-garden-button { margin-top: 12px; }
-.fan-garden-plant-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block: 10px; }
+.fan-garden-plant-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; margin-block: 12px; }
 .fan-garden-plant-form[hidden] { display: none; }
-.fan-garden-plant-form select { min-width: 0; max-width: 100%; }
-.fan-garden-plant-form .fan-garden-button { margin-top: 0; }
+.fan-garden-plant-form select { box-sizing: border-box; width: 100%; min-width: 0; height: 42px; padding: 0 8px; border: 1px solid #d5def0; border-radius: 8px; background: #fff; color: var(--garden-navy); font: inherit; font-size: 13px; }
+.fan-garden-plant-form .fan-garden-button { margin-top: 0; white-space: nowrap; }
 .fan-garden-shop-item svg { width: 14px; height: 14px; fill: var(--pink); }
 .fan-garden-vote-list { display: grid; gap: 12px; margin: 12px 0 0; padding: 0; list-style: none; font-size: 13px; }
 .fan-garden-vote-list li { display: grid; grid-template-columns: 40px minmax(0, 1fr) 30px; align-items: center; gap: 10px; }
