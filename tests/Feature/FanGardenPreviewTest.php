@@ -14,20 +14,27 @@ class FanGardenPreviewTest extends TestCase
     public function test_growth_settings_validate_and_recalculate_without_downgrading_flowers(): void
     {
         $this->database();
-        DB::statement('CREATE TABLE site_settings (setting_key TEXT PRIMARY KEY, setting_value TEXT, updated_by_member_idx INTEGER, updated_at TEXT)');
         SiteSettings::forget();
         DB::table('members')->insert(['idx' => 1, 'member_code' => 'adminCode01', 'nickname' => 'Admin', 'member_level' => 10]);
         $url = route('admin.growth-settings.update');
         $this->withSession(['member_idx' => 1])->get(route('admin.growth-settings.edit'))->assertOk()
-            ->assertSee('10,000')->assertSee('100,000');
-        $this->put($url, ['rate' => 0, 'thresholds' => [1 => 20, 2 => 30, 3 => 40, 4 => 50, 5 => 60, 6 => 70]])
+            ->assertSee('10,000')->assertSee('100,000')->assertSee('상품 이미지 최대 가로 크기')
+            ->assertSee('value="300"', false);
+        $this->put($url, ['maximum_image_width' => 300, 'rate' => 0, 'thresholds' => [1 => 20, 2 => 30, 3 => 40, 4 => 50, 5 => 60, 6 => 70]])
             ->assertSessionHasErrors('rate');
-        $this->put($url, ['rate' => 50, 'thresholds' => [1 => 20, 2 => 20, 3 => 40, 4 => 50, 5 => 60, 6 => 70]])
+        $this->put($url, ['maximum_image_width' => 300, 'rate' => 50, 'thresholds' => [1 => 20, 2 => 20, 3 => 40, 4 => 50, 5 => 60, 6 => 70]])
             ->assertSessionHasErrors('thresholds.2');
         $this->assertDatabaseCount('site_settings', 0);
-        $this->put($url, ['rate' => 50, 'thresholds' => [1 => 20, 2 => 30, 3 => 40, 4 => 50, 5 => 60, 6 => 70]])
+        $settings = ['rate' => 50, 'thresholds' => [1 => 20, 2 => 30, 3 => 40, 4 => 50, 5 => 60, 6 => 70]];
+        foreach ([0, 2049, '120.5'] as $width) {
+            $this->put($url, $settings + ['maximum_image_width' => $width])
+                ->assertSessionHasErrors('maximum_image_width');
+        }
+        $this->put($url, $settings + ['maximum_image_width' => 420])
             ->assertRedirect();
-        $this->assertDatabaseCount('site_settings', 7);
+        $this->assertDatabaseCount('site_settings', 8);
+        $this->assertDatabaseHas('site_settings', ['setting_key' => 'fan_garden_product_image_max_width', 'setting_value' => '420']);
+        $this->get(route('admin.growth-settings.edit'))->assertOk()->assertSee('value="420"', false);
         $this->assertSame(1, FanGarden::growthStage(1499));
         $this->assertSame(2, FanGarden::growthStage(1500));
         $this->assertSame(6, FanGarden::growthStage(3500));
@@ -1067,6 +1074,11 @@ class FanGardenPreviewTest extends TestCase
 
         // 16×12 WebP 애니메이션과 같은 파일의 첫 VP8L 청크로 만든 7×7 정적 WebP.
         $animation = base64_decode('UklGRogAAABXRUJQVlA4WAoAAAASAAAADwAACwAAQU5JTQYAAAAAAAAAAABBTk1GKgAAAAAAAAAAAAYAAAYAAPoAAANWUDhMEgAAAC8GgAEQDxDzH/MfjPGL6H/4AUFOTUYqAAAABAAAAgAABgAABgAAXgEAAFZQOEwSAAAALwaAARAPEDH/8x+M+Yvof/gB', true);
+        $firstFrame = strpos($animation, 'ANMF');
+        $secondFrame = strpos($animation, 'ANMF', $firstFrame + 4);
+        $animation = substr_replace($animation, "\xfb\0\0", $firstFrame + 20, 3);
+        $animation = substr_replace($animation, "\x5f\x01\0", $secondFrame + 20, 3);
+        $animation = substr_replace($animation, pack('v', 3), strpos($animation, 'ANIM') + 12, 2);
         $chunk = substr($animation, strpos($animation, 'VP8L'), 26);
         $static = 'RIFF'.pack('V', 4 + strlen($chunk)).'WEBP'.$chunk;
         foreach (range(2, 6) as $stage) {
@@ -1077,8 +1089,19 @@ class FanGardenPreviewTest extends TestCase
         $stage2 = route('admin.flower-products.images.update', [$idx, 2]);
         $images = DB::table('fan_garden_growth_images')->where('item_idx', $idx)->where('growth_stage', 2);
         $initial = $images->first();
-        $this->assertSame(60, $initial->display_height);
-        $this->assertSame($animation, $disk->get($initial->image_path));
+        $this->assertSame(57, $initial->display_height);
+        $cropped = new \Imagick($disk->path($initial->image_path));
+        $cropped->setFirstIterator();
+        $this->assertSame([14, 10, 2], [$cropped->getImageWidth(), $cropped->getImageHeight(), $cropped->getNumberImages()]);
+        $output = $disk->get($initial->image_path);
+        $firstFrame = strpos($output, 'ANMF');
+        $secondFrame = $firstFrame + 8 + unpack('V', $output, $firstFrame + 4)[1];
+        $this->assertSame("\xfb\0\0", substr($output, $firstFrame + 20, 3));
+        $this->assertSame("\x5f\x01\0", substr($output, $secondFrame + 20, 3));
+        $this->assertSame(pack('v', 3), substr($output, strpos($output, 'ANIM') + 12, 2));
+        $this->assertEquals(1, $cropped->getImagePixelColor(0, 0)->getColorValue(\Imagick::COLOR_ALPHA));
+        $cropped->setLastIterator();
+        $this->assertEquals(1, $cropped->getImagePixelColor(13, 9)->getColorValue(\Imagick::COLOR_ALPHA));
         $this->postJson($stage2, ['width' => 80, 'image' => UploadedFile::fake()
             ->createWithContent('truncated.webp', substr($animation, 0, -1))])
             ->assertUnprocessable()->assertJsonValidationErrors('image');
@@ -1087,7 +1110,7 @@ class FanGardenPreviewTest extends TestCase
         $this->assertSame($initial->image_path, $images->value('image_path'));
         $this->postJson($stage2, ['width' => 51, 'image' => UploadedFile::fake()->createWithContent('static.webp', $static)])->assertOk();
         $replacement = $images->first();
-        $this->assertSame($static, $disk->get($replacement->image_path));
+        $this->assertSame([6, 6], array_slice(getimagesize($disk->path($replacement->image_path)), 0, 2));
         $disk->assertMissing($initial->image_path);
         $this->assertSame(51, $replacement->display_height);
         $this->postJson($stage2, ['width' => 64])->assertOk();
@@ -1188,10 +1211,9 @@ class FanGardenPreviewTest extends TestCase
         ])->assertOk();
         $pngPath = $images->value('image_path');
         $decoded = new \Imagick($disk->path($pngPath));
-        $this->assertSame([16, 12, 'WEBP'], [$decoded->getImageWidth(), $decoded->getImageHeight(), $decoded->getImageFormat()]);
+        $this->assertSame([7, 6, 'WEBP'], [$decoded->getImageWidth(), $decoded->getImageHeight(), $decoded->getImageFormat()]);
         $this->assertStringContainsString('VP8L', $disk->get($pngPath));
-        $this->assertEqualsWithDelta(0.5, $decoded->getImagePixelColor(5, 4)->getColorValue(\Imagick::COLOR_ALPHA), 0.01);
-        $this->assertEquals(0, $decoded->getImagePixelColor(0, 0)->getColorValue(\Imagick::COLOR_ALPHA));
+        $this->assertEqualsWithDelta(0.5, $decoded->getImagePixelColor(0, 0)->getColorValue(\Imagick::COLOR_ALPHA), 0.01);
         DB::table('fan_garden_growth_images')->insert([
             'item_idx' => $idx, 'growth_stage' => 3, 'image_path' => $pngPath, 'display_width' => 80, 'display_height' => 60,
         ]);
@@ -1205,7 +1227,11 @@ class FanGardenPreviewTest extends TestCase
                 $frame->setImageDispose(\Imagick::DISPOSE_BACKGROUND);
                 $frameDraw = new \ImagickDraw;
                 $frameDraw->setFillColor($color);
-                $frameDraw->rectangle(4, 3, 10, 8);
+                if ($color === 'blue') {
+                    $frameDraw->rectangle(8, 5, 14, 10);
+                } else {
+                    $frameDraw->rectangle(4, 3, 10, 8);
+                }
                 $frame->drawImage($frameDraw);
                 $gif->addImage($frame);
             }
@@ -1217,7 +1243,7 @@ class FanGardenPreviewTest extends TestCase
             ])->assertOk();
             $saved = $images->first();
             $webp = $disk->get($saved->image_path);
-            $this->assertSame(60, $saved->display_height);
+            $this->assertSame(58, $saved->display_height);
             $this->assertSame($iterations, unpack('v', $webp, strpos($webp, 'ANIM') + 12)[1]);
             $this->assertSame(3, substr_count($webp, 'ANMF'));
             $offset = strpos($webp, 'ANMF');
@@ -1226,10 +1252,13 @@ class FanGardenPreviewTest extends TestCase
                 $offset += 8 + unpack('V', $webp, $offset + 4)[1];
             }
             $decoded = new \Imagick($disk->path($saved->image_path));
+            $decoded->setFirstIterator();
             $this->assertSame(3, $decoded->getNumberImages());
-            $this->assertEquals(0, $decoded->getImagePixelColor(0, 0)->getColorValue(\Imagick::COLOR_ALPHA));
+            $this->assertSame([11, 8], [$decoded->getImageWidth(), $decoded->getImageHeight()]);
+            $this->assertEquals(1, $decoded->getImagePixelColor(0, 0)->getColorValue(\Imagick::COLOR_RED));
             $decoded->setLastIterator();
-            $this->assertEquals(1, $decoded->getImagePixelColor(5, 4)->getColorValue(\Imagick::COLOR_BLUE));
+            $this->assertEquals(0, $decoded->getImagePixelColor(0, 0)->getColorValue(\Imagick::COLOR_ALPHA));
+            $this->assertEquals(1, $decoded->getImagePixelColor(10, 7)->getColorValue(\Imagick::COLOR_BLUE));
             if ($previous !== $pngPath) {
                 $disk->assertMissing($previous);
             }
@@ -1239,6 +1268,21 @@ class FanGardenPreviewTest extends TestCase
         foreach ($disk->allFiles('fan-garden/flowers/products') as $path) {
             $this->assertStringEndsWith('.webp', $path);
         }
+
+        DB::table('site_settings')->insert(['setting_key' => 'fan_garden_product_image_max_width', 'setting_value' => '6']);
+        $this->postJson($stage, [
+            'width' => 80, 'image' => UploadedFile::fake()->createWithContent('animated.gif', $gif->getImagesBlob()),
+        ])->assertOk();
+        $resized = new \Imagick($disk->path($images->value('image_path')));
+        $resized->setFirstIterator();
+        $this->assertSame([6, 4, 3], [$resized->getImageWidth(), $resized->getImageHeight(), $resized->getNumberImages()]);
+        $this->assertGreaterThan(0.9, $resized->getImagePixelColor(0, 0)->getColorValue(\Imagick::COLOR_RED));
+        $resized->setLastIterator();
+        $this->assertGreaterThan(0.9, $resized->getImagePixelColor(5, 3)->getColorValue(\Imagick::COLOR_BLUE));
+        $this->assertEqualsWithDelta(0, $resized->getImagePixelColor(0, 0)->getColorValue(\Imagick::COLOR_ALPHA), 0.03);
+        $this->assertSame(210, $resized->getImageDelay() * 1000 / $resized->getImageTicksPerSecond());
+        $resized->setFirstIterator();
+        $this->assertSame(1, $resized->getImageIterations());
     }
 
     public function test_admin_can_plant_a_legacy_flower_before_growth_images_are_registered(): void
@@ -1406,11 +1450,39 @@ class FanGardenPreviewTest extends TestCase
         $imageRoute = route('admin.seed-products.image.update', $idx);
         $png = new \Imagick;
         $png->newImage(16, 12, 'transparent', 'PNG');
+        $transparent = $png->getImageBlob();
+        $png->importImagePixels(3, 2, 1, 1, 'RGBA', \Imagick::PIXEL_CHAR, [192, 95, 37, 1]);
+        $png->importImagePixels(10, 6, 1, 1, 'RGBA', \Imagick::PIXEL_CHAR, [67, 103, 197, 127]);
+        $png->setImagePage(16, 12, 7, 9);
         $this->postJson($imageRoute, ['width' => 80, 'image' => UploadedFile::fake()
             ->createWithContent('seed.png', $png->getImageBlob())])->assertOk();
         $initial = DB::table('fan_garden_items')->where('idx', $idx)->first();
-        $this->assertSame([80, 60], [(int) $initial->display_width, (int) $initial->display_height]);
+        $this->assertSame([80, 50], [(int) $initial->display_width, (int) $initial->display_height]);
         $this->assertStringContainsString('VP8L', $disk->get($initial->image_path));
+        $decoded = new \Imagick($disk->path($initial->image_path));
+        $this->assertSame([8, 5], [$decoded->getImageWidth(), $decoded->getImageHeight()]);
+        $this->assertSame([192, 95, 37, 1], $decoded->exportImagePixels(0, 0, 1, 1, 'RGBA', \Imagick::PIXEL_CHAR));
+        $this->assertSame([67, 103, 197, 127], $decoded->exportImagePixels(7, 4, 1, 1, 'RGBA', \Imagick::PIXEL_CHAR));
+        $this->assertSame([0], $decoded->exportImagePixels(3, 2, 1, 1, 'A', \Imagick::PIXEL_CHAR));
+        $this->postJson($imageRoute, ['width' => 100, 'image' => UploadedFile::fake()
+            ->createWithContent('transparent.png', $transparent)])->assertUnprocessable()
+            ->assertJsonPath('errors.image.0', '이미지가 완전히 투명합니다. 보이는 픽셀이 있는 이미지를 선택해 주세요.');
+        $this->assertDatabaseHas('fan_garden_items', [
+            'idx' => $idx, 'image_path' => $initial->image_path, 'display_width' => 80, 'display_height' => 50,
+        ]);
+        $disk->assertExists($initial->image_path);
+        $pngChunk = static fn (string $name, string $bytes): string =>
+            pack('N', strlen($bytes)).$name.$bytes.pack('N', crc32($name.$bytes));
+        $highDepth = "\x89PNG\r\n\x1a\n"
+            .$pngChunk('IHDR', pack('NNCCCCC', 1, 1, 16, 6, 0, 0, 0))
+            .$pngChunk('IDAT', gzcompress("\0".pack('nnnn', 32768, 0, 0, 1)))
+            .$pngChunk('IEND', '');
+        $this->postJson($imageRoute, ['width' => 100, 'image' => UploadedFile::fake()
+            ->createWithContent('16-bit.png', $highDepth)])->assertUnprocessable()
+            ->assertJsonPath('errors.image.0', '이 PNG의 16비트 색상 또는 투명도를 WebP에 그대로 저장할 수 없습니다. 8비트 PNG를 선택해 주세요.');
+        $this->assertDatabaseHas('fan_garden_items', [
+            'idx' => $idx, 'image_path' => $initial->image_path, 'display_width' => 80, 'display_height' => 50,
+        ]);
         $this->postJson($imageRoute, ['width' => 80, 'image' => UploadedFile::fake()
             ->createWithContent('broken.webp', 'invalid')])->assertUnprocessable();
         $this->assertSame($initial->image_path, DB::table('fan_garden_items')->where('idx', $idx)->value('image_path'));
@@ -1421,10 +1493,12 @@ class FanGardenPreviewTest extends TestCase
             $frame->setImageDelay(7);
             $gif->addImage($frame);
         }
+        DB::table('site_settings')->insert(['setting_key' => 'fan_garden_product_image_max_width', 'setting_value' => '8']);
         $this->postJson($imageRoute, ['width' => 64, 'image' => UploadedFile::fake()
             ->createWithContent('seed.gif', $gif->getImagesBlob())])->assertOk();
         $replacement = DB::table('fan_garden_items')->where('idx', $idx)->first();
         $this->assertSame([64, 48], [(int) $replacement->display_width, (int) $replacement->display_height]);
+        $this->assertSame([8, 6], array_slice(getimagesize($disk->path($replacement->image_path)), 0, 2));
         $this->assertSame(2, substr_count($disk->get($replacement->image_path), 'ANMF'));
         $disk->assertMissing($initial->image_path);
         $this->assertCount(1, $disk->allFiles("fan-garden/flowers/seeds/{$idx}"));
@@ -1466,8 +1540,69 @@ class FanGardenPreviewTest extends TestCase
         ]);
     }
 
+    public function test_ordinary_product_upload_trims_pots_and_decorations_but_keeps_background_canvas(): void
+    {
+        if (!extension_loaded('imagick') || !\Imagick::queryFormats('WEBP')) {
+            $this->markTestSkipped('Imagick with WebP support is required for product image uploads.');
+        }
+        $this->database();
+        $disk = Storage::fake('public');
+        DB::table('members')->insert(['idx' => 1, 'member_code' => 'productAdmin01', 'nickname' => 'Admin', 'member_level' => 10]);
+        $this->withSession(['member_idx' => 1]);
+        $png = new \Imagick;
+        $png->newImage(16, 12, 'transparent', 'PNG');
+        $png->importImagePixels(3, 2, 1, 1, 'RGBA', \Imagick::PIXEL_CHAR, [192, 95, 37, 1]);
+        $png->importImagePixels(10, 6, 1, 1, 'RGBA', \Imagick::PIXEL_CHAR, [67, 103, 197, 255]);
+
+        $pot = DB::table('fan_garden_items')->where('item_code', 'system-pot');
+        $potRoute = route('admin.products.image.update', $pot->value('idx'));
+        $wide = new \Imagick;
+        $wide->newImage(400, 20, 'rgba(67,103,197,0.5)', 'PNG');
+        $this->postJson($potRoute, [
+            'width' => 80, 'image' => UploadedFile::fake()->createWithContent('wide.png', $wide->getImageBlob()),
+        ])->assertOk();
+        $original = $pot->first();
+        $this->assertSame([300, 15], array_slice(getimagesize($disk->path($original->image_path)), 0, 2));
+        $originalBytes = $disk->get($original->image_path);
+        $this->put(route('admin.growth-settings.update'), [
+            'maximum_image_width' => 4, 'rate' => 100, 'thresholds' => [1 => 100, 2 => 150, 3 => 250, 4 => 400, 5 => 700, 6 => 1000],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertEquals($original, $pot->first());
+        $this->assertSame($originalBytes, $disk->get($original->image_path));
+        $this->postJson($potRoute, [
+            'width' => 80, 'image' => UploadedFile::fake()->createWithContent('padded.png', $png->getImageBlob()),
+        ])->assertOk();
+        $replacement = $pot->first();
+        $this->assertSame([80, 60], [$replacement->display_width, $replacement->display_height]);
+        $resized = new \Imagick($disk->path($replacement->image_path));
+        $this->assertSame([4, 3], [$resized->getImageWidth(), $resized->getImageHeight()]);
+        $this->assertStringContainsString('VP8L', $disk->get($replacement->image_path));
+        $alpha = $resized->exportImagePixels(0, 0, 4, 3, 'A', \Imagick::PIXEL_CHAR);
+        $this->assertNotEmpty(array_filter($alpha, fn ($value) => $value > 0 && $value < 255));
+
+        $tall = new \Imagick;
+        $tall->newImage(3, 12, 'rgba(67,103,197,0.5)', 'PNG');
+        foreach ([
+            ['decorations', 'placeable', $tall, [3, 12], [80, 320]],
+            ['backgrounds', 'background', $png, [16, 12], [900, 440]],
+        ] as [$category, $type, $image, $pixels, $display]) {
+            $idx = $this->postJson(route('admin.products.store'), [
+                'product_name' => '이미지 시험', 'category_code' => $category, 'item_type' => $type,
+                'heart_price' => 0, 'duration_mode' => 'permanent', 'is_flippable' => 0,
+                'is_rotatable' => 0, 'is_removable' => 1, 'is_deletable' => 1,
+            ])->assertCreated()->json('idx');
+            $this->postJson(route('admin.products.image.update', $idx), [
+                'width' => 80, 'image' => UploadedFile::fake()->createWithContent('product.png', $image->getImageBlob()),
+            ])->assertOk();
+            $product = DB::table('fan_garden_items')->where('idx', $idx)->first();
+            $this->assertSame($pixels, array_slice(getimagesize($disk->path($product->image_path)), 0, 2));
+            $this->assertSame($display, [$product->display_width, $product->display_height]);
+        }
+    }
+
     protected function database(): void
     {
+        DB::statement('CREATE TABLE site_settings (setting_key TEXT PRIMARY KEY, setting_value TEXT, updated_by_member_idx INTEGER, updated_at TEXT)');
         DB::statement("CREATE TABLE members (idx INTEGER PRIMARY KEY, member_code TEXT, email TEXT, nickname TEXT, country_code TEXT, profile_image_path TEXT, heart_balance INTEGER DEFAULT 0, member_level INTEGER DEFAULT 1, is_dummy INTEGER DEFAULT 0, status TEXT DEFAULT 'active', deleted_at TEXT, updated_at TEXT)");
         DB::statement('CREATE TABLE idols (idx INTEGER PRIMARY KEY, slug TEXT, type TEXT, status TEXT, name TEXT, english_name TEXT, image_path TEXT)');
         DB::statement('CREATE TABLE idol_votes (idol_idx INTEGER, member_idx INTEGER, heart_amount INTEGER)');

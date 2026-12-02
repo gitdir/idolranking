@@ -11,6 +11,10 @@
             <input type="number" name="rate" min="1" max="1000000" step="1" required value="{{ old('rate', $rate) }}">
         </label>
         @error('rate')<p role="alert">{{ $message }}</p>@enderror
+        <label>상품 이미지 최대 가로 크기
+            <input type="number" name="maximum_image_width" min="1" max="{{ \App\Support\FanGardenWebp::MAX_WIDTH }}" step="1" required value="{{ old('maximum_image_width', $maximumImageWidth) }}"> px
+        </label>
+        @error('maximum_image_width')<p role="alert">{{ $message }}</p>@enderror
         <div class="admin-table-scroll">
             <table class="admin-growth-table">
                 <thead><tr><th scope="col">성장 단계</th><th scope="col">필요 애정도(°)</th><th scope="col">누적 필요 하트</th></tr></thead>

@@ -77,7 +77,11 @@ final class AdminFanGardenProductController extends Controller
         if ($upload) {
             $source = $upload->getPathname();
             try {
-                $prepared = FanGardenWebp::prepare($source);
+                // 등록 후 바뀌지 않는 상품 유형을 읽고, 변환은 행 잠금 전에 끝낸다.
+                $itemType = DB::table('fan_garden_items')->where('idx', $idx)
+                    ->whereIn('item_type', ['placeable', 'background'])->value('item_type');
+                abort_if($itemType === null, 404);
+                $prepared = FanGardenWebp::prepare($source, isBackground: $itemType === 'background');
             } finally {
                 if (is_uploaded_file($source)) @unlink($source);
             }

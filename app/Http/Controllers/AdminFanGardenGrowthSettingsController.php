@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Support\AdminActivityLogger;
 use App\Support\FanGardenGrowthSettings;
+use App\Support\FanGardenWebp;
 use App\Support\SiteSettings;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -16,12 +17,16 @@ class AdminFanGardenGrowthSettingsController extends Controller
         return view('admin.growth-settings.edit', [
             'rate' => FanGardenGrowthSettings::rate(),
             'thresholds' => FanGardenGrowthSettings::thresholds(),
+            'maximumImageWidth' => FanGardenWebp::maximumWidth(),
         ]);
     }
 
     public function update(Request $request)
     {
-        $rules = ['rate' => ['required', 'integer', 'min:1', 'max:1000000']];
+        $rules = [
+            'rate' => ['required', 'integer', 'min:1', 'max:1000000'],
+            'maximum_image_width' => ['required', 'integer', 'min:1', 'max:'.FanGardenWebp::MAX_WIDTH],
+        ];
         foreach (range(1, 6) as $stage) {
             $rules['thresholds.'.$stage] = ['required', 'integer', 'min:1', 'max:1000000'];
         }
@@ -30,7 +35,11 @@ class AdminFanGardenGrowthSettingsController extends Controller
             'integer' => ':attribute 항목은 정수로 입력해 주세요.',
             'min' => ':attribute 항목은 1 이상이어야 합니다.',
             'max' => ':attribute 항목은 1,000,000 이하여야 합니다.',
-        ], ['rate' => '애정도 1°에 필요한 하트', 'thresholds.*' => '단계별 필요 애정도']);
+            'maximum_image_width.max' => ':attribute 항목은 '.FanGardenWebp::MAX_WIDTH.'px 이하여야 합니다.',
+        ], [
+            'rate' => '애정도 1°에 필요한 하트', 'thresholds.*' => '단계별 필요 애정도',
+            'maximum_image_width' => '상품 이미지 최대 가로 크기',
+        ]);
         $previous = 0;
         foreach (range(1, 6) as $stage) {
             $threshold = (int) $data['thresholds'][$stage];
@@ -41,7 +50,10 @@ class AdminFanGardenGrowthSettingsController extends Controller
         }
 
         $admin = $request->attributes->get('currentMember');
-        $settings = ['fan_garden_hearts_per_degree' => (string) $data['rate']];
+        $settings = [
+            'fan_garden_hearts_per_degree' => (string) $data['rate'],
+            FanGardenWebp::WIDTH_SETTING => (string) $data['maximum_image_width'],
+        ];
         foreach (range(1, 6) as $stage) {
             $settings['fan_garden_stage_'.$stage.'_degrees'] = (string) $data['thresholds'][$stage];
         }

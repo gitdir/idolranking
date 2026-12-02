@@ -11,8 +11,8 @@ if (viewport) {
     const maxPercent = Number(slider?.max ?? 300);
     const initialProgress = (Number(viewport.dataset.gardenInitialZoom) - minPercent) / (maxPercent - minPercent);
     const minFitRatio = 0.85 * 0.85 * (2 / 3);
-    // 변경 전 250%는 실제 최소·최대 배율 사이의 75% 지점이다.
-    const maxFitRatio = (0.85 + (3 - 0.85) * 0.75) * (2 / 3);
+    // 기존 300%의 실제 렌더링 배율을 20% 높인다.
+    const maxFitRatio = (0.85 + (3 - 0.85) * 0.75) * (2 / 3) * 1.2;
     const width = scene.offsetWidth;
     const height = scene.offsetHeight;
     const pointers = new Map();
