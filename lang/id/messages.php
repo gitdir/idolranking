@@ -43,6 +43,8 @@ return array (
   'partner_banner_unavailable' => 'Banner mitra ini sudah tidak tersedia lagi.',
   'reward_account_ineligible' => 'Akun Anda tidak dapat menerima hadiah ini.',
   'partner_reward_unavailable' => 'Hadiah banner mitra ini tidak tersedia.',
+  'partner_reward_already_claimed' => 'Anda sudah menerima hadiah banner ini hari ini.',
+  'partner_reward_received' => 'Hadiah banner mitra diterima! +:amount Heart',
   'youtube_url_unsupported' => 'Masukkan URL video YouTube yang didukung.',
   'fan_post_tags_invalid' => 'Gunakan hingga 20 tag yang berisi huruf, angka, garis bawah, atau tanda hubung.',
   'signin_to_change_password' => 'Silakan masuk untuk mengubah kata sandi Anda.',

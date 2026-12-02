@@ -240,7 +240,7 @@ class GoogleAuthController extends Controller
             report($exception);
 
             return back()->withErrors([
-                'registration' => 'Sign-up could not be completed. Please try again.',
+                'registration' => __('messages.registration_failed'),
             ])->withInput();
         } catch (\RuntimeException $exception) {
             return $this->authenticationError($request, __('messages.google_signup_conflict'));

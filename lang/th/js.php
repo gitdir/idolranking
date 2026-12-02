@@ -55,7 +55,7 @@ return [
     'vote_label' => 'โหวต :amount Heart',
     'vote_label_one' => 'โหวต :amount Heart',
     'vote_failed' => 'ไม่สามารถส่งคะแนนเสียงได้ โปรดลองอีกครั้ง',
-    'vote_complete' => 'โหวตให้เสร็จ!',
+    'vote_complete' => 'โหวตสำเร็จ!',
     'vote_success' => 'คุณโหวต :amount Heart สำหรับ :name',
     'vote_success_one' => 'คุณโหวต :amount Heart สำหรับ :name',
     'remaining_hearts' => 'Heart ที่เหลือ: :amount',

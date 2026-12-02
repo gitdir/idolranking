@@ -43,6 +43,8 @@ return array (
   'partner_banner_unavailable' => '此合作伙伴横幅广告已不再显示。',
   'reward_account_ineligible' => '您的账户无法获得此奖励。',
   'partner_reward_unavailable' => '此合作伙伴横幅奖励暂不可用。',
+  'partner_reward_already_claimed' => '你今天已经领取过此横幅的奖励。',
+  'partner_reward_received' => '已领取合作伙伴横幅奖励！+:amount 颗爱心',
   'youtube_url_unsupported' => '请输入支持的 YouTube 视频网址。',
   'fan_post_tags_invalid' => '最多可使用 20 个包含字母、数字、下划线或连字符的标签。',
   'signin_to_change_password' => '请登录以更改密码。',

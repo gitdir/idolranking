@@ -75,9 +75,14 @@ class PartnerBannerRewardTest extends TestCase
         $firstBannerIdx = $this->banner(['heart_reward' => 15]);
         $secondBannerIdx = $this->banner(['image_path' => 'storage/partner-banners/second.png', 'heart_reward' => 30]);
 
-        $this->withSession(['member_idx' => 1])->postJson(route('get-hearts.partner-banners.claim', $firstBannerIdx))->assertOk();
-        $this->withSession(['member_idx' => 1])->postJson(route('get-hearts.partner-banners.claim', $firstBannerIdx))
-            ->assertStatus(409)->assertJsonPath('already_claimed', true);
+        $this->withSession(['member_idx' => 1, 'locale' => 'vi'])
+            ->postJson(route('get-hearts.partner-banners.claim', $firstBannerIdx))
+            ->assertOk()->assertJsonPath('message', __('messages.partner_reward_received', ['amount' => '15'], 'vi'));
+        foreach (array_keys(config('locales.public')) as $locale) {
+            $this->withSession(['locale' => $locale])->postJson(route('get-hearts.partner-banners.claim', $firstBannerIdx))
+                ->assertStatus(409)->assertJsonPath('already_claimed', true)
+                ->assertJsonPath('message', __('messages.partner_reward_already_claimed', [], $locale));
+        }
         $this->withSession(['member_idx' => 1])->postJson(route('get-hearts.partner-banners.claim', $secondBannerIdx))->assertOk();
 
         $this->assertSame(245, (int) DB::table('members')->where('idx', 1)->value('heart_balance'));

@@ -43,6 +43,8 @@ return [
     'partner_banner_unavailable' => 'แบนเนอร์พันธมิตรนี้ไม่สามารถใช้ได้อีกต่อไป',
     'reward_account_ineligible' => 'บัญชีของคุณไม่สามารถรับรางวัลนี้ได้',
     'partner_reward_unavailable' => 'รางวัลแบนเนอร์พันธมิตรนี้ไม่สามารถใช้ได้',
+    'partner_reward_already_claimed' => 'วันนี้คุณได้รับรางวัลจากแบนเนอร์นี้แล้ว',
+    'partner_reward_received' => 'ได้รับรางวัลจากแบนเนอร์พันธมิตรแล้ว! +:amount Heart',
     'youtube_url_unsupported' => 'ป้อน URL วิดีโอ YouTube ที่รองรับ',
     'fan_post_tags_invalid' => 'ใช้แท็กได้สูงสุด 20 แท็กซึ่งประกอบด้วยตัวอักษร ตัวเลข ขีดล่าง หรือขีดกลาง',
     'signin_to_change_password' => 'กรุณาเข้าสู่ระบบเพื่อเปลี่ยนรหัสผ่านของคุณ',

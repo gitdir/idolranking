@@ -43,6 +43,8 @@ return [
     'partner_banner_unavailable' => 'Biểu ngữ đối tác này không còn có sẵn.',
     'reward_account_ineligible' => 'Tài khoản của bạn không thể nhận được phần thưởng này.',
     'partner_reward_unavailable' => 'Phần thưởng biểu ngữ đối tác này không có sẵn.',
+    'partner_reward_already_claimed' => 'Bạn đã nhận phần thưởng của biểu ngữ này hôm nay.',
+    'partner_reward_received' => 'Đã nhận phần thưởng từ biểu ngữ đối tác! +:amount Heart',
     'youtube_url_unsupported' => 'Nhập URL video YouTube được hỗ trợ.',
     'fan_post_tags_invalid' => 'Sử dụng tối đa 20 thẻ chứa chữ cái, số, dấu gạch dưới hoặc dấu gạch nối.',
     'signin_to_change_password' => 'Vui lòng đăng nhập để thay đổi mật khẩu của bạn.',

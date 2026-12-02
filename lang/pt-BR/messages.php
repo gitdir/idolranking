@@ -43,6 +43,8 @@ return array (
   'partner_banner_unavailable' => 'Este banner de parceiro não está mais disponível.',
   'reward_account_ineligible' => 'Sua conta não pode receber esta recompensa.',
   'partner_reward_unavailable' => 'Esta recompensa de banner de parceiro não está disponível.',
+  'partner_reward_already_claimed' => 'Você já recebeu hoje a recompensa deste banner.',
+  'partner_reward_received' => 'Recompensa do banner parceiro recebida! +:amount Hearts',
   'youtube_url_unsupported' => 'Insira um URL de vídeo do YouTube compatível.',
   'fan_post_tags_invalid' => 'Utilize até 20 etiquetas contendo letras, números, sublinhados ou hífenes.',
   'signin_to_change_password' => 'Faça login para alterar sua senha.',

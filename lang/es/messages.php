@@ -43,6 +43,8 @@ return array (
   'partner_banner_unavailable' => 'Este banner de socio ya no está disponible.',
   'reward_account_ineligible' => 'Tu cuenta no puede recibir esta recompensa.',
   'partner_reward_unavailable' => 'Esta recompensa de banner de socio no está disponible.',
+  'partner_reward_already_claimed' => 'Ya recibiste hoy la recompensa de este banner.',
+  'partner_reward_received' => '¡Recibiste la recompensa del banner del colaborador! +:amount corazones',
   'youtube_url_unsupported' => 'Introduce la URL de un vídeo de YouTube compatible.',
   'fan_post_tags_invalid' => 'Utilice hasta 20 etiquetas que contengan letras, números, guiones bajos o guiones.',
   'signin_to_change_password' => 'Inicia sesión para cambiar tu contraseña.',

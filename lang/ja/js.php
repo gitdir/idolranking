@@ -57,7 +57,7 @@ return array (
   'vote_failed' => '投票を送信できませんでした。もう一度お試しください。',
   'vote_complete' => '投票完了！',
   'vote_success' => 'あなたは:nameに:amountのハートを投票しました。',
-  'vote_success_one' => 'あなたは:nameではなく、:amount Heartに投票しました。',
+  'vote_success_one' => ':nameにハートを:amount個投票しました。',
   'remaining_hearts' => '残りのハート: :amount',
   'network_error' => '接続が中断されました。もう一度お試しください。',
   'network_check' => '接続が中断されました。接続を確認してから、もう一度お試しください。',

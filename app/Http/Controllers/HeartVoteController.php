@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use App\Support\RandomDummyActivity;
 use App\Support\FanGarden;
+use App\Support\IdolLocalizationResolver;
 
 class HeartVoteController extends Controller
 {
@@ -42,9 +43,9 @@ class HeartVoteController extends Controller
                 $vote = DB::table('idol_votes')->where('idx', $reservation->result_idx)->first();
                 abort_if($vote === null, 409, __('messages.vote_reused'));
                 $member = DB::table('members')->where('idx', $vote->member_idx)->first(['idx', 'heart_balance']);
-                $idol = DB::table('idols')->where('idx', $vote->idol_idx)->first(['idx', 'type', 'name']);
+                $idol = DB::table('idols')->where('idx', $vote->idol_idx)->first(['idx', 'name', 'english_name']);
                 abort_if($member === null || $idol === null, 409, __('messages.vote_reused'));
-                return $this->result($idolIdx, $idol->name, (int) $vote->heart_amount,
+                return $this->result($idol, (int) $vote->heart_amount,
                     (int) $member->heart_balance, (int) $vote->idx, true);
             }
             $activityMemberIdx = $reservation?->member_idx ?? $memberIdx;
@@ -63,7 +64,7 @@ class HeartVoteController extends Controller
             }
 
             $idol = DB::table('idols')->where('idx', $idolIdx)->where('status', 'active')
-                ->whereIn('type', ['individual', 'group'])->first(['idx', 'type', 'name']);
+                ->whereIn('type', ['individual', 'group'])->first(['idx', 'name', 'english_name']);
             abort_if($idol === null, 404, __('messages.vote_target_unavailable'));
 
             $existingVote = DB::table('idol_votes')
@@ -74,8 +75,7 @@ class HeartVoteController extends Controller
                 }
 
                 return $this->result(
-                    $idolIdx,
-                    $idol->name,
+                    $idol,
                     (int) $existingVote->heart_amount,
                     (int) $member->heart_balance,
                     (int) $existingVote->idx,
@@ -151,7 +151,7 @@ class HeartVoteController extends Controller
                 $randomActivities->log($request, $reservation, 'vote_cast', '랜덤 더미 회원이 하트를 투표했습니다.');
             }
 
-            return $this->result($idolIdx, $idol->name, $heartAmount, $balanceAfter, (int) $voteIdx, false);
+            return $this->result($idol, $heartAmount, $balanceAfter, (int) $voteIdx, false);
         }, 3);
 
         return response()->json([
@@ -162,14 +162,15 @@ class HeartVoteController extends Controller
     }
 
     private function result(
-        int $idolIdx,
-        string $targetName,
+        object $idol,
         int $heartAmount,
         int $heartBalance,
         int $voteIdx,
         bool $duplicate,
     ): array
     {
+        $idolIdx = (int) $idol->idx;
+        $target = app(IdolLocalizationResolver::class)->resolveMany([$idol])[$idolIdx];
         [$monthStart, $nextMonthStart] = \App\Support\BusinessTime::month();
         $monthlyTotal = (int) DB::table('idol_votes')->where('idol_idx', $idolIdx)
             ->where('created_at', '>=', $monthStart)
@@ -179,7 +180,7 @@ class HeartVoteController extends Controller
         return [
             'vote_idx' => $voteIdx,
             'idol_idx' => $idolIdx,
-            'target_name' => $targetName,
+            'target_name' => $target['name'],
             'heart_amount' => $heartAmount,
             'heart_balance' => $heartBalance,
             'monthly_vote_total' => $monthlyTotal,

@@ -395,8 +395,8 @@ class GetHeartsController extends Controller
             'success' => !$alreadyClaimed,
             'already_claimed' => $alreadyClaimed,
             'message' => $alreadyClaimed
-                ? 'You have already received this banner reward today.'
-                : 'Partner banner reward received! +'.number_format((int) $result['amount']).' Hearts',
+                ? __('messages.partner_reward_already_claimed')
+                : __('messages.partner_reward_received', ['amount' => number_format((int) $result['amount'])]),
             'data' => [
                 'amount' => (int) ($result['amount'] ?? 0),
                 'heart_balance' => (int) $result['heart_balance'],

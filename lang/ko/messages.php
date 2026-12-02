@@ -28,6 +28,8 @@ return [
     'verification_attempts_limit' => '인증 시도 횟수를 초과했습니다. 새 코드를 요청해 주세요.', 'email_password_required' => '이메일과 비밀번호를 입력해 주세요.',
     'partner_banner_unavailable' => '파트너 배너를 더 이상 이용할 수 없습니다.', 'reward_account_ineligible' => '이 계정은 보상을 받을 수 없습니다.',
     'partner_reward_unavailable' => '파트너 배너 보상을 받을 수 없습니다.', 'youtube_url_unsupported' => '지원되는 YouTube 동영상 URL을 입력해 주세요.',
+    'partner_reward_already_claimed' => '오늘 이 배너 보상을 이미 받았습니다.',
+    'partner_reward_received' => '제휴 배너 보상을 받았습니다! 하트 +:amount개',
     'fan_post_tags_invalid' => '영문자, 숫자, 밑줄, 하이픈으로 구성된 태그를 최대 20개까지 입력할 수 있습니다.',
     'signin_to_change_password' => '비밀번호를 변경하려면 로그인해 주세요.', 'password_entries_invalid' => '비밀번호 입력 내용을 확인해 주세요.',
     'signin_again' => '다시 로그인해 주세요.', 'google_only_password' => '이 계정에는 비밀번호가 없습니다. 기존 Google 로그인으로 계속 이용해 주세요.',

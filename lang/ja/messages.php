@@ -43,6 +43,8 @@ return array (
   'partner_banner_unavailable' => 'このパートナーバナーは現在ご利用いただけません。',
   'reward_account_ineligible' => 'お客様のアカウントではこの特典を受け取ることができません。',
   'partner_reward_unavailable' => 'このパートナーバナーの特典は現在ご利用いただけません。',
+  'partner_reward_already_claimed' => 'このバナーの報酬は本日すでに受け取っています。',
+  'partner_reward_received' => '提携バナーの報酬を受け取りました！ ハート +:amount個',
   'youtube_url_unsupported' => 'サポートされているYouTube動画のURLを入力してください。',
   'fan_post_tags_invalid' => '文字、数字、アンダースコア、ハイフンを含むタグは最大20個まで使用できます。',
   'signin_to_change_password' => 'パスワードを変更するには、ログインしてください。',

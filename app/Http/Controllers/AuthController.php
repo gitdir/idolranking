@@ -74,7 +74,7 @@ class AuthController extends Controller
 
             return response()->json([
                 'success' => false,
-                'message' => "You can resend the code in {$retryAfter} seconds.",
+                'message' => __('js.resend_in', ['seconds' => $retryAfter]),
                 'retry_after' => $retryAfter,
             ], 429);
         }
@@ -229,12 +229,12 @@ class AuthController extends Controller
             'nickname' => $this->nicknameRules(),
             'country_code' => ['required', 'string', Rule::in(Countries::codes())],
         ], [
-            'password.max' => 'Password must be between 8 and 64 characters.',
-            'password.min' => 'Password must be between 8 and 64 characters.',
-            'password.regex' => 'Password must contain at least one letter and one number.',
-            'password.confirmed' => 'Passwords do not match.',
-            'nickname.min' => 'Nickname must be between 2 and 20 characters.',
-            'nickname.max' => 'Nickname must be between 2 and 20 characters.',
+            'password.max' => __('js.password_length'),
+            'password.min' => __('js.password_length'),
+            'password.regex' => __('js.password_complexity'),
+            'password.confirmed' => __('js.password_mismatch'),
+            'nickname.min' => __('js.nickname_length'),
+            'nickname.max' => __('js.nickname_length'),
         ]);
 
         if ($validator->fails()) {

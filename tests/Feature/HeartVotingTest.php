@@ -17,7 +17,8 @@ class HeartVotingTest extends TestCase
         DB::statement("CREATE TABLE members (idx INTEGER PRIMARY KEY, member_code TEXT, email TEXT, nickname TEXT, country_code TEXT, profile_image_path TEXT, heart_balance INTEGER DEFAULT 0, member_level INTEGER DEFAULT 1, is_dummy INTEGER DEFAULT 0, status TEXT DEFAULT 'active', deleted_at TEXT, updated_at TEXT)");
         DB::statement('CREATE TABLE admin_activity_logs (idx INTEGER PRIMARY KEY AUTOINCREMENT, actor_member_idx INTEGER, action TEXT, target_type TEXT, target_idx INTEGER, reason TEXT, summary TEXT, created_at TEXT)');
         DB::statement("CREATE TABLE admin_dummy_activity_requests (idx INTEGER PRIMARY KEY AUTOINCREMENT, actor_member_idx INTEGER, member_idx INTEGER, action_code TEXT, request_key TEXT, payload_hash TEXT, result_type TEXT, result_idx INTEGER, created_at TEXT, completed_at TEXT, updated_at TEXT, UNIQUE(actor_member_idx, action_code, request_key))");
-        DB::statement("CREATE TABLE idols (idx INTEGER PRIMARY KEY, slug TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT ('test-' || lower(hex(randomblob(8)))), name TEXT, type TEXT, status TEXT DEFAULT 'active')");
+        DB::statement("CREATE TABLE idols (idx INTEGER PRIMARY KEY, slug TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT ('test-' || lower(hex(randomblob(8)))), name TEXT, english_name TEXT, type TEXT, status TEXT DEFAULT 'active')");
+        DB::statement('CREATE TABLE idol_localizations (idol_idx INTEGER, language_code TEXT, localized_name TEXT, description TEXT, agency TEXT, position TEXT, genre TEXT, leader TEXT, PRIMARY KEY (idol_idx, language_code))');
         $snapshotColumn = $hasCountrySnapshot ? 'country_code_at_vote TEXT, ' : '';
         DB::statement("CREATE TABLE idol_votes (idx INTEGER PRIMARY KEY AUTOINCREMENT, member_idx INTEGER, actor_member_idx INTEGER, idol_idx INTEGER, heart_amount INTEGER, {$snapshotColumn}request_key TEXT, created_at TEXT, UNIQUE (member_idx, request_key))");
         DB::statement("CREATE TABLE heart_histories (idx INTEGER PRIMARY KEY AUTOINCREMENT, member_idx INTEGER, amount INTEGER, balance_after INTEGER, reason TEXT, vote_idx INTEGER UNIQUE, comment_idx INTEGER, reversal_of_history_idx INTEGER, operation_key TEXT, actor_member_idx INTEGER, memo TEXT, created_at TEXT, UNIQUE (member_idx, operation_key))");
@@ -43,6 +44,35 @@ class HeartVotingTest extends TestCase
             'nickname' => 'Dummy '.$idx, 'heart_balance' => $heartBalance,
             'member_level' => 1, 'is_dummy' => 1, 'status' => 'active',
         ]);
+    }
+
+    public function test_vote_and_replays_resolve_the_group_name_in_each_public_locale(): void
+    {
+        $this->database();
+        DB::table('idols')->where('idx', 11)->update(['name' => '트와이스', 'english_name' => 'TWICE']);
+        DB::table('idol_localizations')->insert([
+            ['idol_idx' => 11, 'language_code' => 'ko', 'localized_name' => '트와이스'],
+            ['idol_idx' => 11, 'language_code' => 'ja', 'localized_name' => 'トゥワイス'],
+            ['idol_idx' => 11, 'language_code' => 'th', 'localized_name' => 'ทไวซ์'],
+            ['idol_idx' => 11, 'language_code' => 'vi', 'localized_name' => ' '],
+        ]);
+        $names = ['ko' => '트와이스', 'ja' => 'トゥワイス', 'th' => 'ทไวซ์'];
+        $vote = ['idol_idx' => 11, 'heart_amount' => 1, 'request_key' => 'localized-vote-0001'];
+
+        $this->withSession(['member_idx' => 1, 'locale' => 'en'])->postJson('/votes', $vote)
+            ->assertCreated()->assertJsonPath('data.target_name', 'TWICE');
+
+        foreach (array_keys(config('locales.public')) as $locale) {
+            $this->withSession(['member_idx' => 1, 'locale' => $locale])->postJson('/votes', $vote)
+                ->assertOk()
+                ->assertJsonPath('data.duplicate', true)
+                ->assertJsonPath('data.target_name', $names[$locale] ?? 'TWICE')
+                ->assertJsonPath('message', __('messages.vote_success', [], $locale))
+                ->assertSessionHas('locale', $locale);
+        }
+
+        $this->assertDatabaseCount('idol_votes', 1);
+        $this->assertDatabaseCount('heart_histories', 1);
     }
 
     private function adminDummyModeSession(int $selectedDummyIdx = 3): array

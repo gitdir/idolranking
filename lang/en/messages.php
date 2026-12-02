@@ -28,6 +28,8 @@ return [
     'verification_attempts_limit' => 'Too many incorrect attempts. Request a new code.', 'email_password_required' => 'Please enter your email and password.',
     'partner_banner_unavailable' => 'This partner banner is no longer available.', 'reward_account_ineligible' => 'Your account cannot receive this reward.',
     'partner_reward_unavailable' => 'This partner banner reward is unavailable.', 'youtube_url_unsupported' => 'Enter a supported YouTube video URL.',
+    'partner_reward_already_claimed' => 'You have already received this banner reward today.',
+    'partner_reward_received' => 'Partner banner reward received! +:amount Hearts',
     'fan_post_tags_invalid' => 'Use up to 20 tags containing letters, numbers, underscores, or hyphens.',
     'signin_to_change_password' => 'Please sign in to change your password.', 'password_entries_invalid' => 'Please check your password entries.',
     'signin_again' => 'Please sign in again.', 'google_only_password' => 'This account has no password. Continue using your existing Google sign-in.',
