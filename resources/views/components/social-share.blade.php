@@ -1,4 +1,4 @@
-@props(['url', 'title', 'modalTitle' => null])
+@props(['url', 'title', 'modalTitle' => null, 'iconOnly' => false, 'platforms' => null, 'nativeLabel' => null])
 
 @php
     $id = 'social-share-'.\Illuminate\Support\Str::uuid();
@@ -12,9 +12,9 @@
 @endphp
 
 <button {{ $attributes->class(['social-share-trigger']) }} type="button" data-social-share-open
-    aria-haspopup="dialog" aria-controls="{{ $id }}">
+    aria-haspopup="dialog" aria-controls="{{ $id }}" @if ($iconOnly) aria-label="{{ __('share.title') }}" title="{{ __('share.title') }}" @endif>
     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4m-6.8 7 6.8 4"/></svg>
-    <span>{{ __('share.title') }}</span>
+    @unless ($iconOnly)<span>{{ __('share.title') }}</span>@endunless
 </button>
 
 <dialog id="{{ $id }}" class="social-share-dialog" data-social-share data-title="{{ $title }}"
@@ -28,8 +28,9 @@
             </button>
         </form>
     </div>
+    {{ $slot }}
     <div class="social-share-targets">
-        @foreach ($targets as $platform => [$label, $endpoint, $query, $icon])
+        @foreach (($platforms === null ? $targets : array_intersect_key($targets, array_flip($platforms))) as $platform => [$label, $endpoint, $query, $icon])
             <a class="social-share-target" href="{{ $endpoint.'?'.http_build_query($query, '', '&', PHP_QUERY_RFC3986) }}"
                 target="_blank" rel="noopener noreferrer">
                 <span class="social-share-icon social-share-icon--{{ $platform }}" aria-hidden="true">
@@ -49,5 +50,5 @@
         <button type="button" data-social-share-copy>{{ __('share.copy') }}</button>
     </div>
     <p class="social-share-status" role="status" data-social-share-status></p>
-    <button class="social-share-native" type="button" data-social-share-native hidden>{{ __('share.native') }}</button>
+    <button class="social-share-native" type="button" data-social-share-native hidden>{{ $nativeLabel ?? __('share.native') }}</button>
 </dialog>

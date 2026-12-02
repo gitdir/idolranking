@@ -30,6 +30,7 @@ import './fan-garden';
 import './fan-garden-inventory';
 import './fan-garden-shop';
 import './fan-garden-scene';
+import './fan-garden-share';
 import './fan-garden-flower-info';
 import './fan-garden-guestbook';
 import './fan-garden-title';

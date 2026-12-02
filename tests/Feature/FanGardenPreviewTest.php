@@ -244,7 +244,14 @@ class FanGardenPreviewTest extends TestCase
         $own = route('fan-garden.show', ['member_code' => 'memberCode01']);
         $other = route('fan-garden.show', ['member_code' => 'memberCode02']);
         $random = route('fan-garden.random', ['from' => 'memberCode01']);
-        $this->get($own)->assertOk()->assertSee('rel="canonical" href="'.$own.'"', false)->assertSee($random);
+        $this->get($own.'?from=memberCode02')->assertOk()
+            ->assertSee('rel="canonical" href="'.$own.'"', false)
+            ->assertSee('property="og:url" content="'.$own.'"', false)
+            ->assertSee('property="og:image" content="'.asset('images/fan-garden/garden-scene.webp').'"', false)
+            ->assertSee('content="noindex, follow"', false)
+            ->assertSee('value="'.$own.'" data-social-share-url', false)
+            ->assertSee('data-garden-share-download', false)
+            ->assertSee($random);
         $this->assertDatabaseCount('fan_gardens', 0);
 
         DB::table('fan_gardens')->insert([['member_idx' => 2], ['member_idx' => 3]]);

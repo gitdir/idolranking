@@ -82,6 +82,20 @@
                                 @endforeach
                             </div>
                         </div>
+                        @if ($member)
+                            <x-social-share :url="$seo['url']" :title="$seo['title']" :icon-only="true"
+                                :platforms="['x', 'facebook', 'whatsapp']" :native-label="__('fan_garden.share_native')"
+                                class="fan-garden-edit-button fan-garden-share-button">
+                                <div class="fan-garden-share-preview" data-garden-share-preview>
+                                    <img data-garden-share-image alt="{{ __('fan_garden.page_title') }}" hidden>
+                                    <p data-garden-share-message role="status" data-loading="{{ __('fan_garden.share_loading') }}"
+                                        data-error="{{ __('fan_garden.share_image_error') }}"></p>
+                                    <a class="social-share-native" data-garden-share-download download="idol-ranking-fan-garden.png" hidden>
+                                        {{ __('fan_garden.share_download') }}
+                                    </a>
+                                </div>
+                            </x-social-share>
+                        @endif
                         @if ($canEdit)
                             <div class="fan-garden-item-tools" data-garden-editor-controls data-garden-item-tools role="group" aria-label="{{ __('fan_garden.edit_item_tools') }}" hidden>
                                 <button type="button" data-garden-item-action="flip" aria-label="{{ __('fan_garden.edit_flip') }}" title="{{ __('fan_garden.edit_flip') }}" aria-pressed="false">

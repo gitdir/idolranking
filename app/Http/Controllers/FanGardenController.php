@@ -92,6 +92,7 @@ class FanGardenController extends Controller
         }
 
         $customTitle = $gardenState['title'] ?? null;
+        $gardenTitle = $member === null ? null : ($customTitle ?? $this->defaultTitle($member));
         $shopItems = $gardens->shopProducts($isAdmin);
         $categoryLabels = collect(config('fan_garden.product_categories'))
             ->mapWithKeys(fn ($code) => [$code => __('fan_garden.category_'.$code)]);
@@ -125,7 +126,7 @@ class FanGardenController extends Controller
             'inventoryCategories' => $categoryLabels->all(),
             'flowerInformation' => $ownerIdx === null ? [] : $gardens->flowerInformation((int) $ownerIdx, $gardenState['items'], $localizations),
             'gardenNicknameUrl' => $canManageGarden ? route('fan-garden.nickname', ['member_code' => $member->member_code]) : null,
-            'gardenTitle' => $member === null ? null : ($customTitle ?? $this->defaultTitle($member)),
+            'gardenTitle' => $gardenTitle,
             'customGardenTitle' => $customTitle,
             'gardenTitleLimit' => self::TITLE_LIMIT,
             'gardenSaveUrl' => $canEdit ? route('fan-garden.save', ['member_code' => $member->member_code]) : null,
@@ -138,9 +139,10 @@ class FanGardenController extends Controller
             'shopCategories' => $categoryLabels->only($shopCodes->all()),
             'shopBalance' => $viewer === null ? null : (int) $viewer->heart_balance,
             'seo' => [
-                'url' => $member === null ? route('fan-garden.index') : $request->url(),
-                'title' => __('fan_garden.page_title').' | IDOL RANKING',
+                'url' => $member === null ? route('fan-garden.index') : route('fan-garden.show', ['member_code' => $member->member_code]),
+                'title' => ($gardenTitle ?? __('fan_garden.page_title')).' | IDOL RANKING',
                 'description' => __('fan_garden.page_description'),
+                'image' => 'images/fan-garden/garden-scene.webp',
                 'robots' => 'noindex, follow',
             ],
         ]);
