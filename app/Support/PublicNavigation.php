@@ -9,6 +9,8 @@ final class PublicNavigation
     public const PREFIXES = ['en' => '', 'ko' => 'ko', 'ja' => 'ja', 'es' => 'es', 'id' => 'id', 'pt-BR' => 'pt-br', 'zh-CN' => 'zh-cn'];
 
     public const PATHS = ['home' => '', 'ranking.idol' => 'ranking/idol', 'ranking.group' => 'ranking/group'];
+    public const DETAIL_PATHS = ['idol.show' => 'idol', 'group.show' => 'group'];
+    public const SLUG_PATTERN = '[a-z0-9][a-z0-9-]*';
 
     public static function routeName(string $name, string $locale): string
     {
@@ -30,7 +32,7 @@ final class PublicNavigation
     public static function pageLocale(Request $request): ?string
     {
         $name = self::logicalName($request);
-        if (!config('locales.prefixed_public_urls') || !isset(self::PATHS[$name])) {
+        if (!config('locales.prefixed_public_urls') || !self::supports($name ?? '')) {
             return null;
         }
 
@@ -41,22 +43,25 @@ final class PublicNavigation
 
     public static function url(string $name, array $query = [], ?string $locale = null): string
     {
-        $route = config('locales.prefixed_public_urls') && isset(self::PATHS[$name])
+        $route = config('locales.prefixed_public_urls') && self::supports($name)
             ? self::routeName($name, $locale ?? app()->getLocale())
             : $name;
 
         return route($route, $query);
     }
 
-    public static function alternateUrls(string $name, array $query = []): array
+    public static function alternateUrls(string $name, array $query = [], ?array $eligibleLocales = null): array
     {
-        if (!config('locales.prefixed_public_urls') || !isset(self::PATHS[$name])) {
+        if (!config('locales.prefixed_public_urls') || !self::supports($name)
+            || (isset(self::DETAIL_PATHS[$name]) && count($eligibleLocales ?? []) < 2)) {
             return [];
         }
 
         $urls = [];
         foreach (array_keys(array_intersect_key(config('locales.public'), self::PREFIXES)) as $locale) {
-            $urls[$locale] = self::url($name, $query, $locale);
+            if ($eligibleLocales === null || in_array($locale, $eligibleLocales, true)) {
+                $urls[$locale] = self::url($name, $query, $locale);
+            }
         }
         if ($name === 'home' && $query === []) {
             // 영문 홈은 기존 사이트맵의 루트 경로 표기와 맞춘다.
@@ -80,14 +85,29 @@ final class PublicNavigation
         }
 
         $name = array_search($path, self::PATHS, true);
+        $routeParameters = [];
         if ($name === false) {
-            return null;
+            [$segment, $slug] = array_pad(explode('/', $path, 2), 2, '');
+            $name = array_search($segment, self::DETAIL_PATHS, true);
+            if ($name === false || !preg_match('/\A'.self::SLUG_PATTERN.'\z/', $slug)) {
+                return null;
+            }
+            $routeParameters['slug'] = $slug;
         }
 
         parse_str(parse_url($uri, PHP_URL_QUERY) ?? '', $query);
-        $keys = $name === 'home' ? ['sort', 'ref'] : ['gender', 'month'];
+        $keys = match ($name) {
+            'home' => ['sort', 'ref'],
+            'idol.show', 'group.show' => ['sort', 'page'],
+            default => ['gender', 'month'],
+        };
         $parameters = array_intersect_key(array_filter($query, 'is_string'), array_flip($keys));
 
-        return self::url($name, $parameters, $locale);
+        return self::url($name, $routeParameters + $parameters, $locale);
+    }
+
+    private static function supports(string $name): bool
+    {
+        return isset(self::PATHS[$name]) || isset(self::DETAIL_PATHS[$name]);
     }
 }

@@ -3,11 +3,12 @@
 namespace Tests\Feature;
 
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Tests\TestCase;
 
 class HeartVotingTest extends TestCase
 {
-    private function database(): void
+    private function database(bool $hasCountrySnapshot = true): void
     {
         if (!in_array('sqlite', \PDO::getAvailableDrivers(), true)) {
             $this->markTestSkipped('The isolated database tests require pdo_sqlite.');
@@ -17,7 +18,8 @@ class HeartVotingTest extends TestCase
         DB::statement('CREATE TABLE admin_activity_logs (idx INTEGER PRIMARY KEY AUTOINCREMENT, actor_member_idx INTEGER, action TEXT, target_type TEXT, target_idx INTEGER, reason TEXT, summary TEXT, created_at TEXT)');
         DB::statement("CREATE TABLE admin_dummy_activity_requests (idx INTEGER PRIMARY KEY AUTOINCREMENT, actor_member_idx INTEGER, member_idx INTEGER, action_code TEXT, request_key TEXT, payload_hash TEXT, result_type TEXT, result_idx INTEGER, created_at TEXT, completed_at TEXT, updated_at TEXT, UNIQUE(actor_member_idx, action_code, request_key))");
         DB::statement("CREATE TABLE idols (idx INTEGER PRIMARY KEY, slug TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT ('test-' || lower(hex(randomblob(8)))), name TEXT, type TEXT, status TEXT DEFAULT 'active')");
-        DB::statement("CREATE TABLE idol_votes (idx INTEGER PRIMARY KEY AUTOINCREMENT, member_idx INTEGER, actor_member_idx INTEGER, idol_idx INTEGER, heart_amount INTEGER, country_code_at_vote TEXT, request_key TEXT, created_at TEXT, UNIQUE (member_idx, request_key))");
+        $snapshotColumn = $hasCountrySnapshot ? 'country_code_at_vote TEXT, ' : '';
+        DB::statement("CREATE TABLE idol_votes (idx INTEGER PRIMARY KEY AUTOINCREMENT, member_idx INTEGER, actor_member_idx INTEGER, idol_idx INTEGER, heart_amount INTEGER, {$snapshotColumn}request_key TEXT, created_at TEXT, UNIQUE (member_idx, request_key))");
         DB::statement("CREATE TABLE heart_histories (idx INTEGER PRIMARY KEY AUTOINCREMENT, member_idx INTEGER, amount INTEGER, balance_after INTEGER, reason TEXT, vote_idx INTEGER UNIQUE, comment_idx INTEGER, reversal_of_history_idx INTEGER, operation_key TEXT, actor_member_idx INTEGER, memo TEXT, created_at TEXT, UNIQUE (member_idx, operation_key))");
         DB::statement('CREATE TABLE fan_gardens (idx INTEGER PRIMARY KEY, member_idx INTEGER)');
         DB::statement('CREATE TABLE fan_garden_flowers (idx INTEGER PRIMARY KEY, garden_idx INTEGER, idol_idx INTEGER, growth_stage INTEGER, deleted_at TEXT, replant_vote_baseline INTEGER)');
@@ -91,6 +93,7 @@ class HeartVotingTest extends TestCase
     public function test_vote_deducts_balance_and_creates_linked_audit_rows_atomically(): void
     {
         $this->database();
+        DB::table('members')->where('idx', 1)->update(['country_code' => 'JP']);
 
         $response = $this->withSession(['member_idx' => 1])->postJson('/votes', [
             'idol_idx' => 10,
@@ -104,13 +107,53 @@ class HeartVotingTest extends TestCase
 
         $voteIdx = $response->json('data.vote_idx');
         $this->assertDatabaseHas('idol_votes', [
-            'idx' => $voteIdx, 'member_idx' => 1, 'idol_idx' => 10, 'heart_amount' => 25,
+            'idx' => $voteIdx, 'member_idx' => 1, 'idol_idx' => 10, 'heart_amount' => 25, 'country_code_at_vote' => 'JP',
         ]);
         $this->assertDatabaseHas('heart_histories', [
             'member_idx' => 1, 'amount' => -25, 'balance_after' => 75, 'reason' => 'vote',
             'vote_idx' => $voteIdx, 'operation_key' => 'vote:'.$voteIdx, 'actor_member_idx' => 1,
         ]);
         $this->assertSame(75, (int) DB::table('members')->where('idx', 1)->value('heart_balance'));
+    }
+
+    public function test_missing_vote_column_returns_only_a_localized_error_even_in_debug_mode(): void
+    {
+        $this->database(hasCountrySnapshot: false);
+        config(['app.debug' => true]);
+        Log::spy();
+
+        foreach (array_keys(config('locales.public')) as $locale) {
+            $this->withSession(['member_idx' => 1, 'locale' => $locale])->postJson('/votes', [
+                'idol_idx' => 10, 'heart_amount' => 25, 'request_key' => 'missing-country-vote-001',
+            ])->assertInternalServerError()->assertExactJson([
+                'success' => false, 'message' => __('js.vote_failed', [], $locale),
+            ]);
+        }
+
+        Log::shouldHaveReceived('error')->times(7)->with('Vote database operation failed.', [
+            'exception_class' => \Illuminate\Database\QueryException::class,
+            'sqlstate' => 'HY000',
+            'driver_code' => 1,
+        ]);
+        $this->assertDatabaseHas('members', ['idx' => 1, 'heart_balance' => 100]);
+        $this->assertDatabaseCount('idol_votes', 0);
+        $this->assertDatabaseCount('heart_histories', 0);
+    }
+
+    public function test_vote_rolls_back_insert_and_balance_when_linked_history_fails(): void
+    {
+        $this->database();
+        DB::statement("CREATE TRIGGER fail_vote_history BEFORE INSERT ON heart_histories BEGIN SELECT RAISE(ABORT, 'simulated vote history failure'); END");
+
+        $this->withSession(['member_idx' => 1, 'locale' => 'ko'])->postJson('/votes', [
+            'idol_idx' => 10, 'heart_amount' => 25, 'request_key' => 'vote-history-failure-001',
+        ])->assertInternalServerError()->assertExactJson([
+            'success' => false, 'message' => __('js.vote_failed', [], 'ko'),
+        ]);
+
+        $this->assertDatabaseHas('members', ['idx' => 1, 'heart_balance' => 100]);
+        $this->assertDatabaseCount('idol_votes', 0);
+        $this->assertDatabaseCount('heart_histories', 0);
     }
 
     public function test_retry_is_idempotent_but_new_votes_for_idols_and_groups_are_allowed(): void
@@ -362,20 +405,16 @@ class HeartVotingTest extends TestCase
         $this->database();
         DB::table('members')->insert([
             'idx' => 4, 'member_code' => 'dummyMember2', 'email' => 'dummy2@example.test', 'nickname' => 'Dummy 2',
-            'heart_balance' => 0, 'member_level' => 1, 'is_dummy' => 1, 'status' => 'active',
+            'heart_balance' => 0, 'country_code' => 'BR', 'member_level' => 1, 'is_dummy' => 1, 'status' => 'active',
         ]);
-        DB::table('members')->where('idx', 3)->update(['heart_balance' => 0]);
+        DB::table('members')->where('idx', 3)->update(['heart_balance' => 0, 'country_code' => 'KR']);
         $payload = ['idol_idx' => 10, 'heart_amount' => 100, 'request_key' => 'random-vote-failure-retry-001'];
 
         DB::statement("CREATE TRIGGER fail_random_vote BEFORE INSERT ON idol_votes BEGIN SELECT RAISE(ABORT, 'simulated vote insert failure'); END");
-        $this->withoutExceptionHandling();
-        try {
-            $this->withSession(['member_idx' => 2, \App\Support\RandomDummyActivity::SESSION_KEY => true])
-                ->postJson('/votes', $payload);
-            $this->fail('The simulated vote insertion failure should abort the activity transaction.');
-        } catch (\Illuminate\Database\QueryException) {
-            // Expected: activity data rolls back while the earlier reservation remains committed.
-        }
+        $this->withSession(['member_idx' => 2, 'locale' => 'ja', \App\Support\RandomDummyActivity::SESSION_KEY => true])
+            ->postJson('/votes', $payload)->assertInternalServerError()->assertExactJson([
+                'success' => false, 'message' => __('js.vote_failed', [], 'ja'),
+            ]);
 
         DB::statement('DROP TRIGGER fail_random_vote');
         $reservation = DB::table('admin_dummy_activity_requests')->where('request_key', $payload['request_key'])->first();
@@ -387,13 +426,14 @@ class HeartVotingTest extends TestCase
         $this->assertSame(0, (int) DB::table('members')->where('idx', 4)->value('heart_balance'));
         $this->assertSame(0, DB::table('heart_histories')->count());
 
-        $this->withExceptionHandling();
         $this->withSession(['member_idx' => 2, \App\Support\RandomDummyActivity::SESSION_KEY => true])
             ->postJson('/votes', $payload)->assertCreated();
 
         $vote = DB::table('idol_votes')->first();
         $completedReservation = DB::table('admin_dummy_activity_requests')->where('idx', $reservation->idx)->first();
         $this->assertSame((int) $reservation->member_idx, (int) $vote->member_idx);
+        $expectedCountry = (int) $reservation->member_idx === 3 ? 'KR' : 'BR';
+        $this->assertSame($expectedCountry, $vote->country_code_at_vote);
         $this->assertSame((int) $reservation->member_idx, (int) $completedReservation->member_idx);
         $this->assertNotNull($completedReservation->completed_at);
         $this->assertSame(2, DB::table('heart_histories')->count());
@@ -405,7 +445,9 @@ class HeartVotingTest extends TestCase
             'operation_key' => 'random_dummy_vote_topup:'.$reservation->idx,
         ]);
 
+        DB::table('members')->where('idx', $reservation->member_idx)->update(['country_code' => 'US']);
         $this->postJson('/votes', $payload)->assertOk()->assertJsonPath('data.duplicate', true);
+        $this->assertSame($expectedCountry, DB::table('idol_votes')->where('idx', $vote->idx)->value('country_code_at_vote'));
         $this->assertSame(1, DB::table('idol_votes')->count());
         $this->assertSame(2, DB::table('heart_histories')->count());
     }

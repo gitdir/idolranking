@@ -3,6 +3,8 @@
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use App\Console\Commands\CreateDummyMembers;
 use App\Console\Commands\AutoVoteForDummyMembers;
 use App\Console\Commands\BoostFanPostViews;
@@ -40,7 +42,30 @@ $app = Application::configure(basePath: dirname(__DIR__))
         $middleware->appendToGroup('web', SetPublicLocale::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        $exceptions->report(function (\PDOException $exception) {
+            if (!request()->routeIs('votes.store')) {
+                return;
+            }
+
+            // 쿼리와 바인딩, 연결 정보 대신 DB 진단 코드만 서버 로그에 남긴다.
+            Log::error('Vote database operation failed.', [
+                'exception_class' => $exception::class,
+                'sqlstate' => $exception->errorInfo[0] ?? (string) $exception->getCode(),
+                'driver_code' => $exception->errorInfo[1] ?? null,
+            ]);
+
+            return false;
+        });
+        $exceptions->render(function (\PDOException $exception, Request $request) {
+            if (!$request->routeIs('votes.store')) {
+                return null;
+            }
+
+            $locale = $request->hasSession() ? $request->session()->get('locale', app()->getLocale()) : app()->getLocale();
+            $locale = is_string($locale) && isset(config('locales.public')[$locale]) ? $locale : 'en';
+
+            return response()->json(['success' => false, 'message' => __('js.vote_failed', [], $locale)], 500);
+        });
     })->create();
 
 $configurePublicPath = static function (Application $app, mixed $publicPath): void {

@@ -145,6 +145,9 @@ if (modal) {
                 request_key: requestKey,
             }),
         }).then(async (response) => {
+            if (response.status >= 500) {
+                throw new Error(window.idolRankingT('vote_failed'));
+            }
             const payload = await response.json().catch(() => ({}));
             if (!response.ok || !payload.success) {
                 const validationMessage = payload.errors?.heart_amount?.[0];

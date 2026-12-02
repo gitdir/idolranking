@@ -141,8 +141,10 @@ Route::get('/terms', fn () => view('legal.terms', [
 ]))->name('terms');
 
 Route::get('/idol/{idx}', [IdolController::class, 'legacy'])->whereNumber('idx')->name('idol.legacy');
-Route::get('/idol/{slug}', [IdolController::class, 'show'])->where('slug', '[a-z0-9][a-z0-9-]*')->name('idol.show');
-Route::get('/group/{slug}', [IdolController::class, 'show'])->where('slug', '[a-z0-9][a-z0-9-]*')->name('group.show');
+foreach (PublicNavigation::DETAIL_PATHS as $name => $path) {
+    Route::get('/'.$path.'/{slug}', [IdolController::class, 'show'])
+        ->where('slug', PublicNavigation::SLUG_PATTERN)->name($name);
+}
 Route::post('/idol/{idx}/profile-image/report', [IdolProfileImageReportController::class, 'store'])
     ->middleware(RequireMember::class)->whereNumber('idx')->name('idol.profile-image.report');
 Route::get('/fan-posts', PublicFanPostController::class)->name('fan-posts.index');
@@ -265,6 +267,10 @@ if (config('locales.prefixed_public_urls')) {
         }
 
         Route::get('/'.$prefix, $home)->name(PublicNavigation::routeName('home', $locale));
+        foreach (PublicNavigation::DETAIL_PATHS as $name => $path) {
+            Route::get('/'.$prefix.'/'.$path.'/{slug}', [IdolController::class, 'show'])
+                ->where('slug', PublicNavigation::SLUG_PATTERN)->name(PublicNavigation::routeName($name, $locale));
+        }
         foreach (['idol', 'group'] as $type) {
             $name = 'ranking.'.$type;
             Route::get('/'.$prefix.'/'.PublicNavigation::PATHS[$name], RankingController::class)

@@ -79,7 +79,7 @@ class FanGardenController extends Controller
             $topVoted = $rows->map(fn (object $row): array => [
                 'idx' => (int) $row->idx,
                 'name' => $names[$row->idx]['name'],
-                'url' => PublicUrl::idol($row),
+                'url' => PublicUrl::idol($row, localized: true),
                 'image' => $images[$row->idx] ?? ManagedImageStorage::publicUrl($row->image_path),
                 'affection' => $gardens->affection($row, $canPlant, $canTestPlanting),
             ])->all();

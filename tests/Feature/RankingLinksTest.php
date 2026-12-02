@@ -16,7 +16,7 @@ class RankingLinksTest extends TestCase
             $this->markTestSkipped('The isolated public-data tests require pdo_sqlite.');
         }
 
-        DB::statement("CREATE TABLE members (idx INTEGER PRIMARY KEY, member_code TEXT, nickname TEXT, profile_image_path TEXT, country_code TEXT, heart_balance INTEGER DEFAULT 0, member_level INTEGER DEFAULT 1, is_dummy INTEGER DEFAULT 0, status TEXT DEFAULT 'active', deleted_at TEXT)");
+        DB::statement("CREATE TABLE members (idx INTEGER PRIMARY KEY, member_code TEXT, email TEXT, nickname TEXT, profile_image_path TEXT, country_code TEXT, heart_balance INTEGER DEFAULT 0, member_level INTEGER DEFAULT 1, is_dummy INTEGER DEFAULT 0, status TEXT DEFAULT 'active', deleted_at TEXT)");
         DB::statement("CREATE TABLE idols (idx INTEGER PRIMARY KEY, slug TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT ('test-' || lower(hex(randomblob(8)))), type TEXT, gender TEXT, name TEXT, english_name TEXT, agency TEXT, birth_date TEXT, height_cm REAL, weight_kg REAL, blood_type TEXT, position TEXT, sns TEXT, image_path TEXT, content TEXT, status TEXT DEFAULT 'active', view_count INTEGER DEFAULT 0)");
         DB::statement("CREATE TABLE idol_debuts (idx INTEGER PRIMARY KEY AUTOINCREMENT, idol_idx INTEGER NOT NULL, country_code TEXT NOT NULL, debut_date TEXT NOT NULL, created_at TEXT, updated_at TEXT, UNIQUE(idol_idx, country_code))");
         DB::statement("CREATE TABLE idol_localizations (idx INTEGER PRIMARY KEY AUTOINCREMENT, idol_idx INTEGER NOT NULL, language_code TEXT NOT NULL, localized_name TEXT, description TEXT, agency TEXT, position TEXT, genre TEXT, leader TEXT, created_at TEXT, updated_at TEXT, UNIQUE(idol_idx, language_code))");
@@ -240,6 +240,102 @@ class RankingLinksTest extends TestCase
         }
         $this->assertStringNotContainsString('/ko/ranking/', $this->get('/sitemap.xml')->assertOk()->streamedContent());
         $this->assertFalse(app('router')->getRoutes()->hasNamedRoute('localized.ko.home'));
+        $this->assertFalse(app('router')->getRoutes()->hasNamedRoute('localized.ko.idol.show'));
+        $this->assertFalse(app('router')->getRoutes()->hasNamedRoute('localized.ko.group.show'));
+    }
+
+    public function test_phase_three_detail_routes_share_translation_eligibility_navigation_and_seo(): void
+    {
+        $this->enablePrefixedPublicUrls();
+        $this->database();
+        $this->addRealRecords();
+        DB::table('idols')->where('idx', 11)->update(['slug' => 'phase-idol']);
+        DB::table('idols')->where('idx', 13)->update(['slug' => 'phase-group']);
+        DB::table('idols')->where('idx', 14)->update(['slug' => 'phase-hidden', 'status' => 'inactive']);
+        DB::table('idol_group_members')->insert(['individual_idx' => 11, 'group_idx' => 13]);
+        DB::table('idol_localizations')->insert([
+            ['idol_idx' => 11, 'language_code' => 'en', 'localized_name' => 'Canonical English', 'description' => 'English introduction to this idol.'],
+            ['idol_idx' => 11, 'language_code' => 'ko', 'localized_name' => '현지화 & 아이돌', 'description' => '이 아이돌은 무대와 음악을 통해 팬들과 소통합니다.'],
+            ['idol_idx' => 11, 'language_code' => 'ja', 'localized_name' => 'アイドル名', 'description' => null],
+            ['idol_idx' => 11, 'language_code' => 'pt-BR', 'localized_name' => 'Nome em português', 'description' => '<p>English introduction to this idol!</p>'],
+            ['idol_idx' => 11, 'language_code' => 'id', 'localized_name' => 'Idol Aktif', 'description' => 'Idol Aktif'],
+            ['idol_idx' => 13, 'language_code' => 'es', 'localized_name' => null, 'description' => 'El grupo actúa en festivales y publica música original.'],
+            ['idol_idx' => 14, 'language_code' => 'ko', 'localized_name' => '숨김 그룹', 'description' => '이 그룹의 다국어 소개는 공개 상태에서만 표시됩니다.'],
+        ]);
+        foreach (range(100, 130) as $idx) {
+            DB::table('fan_posts')->insert([
+                'idx' => $idx, 'idol_idx' => 11, 'member_idx' => 1, 'title' => 'Post '.$idx,
+                'status' => 'published', 'created_at' => now(),
+            ]);
+        }
+
+        $this->withSession(['locale' => 'ja', 'member_idx' => 1]);
+        $prefixes = ['en' => '', 'ko' => '/ko', 'ja' => '/ja', 'es' => '/es', 'id' => '/id', 'pt-BR' => '/pt-br', 'zh-CN' => '/zh-cn'];
+        foreach ([
+            ['/idol/phase-idol', 'ko', 11, 'Person', '현지화 & 아이돌', '이 아이돌은 무대와 음악을 통해 팬들과 소통합니다.'],
+            ['/group/phase-group', 'es', 13, 'MusicGroup', 'Actual Boy Group', 'El grupo actúa en festivales y publica música original.'],
+        ] as [$path, $eligible, $id, $type, $translatedName, $translatedDescription]) {
+            $alternates = ['en' => url($path), $eligible => url($prefixes[$eligible].$path), 'x-default' => url($path)];
+            foreach ($prefixes as $locale => $prefix) {
+                $target = url($prefix.$path);
+                $xpath = $this->page($target.'?page=1&sort=liked');
+                $indexable = $locale === 'en' || $locale === $eligible;
+                $this->assertSame($locale, $xpath->evaluate('string(/html/@lang)'));
+                $this->assertSame($target, $xpath->evaluate('string(//link[@rel="canonical"]/@href)'));
+                $this->assertSame($target, $xpath->evaluate('string(//meta[@property="og:url"]/@content)'));
+                $this->assertSame($indexable ? '' : 'noindex, follow', $xpath->evaluate('string(//meta[@name="robots"]/@content)'));
+                $this->assertSame(1, $xpath->query('//h1')->length);
+                $actual = [];
+                foreach ($xpath->query('//link[@rel="alternate"][@hreflang]') as $tag) {
+                    $actual[$tag->getAttribute('hreflang')] = $tag->getAttribute('href');
+                }
+                $this->assertSame($indexable ? $alternates : [], $actual);
+                $this->assertSame((string) $id, $xpath->evaluate('string(//button[@data-vote-target-id]/@data-vote-target-id)'));
+                $this->assertSame(route('votes.store'), $xpath->evaluate('string(//form[contains(@class,"heart-vote-form")]/@action)'));
+                $json = $xpath->evaluate('string(//script[@type="application/ld+json"])');
+                if ($indexable) {
+                    $data = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
+                    $this->assertSame($type, $data['@type']);
+                    $this->assertSame($target, $data['url']);
+                } else {
+                    $this->assertSame('', $json);
+                }
+                if ($locale === $eligible) {
+                    $this->assertSame($translatedName, $xpath->evaluate('normalize-space(//h1)'));
+                    $this->assertSame($translatedName.' | IDOL RANKING', $xpath->evaluate('string(//title)'));
+                    $this->assertSame($translatedName.' | IDOL RANKING', $xpath->evaluate('string(//meta[@property="og:title"]/@content)'));
+                    $this->assertSame($translatedName.' | IDOL RANKING', $xpath->evaluate('string(//meta[@name="twitter:title"]/@content)'));
+                    $this->assertSame($translatedDescription, $xpath->evaluate('string(//meta[@name="description"]/@content)'));
+                    $this->assertSame($translatedDescription, $xpath->evaluate('string(//meta[@property="og:description"]/@content)'));
+                    $this->assertSame($translatedDescription, $xpath->evaluate('string(//meta[@name="twitter:description"]/@content)'));
+                    $this->assertSame($translatedDescription, $xpath->evaluate('normalize-space(//span[@class="idol-profile-description"])'));
+                    $this->assertSame($translatedDescription, $data['description']);
+                }
+            }
+        }
+
+        $this->get('/ko/idol/phase-idol?sort=liked')->assertSessionHas('locale', 'ja')
+            ->assertSee(url('/ko/group/phase-group'), false)
+            ->assertSee(url('/ko/idol/phase-idol?sort=liked&amp;page=2').'#fan-posts-title', false)
+            ->assertSee('list=idol&amp;list_key=phase-idol&amp;sort=liked', false);
+        $this->get('/ko/ranking/idol')->assertOk()->assertSee(url('/ko/idol/phase-idol'), false);
+        $this->get('/ko/ranking/group')->assertOk()->assertSee(url('/ko/group/phase-group'), false);
+        $this->post('/language', ['locale' => 'es', 'return_to' => '/ko/idol/phase-idol?sort=liked&page=2&tracking=discard'])
+            ->assertRedirect('/es/idol/phase-idol?sort=liked&page=2');
+        $this->post('/language', ['locale' => 'en', 'return_to' => '/es/group/phase-group'])
+            ->assertRedirect('/group/phase-group');
+        $this->get('/idol/11?sort=liked')->assertStatus(301)->assertRedirect('/idol/phase-idol?sort=liked');
+        $this->get('/idol/13')->assertStatus(301)->assertRedirect('/group/phase-group');
+        foreach (['/ko/idol/phase-group', '/es/group/phase-idol', '/ko/group/phase-hidden', '/ko/idol/11', '/ko/idol/Phase-Idol'] as $path) {
+            $this->get($path)->assertNotFound();
+        }
+        $sitemap = $this->get('/sitemap.xml')->assertOk()->streamedContent();
+        foreach (['/idol/phase-idol', '/ko/idol/phase-idol', '/group/phase-group', '/es/group/phase-group'] as $path) {
+            $this->assertSame(1, substr_count($sitemap, '<loc>'.url($path).'</loc>'));
+        }
+        foreach (['/ja/idol/phase-idol', '/pt-br/idol/phase-idol', '/id/idol/phase-idol', '/ko/group/phase-group', '/group/phase-hidden'] as $path) {
+            $this->assertStringNotContainsString($path, $sitemap);
+        }
     }
 
     public function test_ranking_share_keeps_the_selected_month_and_category_without_changing_canonical_urls(): void

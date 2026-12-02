@@ -1,7 +1,8 @@
-@props(['title', 'type' => 'boy', 'gender' => 'all'])
+@props(['title', 'type' => 'boy', 'gender' => 'all', 'detail' => false])
 
 @php
     $localizedTitle = request()->routeIs('localized.*') ? $title : null;
+    $headingTag = $detail ? 'h2' : 'h1';
 @endphp
 
 @if (in_array($type, ['boy', 'girl'], true))
@@ -10,13 +11,13 @@
     @endphp
     <section class="page-hero-banner ranking-banner ranking-banner--{{ $type }} ranking-banner--idol ranking-banner--idol-{{ $gender }}" aria-labelledby="ranking-hero-title">
         <div class="ranking-hero-copy">
-            <h1 id="ranking-hero-title">
+            <{{ $headingTag }} id="ranking-hero-title">
                 @if ($localizedTitle !== null)
                     <span class="ranking-hero-title-accent ranking-hero-title-accent--{{ $gender }}">{{ $localizedTitle }}</span>
                 @else
                     <span class="ranking-hero-title-accent ranking-hero-title-accent--{{ $gender }}">{{ $rankingTitlePrefix }}</span> <span>Ranking</span>
                 @endif
-            </h1>
+            </{{ $headingTag }}>
             <p>{{ __('ui.idol_ranking_hero_subtitle') }}</p>
         </div>
         <div class="ranking-hero-art" aria-hidden="true">
@@ -49,7 +50,7 @@
     @endphp
     <section class="page-hero-banner ranking-banner ranking-banner--{{ $type }} ranking-banner--idol ranking-banner--group ranking-banner--group-{{ $gender }}" aria-labelledby="ranking-hero-title">
         <div class="ranking-hero-copy">
-            <h1 id="ranking-hero-title">
+            <{{ $headingTag }} id="ranking-hero-title">
                 @if ($localizedTitle !== null)
                     <span class="ranking-hero-title-accent ranking-hero-title-accent--{{ $gender }}">{{ $localizedTitle }}</span>
                 @else
@@ -58,7 +59,7 @@
                     @endforeach
                     <span>Ranking</span>
                 @endif
-            </h1>
+            </{{ $headingTag }}>
             <p>{{ __('ui.idol_ranking_hero_subtitle') }}</p>
         </div>
         <div class="ranking-group-hero-art" aria-hidden="true">

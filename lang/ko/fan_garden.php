@@ -1,7 +1,7 @@
 <?php
 
 return [
-    'shop_empty' => '판매 중인 상품이 없습니다.',
+    'shop_empty' => '판매중인 상품이 없습니다.',
     'shop_confirm' => '구매 확인',
     'shop_price' => '가격',
     'shop_success' => '구매가 완료되었습니다.',
@@ -67,7 +67,7 @@ return [
     'garden_description' => '엔진과 함께 언제나 꽃피는 정원',
     'edit_garden' => '정원 꾸미기',
     'random_garden' => '랜덤 정원',
-    'garden_shop' => '정원 상점',
+    'garden_shop' => '상점',
     'my_garden_info' => '내 정원 정보',
     'garden_info' => '정원 정보',
     'sample_introduction' => "좋아하는 아이돌과 함께 가꾸는 작은 정원이에요.\n예쁜 꽃을 함께 키워봐요! ♡",
@@ -106,7 +106,7 @@ return [
     'preview_guestbook_note' => '방명록 메시지는 샘플 콘텐츠입니다.',
     'recent_visitors' => '최근 방문자',
     'recent_visitor_message' => ':nickname님이 방문했습니다.',
-    'recent_visitors_empty' => '아직 방문자가 없습니다.',
+    'recent_visitors_empty' => '최근 방문자가 없습니다.',
     'action_watered' => '꽃에 물을 주었습니다.',
     'action_gift' => '선물을 보냈습니다.',
     'action_message' => '메시지를 남겼습니다.',

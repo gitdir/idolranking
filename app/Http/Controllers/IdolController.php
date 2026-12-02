@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Support\ManagedImageStorage;
 use App\Support\PublicFanPostList;
+use App\Support\PublicNavigation;
 use App\Support\PublicRanking;
+use App\Support\PublicUrl;
 use App\Support\IdolLocalizationResolver;
 use App\Support\Countries;
 use App\Support\SocialLinks;
@@ -24,7 +26,8 @@ class IdolController extends Controller
 
     public function show(Request $request, string $slug, PublicRanking $publicRanking, PublicFanPostList $fanPostList, IdolLocalizationResolver $localizations): View
     {
-        $typeFilter = $request->routeIs('group.show') ? 'group' : 'individual';
+        $routeName = PublicNavigation::logicalName($request);
+        $typeFilter = $routeName === 'group.show' ? 'group' : 'individual';
         $idol = DB::table('idols')->where('slug', $slug)->where('type', $typeFilter)->where('status', 'active')->first();
         abort_if($idol === null, 404);
         $idx = (int) $idol->idx;
@@ -42,7 +45,17 @@ class IdolController extends Controller
                 ->first(['g.idx', 'g.slug', 'g.type', 'g.name', 'g.english_name', 'g.content'])
             : null;
 
-        $resolved = $localizations->resolveMany($group ? [$idol, $group] : [$idol]);
+        $profiles = PublicNavigation::pageLocale($request) !== null
+            ? $localizations->profiles($group ? [$idol->idx, $group->idx] : [$idol->idx])
+            : null;
+        $resolved = $localizations->resolveMany($group ? [$idol, $group] : [$idol], localizations: $profiles);
+        $detailUrl = PublicUrl::idol($idol, localized: true);
+        $alternateUrls = $profiles === null ? [] : PublicNavigation::alternateUrls(
+            $routeName, ['slug' => $idol->slug], $localizations->indexableLocales($idol, $profiles->get($idx)),
+        );
+        if ($request->routeIs('localized.*') && !isset($alternateUrls[app()->getLocale()])) {
+            $alternateUrls = [];
+        }
         $name = $resolved[(int) $idol->idx]['name'];
         $description = $resolved[(int) $idol->idx]['description'];
         $agency = $resolved[(int) $idol->idx]['agency'];
@@ -122,7 +135,7 @@ class IdolController extends Controller
             ->all();
         $page = filter_var($request->query('page'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 1;
         $posts = $fanPostList->paginate($sort, page: $page, idolIdx: $idx, clampPage: true)
-            ->withPath(\App\Support\PublicUrl::idol($idol))
+            ->withPath($detailUrl)
             ->appends($sort === 'latest' ? [] : ['sort' => $sort])
             ->fragment('fan-posts-title');
         $imageUrl = ManagedImageStorage::publicUrl($idol->image_path);
@@ -191,11 +204,12 @@ class IdolController extends Controller
                 'title' => $name.' | IDOL RANKING',
                 'description' => $description ?: implode(' · ', array_filter([$name, $groupName, $agency])),
                 'image' => $imageUrl,
-                'url' => \App\Support\PublicUrl::idol($idol),
+                'url' => $detailUrl,
+                'alternates' => $alternateUrls,
                 'type' => 'profile',
             ],
             'structuredData' => \App\Support\StructuredData::idol(
-                $idol, $name, $description, \App\Support\PublicUrl::idol($idol),
+                $idol, $name, $description, $detailUrl,
                 ($popularImages[0]['url'] ?? $imageUrl) !== ManagedImageStorage::defaultUrl()
                     ? ($popularImages[0]['url'] ?? $imageUrl) : null
             ),

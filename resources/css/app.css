@@ -948,9 +948,9 @@ a.fan-post-image-link, a.post-statistics, .post-preview a { cursor: pointer; tex
 .ranking-banner-image { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center; }
 .ranking-banner.ranking-banner--idol { display: flex; align-items: center; isolation: isolate; height: auto; min-height: 132px; padding: 20px 34px; background: linear-gradient(112deg, #f3f2ff 0%, #f7f2ff 42%, #fff0f8 100%); }
 .ranking-hero-copy { position: relative; z-index: 2; width: 100%; }
-.ranking-hero-copy h1 { max-width: 67%; margin: 0; background: none; color: #0b214d; font-family: 'Montserrat', sans-serif; font-size: clamp(31px, 3.2vw, 34px); font-weight: 900; letter-spacing: normal; line-height: 1.17; }
-.ranking-banner--idol:not(.ranking-banner--group) .ranking-hero-copy h1 { font-family: 'Parkinsans', sans-serif; font-style: normal; font-weight: 800; }
-.ranking-banner--group .ranking-hero-copy h1 { font-family: 'Parkinsans', sans-serif; font-style: normal; font-weight: 800; }
+.ranking-hero-copy :is(h1, h2) { max-width: 67%; margin: 0; background: none; color: #0b214d; font-family: 'Montserrat', sans-serif; font-size: clamp(31px, 3.2vw, 34px); font-weight: 900; letter-spacing: normal; line-height: 1.17; }
+.ranking-banner--idol:not(.ranking-banner--group) .ranking-hero-copy :is(h1, h2) { font-family: 'Parkinsans', sans-serif; font-style: normal; font-weight: 800; }
+.ranking-banner--group .ranking-hero-copy :is(h1, h2) { font-family: 'Parkinsans', sans-serif; font-style: normal; font-weight: 800; }
 .ranking-hero-title-accent { color: var(--pink); }
 .ranking-hero-title-accent--boy { color: #0081ff; }
 .ranking-hero-title-accent--girl { color: #ff2183; }
@@ -1059,11 +1059,11 @@ a.fan-post-image-link, a.post-statistics, .post-preview a { cursor: pointer; tex
     .ranking-hero-dot-grid { right: 2%; transform: scale(.75); transform-origin: right center; }
 }
 @media (max-width: 767px) {
-    .ranking-hero-copy h1 { max-width: 80%; font-size: clamp(23px, 6.2vw, 30px); letter-spacing: -1px; }
+    .ranking-hero-copy :is(h1, h2) { max-width: 80%; font-size: clamp(23px, 6.2vw, 30px); letter-spacing: -1px; }
     .ranking-hero-copy p { max-width: 63%; margin-top: 6px; font-size: 13px; }
 }
 @media (max-width: 420px) {
-    .ranking-hero-copy h1 { max-width: 80%; font-size: 23px; }
+    .ranking-hero-copy :is(h1, h2) { max-width: 80%; font-size: 23px; }
     .ranking-hero-copy p { max-width: 68%; font-size: 12px; }
 }
 .ranking-featured-layout { display: grid; grid-template-columns: minmax(0, 55fr) minmax(0, 45fr); gap: 20px; align-items: stretch; margin-bottom: 24px; }

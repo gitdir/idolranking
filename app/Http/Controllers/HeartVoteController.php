@@ -21,7 +21,7 @@ class HeartVoteController extends Controller
             'heart_amount.required' => __('messages.vote_amount_required'),
             'heart_amount.integer' => __('messages.vote_amount_integer'),
             'heart_amount.min' => __('messages.vote_amount_min'),
-            'request_key.regex' => 'Unable to submit the vote. Please try again.',
+            'request_key.regex' => __('js.vote_failed'),
         ]);
 
         $memberIdx = (int) $request->attributes->get('activityMember')->idx;

@@ -3,14 +3,16 @@
 namespace App\Http\Controllers;
 
 use App\Support\PublicNavigation;
+use App\Support\PublicUrl;
+use App\Support\IdolLocalizationResolver;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class SitemapController extends Controller
 {
-    public function __invoke(): StreamedResponse
+    public function __invoke(IdolLocalizationResolver $localizations): StreamedResponse
     {
-        return response()->stream(function (): void {
+        return response()->stream(function () use ($localizations): void {
             $base = rtrim(config('app.url'), '/');
             echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
             echo '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . "\n";
@@ -27,10 +29,23 @@ class SitemapController extends Controller
                 }
             }
 
-            DB::table('idols')->where('status', 'active')->select(['idx', 'slug', 'type'])->orderBy('idx')
-                ->chunkById(500, function ($idols): void {
+            $localized = config('locales.prefixed_public_urls');
+            DB::table('idols')->where('status', 'active')->select(['idx', 'slug', 'type'])
+                ->when($localized, fn ($query) => $query->addSelect(['name', 'english_name', 'content']))
+                ->orderBy('idx')->chunkById(500, function ($idols) use ($localized, $localizations): void {
+                    $profiles = $localized ? $localizations->profiles($idols->pluck('idx')->all()) : null;
                     foreach ($idols as $idol) {
-                        $this->writeUrl(\App\Support\PublicUrl::idol($idol));
+                        $this->writeUrl(PublicUrl::idol($idol));
+                        if ($profiles === null) {
+                            continue;
+                        }
+                        $name = $idol->type === 'group' ? 'group.show' : 'idol.show';
+                        $eligible = $localizations->indexableLocales($idol, $profiles->get($idol->idx));
+                        foreach (PublicNavigation::alternateUrls($name, ['slug' => $idol->slug], $eligible) as $locale => $url) {
+                            if ($locale !== 'en' && $locale !== 'x-default') {
+                                $this->writeUrl($url);
+                            }
+                        }
                     }
                 }, 'idx');
 

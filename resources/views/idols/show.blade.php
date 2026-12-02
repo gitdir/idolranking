@@ -1,12 +1,15 @@
 @extends('layouts.app')
 
-@section('title', $seo['title'])
-
 @section('content')
     <div class="idol-detail">
-        <x-ranking-hero title="Idol Ranking" :type="$heroType" :gender="$heroGender" />
+        <x-ranking-hero :title="__('seo.ranking_'.($idol['type'] === 'group' ? 'group' : 'idol'))" :type="$heroType" :gender="$heroGender" :detail="true" />
         <header class="idol-detail-heading">
-            <h1><a translate="no" href="{{ \App\Support\PublicUrl::idol($idol) }}">{{ $idol['name'] }}</a></h1><span translate="no">@if (!empty($idol['group_idx']))<a href="{{ \App\Support\PublicUrl::idol(['slug' => $idol['group_slug'], 'type' => 'group']) }}">{{ $idol['group'] }}</a>@else{{ $idol['group'] }}@endif</span>
+            <h1><a translate="no" href="{{ \App\Support\PublicUrl::idol($idol, localized: true) }}">{{ $idol['name'] }}</a></h1>
+            @if (!empty($idol['group_idx']))
+                <span translate="no"><a href="{{ \App\Support\PublicUrl::idol(['slug' => $idol['group_slug'], 'type' => 'group'], localized: true) }}">{{ $idol['group'] }}</a></span>
+            @else
+                <span>{{ __('ui.'.str_replace(' ', '_', strtolower($idol['group']))) }}</span>
+            @endif
         </header>
         <div class="idol-detail-columns">
             <div class="idol-detail-main">
@@ -81,9 +84,9 @@
                                                 @endforeach
                                             </div>
                                         @elseif (in_array($label, ['Name', 'English Name'], true))
-                                            <a translate="no" href="{{ \App\Support\PublicUrl::idol($idol) }}">{{ $value }}</a>
+                                            <a translate="no" href="{{ \App\Support\PublicUrl::idol($idol, localized: true) }}">{{ $value }}</a>
                                         @elseif ($label === 'Group' && !empty($idol['group_idx']))
-                                            <a translate="no" href="{{ \App\Support\PublicUrl::idol(['slug' => $idol['group_slug'], 'type' => 'group']) }}">{{ $value }}</a>
+                                            <a translate="no" href="{{ \App\Support\PublicUrl::idol(['slug' => $idol['group_slug'], 'type' => 'group'], localized: true) }}">{{ $value }}</a>
                                         @elseif ($label === 'Type')
                                             {{ $value === 'Group' ? __('ui.group') : __('ui.individual') }}
                                         @elseif ($label === 'Group' && in_array($value, ['Solo', 'Boy Group', 'Girl Group'], true))
@@ -141,7 +144,7 @@
                 <div class="idol-detail-fan-post-heading">
                     <h2 id="fan-posts-title">{{ __('ui.fan_posts') }}</h2>
                     <div class="idol-detail-fan-post-actions fan-post-toolbar">
-                        <form method="get" action="{{ \App\Support\PublicUrl::idol($idol) }}">
+                        <form method="get" action="{{ \App\Support\PublicUrl::idol($idol, localized: true) }}">
                             <label class="sr-only" for="idol-fan-post-sort">{{ __('ui.sort_fan_posts') }}</label>
                             <select id="idol-fan-post-sort" class="fan-post-sort-select" name="sort" onchange="this.form.submit()">
                                 <option value="latest" @selected($fanPostSort === 'latest')>{{ __('ui.latest') }}</option>

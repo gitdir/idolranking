@@ -7,7 +7,7 @@
     </header>
     <ol class="ranking-list">
         @foreach ($panel['members'] as $member)
-            @php($detailUrl = \App\Support\PublicUrl::idol($member))
+            @php($detailUrl = \App\Support\PublicUrl::idol($member, localized: true))
             @php($voteImage = $member['image_url'] ?? \App\Support\ManagedImageStorage::defaultUrl())
             <li class="ranking-entry {{ $loop->first ? 'ranking-entry--first' : '' }}">
                 @if ($loop->first)

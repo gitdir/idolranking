@@ -6,12 +6,13 @@ use Illuminate\Support\Facades\DB;
 
 final class PublicUrl
 {
-    public static function idol(int|array|object $value): string
+    public static function idol(int|array|object $value, bool $localized = false): string
     {
         $idol = is_int($value) ? DB::table('idols')->where('idx', $value)->first(['slug', 'type']) : (object) $value;
         abort_if($idol === null || empty($idol->slug), 404);
 
-        return route($idol->type === 'group' ? 'group.show' : 'idol.show', ['slug' => $idol->slug]);
+        return PublicNavigation::url($idol->type === 'group' ? 'group.show' : 'idol.show', ['slug' => $idol->slug],
+            $localized ? null : 'en');
     }
 
     public static function fanPost(int|array|object $value, array $query = []): string
