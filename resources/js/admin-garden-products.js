@@ -1,6 +1,7 @@
 const section = document.querySelector('[data-garden-products]');
 
 if (section) {
+    const welcome = section.dataset.welcome === '1';
     const endpoint = section.dataset.endpoint;
     const dialog = section.querySelector('dialog');
     const form = dialog.querySelector('form');
@@ -134,14 +135,24 @@ if (section) {
                 category.value = '';
             }
         }
+        if (welcome) {
+            field('item_type').value = 'placeable';
+            field('heart_price').value = '0';
+            field('sales_limit').value = '0';
+            field('duration_mode').value = 'permanent';
+            field('is_on_sale').checked = false;
+            field('is_admin_only').checked = false;
+        }
         field('item_type').disabled = !!item;
         field('duration_mode').value = item?.duration_days == null ? 'permanent' : 'days';
+        if (welcome) field('duration_mode').value = 'permanent';
         field('duration_days').value = item?.duration_days ?? 30;
         error.hidden = true;
         width.value = item?.width ?? 68;
         renderImage();
         renderStock();
         syncOptions();
+        if (welcome) for (const name of ['item_type', 'heart_price', 'sales_limit', 'duration_mode', 'is_on_sale', 'is_admin_only']) field(name).disabled = true;
         dialog.showModal();
     }
 
@@ -182,6 +193,7 @@ if (section) {
             controls.forEach(control => { control.disabled = false; });
             field('item_type').disabled = selected !== null;
             syncOptions();
+            if (welcome) for (const name of ['item_type', 'heart_price', 'sales_limit', 'duration_mode', 'is_on_sale', 'is_admin_only']) field(name).disabled = true;
         }
     }
 
@@ -208,6 +220,7 @@ if (section) {
             }
             await request(`/${selected}`, 'PATCH', details());
             dialog.close();
+            if (welcome) window.location.reload();
         });
     });
     imageInput.addEventListener('change', () => {

@@ -22,6 +22,48 @@ final class FanGarden
             'created_at' => now('UTC'),
             'updated_at' => now('UTC'),
         ]);
+        self::grantWelcomeItem($memberIdx);
+    }
+
+    public static function grantWelcomeItem(int $memberIdx): bool
+    {
+        $operation = 'fan_garden:welcome:'.$memberIdx;
+        $enabled = DB::table('site_settings')->where('setting_key', 'fan_garden_welcome_enabled')->value('setting_value');
+        if ($enabled !== '1') return false;
+        // 거래 이력은 영구 삭제 후에도 남으므로 상품 변경과 재실행 시 중복 지급을 막는다.
+        if (DB::table('fan_garden_item_transactions')->where('operation_key', $operation)->exists()) return false;
+        $selected = DB::table('site_settings')->where('setting_key', 'fan_garden_welcome_item_idx')->value('setting_value');
+        if (!filter_var($selected, FILTER_VALIDATE_INT)) return false;
+        $item = DB::table('fan_garden_items')->where('idx', (int) $selected)
+            ->where('item_type', 'placeable')->where('item_code', 'like', 'welcome-%')
+            ->where('is_active', 1)->where('is_on_sale', 0)->whereNull('duration_days')->first();
+        if (!$item || !$item->image_path || !$item->display_width || !$item->display_height) return false;
+        $garden = DB::table('fan_gardens')->where('member_idx', $memberIdx)->lockForUpdate()->first();
+        if (!$garden || DB::table('members')->where('idx', $memberIdx)->where('member_level', '>', 0)
+            ->where('status', 'active')->whereNull('deleted_at')->doesntExist()) return false;
+        $now = now('UTC');
+        $inventoryIdx = DB::table('fan_garden_inventory')->insertGetId([
+            'member_idx' => $memberIdx, 'item_idx' => $item->idx, 'acquisition_type' => 'welcome',
+            'duration_days' => null, 'acquired_at' => $now,
+        ]);
+        DB::table('fan_garden_item_transactions')->insert([
+            'member_idx' => $memberIdx, 'actor_member_idx' => null, 'item_idx' => $item->idx,
+            'inventory_idx' => $inventoryIdx, 'transaction_type' => 'acquire',
+            'acquisition_reason' => 'welcome', 'heart_amount' => 0,
+            'operation_key' => $operation, 'created_at' => $now,
+        ]);
+        if (DB::table('fan_garden_placements')->where('garden_idx', $garden->idx)->doesntExist()
+            && $garden->background_inventory_idx === null) {
+            DB::table('fan_garden_placements')->insert([
+                'garden_idx' => $garden->idx, 'inventory_idx' => $inventoryIdx,
+                'position_x' => self::WIDTH / 2, 'position_y' => (self::HEIGHT + (int) $item->display_height) / 2,
+                'flip_x' => 0, 'rotation_angle' => 0, 'z_index' => 0,
+                'created_at' => $now, 'updated_at' => $now,
+            ]);
+            DB::table('fan_garden_inventory')->where('idx', $inventoryIdx)->update(['activated_at' => $now]);
+            DB::table('fan_gardens')->where('idx', $garden->idx)->update(['revision' => DB::raw('revision + 1'), 'updated_at' => $now]);
+        }
+        return true;
     }
     private const RANDOM_GARDEN_LIMIT = 100;
 
@@ -357,6 +399,7 @@ final class FanGarden
     private function saleProducts(Builder $query, bool $includeAdminOnly): Builder
     {
         return $query->whereIn('item.item_type', ['placeable', 'background'])
+            ->where('item.item_code', 'not like', 'welcome-%')
             ->where('item.is_active', 1)->where('item.is_on_sale', 1)
             ->when(!$includeAdminOnly, fn ($query) => $query->where('item.is_admin_only', 0));
     }

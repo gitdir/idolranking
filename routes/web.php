@@ -316,6 +316,13 @@ foreach ([
 }
 
 Route::prefix('admin')->name('admin.')->middleware(RequireAdmin::class)->group(function () {
+    Route::prefix('welcome-items')->name('welcome-items.')->controller(\App\Http\Controllers\AdminFanGardenProductController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/', 'store')->name('store');
+        Route::patch('/{idx}', 'update')->whereNumber('idx')->name('update');
+        Route::post('/{idx}/image', 'updateImage')->whereNumber('idx')->name('image.update');
+        Route::put('/selection', 'selectWelcome')->name('selection');
+    });
     Route::prefix('products')->name('products.')->controller(\App\Http\Controllers\AdminFanGardenProductController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::post('/', 'store')->name('store');

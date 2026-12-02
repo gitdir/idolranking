@@ -16,17 +16,22 @@ final class AdminFanGardenProductController extends Controller
     public function index()
     {
         $categories = config('fan_garden.product_categories');
+        $welcome = request()->routeIs('admin.welcome-items.*');
 
-        return view('admin.products.index', ['products' => $this->products(), 'categories' => $categories]);
+        return view('admin.products.index', ['products' => $this->products($welcome), 'categories' => $categories,
+            'welcome' => $welcome,
+            'welcomeItemIdx' => (int) DB::table('site_settings')->where('setting_key', 'fan_garden_welcome_item_idx')->value('setting_value'),
+            'welcomeEnabled' => DB::table('site_settings')->where('setting_key', 'fan_garden_welcome_enabled')->value('setting_value') === '1']);
     }
 
     public function store(Request $request)
     {
         $data = $this->details($request);
-        $idx = DB::transaction(function () use ($data): int {
+        $welcome = $request->routeIs('admin.welcome-items.*');
+        $idx = DB::transaction(function () use ($data, $welcome): int {
             $this->checkCategory($data['category_code'], $data['item_type']);
             $idx = DB::table('fan_garden_items')->insertGetId($data + [
-                'item_code' => 'product-'.Str::uuid()->getHex(),
+                'item_code' => ($welcome ? 'welcome-' : 'product-').Str::uuid()->getHex(),
                 'image_path' => '', 'display_width' => $data['item_type'] === 'background' ? FanGarden::WIDTH : 68,
                 'display_height' => $data['item_type'] === 'background' ? FanGarden::HEIGHT : 1,
                 'is_on_sale' => 0, 'is_active' => 0,
@@ -35,15 +40,17 @@ final class AdminFanGardenProductController extends Controller
             return $idx;
         });
 
-        return response()->json(['idx' => $idx, 'products' => $this->products()], 201);
+        return response()->json(['idx' => $idx, 'products' => $this->products($welcome)], 201);
     }
 
     public function update(Request $request, int $idx)
     {
         $data = $this->details($request);
+        $welcome = $request->routeIs('admin.welcome-items.*');
         $states = $request->validate([
             'is_on_sale' => ['required', 'boolean'], 'is_active' => ['required', 'boolean'],
         ], ['is_on_sale.*' => '판매 여부를 선택해 주세요.', 'is_active.*' => '사용 여부를 선택해 주세요.']);
+        if ($welcome) $states = ['is_on_sale' => 0, 'is_active' => (int) $states['is_active']];
         DB::transaction(function () use ($idx, $data, $states): void {
             $item = $this->lockProduct($idx);
             if ($item->item_type !== $data['item_type']) {
@@ -60,11 +67,12 @@ final class AdminFanGardenProductController extends Controller
             $this->saveKoreanName($idx, $data['product_name']);
         });
 
-        return response()->json(['products' => $this->products()]);
+        return response()->json(['products' => $this->products($welcome)]);
     }
 
     public function updateImage(Request $request, int $idx)
     {
+        $welcome = $request->routeIs('admin.welcome-items.*');
         $data = $request->validate([
             'width' => ['required', 'integer', 'min:1', 'max:'.FanGarden::WIDTH],
             'image' => ['sometimes', 'required', 'file', 'mimetypes:image/png,image/gif,image/webp', 'max:8192'],
@@ -123,7 +131,32 @@ final class AdminFanGardenProductController extends Controller
         }
         if ($newPath && $oldPath) DB::afterCommit(fn () => $this->removeUnusedImage($oldPath));
 
-        return response()->json(['products' => $this->products()]);
+        return response()->json(['products' => $this->products($welcome)]);
+    }
+
+    public function selectWelcome(Request $request)
+    {
+        $data = $request->validate(['item_idx' => ['required', 'integer', 'min:0'], 'enabled' => ['required', 'boolean']]);
+        DB::transaction(function () use ($data, $request): void {
+            $idx = (int) $data['item_idx'];
+            if ($idx > 0) {
+                $item = DB::table('fan_garden_items')->where('idx', $idx)->where('item_type', 'placeable')
+                    ->where('item_code', 'like', 'welcome-%')->where('is_active', 1)
+                    ->where('is_on_sale', 0)->whereNull('duration_days')->lockForUpdate()->first();
+                if (!$item || !$this->validImage($item) || !$item->display_width || !$item->display_height) {
+                    throw ValidationException::withMessages(['item_idx' => '사용 가능한 웰컴 아이템을 선택해 주세요.']);
+                }
+            } elseif ($data['enabled']) {
+                throw ValidationException::withMessages(['item_idx' => '자동 지급할 웰컴 아이템을 선택해 주세요.']);
+            }
+            foreach (['fan_garden_welcome_item_idx' => (string) $idx, 'fan_garden_welcome_enabled' => $data['enabled'] ? '1' : '0'] as $key => $value) {
+                DB::table('site_settings')->updateOrInsert(['setting_key' => $key], [
+                    'setting_value' => $value, 'updated_by_member_idx' => $request->attributes->get('currentMember')->idx,
+                    'updated_at' => now('UTC'),
+                ]);
+            }
+        });
+        return back()->with('admin_success', '웰컴 아이템 설정을 저장했습니다.');
     }
 
     private function details(Request $request): array
@@ -154,6 +187,13 @@ final class AdminFanGardenProductController extends Controller
         }
         $data['duration_days'] = $data['duration_mode'] === 'permanent' ? null : (int) $data['duration_days'];
         unset($data['duration_mode']);
+        if ($request->routeIs('admin.welcome-items.*')) {
+            $data['item_type'] = 'placeable';
+            $data['heart_price'] = 0;
+            $data['sales_limit'] = 0;
+            $data['duration_days'] = null;
+            $data['is_admin_only'] = 0;
+        }
         return $data;
     }
 
@@ -178,6 +218,7 @@ final class AdminFanGardenProductController extends Controller
         $item = DB::table('fan_garden_items')->where('idx', $idx)
             ->whereIn('item_type', ['placeable', 'background'])->lockForUpdate()->first();
         abort_unless($item, 404);
+        abort_unless(str_starts_with($item->item_code, 'welcome-') === request()->routeIs('admin.welcome-items.*'), 404);
         return $item;
     }
 
@@ -196,13 +237,14 @@ final class AdminFanGardenProductController extends Controller
         return is_file($file) && (@getimagesize($file)[2] ?? null) === IMAGETYPE_WEBP;
     }
 
-    private function products(): array
+    private function products(bool $welcome = false): array
     {
         $categories = config('fan_garden.product_categories');
 
         return DB::table('fan_garden_items as item')
             ->leftJoin('fan_garden_item_translations as ko', fn ($join) => $join->on('ko.item_idx', '=', 'item.idx')->where('ko.language_code', 'ko'))
             ->whereIn('item.item_type', ['placeable', 'background'])->orderBy('item.sort_order')->orderBy('item.idx')
+            ->where('item.item_code', $welcome ? 'like' : 'not like', 'welcome-%')
             ->select(['item.*', 'ko.name as korean_name'])
             ->selectSub(FanGarden::successfulSales()->selectRaw('COUNT(*)')->whereColumn('item_idx', 'item.idx'), 'sold_quantity')
             ->get()->map(function ($item) use ($categories): array {

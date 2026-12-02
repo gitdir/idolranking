@@ -347,3 +347,16 @@ Database replacement is not transactional. The database can be left empty or par
 Historical incident note: an initial-release recovery run once resumed after a successful database import at commit `f66aa7e50ba590f66719d4b4be7c346374b75f3c`. This is not a current production-state claim or an instruction to run recovery. Recheck production state and only follow the recovery section if the exact stage and interrupted state still exist.
 
 The reconciled local database and release dump now match the canonical `sql/deploy/mariadb11_schema.sql`: 37 tables, 58 foreign keys, `schema_patch_history` present, and `fan_post_monthly_views` absent. The MariaDB 11.8-compatible copy was generated separately from the preserved MySQL 8.4 original; only the verified `utf8mb4_0900_ai_ci` collation was changed to `utf8mb4_unicode_ci`. Current compatible-copy SHA-256: `BA0C271DF57E377268A7FE4D9CA73FA4E2BFAD3AC4262BAC9EC819955080CACB`. The dump files are sensitive, machine-local temporary artifacts outside Git; confirm availability and checksum before any future use.
+# Fan Garden Welcome Item backfill
+
+웰컴 아이템은 기존 `fan_garden_items`, `fan_garden_inventory`, `fan_garden_placements`, `fan_garden_item_transactions`, `site_settings`를 사용하므로 SQL 패치가 필요하지 않습니다. 운영에서 관리자 화면 `웰컴 아이템 관리`로 상품을 등록하고 이미지를 저장한 뒤 현재 상품을 선택하고 자동 지급을 켭니다. 상품은 무료·영구 장식으로 공개 상점에 노출되지 않습니다.
+
+기존 회원에게 지급하기 전에 운영 데이터베이스를 백업하고 검증합니다. 배포된 정확한 코드 SHA와 관리자 설정을 확인한 뒤 다음 명령을 같은 PHP 런타임과 앱 경로에서 실행합니다.
+
+```bash
+php artisan fan-gardens:backfill-welcome --dry-run
+php artisan fan-gardens:backfill-welcome
+php artisan fan-gardens:backfill-welcome --dry-run
+```
+
+명령은 활성 비탈퇴 회원의 기존 정원만 대상으로 합니다. 비어 있는 정원에는 중앙 배치하고 기존 배치가 있는 정원에는 인벤토리만 지급합니다. 기존 거래 이력의 회원별 고정 키로 삭제하거나 웰컴 상품을 변경해도 다시 지급하지 않습니다. 자동 지급이 꺼져 있으면 지급 없이 종료합니다.

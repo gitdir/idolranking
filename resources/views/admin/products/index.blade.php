@@ -1,9 +1,23 @@
 @extends('layouts.admin')
-@section('title', '일반 상품 관리')
+@section('title', $welcome ? '웰컴 아이템 관리' : '일반 상품 관리')
 @section('content')
-<section class="admin-garden-catalog" data-garden-products data-endpoint="{{ route('admin.products.index') }}" data-products="{{ json_encode($products, JSON_THROW_ON_ERROR) }}">
-    <header class="admin-page-heading"><h1>일반 상품 관리</h1><button class="admin-primary-button" type="button" data-register-product>상품 등록</button></header>
+<section class="admin-garden-catalog" data-garden-products data-welcome="{{ $welcome ? '1' : '0' }}" data-endpoint="{{ $welcome ? route('admin.welcome-items.index') : route('admin.products.index') }}" data-products="{{ json_encode($products, JSON_THROW_ON_ERROR) }}">
+    <header class="admin-page-heading"><h1>{{ $welcome ? '웰컴 아이템 관리' : '일반 상품 관리' }}</h1><button class="admin-primary-button" type="button" data-register-product>상품 등록</button></header>
     @include('admin.partials.garden-catalog-nav')
+    @if ($welcome)
+        <form method="POST" action="{{ route('admin.welcome-items.selection') }}" class="admin-garden-catalog-card">
+            @csrf @method('PUT')
+            <label>현재 웰컴 아이템 <select name="item_idx" required><option value="0">선택 안 함</option>
+                @foreach ($products as $product)
+                    <option value="{{ $product['idx'] }}" @selected($welcomeItemIdx === $product['idx'])>{{ $product['name'] }}</option>
+                @endforeach
+            </select></label>
+            <label><input type="hidden" name="enabled" value="0"><input type="checkbox" name="enabled" value="1" @checked($welcomeEnabled)> 신규 정원 자동 지급</label>
+            <button class="admin-primary-button" type="submit">설정 저장</button>
+            @error('item_idx') <p role="alert">{{ $message }}</p> @enderror
+        </form>
+        <p>웰컴 아이템은 무료·영구 장식이며 공개 상점에 표시되지 않습니다. 상품을 등록하고 이미지를 저장한 뒤 선택해 주세요.</p>
+    @endif
     <div class="admin-garden-catalog-card admin-table-scroll" tabindex="0" role="region" aria-label="일반 상품 목록"><table class="admin-garden-catalog-table admin-garden-product-table">
         <thead><tr><th scope="col">상품명</th><th scope="col">카테고리</th><th scope="col">이미지</th><th scope="col">표시 크기</th><th scope="col">가격</th><th scope="col">사용기간</th><th scope="col">판매 여부</th><th scope="col">사용 여부</th><th scope="col">관리</th></tr></thead>
         <tbody data-product-rows></tbody>
