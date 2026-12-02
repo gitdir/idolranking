@@ -27,6 +27,8 @@ import './get-hearts';
 import './attendance';
 import './voting-trend';
 import './fan-garden';
+import './fan-garden-inventory';
+import './fan-garden-shop';
 import './fan-garden-scene';
 import './fan-garden-flower-info';
 import './fan-garden-guestbook';

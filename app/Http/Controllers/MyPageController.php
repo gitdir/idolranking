@@ -244,6 +244,7 @@ class MyPageController extends Controller
     private function presentHeartHistory(object $history): object
     {
         [$history->activity, $history->icon] = match ($history->reason) {
+            'fan_garden_purchase' => [__('fan_garden.shop_history'), 'heart'],
             'signup_reward' => [__('ui.history_signup'), 'heart'],
             'profile_complete' => [__('ui.history_profile'), 'heart'],
             'daily_attendance' => [__('ui.activity_daily_attendance'), 'heart'],

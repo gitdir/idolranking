@@ -261,13 +261,86 @@ final class FanGarden
         return $item ? $this->image($item) : null;
     }
 
+    public function shopProducts(): Collection
+    {
+        return $this->saleProducts($this->localizedItems())
+            ->orderBy('item.sort_order')->orderBy('item.idx')
+            ->get(['item.*', DB::raw('COALESCE(local.name, fallback.name, item.product_name, item.item_code) AS name')])
+            ->map(fn ($item) => [
+                'id' => (int) $item->idx, 'category' => $item->category_code, 'name' => $item->name,
+                'image' => $this->image($item), 'price' => (int) $item->heart_price,
+                'duration_days' => $item->duration_days === null ? null : (int) $item->duration_days,
+            ])->filter(fn ($item) => $item['image'] !== null)->values();
+    }
+
+    private function saleProducts(\Illuminate\Database\Query\Builder $query): \Illuminate\Database\Query\Builder
+    {
+        return $query->whereIn('item.item_type', ['placeable', 'background'])
+            ->where('item.is_active', 1)->where('item.is_on_sale', 1);
+    }
+
+    public function purchase(int $memberIdx, int $itemIdx, int $quotedPrice, ?int $quotedDuration, string $requestKey): array
+    {
+        return DB::transaction(function () use ($memberIdx, $itemIdx, $quotedPrice, $quotedDuration, $requestKey): array {
+            // 투표·정원 편집과 같은 회원 행을 먼저 잠가 잔액 변경과 중복 요청을 직렬화한다.
+            $member = DB::table('members')->where('idx', $memberIdx)->where('member_level', '>', 0)
+                ->where('status', 'active')->whereNull('deleted_at')->lockForUpdate()->first();
+            abort_unless($member, 401, __('ui.sign_in'));
+
+            $operation = 'fan_garden:purchase:'.$memberIdx.':'.strtolower($requestKey);
+            $previous = DB::table('fan_garden_item_transactions')->where('operation_key', $operation)->first();
+            $balance = (int) $member->heart_balance;
+            if ($previous) {
+                abort_unless((int) $previous->item_idx === $itemIdx && (int) $previous->heart_amount === $quotedPrice,
+                    409, __('fan_garden.shop_changed'));
+                $inventoryIdx = (int) $previous->inventory_idx;
+            } else {
+                // 상품을 잠근 뒤 확인 당시 조건을 비교하고, 서버 가격으로만 차감한다.
+                $item = $this->saleProducts(DB::table('fan_garden_items as item'))->where('item.idx', $itemIdx)
+                    ->lockForUpdate()->first();
+                abort_unless($item && $this->image($item), 409, __('fan_garden.shop_changed'));
+                $price = (int) $item->heart_price;
+                $duration = $item->duration_days === null ? null : (int) $item->duration_days;
+                abort_unless($price === $quotedPrice && $duration === $quotedDuration, 409, __('fan_garden.shop_changed'));
+                abort_if($balance < $price, 422, __('fan_garden.shop_shortage'));
+
+                $now = now('UTC');
+                $historyIdx = null;
+                if ($price > 0) {
+                    $balance -= $price;
+                    DB::table('members')->where('idx', $memberIdx)->update(['heart_balance' => $balance, 'updated_at' => $now]);
+                    $historyIdx = DB::table('heart_histories')->insertGetId([
+                        'member_idx' => $memberIdx, 'amount' => -$price, 'balance_after' => $balance,
+                        'reason' => 'fan_garden_purchase', 'operation_key' => $operation,
+                        'actor_member_idx' => $memberIdx, 'created_at' => $now,
+                    ]);
+                }
+
+                // 구매 시 기간만 복사한다. 활성화와 만료 시각은 첫 배치 또는 배경 저장에서 설정한다.
+                $inventoryIdx = DB::table('fan_garden_inventory')->insertGetId([
+                    'member_idx' => $memberIdx, 'item_idx' => $itemIdx, 'acquisition_type' => 'purchase',
+                    'duration_days' => $duration, 'acquired_at' => $now,
+                ]);
+                DB::table('fan_garden_item_transactions')->insert([
+                    'member_idx' => $memberIdx, 'actor_member_idx' => $memberIdx, 'item_idx' => $itemIdx,
+                    'inventory_idx' => $inventoryIdx, 'transaction_type' => 'acquire', 'acquisition_reason' => 'purchase',
+                    'heart_amount' => $price, 'heart_history_idx' => $historyIdx,
+                    'operation_key' => $operation, 'created_at' => $now,
+                ]);
+            }
+
+            $owned = $this->inventory($memberIdx, ids: [$inventoryIdx])->get($inventoryIdx);
+            return ['balance' => $balance, 'inventory_item' => $owned ? $this->inventoryDisplay($owned) : null];
+        }, 3);
+    }
+
     public function canEdit(object $owner, bool $isAdmin): bool
     {
         return $isAdmin || DB::table('daily_check_ins')->where('member_idx', $owner->idx)
             ->whereNull('deleted_at')->distinct()->count('check_in_date') >= 100;
     }
 
-    public function read(int $ownerIdx, bool $editable): array
+    public function read(int $ownerIdx, bool $editable, bool $inventoryVisible = false): array
     {
         $garden = DB::table('fan_gardens')->where('member_idx', $ownerIdx)->first();
         if ($garden) {
@@ -277,8 +350,8 @@ final class FanGarden
         $placements = $garden ? DB::table('fan_garden_placements')->where('garden_idx', $garden->idx)
             ->orderBy('z_index')->orderBy('idx')->get() : collect();
         $placedInventoryIds = $placements->pluck('inventory_idx')->push($garden?->background_inventory_idx)->filter()->unique()->all();
-        $inventory = $editable || $placedInventoryIds !== []
-            ? $this->inventory($ownerIdx, ids: $editable ? null : $placedInventoryIds) : collect();
+        $inventory = $editable || $inventoryVisible || $placedInventoryIds !== []
+            ? $this->inventory($ownerIdx, ids: ($editable || $inventoryVisible) ? null : $placedInventoryIds) : collect();
         $background = $this->background($inventory->get($garden?->background_inventory_idx));
         $items = [];
         foreach ($placements as $placement) {
@@ -304,15 +377,16 @@ final class FanGarden
         }
 
         $state = ['items' => $items, 'background' => $background, 'title' => $garden?->title];
+        // 소유품 목록은 정원 소유자 또는 실제 관리자에게만 응답한다.
+        if ($editable || $inventoryVisible) {
+            $state['background_id'] = $background ? (int) $garden->background_inventory_idx : null;
+            $state['inventory'] = $inventory->filter(fn ($item) => in_array($item->item_type, ['placeable', 'background'], true))
+                    ->map(fn ($item) => $this->inventoryDisplay($item))->values()->all();
+        }
         if ($editable) {
             $state += [
                 'revision' => (int) ($garden?->revision ?? 0),
                 'active_flower_count' => $flowers->count(),
-                'background_id' => $background ? (int) $garden->background_inventory_idx : null,
-                'inventory' => $inventory->filter(fn ($item) => in_array($item->item_type, ['placeable', 'background'], true))
-                    ->map(fn ($item) => $this->itemDisplay($item) + [
-                        'id' => (int) $item->idx, 'type' => $item->item_type,
-                    ])->values()->all(),
                 'flowers' => $flowers->map(fn ($flower) => $this->itemDisplay($flower) + [
                     'key' => 'flower:'.$flower->idx,
                 ])->values()->all(),
@@ -396,6 +470,9 @@ final class FanGarden
                 $x = round((float) $position['position_x'], 3);
                 $y = round((float) $position['position_y'], 3);
                 $previous = $existing->get($position['key']);
+                if ($item && !$previous && !$dimensions['image']) {
+                    $this->invalid();
+                }
                 $angle = (int) ($position['rotation_angle'] ?? $previous?->rotation_angle ?? 0);
                 $flip = (bool) $position['flip_x'];
                 if (!in_array($angle, [0, 90, 180, 270], true)
@@ -467,6 +544,7 @@ final class FanGarden
             }
             foreach (array_unique($activate) as $id) {
                 $item = $inventory->get($id);
+                // 획득 당시 기간을 첫 저장에만 적용하고, 이후 제거·재배치로 만료 시각을 바꾸지 않는다.
                 if ($item->duration_days !== null && $item->activated_at === null) {
                     DB::table('fan_garden_inventory')->where('idx', $id)->update([
                         'activated_at' => $now, 'expires_at' => $now->copy()->addDays((int) $item->duration_days),
@@ -544,10 +622,7 @@ final class FanGarden
 
     private function inventory(int $ownerIdx, $now = null, ?array $ids = null)
     {
-        $language = app()->getLocale();
-        return DB::table('fan_garden_inventory as inv')->join('fan_garden_items as item', 'item.idx', '=', 'inv.item_idx')
-            ->leftJoin('fan_garden_item_translations as local', fn ($join) => $join->on('local.item_idx', '=', 'item.idx')->where('local.language_code', $language))
-            ->leftJoin('fan_garden_item_translations as fallback', fn ($join) => $join->on('fallback.item_idx', '=', 'item.idx')->where('fallback.language_code', config('app.fallback_locale', 'en')))
+        return $this->localizedItems()->join('fan_garden_inventory as inv', 'item.idx', '=', 'inv.item_idx')
             ->where('inv.member_idx', $ownerIdx)->whereNull('inv.deleted_at')->whereNull('inv.expired_at')
             ->when($ids !== null, fn ($query) => $query->whereIn('inv.idx', $ids))
             ->where(fn ($query) => $query->whereNull('inv.expires_at')->orWhere('inv.expires_at', '>', $now ?? now('UTC')))
@@ -555,6 +630,22 @@ final class FanGarden
             ->get(['inv.*', 'item.item_type', 'item.category_code', 'item.image_path', 'item.display_width', 'item.display_height',
                 'item.is_flippable', 'item.is_rotatable', 'item.is_removable', 'item.is_deletable',
                 DB::raw('COALESCE(local.name, fallback.name, item.product_name, item.item_code) AS name')])->keyBy('idx');
+    }
+
+    private function localizedItems(): \Illuminate\Database\Query\Builder
+    {
+        return DB::table('fan_garden_items as item')
+            ->leftJoin('fan_garden_item_translations as local', fn ($join) => $join->on('local.item_idx', '=', 'item.idx')->where('local.language_code', app()->getLocale()))
+            ->leftJoin('fan_garden_item_translations as fallback', fn ($join) => $join->on('fallback.item_idx', '=', 'item.idx')->where('fallback.language_code', config('app.fallback_locale', 'en')));
+    }
+
+    private function inventoryDisplay(object $item): array
+    {
+        return $this->itemDisplay($item) + [
+            'id' => (int) $item->idx, 'type' => $item->item_type, 'category' => $item->category_code,
+            'duration_days' => $item->duration_days === null ? null : (int) $item->duration_days,
+            'activated' => $item->activated_at !== null,
+        ];
     }
 
     private function flowers(?int $gardenIdx)

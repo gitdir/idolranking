@@ -64,7 +64,7 @@ class FanGardenController extends Controller
             ? (int) ($isOwner ? $viewer->heart_balance : DB::table('members')->where('idx', $ownerIdx)->value('heart_balance'))
             : null;
         $gardenState = $ownerIdx !== null
-            ? $gardens->read((int) $ownerIdx, $canEdit) : ['items' => [], 'background' => null];
+            ? $gardens->read((int) $ownerIdx, $canEdit, $canManageGarden) : ['items' => [], 'background' => null];
         $canTestPlanting = $isAdmin && $isOwner;
         $plantTargets = $canTestPlanting && $gardenState['active_flower_count'] < FanGarden::MAX_FLOWERS
             ? $gardens->plantTargets((int) $member->idx) : collect();
@@ -86,6 +86,7 @@ class FanGardenController extends Controller
         }
 
         $customTitle = $gardenState['title'] ?? null;
+        $shopItems = $gardens->shopProducts();
 
         return view('fan-garden.index', [
             'member' => $member,
@@ -98,6 +99,19 @@ class FanGardenController extends Controller
             'canManageGarden' => $canManageGarden,
             'canEdit' => $canEdit,
             'gardenState' => $gardenState,
+            'inventoryLabels' => collect([
+                'all' => 'category_all', 'pots' => 'category_pots',
+                'decorations' => 'category_decorations', 'backgrounds' => 'category_backgrounds',
+                'permanent' => 'inventory_permanent', 'duration' => 'inventory_duration',
+                'remaining' => 'inventory_remaining', 'days' => 'inventory_days',
+                'hours' => 'inventory_hours', 'placed' => 'inventory_placed',
+                'place' => 'inventory_place', 'apply' => 'inventory_apply_background',
+                'delete' => 'delete', 'default' => 'edit_default_background',
+                'unavailable' => 'inventory_edit_unavailable', 'confirm' => 'edit_confirm_delete',
+            ])->map(fn ($key) => __('fan_garden.'.$key))
+                ->merge(collect($gardenState['inventory'] ?? [])->pluck('category')->unique()
+                    ->mapWithKeys(fn ($code) => [$code => \Illuminate\Support\Facades\Lang::has('fan_garden.category_'.$code)
+                        ? __('fan_garden.category_'.$code) : ucwords(str_replace(['_', '-'], ' ', $code))]))->all(),
             'flowerInformation' => $ownerIdx === null ? [] : $gardens->flowerInformation((int) $ownerIdx, $gardenState['items'], $localizations),
             'gardenNicknameUrl' => $canManageGarden ? route('fan-garden.nickname', ['member_code' => $member->member_code]) : null,
             'gardenTitle' => $member === null ? null : ($customTitle ?? $this->defaultTitle($member)),
@@ -109,17 +123,36 @@ class FanGardenController extends Controller
             'canTestPlanting' => $canTestPlanting,
             'plantTargets' => $plantTargets->mapWithKeys(fn ($target) => [$target->idx => $plantNames[$target->idx]['name']]),
             'seedImage' => $gardens->itemImage($systemItems->get('system-seed')),
-            'shopItems' => $systemItems->filter(fn ($item) => $item->item_type === 'flower')->map(fn ($item) => [
-                'name' => $item->catalog_name ?? (\Illuminate\Support\Facades\Lang::has('fan_garden.flower_'.$item->flower_species_code)
-                    ? __('fan_garden.flower_'.$item->flower_species_code) : $item->item_code),
-                'image' => $gardens->itemImage($item), 'hearts' => $item->heart_price,
+            'shopItems' => $shopItems,
+            'shopCategories' => $shopItems->pluck('category')->unique()->sort()->mapWithKeys(fn ($code) => [
+                $code => \Illuminate\Support\Facades\Lang::has('fan_garden.category_'.$code)
+                    ? __('fan_garden.category_'.$code) : ucwords(str_replace(['_', '-'], ' ', $code)),
             ]),
+            'shopBalance' => $viewer === null ? null : (int) $viewer->heart_balance,
             'seo' => [
                 'title' => __('fan_garden.page_title').' | IDOL RANKING',
                 'description' => __('fan_garden.page_description'),
                 'robots' => 'noindex, follow',
             ],
         ]);
+    }
+
+    public function purchase(Request $request, FanGarden $gardens)
+    {
+        $viewer = $request->attributes->get('currentMember');
+        abort_unless($viewer, 401, __('ui.sign_in'));
+
+        $data = $request->validate([
+            'item_id' => ['required', 'integer', 'min:1'],
+            'price' => ['required', 'integer', 'min:0'],
+            'duration_days' => ['present', 'nullable', 'integer', 'between:1,65535'],
+            'request_key' => ['required', 'regex:/\A[0-9a-f]{32}\z/'],
+        ]);
+
+        return response()->json($gardens->purchase(
+            (int) $viewer->idx, (int) $data['item_id'], (int) $data['price'],
+            $data['duration_days'] === null ? null : (int) $data['duration_days'], $data['request_key'],
+        ));
     }
 
     public function plant(Request $request, string $member_code, FanGarden $gardens)

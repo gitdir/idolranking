@@ -1,0 +1,134 @@
+const garden = document.querySelector('[data-fan-garden-member]');
+const dialog = garden?.querySelector('[data-garden-inventory-dialog]');
+
+if (dialog) {
+    const labels = JSON.parse(dialog.querySelector('[data-garden-inventory-labels]').textContent);
+    const filters = dialog.querySelector('[data-garden-inventory-filters]');
+    const grid = dialog.querySelector('[data-garden-inventory-grid]');
+    const empty = dialog.querySelector('[data-garden-inventory-empty]');
+    const canPlace = dialog.dataset.canPlace === 'true';
+    let state = JSON.parse(garden.querySelector('[data-garden-state]').textContent);
+    let category = 'all';
+
+    const selectedItems = () => state.inventory ?? [];
+    const deleted = id => state.delete_items?.includes(id) ?? false;
+    const placed = item => item.type === 'background'
+        ? state.background_id === item.id
+        : state.items.some(placement => placement.key === `item:${item.id}`);
+    const expired = item => item.expires_at && Date.parse(item.expires_at) <= Date.now();
+    const element = (tag, className, text) => {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined) node.textContent = text;
+        return node;
+    };
+    const days = (item) => {
+        if (item.duration_days === null) return labels.permanent;
+        if (!item.activated || !item.expires_at) return `${labels.duration}: ${item.duration_days} ${labels.days}`;
+        const hours = Math.max(0, Math.ceil((Date.parse(item.expires_at) - Date.now()) / 3600000));
+        return hours < 24
+            ? `${labels.remaining}: ${hours} ${labels.hours}`
+            : `${labels.remaining}: ${Math.ceil(hours / 24)} ${labels.days}`;
+    };
+
+    function renderFilters() {
+        filters.replaceChildren();
+        const codes = ['all', 'pots', 'decorations', 'backgrounds',
+            ...new Set(selectedItems().map(item => item.category).filter(code =>
+                !['pots', 'decorations', 'backgrounds'].includes(code)))];
+        for (const code of codes) {
+            const button = element('button', code === category ? 'is-active' : '', labels[code] ?? code);
+            button.type = 'button';
+            button.dataset.category = code;
+            button.setAttribute('aria-pressed', String(code === category));
+            filters.append(button);
+        }
+    }
+
+    function actionButton(text, action, id, disabled = false) {
+        const button = element('button', 'fan-garden-inventory-action', text);
+        button.type = 'button';
+        button.dataset.action = action;
+        if (id !== null) button.dataset.id = id;
+        button.disabled = disabled;
+        return button;
+    }
+
+    function render() {
+        renderFilters();
+        grid.replaceChildren();
+        const items = selectedItems().filter(item => !deleted(item.id) && !expired(item)
+            && (category === 'all' || item.category === category));
+        for (const item of items) {
+            const card = element('article', 'fan-garden-inventory-card');
+            const preview = element('div', 'fan-garden-inventory-preview');
+            if (item.image) {
+                const image = document.createElement('img');
+                image.src = item.image;
+                image.alt = '';
+                image.loading = 'lazy';
+                preview.append(image);
+            }
+            card.append(preview, element('strong', '', item.name), element('span', 'fan-garden-inventory-duration', days(item)));
+            const controls = element('div', 'fan-garden-inventory-card-actions');
+            const isPlaced = placed(item);
+            const lockedBackground = item.type === 'background' && state.background_id !== null
+                && state.background_id !== item.id
+                && selectedItems().some(existing => existing.id === state.background_id && !existing.is_removable);
+            controls.append(actionButton(isPlaced ? labels.placed
+                : item.type === 'background' ? labels.apply : labels.place,
+                item.type === 'background' ? 'background' : 'place', item.id,
+                !canPlace || isPlaced || lockedBackground || !item.image));
+            if (item.is_deletable && canPlace) controls.append(actionButton(labels.delete, 'delete', item.id));
+            card.append(controls);
+            grid.append(card);
+        }
+        if ((category === 'all' || category === 'backgrounds') && state.background_id !== null) {
+            const current = selectedItems().find(item => item.id === state.background_id);
+            if (canPlace && (!current || current.is_removable)) {
+                const card = element('article', 'fan-garden-inventory-card');
+                card.append(element('div', 'fan-garden-inventory-preview fan-garden-inventory-preview--default'),
+                    element('strong', '', labels.default));
+                card.append(actionButton(labels.apply, 'default', null));
+                grid.append(card);
+            }
+        }
+        empty.hidden = grid.childElementCount !== 0;
+        if (!canPlace && items.length) {
+            const note = element('p', 'fan-garden-inventory-note', labels.unavailable);
+            grid.prepend(note);
+        }
+    }
+
+    garden.querySelector('[data-garden-inventory-open]').addEventListener('click', () => {
+        render();
+        dialog.showModal();
+    });
+    dialog.querySelector('[data-garden-inventory-close]').addEventListener('click', () => dialog.close());
+    dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+    filters.addEventListener('click', event => {
+        const button = event.target.closest('[data-category]');
+        if (!button) return;
+        category = button.dataset.category;
+        render();
+    });
+    grid.addEventListener('click', event => {
+        const button = event.target.closest('[data-action]');
+        if (!button || button.disabled || !canPlace) return;
+        const id = Number(button.dataset.id);
+        if (button.dataset.action === 'delete' && !window.confirm(labels.confirm)) return;
+        dialog.close();
+        garden.dispatchEvent(new CustomEvent('garden:inventory-action', {
+            detail: { action: button.dataset.action, id: button.dataset.id ? id : null },
+        }));
+    });
+    garden.addEventListener('garden:inventory-state', event => {
+        state = event.detail;
+        if (dialog.open) render();
+    });
+    garden.addEventListener('garden:inventory-purchase', event => {
+        if (canPlace) return; // The editor owns the inventory state for editable gardens.
+        state.inventory = state.inventory.filter(item => item.id !== event.detail.id).concat(event.detail);
+        if (dialog.open) render();
+    });
+}

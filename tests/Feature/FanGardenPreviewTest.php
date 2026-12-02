@@ -226,8 +226,8 @@ class FanGardenPreviewTest extends TestCase
                 'display_width' => 54, 'display_height' => 100,
             ]);
         }
-        $this->get($index)->assertOk()->assertDontSee('id="garden-shop"', false)
-            ->assertViewHas('shopItems', fn ($items) => $items->contains(fn ($item) => $item['name'] === 'Purple tulip'));
+        $this->get($index)->assertOk()->assertSee('id="garden-shop"', false)
+            ->assertViewHas('shopItems', fn ($items) => $items->isEmpty());
         $this->post($plant, ['idol_idx' => 1])->assertRedirect($index);
         $this->assertDatabaseHas('fan_garden_flowers', [
             'idol_idx' => 1, 'item_idx' => $variant, 'species_code' => 'tulip', 'color_code' => 'purple',
@@ -368,6 +368,118 @@ class FanGardenPreviewTest extends TestCase
         $this->putJson($url, ['revision' => 4, 'items' => [$first]])->assertUnprocessable();
         $this->assertDatabaseHas('members', ['idx' => 1, 'heart_balance' => 500]);
         $this->assertSame(0, DB::table('heart_histories')->count());
+    }
+
+    public function test_shop_purchases_are_private_idempotent_and_activate_only_on_save(): void
+    {
+        $this->database();
+        $this->editorFixtures();
+        $this->activateGarden(1);
+        DB::table('fan_garden_items')->where('idx', 101)->update([
+            'is_active' => 1, 'is_on_sale' => 1, 'heart_price' => 120, 'duration_days' => 7,
+        ]);
+        $purchase = route('fan-garden.purchase');
+        $garden = route('fan-garden.show', ['member_code' => 'memberCode01']);
+        $data = ['item_id' => 101, 'price' => 120, 'duration_days' => 7, 'request_key' => str_repeat('a', 32)];
+
+        $this->get($garden)->assertOk()->assertViewHas('shopItems', fn ($items) => $items->pluck('id')->all() === [101])
+            ->assertViewHas('shopBalance', null)->assertDontSee('data-shop-balance', false);
+        $this->postJson($purchase, $data)->assertUnauthorized();
+        $this->withSession(['member_idx' => 2])->get($garden)->assertOk()->assertViewHas('shopBalance', 900)
+            ->assertViewHas('gardenState', fn ($state) => !isset($state['inventory']));
+        $this->withSession(['member_idx' => 1]);
+        $this->postJson($purchase, array_replace($data, ['price' => 1]))->assertConflict();
+        $this->postJson($purchase, array_replace($data, ['duration_days' => 2]))->assertConflict();
+        $this->postJson($purchase, array_replace($data, ['item_id' => 102]))->assertConflict();
+        $this->assertDatabaseCount('heart_histories', 0);
+
+        $id = $this->postJson($purchase, $data)->assertOk()->assertJsonPath('balance', 380)
+            ->assertJsonPath('inventory_item.duration_days', 7)->assertJsonPath('inventory_item.activated', false)
+            ->assertJsonPath('inventory_item.expires_at', null)->json('inventory_item.id');
+        $this->assertDatabaseMissing('fan_garden_placements', ['inventory_idx' => $id]);
+        $this->assertDatabaseHas('heart_histories', ['member_idx' => 1, 'amount' => -120, 'reason' => 'fan_garden_purchase']);
+        $this->assertDatabaseHas('fan_garden_item_transactions', [
+            'member_idx' => 1, 'inventory_idx' => $id, 'heart_amount' => 120, 'heart_history_idx' => 1,
+        ]);
+        DB::table('fan_garden_items')->where('idx', 101)->update(['duration_days' => 1, 'is_on_sale' => 0]);
+        $this->postJson($purchase, $data)->assertOk()->assertJsonPath('balance', 380)->assertJsonPath('inventory_item.id', $id);
+        DB::table('fan_garden_items')->where('idx', 101)->update(['is_on_sale' => 1, 'duration_days' => 7]);
+        $secondId = $this->postJson($purchase, array_replace($data, ['request_key' => str_repeat('b', 32)]))
+            ->assertOk()->assertJsonPath('balance', 260)->json('inventory_item.id');
+        $this->assertNotSame($id, $secondId);
+        $this->assertDatabaseCount('heart_histories', 2);
+
+        DB::table('members')->where('idx', 1)->update(['heart_balance' => -1]);
+        $this->postJson($purchase, array_replace($data, ['request_key' => str_repeat('c', 32)]))->assertUnprocessable();
+        $this->assertDatabaseCount('heart_histories', 2);
+        $this->assertDatabaseHas('members', ['idx' => 1, 'heart_balance' => -1]);
+        $this->putJson($garden, ['revision' => 0, 'items' => [$this->placement($id)]])->assertOk();
+        $this->assertNotNull(DB::table('fan_garden_inventory')->where('idx', $id)->value('activated_at'));
+        $this->assertDatabaseHas('fan_garden_inventory', ['idx' => $secondId, 'activated_at' => null, 'expires_at' => null]);
+    }
+
+    public function test_late_purchase_failure_rolls_back_the_debit_and_inventory(): void
+    {
+        $this->database();
+        $this->editorFixtures();
+        DB::table('fan_garden_items')->where('idx', 101)->update(['is_active' => 1, 'is_on_sale' => 1, 'heart_price' => 100]);
+        DB::unprepared("CREATE TRIGGER reject_purchase BEFORE INSERT ON fan_garden_item_transactions BEGIN SELECT RAISE(ABORT, 'test failure'); END");
+
+        $this->withSession(['member_idx' => 1])->postJson(route('fan-garden.purchase'), [
+            'item_id' => 101, 'price' => 100, 'duration_days' => null, 'request_key' => str_repeat('a', 32),
+        ])->assertServerError();
+        $this->assertDatabaseHas('members', ['idx' => 1, 'heart_balance' => 500]);
+        $this->assertDatabaseCount('heart_histories', 0);
+        $this->assertDatabaseMissing('fan_garden_inventory', ['acquisition_type' => 'purchase']);
+    }
+
+    public function test_owned_inventory_is_private_and_keeps_instance_duration_snapshots(): void
+    {
+        $this->database();
+        $this->editorFixtures();
+        $url = route('fan-garden.show', ['member_code' => 'memberCode01']);
+        $this->get($url)->assertOk()->assertDontSee('data-garden-inventory-dialog', false)
+            ->assertViewHas('gardenState', fn ($state) => !isset($state['inventory']));
+        $this->withSession(['member_idx' => 2])->get($url)->assertOk()
+            ->assertDontSee('data-garden-inventory-dialog', false);
+        $this->withSession(['member_idx' => 1])->get($url)->assertOk()
+            ->assertSee('data-garden-inventory-dialog', false)
+            ->assertDontSee('data-garden-edit', false)
+            ->assertViewHas('gardenState', function ($state) {
+                $items = collect($state['inventory'])->keyBy('id');
+                return $items->keys()->sort()->values()->all() === [10, 11, 13]
+                    && $items[10]['category'] === 'pots'
+                    && $items[10]['duration_days'] === 3
+                    && !$items[10]['activated']
+                    && $items[11]['duration_days'] === null;
+            });
+        DB::table('fan_garden_items')->where('idx', 101)->update(['is_on_sale' => 0, 'is_active' => 0]);
+        $this->get($url)->assertViewHas('gardenState', fn ($state) => count($state['inventory']) === 3);
+        $this->assertDatabaseCount('fan_garden_placements', 0);
+    }
+
+    public function test_new_owned_placement_requires_an_image_and_cannot_duplicate_an_instance(): void
+    {
+        $this->database();
+        $this->editorFixtures();
+        $this->activateGarden(1);
+        DB::table('fan_garden_items')->insert([
+            'idx' => 104, 'item_code' => 'test-missing-image', 'category_code' => 'decorations',
+            'item_type' => 'placeable', 'image_path' => '', 'display_width' => 50, 'display_height' => 50,
+        ]);
+        DB::table('fan_garden_inventory')->insert([
+            'idx' => 14, 'member_idx' => 1, 'item_idx' => 104, 'acquisition_type' => 'grant',
+            'duration_days' => null,
+        ]);
+        $url = route('fan-garden.save', ['member_code' => 'memberCode01']);
+        $this->withSession(['member_idx' => 1])->putJson($url, [
+            'revision' => 0, 'items' => [$this->placement(14)],
+        ])->assertUnprocessable();
+        $this->putJson($url, [
+            'revision' => 0, 'items' => [$this->placement(10), $this->placement(10)],
+        ])->assertUnprocessable();
+        $this->assertDatabaseCount('fan_garden_placements', 0);
+        $this->assertNull(DB::table('fan_garden_inventory')->where('idx', 10)->value('activated_at'));
     }
 
     public function test_expiration_falls_back_without_moving_the_flower_and_is_idempotent(): void
@@ -635,6 +747,9 @@ class FanGardenPreviewTest extends TestCase
         $this->putJson($url, ['revision' => 0, 'items' => [$this->placement(10)]])->assertOk();
         $this->assertDatabaseHas('fan_gardens', ['member_idx' => 1, 'revision' => 1]);
         $this->assertDatabaseHas('admin_activity_logs', ['actor_member_idx' => 3, 'action' => 'fan_garden_saved']);
+        $this->get(route('fan-garden.show', ['member_code' => 'memberCode01']))
+            ->assertOk()->assertSee('data-garden-inventory-dialog', false)
+            ->assertViewHas('gardenState', fn ($state) => count($state['inventory']) === 3);
         $this->withSession(['member_idx' => 2])->get(route('fan-garden.show', ['member_code' => 'memberCode01']))
             ->assertOk()->assertDontSee('data-garden-state', false)->assertDontSee('data-item-key', false)
             ->assertViewHas('gardenState', fn ($state) => count($state['items']) === 1 && !isset($state['inventory']));
@@ -1353,7 +1468,7 @@ class FanGardenPreviewTest extends TestCase
 
     protected function database(): void
     {
-        DB::statement("CREATE TABLE members (idx INTEGER PRIMARY KEY, member_code TEXT, email TEXT, nickname TEXT, country_code TEXT, profile_image_path TEXT, heart_balance INTEGER DEFAULT 0, member_level INTEGER DEFAULT 1, is_dummy INTEGER DEFAULT 0, status TEXT DEFAULT 'active', deleted_at TEXT)");
+        DB::statement("CREATE TABLE members (idx INTEGER PRIMARY KEY, member_code TEXT, email TEXT, nickname TEXT, country_code TEXT, profile_image_path TEXT, heart_balance INTEGER DEFAULT 0, member_level INTEGER DEFAULT 1, is_dummy INTEGER DEFAULT 0, status TEXT DEFAULT 'active', deleted_at TEXT, updated_at TEXT)");
         DB::statement('CREATE TABLE idols (idx INTEGER PRIMARY KEY, slug TEXT, type TEXT, status TEXT, name TEXT, english_name TEXT, image_path TEXT)');
         DB::statement('CREATE TABLE idol_votes (idol_idx INTEGER, member_idx INTEGER, heart_amount INTEGER)');
         DB::statement('CREATE TABLE idol_group_members (individual_idx INTEGER, group_idx INTEGER)');
@@ -1361,7 +1476,7 @@ class FanGardenPreviewTest extends TestCase
         DB::statement('CREATE TABLE fan_posts (idx INTEGER PRIMARY KEY, fan_post_code TEXT, idol_idx INTEGER, member_idx INTEGER, status TEXT, deleted_at TEXT, media_type TEXT, image_path TEXT, youtube_video_id TEXT, created_at TEXT, published_at TEXT)');
         DB::statement('CREATE TABLE fan_post_likes (fan_post_idx INTEGER, member_idx INTEGER, created_at TEXT)');
         DB::statement('CREATE TABLE daily_check_ins (member_idx INTEGER, check_in_date TEXT, deleted_at TEXT)');
-        DB::statement('CREATE TABLE heart_histories (idx INTEGER PRIMARY KEY)');
+        DB::statement('CREATE TABLE heart_histories (idx INTEGER PRIMARY KEY, member_idx INTEGER, amount INTEGER, balance_after INTEGER, reason TEXT, operation_key TEXT, actor_member_idx INTEGER, created_at TEXT, UNIQUE (member_idx, operation_key))');
         DB::statement('CREATE TABLE admin_activity_logs (actor_member_idx INTEGER, action TEXT, target_type TEXT, target_idx INTEGER, reason TEXT, summary TEXT, created_at TEXT)');
 
         $schema = file_get_contents(base_path('sql/schema/fan_garden.sql'));

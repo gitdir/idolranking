@@ -61,6 +61,19 @@ if (edit) {
     let drag = null;
     let saving = false;
     let pendingFlower = null;
+    const purchasesDuringSave = new Map();
+
+    function addPurchase(target, item) {
+        if (!target.inventory.some(existing => existing.id === item.id)) target.inventory.push(item);
+    }
+
+    garden.addEventListener('garden:inventory-purchase', event => {
+        const item = event.detail;
+        addPurchase(state, item);
+        if (draft) addPurchase(draft, item);
+        if (saving) purchasesDuringSave.set(item.id, item);
+        garden.dispatchEvent(new CustomEvent('garden:inventory-state', { detail: draft ?? state }));
+    });
 
     const addImage = (parent, src, className) => {
         const image = document.createElement('img');
@@ -200,6 +213,7 @@ if (edit) {
             paintItem(node, item);
             void replaceImage(node, item);
         }
+        garden.dispatchEvent(new CustomEvent('garden:inventory-state', { detail: shown }));
     };
 
     const endDrag = event => {
@@ -249,11 +263,13 @@ if (edit) {
         item.position_y = Math.min(scene.offsetHeight, scene.offsetHeight + height - bottom, Math.max(0, height - top, y));
     };
 
-    edit.addEventListener('click', () => {
+    const beginEditor = () => {
+        if (draft) return;
         draft = { ...structuredClone(state), delete_items: [], delete_flowers: [] };
         render();
         saveButton.focus();
-    });
+    };
+    edit.addEventListener('click', beginEditor);
     cancelButton.addEventListener('click', () => { if (!saving) closeEditor(); });
     saveButton.addEventListener('click', async () => {
         if (!draft || saving || drag) return;
@@ -277,6 +293,7 @@ if (edit) {
                 return;
             }
             state = await response.json();
+            for (const item of purchasesDuringSave.values()) addPurchase(state, item);
             if (draft.delete_flowers.length && garden.querySelector('#garden-plant-seed')) {
                 window.location.reload();
                 return;
@@ -300,6 +317,7 @@ if (edit) {
             error.hidden = false;
         } finally {
             saving = false;
+            purchasesDuringSave.clear();
             saveButton.disabled = cancelButton.disabled = false;
         }
     });
@@ -402,5 +420,44 @@ if (edit) {
             ordered.forEach((item, index) => { item.z_index = index; });
         }
         render();
+    });
+
+    garden.addEventListener('garden:inventory-action', event => {
+        if (saving || drag) return;
+        const { action, id } = event.detail;
+        if (!draft) beginEditor();
+        if (action === 'default') {
+            const previous = draft.inventory.find(item => item.id === draft.background_id);
+            if (previous && !previous.is_removable) return;
+            draft.background_id = null;
+            draft.background = null;
+        } else {
+            const item = draft.inventory.find(candidate => candidate.id === id);
+            if (!item || draft.delete_items.includes(id) || (item.expires_at && Date.parse(item.expires_at) <= Date.now())) return;
+            if (action === 'delete') {
+                if (!item.is_deletable) return;
+                markDeleted(`item:${id}`);
+                saveButton.focus();
+                return;
+            }
+            if (action === 'background') {
+                if (item.type !== 'background') return;
+                const previous = draft.inventory.find(candidate => candidate.id === draft.background_id);
+                if (previous && previous.id !== id && !previous.is_removable) return;
+                draft.background_id = id;
+                draft.background = item.image;
+            } else if (action === 'place') {
+                if (item.type !== 'placeable' || !item.image || draft.items.some(placed => placed.key === `item:${id}`)) return;
+                const placed = {
+                    ...item, key: `item:${id}`, position_x: 0, position_y: 0, flip_x: false,
+                    rotation_angle: 0, z_index: Math.max(-1, ...draft.items.map(row => row.z_index)) + 1,
+                };
+                position(placed, scene.offsetWidth / 2, scene.offsetHeight / 2);
+                draft.items.push(placed);
+                selected = placed;
+            }
+        }
+        render();
+        saveButton.focus();
     });
 }

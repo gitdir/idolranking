@@ -39,8 +39,20 @@
         ])
     @endif
     <div class="fan-garden-page" @if ($canManageGarden) data-fan-garden-member="{{ $member->member_code }}" @endif>
-        @if ($canEdit)
+        @if ($canManageGarden)
             <script type="application/json" data-garden-state>@json($gardenState)</script>
+            <dialog id="garden-inventory-dialog" class="fan-garden-inventory-dialog" data-garden-inventory-dialog data-can-place="{{ $canEdit ? 'true' : 'false' }}" aria-labelledby="garden-inventory-title">
+                <div class="fan-garden-inventory-header">
+                    <h2 id="garden-inventory-title">{{ __('fan_garden.inventory') }}</h2>
+                    <button type="button" data-garden-inventory-close aria-label="{{ __('fan_garden.inventory_close') }}">×</button>
+                </div>
+                <div class="fan-garden-inventory-filters" data-garden-inventory-filters role="group" aria-label="{{ __('fan_garden.inventory_categories') }}"></div>
+                <div class="fan-garden-inventory-grid" data-garden-inventory-grid></div>
+                <p class="fan-garden-inventory-empty" data-garden-inventory-empty hidden>{{ __('fan_garden.inventory_empty') }}</p>
+                <script type="application/json" data-garden-inventory-labels>@json($inventoryLabels)</script>
+            </dialog>
+        @endif
+        @if ($canEdit)
             <x-confirmation-dialog id="garden-flower-delete-confirmation" title-id="garden-flower-delete-title" description-id="garden-flower-delete-description">
                 <h2 id="garden-flower-delete-title">{{ __('fan_garden.flower_delete_title') }}</h2>
                 <div id="garden-flower-delete-description">
@@ -104,8 +116,8 @@
                                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg>
                                 </button>
                             </div>
-                            @if ($canEdit)
                             <div class="fan-garden-primary-actions">
+                                @if ($canEdit)
                                 <button type="button" class="fan-garden-edit-button"
                                     aria-label="{{ __('fan_garden.edit_garden') }}" title="{{ __('fan_garden.edit_garden') }}"
                                     data-garden-edit>
@@ -115,7 +127,9 @@
                                         <circle cx="12" cy="12" r="3"/>
                                     </svg>
                                 </button>
+                                @endif
                                 <button type="button" class="fan-garden-edit-button"
+                                    data-garden-inventory-open aria-haspopup="dialog" aria-controls="garden-inventory-dialog"
                                     aria-label="{{ __('fan_garden.inventory') }}" title="{{ __('fan_garden.inventory') }}">
                                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
                                         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
@@ -125,6 +139,7 @@
                                     </svg>
                                 </button>
                             </div>
+                            @if ($canEdit)
                             <div class="fan-garden-edit-actions" data-garden-editor-controls data-garden-edit-actions
                                 data-save-url="{{ $gardenSaveUrl }}" data-csrf="{{ csrf_token() }}" data-conflict="{{ __('fan_garden.edit_conflict') }}"
                                 data-invalid="{{ __('fan_garden.edit_invalid') }}" data-confirm-delete="{{ __('fan_garden.edit_confirm_delete') }}" hidden>
@@ -144,29 +159,8 @@
                         <p class="fan-garden-edit-error" data-garden-error role="alert" hidden></p>
                     @endif
                 </div>
-                {{-- Garden Shop preview is retained for future development.
-                    <section class="fan-garden-card" id="garden-shop" aria-labelledby="garden-shop-title">
-                        <h2 id="garden-shop-title">{{ __('fan_garden.garden_shop') }}</h2>
-                        <div class="fan-garden-shop-tabs" role="group" aria-label="{{ __('fan_garden.shop_categories') }}">
-                            @foreach (['all', 'plants', 'decorations', 'backgrounds'] as $category)
-                                <button type="button" @class(['is-active' => $category === 'all']) disabled>{{ __('fan_garden.category_'.$category) }}</button>
-                            @endforeach
-                        </div>
-                        <div class="fan-garden-shop-items">
-                            @foreach ($shopItems as $item)
-                                <article class="fan-garden-shop-item">
-                                    <img src="{{ $item['image'] }}" width="180" height="170" alt="">
-                                    <strong>{{ $item['name'] }}</strong>
-                                    <span><svg aria-hidden="true"><use href="#icon-heart"/></svg> <span class="sr-only">{{ __('ui.balance_hearts') }}</span>{{ number_format($item['hearts']) }}</span>
-                                    <button type="button" disabled>{{ __('fan_garden.purchase') }}</button>
-                                </article>
-                            @endforeach
-                        </div>
-                        <p class="fan-garden-note">{{ __('fan_garden.preview_unavailable') }}</p>
-                    </section>
-
-                --}}
                 @include('fan-garden.guestbook')
+                @include('fan-garden.shop')
             </div>
 
             <div class="fan-garden-right">
