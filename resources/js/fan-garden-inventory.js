@@ -25,11 +25,11 @@ if (dialog) {
     };
     const days = (item) => {
         if (item.duration_days === null) return labels.permanent;
-        if (!item.activated || !item.expires_at) return `${labels.duration}: ${item.duration_days} ${labels.days}`;
-        const hours = Math.max(0, Math.ceil((Date.parse(item.expires_at) - Date.now()) / 3600000));
-        return hours < 24
-            ? `${labels.remaining}: ${hours} ${labels.hours}`
-            : `${labels.remaining}: ${Math.ceil(hours / 24)} ${labels.days}`;
+        if (!item.expires_at) return `${labels.duration}: ${item.duration_days} ${labels.days}`;
+        const remaining = Math.max(0, Date.parse(item.expires_at) - Date.now());
+        return remaining < 86400000
+            ? `${labels.remaining}: < 1 ${labels.days}`
+            : `${labels.remaining}: ${Math.ceil(remaining / 86400000)} ${labels.days}`;
     };
 
     function renderFilters() {

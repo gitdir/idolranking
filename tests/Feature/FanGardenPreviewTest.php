@@ -126,9 +126,82 @@ class FanGardenPreviewTest extends TestCase
         $this->get($own)->assertOk()->assertSee('rel="canonical" href="'.$own.'"', false)->assertSee($random);
         $this->assertDatabaseCount('fan_gardens', 0);
 
-        DB::table('fan_gardens')->insert([['member_idx' => 1], ['member_idx' => 2], ['member_idx' => 3]]);
+        DB::table('fan_gardens')->insert([['member_idx' => 2], ['member_idx' => 3]]);
+        $this->get(route('fan-garden.index'))->assertRedirect($other);
+        $this->get($random)->assertRedirect($other);
+        $this->get(route('fan-garden.random', ['from' => 'memberCode02']))->assertRedirect($other);
+        DB::table('fan_gardens')->insert(['member_idx' => 1]);
         $this->get($random)->assertRedirect($other);
         $this->withSession(['member_idx' => 1])->get('/fan-garden?member_code=memberCode02')->assertRedirect($own);
+        DB::table('members')->insert(['idx' => 6, 'member_code' => 'memberCode06']);
+        DB::table('fan_gardens')->insert(['member_idx' => 6]);
+        $this->get(route('fan-garden.random', ['from' => 'memberCode02']))
+            ->assertRedirect(route('fan-garden.show', 'memberCode06'));
+    }
+
+    public function test_random_candidates_rank_valid_placements_and_exclude_inaccessible_owners(): void
+    {
+        $this->database();
+        $this->editorFixtures();
+        $this->freezeTime(function ($now) {
+            DB::table('members')->insert([
+                ['idx' => 3, 'member_code' => 'memberCode03', 'member_level' => 1, 'is_dummy' => 0],
+                ['idx' => 4, 'member_code' => 'adminCode04', 'member_level' => 10, 'is_dummy' => 0],
+                ['idx' => 5, 'member_code' => 'adminCode05', 'member_level' => 10, 'is_dummy' => 1],
+            ]);
+            DB::table('fan_gardens')->insert(array_map(fn ($idx) => ['idx' => $idx, 'member_idx' => $idx], range(1, 5)));
+            DB::table('fan_gardens')->where('idx', 1)->update(['background_inventory_idx' => 13]);
+            DB::table('fan_garden_inventory')->where('idx', 10)->update(['expires_at' => $now]);
+            DB::table('fan_garden_inventory')->insert([
+                ['idx' => 14, 'member_idx' => 1, 'item_idx' => 101, 'acquisition_type' => 'grant', 'expired_at' => $now, 'deleted_at' => null],
+                ['idx' => 15, 'member_idx' => 1, 'item_idx' => 101, 'acquisition_type' => 'grant', 'expired_at' => null, 'deleted_at' => $now],
+            ]);
+            foreach ([2 => 1, 3 => 2, 4 => 2, 5 => 3] as $idol => $garden) {
+                DB::table('idols')->insert(['idx' => $idol]);
+                DB::table('fan_garden_flowers')->insert([
+                    'idx' => $idol, 'garden_idx' => $garden, 'idol_idx' => $idol, 'item_idx' => 2,
+                    'name' => 'Flower', 'species_code' => '', 'color_code' => '', 'rarity_code' => '',
+                    'growth_stage' => $idol === 3 ? 1 : 2, 'deleted_at' => $idol === 2 ? $now : null,
+                ]);
+            }
+            foreach ([[1, 10, null], [1, 13, null], [1, 14, null], [1, 15, null], [1, null, 2],
+                [2, 12, null], [2, null, 3], [2, null, 4], [3, null, 5]] as [$garden, $inventory, $flower]) {
+                DB::table('fan_garden_placements')->insert([
+                    'garden_idx' => $garden, 'inventory_idx' => $inventory, 'flower_idx' => $flower,
+                    'position_x' => 100, 'position_y' => 100, 'z_index' => 1,
+                ]);
+            }
+
+            $gardens = app(FanGarden::class);
+            $this->assertSame(['memberCode02', 'memberCode03', 'memberCode01'], $gardens->randomCandidates()->all());
+            $this->get(route('fan-garden.show', 'adminCode04'))->assertOk();
+            DB::table('members')->whereIn('idx', [1, 2, 3])->update(['status' => 'inactive']);
+            $this->get(route('fan-garden.random', ['from' => 'adminCode04']))->assertOk()
+                ->assertSee(__('fan_garden.random_empty'));
+        });
+    }
+
+    public function test_random_candidate_limit_applies_after_ranking_and_exclusions(): void
+    {
+        $this->database();
+        foreach (range(1, 102) as $idx) {
+            DB::table('members')->insert(['idx' => $idx, 'member_code' => 'garden'.$idx]);
+            DB::table('fan_gardens')->insert(['idx' => $idx, 'member_idx' => $idx]);
+        }
+        $gardens = app(FanGarden::class);
+        $codes = fn ($first, $last) => array_map(fn ($idx) => 'garden'.$idx, range($first, $last));
+        $this->assertSame($codes(1, 100), $gardens->randomCandidates()->all());
+        $this->assertSame($codes(3, 102), $gardens->randomCandidates(['garden1', 'garden2'])->all());
+
+        DB::table('idols')->insert(['idx' => 1]);
+        DB::table('fan_garden_flowers')->insert([
+            'idx' => 1, 'garden_idx' => 102, 'idol_idx' => 1, 'item_idx' => 2, 'name' => 'Seed',
+            'species_code' => '', 'color_code' => '', 'rarity_code' => '', 'growth_stage' => 1,
+        ]);
+        DB::table('fan_garden_placements')->insert([
+            'garden_idx' => 102, 'flower_idx' => 1, 'position_x' => 100, 'position_y' => 100, 'z_index' => 1,
+        ]);
+        $this->assertSame(['garden102', ...$codes(1, 99)], $gardens->randomCandidates()->all());
     }
 
     public function test_administrator_in_dummy_mode_keeps_the_actual_accounts_garden_balance(): void
@@ -160,6 +233,7 @@ class FanGardenPreviewTest extends TestCase
         foreach (array_keys(config('locales.public')) as $locale) {
             $this->withSession(['locale' => $locale])->get(route('fan-garden.index'))->assertOk()
                 ->assertSee('<html lang="'.$locale.'">', false)
+                ->assertSee(__('fan_garden.random_empty', [], $locale))
                 ->assertSee(__('fan_garden.sign_in_note', [], $locale))
                 ->assertSee(__('fan_garden.recent_visitors_empty', [], $locale));
             $this->get($garden)->assertOk()->assertSee(__('fan_garden.garden_default_title', ['nickname' => 'Garden Member'], $locale))
@@ -408,7 +482,9 @@ class FanGardenPreviewTest extends TestCase
         $id = $this->postJson($purchase, $data)->assertOk()->assertJsonPath('balance', 380)
             ->assertJsonPath('stock.sales_limit', 0)->assertJsonPath('stock.remaining_quantity', null)
             ->assertJsonPath('inventory_item.duration_days', 7)->assertJsonPath('inventory_item.activated', false)
-            ->assertJsonPath('inventory_item.expires_at', null)->json('inventory_item.id');
+            ->json('inventory_item.id');
+        $firstExpiry = DB::table('fan_garden_inventory')->where('idx', $id)->value('expires_at');
+        $this->assertSame(7, (int) round(now('UTC')->diffInDays(\Illuminate\Support\Carbon::parse($firstExpiry, 'UTC'))));
         $this->assertDatabaseMissing('fan_garden_placements', ['inventory_idx' => $id]);
         $this->assertDatabaseHas('heart_histories', ['member_idx' => 1, 'amount' => -120, 'reason' => 'fan_garden_purchase']);
         $this->assertDatabaseHas('fan_garden_item_transactions', [
@@ -428,7 +504,7 @@ class FanGardenPreviewTest extends TestCase
         $this->assertDatabaseHas('members', ['idx' => 1, 'heart_balance' => -1]);
         $this->putJson($garden, ['revision' => 0, 'items' => [$this->placement($id)]])->assertOk();
         $this->assertNotNull(DB::table('fan_garden_inventory')->where('idx', $id)->value('activated_at'));
-        $this->assertDatabaseHas('fan_garden_inventory', ['idx' => $secondId, 'activated_at' => null, 'expires_at' => null]);
+        $this->assertDatabaseHas('fan_garden_inventory', ['idx' => $secondId, 'activated_at' => null, 'expires_at' => $firstExpiry]);
     }
 
     public function test_late_purchase_failure_rolls_back_the_debit_and_inventory(): void
@@ -516,7 +592,7 @@ class FanGardenPreviewTest extends TestCase
         $this->putJson($garden, ['revision' => 0, 'items' => [$this->placement($id)]])->assertOk();
         $this->travel(3)->days();
         try {
-            $this->assertSame(1, app(\App\Support\FanGarden::class)->expire());
+            $this->assertSame(2, app(\App\Support\FanGarden::class)->expire());
             $this->assertNotNull(DB::table('fan_garden_inventory')->where('idx', $id)->value('expired_at'));
         } finally {
             $this->travelBack();

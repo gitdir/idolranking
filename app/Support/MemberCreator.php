@@ -16,10 +16,15 @@ final class MemberCreator
     {
         for ($attempt = 0; $attempt < 10; $attempt++) {
             try {
-                return DB::table('members')->insertGetId([
+                $memberIdx = DB::table('members')->insertGetId([
                     ...$attributes,
                     'member_code' => $this->codes->generate(),
                 ]);
+                if (($attributes['member_level'] ?? 1) > 0) {
+                    FanGarden::createDefault($memberIdx);
+                }
+
+                return $memberIdx;
             } catch (QueryException $exception) {
                 if (! $this->isMemberCodeCollision($exception)) {
                     throw $exception;

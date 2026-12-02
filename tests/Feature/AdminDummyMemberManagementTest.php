@@ -10,6 +10,7 @@ class AdminDummyMemberManagementTest extends TestCase
 {
     private function database(): void
     {
+        DB::statement('CREATE TABLE fan_gardens (idx INTEGER PRIMARY KEY AUTOINCREMENT, member_idx INTEGER UNIQUE, background_inventory_idx INTEGER, created_at TEXT, updated_at TEXT)');
         if (! in_array('sqlite', \PDO::getAvailableDrivers(), true)) {
             $this->markTestSkipped('The isolated dummy member tests require pdo_sqlite.');
         }

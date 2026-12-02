@@ -11,7 +11,6 @@ use App\Support\ManagedImageStorage;
 use App\Support\PublicRanking;
 use App\Support\PublicUrl;
 use Illuminate\Http\Request;
-use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
@@ -27,7 +26,7 @@ class FanGardenController extends Controller
             return redirect()->route('fan-garden.show', ['member_code' => $viewer->member_code]);
         }
 
-        return $this->renderGarden($request, null, $localizations, $ranking, $gardens);
+        return $this->discover($request, $localizations, $ranking, $gardens);
     }
 
     public function show(Request $request, string $member_code, IdolLocalizationResolver $localizations, PublicRanking $ranking, FanGarden $gardens)
@@ -35,21 +34,28 @@ class FanGardenController extends Controller
         return $this->renderGarden($request, $this->owner($member_code), $localizations, $ranking, $gardens);
     }
 
-    public function random(Request $request)
+    public function random(Request $request, IdolLocalizationResolver $localizations, PublicRanking $ranking, FanGarden $gardens)
     {
         $from = $request->query('from');
-        $members = $this->accessibleMembers()->join('fan_gardens', 'fan_gardens.member_idx', '=', 'members.idx');
-        if (is_string($from) && $from !== '') {
-            $members->where('members.member_code', '<>', $from);
-        }
-        $code = $members->inRandomOrder()->value('members.member_code');
-        if ($code === null && is_string($from) && $from !== '') {
-            $code = $this->accessibleMembers()->where('member_code', $from)->value('member_code');
+        $viewer = $request->attributes->get('currentMember');
+        $excluded = array_values(array_filter([is_string($from) ? $from : null, $viewer?->member_code]));
+
+        return $this->discover($request, $localizations, $ranking, $gardens, $excluded);
+    }
+
+    private function discover(Request $request, IdolLocalizationResolver $localizations, PublicRanking $ranking, FanGarden $gardens, array $excluded = [])
+    {
+        $candidates = $gardens->randomCandidates($excluded);
+        if ($candidates->isEmpty() && $excluded !== []) {
+            $candidates = $gardens->randomCandidates();
         }
 
-        return $code === null
-            ? redirect()->route('fan-garden.index')
-            : redirect()->route('fan-garden.show', ['member_code' => $code]);
+        if ($candidates->isEmpty()) {
+            return $this->renderGarden($request, null, $localizations, $ranking, $gardens);
+        }
+
+        return redirect()->route('fan-garden.show', ['member_code' => $candidates->random()])
+            ->header('Cache-Control', 'no-store');
     }
 
     private function renderGarden(Request $request, ?object $member, IdolLocalizationResolver $localizations, PublicRanking $ranking, FanGarden $gardens)
@@ -132,6 +138,7 @@ class FanGardenController extends Controller
             'shopCategories' => $categoryLabels->only($shopCodes->all()),
             'shopBalance' => $viewer === null ? null : (int) $viewer->heart_balance,
             'seo' => [
+                'url' => $member === null ? route('fan-garden.index') : $request->url(),
                 'title' => __('fan_garden.page_title').' | IDOL RANKING',
                 'description' => __('fan_garden.page_description'),
                 'robots' => 'noindex, follow',
@@ -317,16 +324,11 @@ class FanGardenController extends Controller
 
     private function owner(string $code): object
     {
-        $owner = $this->accessibleMembers()->where('member_code', $code)
+        $owner = FanGarden::accessibleMembers()->where('member_code', $code)
             ->first(['idx', 'member_code', 'nickname', 'country_code', 'profile_image_path']);
         abort_unless($owner, 404);
 
         return $owner;
     }
 
-    private function accessibleMembers(): Builder
-    {
-        return DB::table('members')->where('members.status', 'active')
-            ->where('members.member_level', '>', 0)->whereNull('members.deleted_at');
-    }
 }

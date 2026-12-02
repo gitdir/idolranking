@@ -13,6 +13,7 @@ class GoogleAuthTest extends TestCase
 {
     private function database(): void
     {
+        DB::statement('CREATE TABLE fan_gardens (idx INTEGER PRIMARY KEY AUTOINCREMENT, member_idx INTEGER UNIQUE, background_inventory_idx INTEGER, created_at TEXT, updated_at TEXT)');
         if (!in_array('sqlite', \PDO::getAvailableDrivers(), true)) {
             $this->markTestSkipped('The isolated database tests require pdo_sqlite.');
         }
@@ -153,6 +154,7 @@ class GoogleAuthTest extends TestCase
         $this->assertNotNull($member);
         $this->assertNull($member->password_hash);
         $this->assertMatchesRegularExpression('/^[A-Za-z0-9]{12}$/', $member->member_code);
+        $this->assertDatabaseHas('fan_gardens', ['member_idx' => $member->idx, 'background_inventory_idx' => null]);
         $this->assertSame(1, $member->member_level);
         $this->assertSame(0, $member->is_dummy);
         $this->assertSame('active', $member->status);

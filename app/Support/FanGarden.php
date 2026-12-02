@@ -15,6 +15,50 @@ final class FanGarden
     public const HEIGHT = 440;
     public const MAX_FLOWERS = 3;
 
+    public static function createDefault(int $memberIdx): void
+    {
+        DB::table('fan_gardens')->insertOrIgnore([
+            'member_idx' => $memberIdx,
+            'created_at' => now('UTC'),
+            'updated_at' => now('UTC'),
+        ]);
+    }
+    private const RANDOM_GARDEN_LIMIT = 100;
+
+    public static function accessibleMembers(): Builder
+    {
+        return DB::table('members')->where('members.status', 'active')
+            ->where('members.member_level', '>', 0)->whereNull('members.deleted_at');
+    }
+
+    public function randomCandidates(array $excludedCodes = []): Collection
+    {
+        return self::accessibleMembers()
+            ->join('fan_gardens as garden', 'garden.member_idx', '=', 'members.idx')
+            ->leftJoin('fan_garden_placements as placement', 'placement.garden_idx', '=', 'garden.idx')
+            ->leftJoin('fan_garden_flowers as flower', fn ($join) => $join
+                ->on('flower.idx', '=', 'placement.flower_idx')->on('flower.garden_idx', '=', 'garden.idx')
+                ->whereNull('flower.deleted_at'))
+            ->leftJoin('fan_garden_items as flower_item', fn ($join) => $join
+                ->on('flower_item.idx', '=', 'flower.item_idx')->where('flower_item.item_type', 'flower'))
+            ->leftJoin('fan_garden_inventory as inv', function ($join) {
+                $join->on('inv.idx', '=', 'placement.inventory_idx')->on('inv.member_idx', '=', 'members.idx');
+                $this->availableInventory($join, now('UTC'));
+            })
+            ->leftJoin('fan_garden_items as decoration', fn ($join) => $join
+                ->on('decoration.idx', '=', 'inv.item_idx')->where('decoration.item_type', 'placeable')
+                ->whereBetween('decoration.display_width', [1, self::WIDTH])
+                ->whereBetween('decoration.display_height', [1, self::HEIGHT]))
+            ->where('members.member_level', '<>', 10)
+            ->whereNotIn('members.member_code', $excludedCodes)
+            ->groupBy('members.idx', 'members.member_code')
+            // Stage-one seeds are placements of flower instances.
+            ->orderByRaw('COUNT(CASE WHEN flower_item.idx IS NOT NULL OR decoration.idx IS NOT NULL THEN 1 END) DESC')
+            ->orderBy('members.idx')
+            ->limit(self::RANDOM_GARDEN_LIMIT)
+            ->pluck('members.member_code');
+    }
+
     public static function isAdmin(?object $member): bool
     {
         return $member !== null && (int) $member->member_level === 10 && (int) $member->is_dummy === 0;
@@ -370,6 +414,7 @@ final class FanGarden
                 $inventoryIdx = DB::table('fan_garden_inventory')->insertGetId([
                     'member_idx' => $memberIdx, 'item_idx' => $itemIdx, 'acquisition_type' => 'purchase',
                     'duration_days' => $duration, 'acquired_at' => $now,
+                    'expires_at' => $duration === null ? null : $now->copy()->addDays($duration),
                 ]);
                 DB::table('fan_garden_item_transactions')->insert([
                     'member_idx' => $memberIdx, 'actor_member_idx' => $memberIdx, 'item_idx' => $itemIdx,
@@ -599,7 +644,8 @@ final class FanGarden
                 // 획득 당시 기간을 첫 저장에만 적용하고, 이후 제거·재배치로 만료 시각을 바꾸지 않는다.
                 if ($item->duration_days !== null && $item->activated_at === null) {
                     DB::table('fan_garden_inventory')->where('idx', $id)->update([
-                        'activated_at' => $now, 'expires_at' => $now->copy()->addDays((int) $item->duration_days),
+                        'activated_at' => $now,
+                        'expires_at' => $item->expires_at ?? $now->copy()->addDays((int) $item->duration_days),
                     ]);
                 }
             }
@@ -674,14 +720,21 @@ final class FanGarden
 
     private function inventory(int $ownerIdx, $now = null, ?array $ids = null)
     {
-        return $this->localizedItems()->join('fan_garden_inventory as inv', 'item.idx', '=', 'inv.item_idx')
-            ->where('inv.member_idx', $ownerIdx)->whereNull('inv.deleted_at')->whereNull('inv.expired_at')
-            ->when($ids !== null, fn ($query) => $query->whereIn('inv.idx', $ids))
-            ->where(fn ($query) => $query->whereNull('inv.expires_at')->orWhere('inv.expires_at', '>', $now ?? now('UTC')))
+        $query = $this->localizedItems()->join('fan_garden_inventory as inv', 'item.idx', '=', 'inv.item_idx')
+            ->where('inv.member_idx', $ownerIdx)
+            ->when($ids !== null, fn ($query) => $query->whereIn('inv.idx', $ids));
+
+        return $this->availableInventory($query, $now ?? now('UTC'))
             ->orderBy('item.sort_order')->orderBy('inv.idx')
             ->get(['inv.*', 'item.item_type', 'item.category_code', 'item.image_path', 'item.display_width', 'item.display_height',
                 'item.is_flippable', 'item.is_rotatable', 'item.is_removable', 'item.is_deletable',
                 DB::raw('COALESCE(local.name, fallback.name, item.product_name, item.item_code) AS name')])->keyBy('idx');
+    }
+
+    private function availableInventory(Builder $query, \DateTimeInterface $now): Builder
+    {
+        return $query->whereNull('inv.deleted_at')->whereNull('inv.expired_at')
+            ->where(fn ($query) => $query->whereNull('inv.expires_at')->orWhere('inv.expires_at', '>', $now));
     }
 
     private function localizedItems(): \Illuminate\Database\Query\Builder
