@@ -8,7 +8,7 @@ use DOMNode;
 
 final class LegalHtmlSanitizer
 {
-    private const ALLOWED = ['div', 'span', 'h1', 'h2', 'h3', 'h4', 'p', 'br', 'strong', 'b', 'em', 'i', 'u', 's', 'strike', 'ul', 'ol', 'li', 'blockquote', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'a', 'hr'];
+    private const ALLOWED = ['section', 'div', 'span', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'br', 'strong', 'b', 'em', 'i', 'u', 's', 'strike', 'ul', 'ol', 'li', 'blockquote', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'a', 'hr'];
 
     public function clean(string $html): string
     {
@@ -62,11 +62,10 @@ final class LegalHtmlSanitizer
             if ($style !== '') {
                 $node->setAttribute('style', $style);
             }
-            if ($tag === 'a') {
-                if (preg_match('~^https?://~i', $href)) {
-                    $node->setAttribute('href', $href);
-                    $node->setAttribute('rel', 'noopener noreferrer');
-                }
+            if ($tag === 'a' && (preg_match('~^https?://~i', $href)
+                || (strncasecmp($href, 'mailto:', 7) === 0 && filter_var(substr($href, 7), FILTER_VALIDATE_EMAIL)))) {
+                $node->setAttribute('href', $href);
+                $node->setAttribute('rel', 'noopener noreferrer');
             }
         }
     }

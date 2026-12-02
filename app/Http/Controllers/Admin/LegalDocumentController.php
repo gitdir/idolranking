@@ -16,11 +16,19 @@ class LegalDocumentController extends Controller
         abort_unless(in_array($type, ['privacy', 'terms'], true), 404);
         $locale = in_array($request->query('locale'), LegalDocuments::LOCALES, true) ? $request->query('locale') : 'ko';
         $record = DB::table('legal_documents')->where('document_type', $type)->where('locale', $locale)->first();
+        $html = $record?->content_html;
+        if ($html === null) {
+            $html = view('legal.editor-default', [
+                'type' => $type,
+                'locale' => $locale,
+                'legalHtml' => LegalDocuments::defaultBody($type, $locale),
+            ])->render();
+        }
 
         return view('admin.settings.legal', [
             'type' => $type,
             'locale' => $locale,
-            'html' => $record?->content_html ?? LegalDocuments::content($type, $locale),
+            'html' => $html,
             'updatedAt' => $record?->updated_at,
         ]);
     }
@@ -36,10 +44,13 @@ class LegalDocumentController extends Controller
         if (trim(strip_tags($html)) === '') {
             return back()->withErrors(['content_html' => '내용을 입력해 주세요.'])->withInput();
         }
-        DB::table('legal_documents')->updateOrInsert(
-            ['document_type' => $type, 'locale' => $data['locale']],
-            ['content_html' => $html, 'updated_by_member_idx' => $request->attributes->get('currentMember')->idx, 'updated_at' => now()]
-        );
+        DB::table('legal_documents')->upsert([[
+            'document_type' => $type,
+            'locale' => $data['locale'],
+            'content_html' => $html,
+            'updated_by_member_idx' => $request->attributes->get('currentMember')->idx,
+            'updated_at' => now(),
+        ]], ['document_type', 'locale'], ['content_html', 'updated_by_member_idx', 'updated_at']);
 
         return redirect()->route('admin.legal.edit', ['type' => $type, 'locale' => $data['locale']])
             ->with('admin_success', '문서를 저장했습니다.');

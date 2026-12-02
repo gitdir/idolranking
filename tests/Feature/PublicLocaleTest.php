@@ -2,11 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\Admin\LegalDocumentController;
 use App\Http\Middleware\SetPublicLocale;
 use App\Mail\EmailVerificationCode;
 use App\Support\LegalDocuments;
+use App\Support\LegalHtmlSanitizer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class PublicLocaleTest extends TestCase
@@ -119,6 +122,48 @@ class PublicLocaleTest extends TestCase
             $this->assertDoesNotMatchRegularExpression('/\p{Hangul}/u', $privacy.$terms);
         }
         $this->assertStringContainsString('quyền của người tiêu dùng', LegalDocuments::content('terms', 'vi'));
+    }
+
+    public function test_saved_legal_documents_replace_previous_html_and_render_without_a_second_header(): void
+    {
+        DB::statement('CREATE TABLE legal_documents (
+            document_type TEXT, locale TEXT, content_html TEXT, updated_by_member_idx INTEGER,
+            updated_at TEXT, PRIMARY KEY (document_type, locale)
+        )');
+
+        $controller = app(LegalDocumentController::class);
+        $sanitizer = app(LegalHtmlSanitizer::class);
+        foreach (LegalDocuments::LOCALES as $locale) {
+            foreach (['privacy', 'terms'] as $type) {
+                $title = __('legal.'.$type.'_title', [], $locale);
+                $intro = __('legal.'.$type.'_intro', [], $locale);
+                $fallback = $this->withSession(['locale' => $locale])->get('/'.$type);
+                $fallback->assertOk()->assertSee('<h1>'.e($title).'</h1>', false);
+                $editView = $controller->edit(Request::create('/', 'GET', ['locale' => $locale]), $type);
+                $this->assertStringContainsString('<h1>'.e($title).'</h1>', $editView->getData()['html']);
+                $this->assertStringContainsString('<p>'.e($intro).'</p>', $editView->getData()['html']);
+
+                $html = '<h1>'.e($title).'</h1><p>'.e($intro).'</p>'
+                    .'<h2>Section</h2><ul><li>Website: <a href="https://example.com" onclick="evil()">Link</a></li></ul>'
+                    .'<ol><li><strong>First</strong></li><li>Second</li></ol>'
+                    .'<p>Contact: <a href="mailto:help@example.com">Email</a></p>'
+                    .'<a href="javascript:evil()">Unsafe link</a><script>evil()</script>';
+                foreach (['<p>Old content sentinel</p>', $html] as $content) {
+                    $request = Request::create('/', 'PUT', ['locale' => $locale, 'content_html' => $content]);
+                    $request->attributes->set('currentMember', (object) ['idx' => 1]);
+                    $controller->update($request, $type, $sanitizer);
+                }
+
+                $response = $this->withSession(['locale' => $locale])->get('/'.$type);
+                $response->assertOk()->assertDontSee('Old content sentinel')->assertDontSee('evil()')
+                    ->assertSee('<h2>Section</h2><ul><li>Website: <a href="https://example.com" rel="noopener noreferrer">Link</a></li></ul>', false)
+                    ->assertSee('<ol><li><strong>First</strong></li><li>Second</li></ol>', false)
+                    ->assertSee('<a href="mailto:help@example.com" rel="noopener noreferrer">Email</a>', false);
+                $this->assertSame(1, substr_count($response->getContent(), '<h1>'.e($title).'</h1>'));
+                $this->assertSame(1, substr_count($response->getContent(), '<p>'.e($intro).'</p>'));
+            }
+        }
+        $this->assertDatabaseCount('legal_documents', 18);
     }
 
     public function test_attendance_and_quiz_daily_copy_uses_korea_standard_time_in_every_locale(): void

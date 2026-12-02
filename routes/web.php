@@ -124,7 +124,7 @@ $home = function (Request $request, PublicFanPostList $fanPosts) {
 Route::get('/', $home)->name('home');
 
 Route::get('/privacy', fn () => view('legal.privacy', [
-    'legalHtml' => \App\Support\LegalDocuments::content('privacy', app()->getLocale()),
+    ...\App\Support\LegalDocuments::document('privacy', app()->getLocale()),
     'seo' => [
         'title' => __('legal.privacy_seo_title'),
         'description' => __('legal.privacy_seo_description'),
@@ -133,7 +133,7 @@ Route::get('/privacy', fn () => view('legal.privacy', [
 ]))->name('privacy');
 
 Route::get('/terms', fn () => view('legal.terms', [
-    'legalHtml' => \App\Support\LegalDocuments::content('terms', app()->getLocale()),
+    ...\App\Support\LegalDocuments::document('terms', app()->getLocale()),
     'seo' => [
         'title' => __('legal.terms_seo_title'),
         'description' => __('legal.terms_seo_description'),

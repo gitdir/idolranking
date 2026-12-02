@@ -659,22 +659,28 @@ html.drawer-open { overflow: hidden; }
 .legal-document h1 { margin: 0 0 12px; color: #102b63; font-size: clamp(26px, 4vw, 34px); line-height: 1.25; }
 .legal-document-intro { margin: 0 0 14px; color: #52698f; }
 .legal-document-effective-date { margin: 0; color: #7188b9; font-size: 13px; }
-.legal-document section + section { margin-top: 26px; }
-.legal-document h2 { margin: 0 0 9px; color: #17376f; font-size: 19px; line-height: 1.4; }
-.legal-section-body { --legal-body-indent: 20px; margin-left: var(--legal-body-indent); }
-.legal-section-body.sun-editor-editable { padding: 0; font-family: inherit; font-size: inherit; color: inherit; }
-.legal-section-body.sun-editor-editable :is(h1, h2, h3, h4) { margin: 22px 0 10px; color: #17376f; line-height: 1.4; }
-.legal-section-body.sun-editor-editable :is(p, ul, ol, blockquote, table) { margin: 8px 0 14px; }
-.legal-section-body.sun-editor-editable :is(ul, ol) { padding-left: 24px; }
-.legal-section-body.sun-editor-editable table { width: 100%; border-collapse: collapse; }
-.legal-section-body.sun-editor-editable :is(th, td) { padding: 8px 10px; border: 1px solid #dfe6f1; }
-.legal-section-body.sun-editor-editable a { color: #5b3bd5; text-decoration: underline; }
-.legal-document .legal-section-body > ul,
-.terms-document-section .legal-section-body > ul { margin-left: calc(-1 * var(--legal-body-indent)); padding-left: var(--legal-body-indent); }
-.legal-document p { margin: 0 0 10px; }
-.legal-document ul { margin: 8px 0 12px; padding-left: 22px; }
-.legal-document li + li { margin-top: 5px; }
-@media (max-width: 639px) { .legal-document { margin: 18px auto 36px; padding: 20px 16px; } .legal-document h2 { font-size: 17px; } }
+.legal-section-body { line-height: 1.75; }
+.legal-section-body section + section { margin-block-start: 1.5rem; }
+.legal-section-body :is(h1, h2, h3, h4, h5, h6) { margin: 1.25em 0 .45em; color: #17376f; font-weight: 700; line-height: 1.35; }
+.legal-section-body h1 { font-size: clamp(26px, 4vw, 34px); }
+.legal-section-body h2 { font-size: clamp(18px, 2.8vw, 22px); }
+.legal-section-body h3 { font-size: 1.125rem; }
+.legal-section-body h4 { font-size: 1rem; }
+.legal-section-body :is(h5, h6) { font-size: .9375rem; }
+.legal-section-body :is(p, ul, ol, blockquote, table) { margin-block: 0 .85em; }
+.legal-section-body :is(ul, ol) { padding-inline-start: 1.75em; list-style-position: outside; }
+.legal-section-body ul { list-style-type: disc; }
+.legal-section-body ul ul { list-style-type: circle; }
+.legal-section-body ol { list-style-type: decimal; }
+.legal-section-body li + li { margin-block-start: .25em; }
+.legal-section-body li > :is(ol, ul) { margin-block: .25em 0; }
+.legal-section-body :is(strong, b) { font-weight: 700; }
+.legal-section-body table { width: 100%; border-collapse: collapse; }
+.legal-section-body :is(th, td) { padding: 8px 10px; border: 1px solid #dfe6f1; }
+.legal-section-body a[href] { color: #5b3bd5; text-decoration: underline; }
+.legal-section-body > :first-child,
+.legal-section-body > section:first-child > :first-child { margin-block-start: 0; }
+@media (max-width: 639px) { .legal-document { margin: 18px auto 36px; padding: 20px 16px; } }
 .terms-page { width: 100%; max-width: 1000px; margin: 28px auto 56px; }
 .terms-page-header { margin: 0 auto 28px; text-align: center; }
 .terms-page-label { margin: 0 0 8px; color: #788db5; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }

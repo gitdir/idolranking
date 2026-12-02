@@ -11,15 +11,26 @@ final class LegalDocuments
 
     public static function content(string $type, string $locale): string
     {
+        return self::document($type, $locale)['legalHtml'];
+    }
+
+    /** @return array{legalHtml: string, showDefaultHeader: bool} */
+    public static function document(string $type, string $locale): array
+    {
         $locale = in_array($locale, self::LOCALES, true) ? $locale : 'en';
         if (Schema::hasTable('legal_documents')) {
             $html = DB::table('legal_documents')->where('document_type', $type)
                 ->where('locale', $locale)->value('content_html');
             if ($html !== null) {
-                return $html;
+                return ['legalHtml' => $html, 'showDefaultHeader' => false];
             }
         }
 
+        return ['legalHtml' => self::defaultBody($type, $locale), 'showDefaultHeader' => true];
+    }
+
+    public static function defaultBody(string $type, string $locale): string
+    {
         // Existing translated legal documents remain the initial content until edited.
         $sections = trans("legal.{$type}_sections", [], $locale);
         if (!is_array($sections)) {

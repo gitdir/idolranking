@@ -17,6 +17,7 @@
             @endforeach
         </select>
         <p class="admin-legal-updated">마지막 수정: {{ $updatedAt ? \Illuminate\Support\Carbon::parse($updatedAt, 'UTC')->timezone(\App\Support\BusinessTime::ZONE)->format('Y-m-d H:i') : '저장 전 (기존 번역 문구 표시)' }}</p>
+        <p>제목과 도입부를 포함한 전체 문서를 편집합니다. 저장하면 선택한 언어의 문서가 교체됩니다.</p>
         <textarea name="content_html" data-admin-rich-text aria-label="문서 내용">{{ old('content_html', $html) }}</textarea>
         <button class="admin-settings-save" type="submit">문서 저장</button>
     </form>
