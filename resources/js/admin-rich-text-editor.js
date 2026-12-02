@@ -5,7 +5,41 @@ import 'suneditor/css/editor';
 // Shared admin editor configuration based on OpenDamoa's RichTextEditor.
 const editors = new WeakMap();
 
+function cleanLegalPaste(editor, { event, from }) {
+    const html = event.clipboardData?.getData('text/html');
+    if (!html) return;
+
+    const template = document.createElement('template');
+    template.innerHTML = html;
+    const paragraphs = template.content.querySelectorAll('li > p');
+    if (!paragraphs.length && (from === 'MS'
+        || (from === 'GOOGLE' && !template.content.querySelector('a > *')))) {
+        // Keep the editor's conversion of source-specific list and document markup.
+        return;
+    }
+
+    // SunEditor moves a paragraph's children out of a list item in reverse order.
+    // Flatten these wrappers in source order before running the same HTML cleaner.
+    for (const paragraph of paragraphs) {
+        let next = paragraph.nextSibling;
+        while (next && (next.nodeType === Node.COMMENT_NODE
+            || (next.nodeType === Node.TEXT_NODE && !next.textContent.trim()))) {
+            next = next.nextSibling;
+        }
+        const nodes = [...paragraph.childNodes];
+        if (next && !['BR', 'OL', 'UL'].includes(next.nodeName)) {
+            nodes.push(document.createElement('br'));
+        }
+        paragraph.replaceWith(...nodes);
+    }
+
+    // Start with the clipboard HTML to keep links already supplied by the source.
+    // The default auto-link pass can split a link whose text is nested in a span.
+    return editor.$.html.clean(template.innerHTML, { forceFormat: false });
+}
+
 export function createAdminRichTextEditor(element, initialHtml = '') {
+    const isLegalDocument = element.closest('[data-legal-editor]') !== null;
     const editor = suneditor.create(element, {
         lang: ko,
         height: '320px',
@@ -13,6 +47,7 @@ export function createAdminRichTextEditor(element, initialHtml = '') {
         plugins: [plugins.fontSize, plugins.fontColor, plugins.blockStyle, plugins.align, plugins.list, plugins.link, plugins.table],
         buttonList: [['undo', 'redo'], ['fontSize', 'fontColor'], ['bold', 'italic', 'underline', 'strike'], ['blockStyle'], ['align', 'list'], ['link', 'table'], ['codeView']],
         blockStyle: { items: ['p', 'h1', 'h2', 'h3', 'h4'] },
+        ...(isLegalDocument && { events: { onPaste: (params) => cleanLegalPaste(editor, params) } }),
     });
     editor.$.html.set(initialHtml);
     editors.set(element, { editor, initialHtml: editor.$.html.get() });
