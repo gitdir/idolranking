@@ -1,6 +1,48 @@
 const shop = document.querySelector('#garden-shop');
 const filters = shop?.querySelector('[data-shop-filters]');
 const grid = shop?.querySelector('[data-shop-grid]');
+let stockVersion = 0;
+let purchasing = false;
+
+function updateStock(card, stock) {
+    const quantity = card.querySelector('[data-shop-stock]');
+    const button = card.querySelector('[data-shop-action]');
+    const soldOut = stock?.remaining_quantity === 0;
+    const limited = stock?.sales_limit > 0;
+    const format = value => value.toLocaleString(document.documentElement.lang);
+    quantity.hidden = !limited;
+    quantity.querySelector('[data-shop-stock-count]').textContent = limited
+        ? `${format(stock.remaining_quantity)} / ${format(stock.sales_limit)}` : '';
+    button.disabled = !stock || soldOut || button.hasAttribute('data-shop-stale');
+    button.textContent = soldOut ? shop.dataset.soldOutLabel : shop.dataset.purchaseLabel;
+}
+
+if (grid) {
+    let visible = false;
+    let refreshing = false;
+    const refreshStock = async () => {
+        if (!visible || document.hidden || purchasing || refreshing) return;
+        refreshing = true;
+        const version = stockVersion;
+        try {
+            const response = await fetch(shop.dataset.stockUrl, { headers: { Accept: 'application/json' }, cache: 'no-store' });
+            if (!response.ok) return;
+            const stocks = await response.json();
+            if (version !== stockVersion || purchasing) return;
+            for (const card of grid.children) updateStock(card, stocks[card.dataset.shopItem]);
+        } catch {
+            // Keep the last known stock and retry on the next visible poll.
+        } finally {
+            refreshing = false;
+        }
+    };
+    new IntersectionObserver(([entry]) => {
+        visible = entry.isIntersecting;
+        if (visible) refreshStock();
+    }).observe(shop);
+    document.addEventListener('visibilitychange', refreshStock);
+    window.setInterval(refreshStock, 30_000);
+}
 
 filters?.addEventListener('click', event => {
     const filter = event.target.closest('[data-shop-filter]');
@@ -29,7 +71,7 @@ if (dialog) {
 
     grid.addEventListener('click', event => {
         const button = event.target.closest('[data-shop-buy]');
-        if (!button || pending) return;
+        if (!button || button.disabled || pending) return;
         product = button;
         const card = button.closest('[data-shop-category]');
         dialog.querySelector('[data-shop-confirm-image]').src = card.querySelector('img').src;
@@ -46,6 +88,8 @@ if (dialog) {
         event.preventDefault();
         if (pending || submit.disabled || !product) return;
         pending = submit.disabled = cancel.disabled = true;
+        purchasing = true;
+        stockVersion++;
         error.hidden = true;
         const id = product.dataset.shopBuy;
         let staleProduct = false;
@@ -74,13 +118,18 @@ if (dialog) {
             const result = await response.json();
             if (!response.ok) {
                 staleProduct = response.status === 409;
-                if (staleProduct) product.disabled = true;
+                if (result.stock) updateStock(product.closest('[data-shop-item]'), result.stock);
+                else if (staleProduct) {
+                    product.disabled = true;
+                    product.setAttribute('data-shop-stale', '');
+                }
                 if ([409, 422].includes(response.status)) requestKeys.delete(id);
                 error.textContent = [409, 422].includes(response.status) ? result.message : form.dataset.error;
                 error.hidden = false;
                 return;
             }
             if (!Number.isInteger(result.balance)) throw new Error();
+            updateStock(product.closest('[data-shop-item]'), result.stock);
             requestKeys.delete(id);
             for (const balance of document.querySelectorAll('[data-member-heart-balance]')) {
                 balance.textContent = result.balance.toLocaleString(document.documentElement.lang);
@@ -96,6 +145,7 @@ if (dialog) {
             error.textContent = form.dataset.error;
             error.hidden = false;
         } finally {
+            purchasing = false;
             pending = cancel.disabled = false;
             submit.disabled = staleProduct;
         }

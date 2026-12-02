@@ -297,6 +297,8 @@
 }
 .fan-garden-shop-item strong { color: #172e55; font-size: 12px; font-weight: 500; line-height: 14px; }
 .fan-garden-shop-item [data-shop-duration] { color: #6c6570; font-size: 11px; line-height: 13px; }
+.fan-garden-shop-details { min-width: 0; max-width: 100%; }
+.fan-garden-shop-details [data-shop-stock]:not([hidden]) { display: block; color: #6c6570; font-size: 10px; line-height: 12px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .fan-garden-shop-item .ranking-voter-heart-count { justify-content: center; gap: 3px; font-size: 12px; line-height: 12px; }
 .fan-garden-shop-item .ranking-voter-heart-count svg { display: block; width: 12px; height: 12px; flex-basis: 12px; }
 .fan-garden-shop-item [data-shop-price] { display: block; }

@@ -3,7 +3,9 @@ param(
     [Parameter(Mandatory = $true)][string]$Backup,
     [Parameter(Mandatory = $true)][string]$MariaDbBin,
     [Parameter(Mandatory = $true)][int]$ExpectedTables,
-    [Parameter(Mandatory = $true)][string]$AppRoot
+    [Parameter(Mandatory = $true)][string]$AppRoot,
+    [ValidatePattern('^\d{8}_\d{3}_[a-z0-9_]+\.sql$')][string]$PatchName = '20261202_003_manage_fan_garden_growth_settings.sql',
+    [ValidatePattern('^[a-z0-9-]+\.php$')][string]$VerifierName = 'verify-fan-garden-growth-settings.php'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -92,14 +94,14 @@ try {
     $tableCount = Invoke-RehearsalQuery "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='$($cfg.DB_DATABASE)' AND table_type='BASE TABLE';"
     if ([int]$tableCount -ne $ExpectedTables) { throw "Unexpected restored table count: $tableCount" }
     Write-Host "Restored MariaDB $version with $tableCount base tables."
-    $patch = Join-Path $PSScriptRoot '../../sql/patches/20261202_003_manage_fan_garden_growth_settings.sql'
-    $verifier = Join-Path $PSScriptRoot 'verify-fan-garden-growth-settings.php'
+    $patch = Join-Path $PSScriptRoot "../../sql/patches/$PatchName"
+    $verifier = Join-Path $PSScriptRoot $VerifierName
     $snapshot = Join-Path $instance 'preservation.json'
     & php $verifier before $snapshot
     if ($LASTEXITCODE -ne 0) { throw 'Pre-patch verification failed.' }
     Import-RehearsalSql $patch
     $patchHash = (Get-FileHash $patch -Algorithm SHA256).Hash.ToLowerInvariant()
-    Invoke-RehearsalQuery "INSERT INTO idolranking_restore.schema_patch_history (patch_name, applied_by, notes) VALUES ('20261202_003_manage_fan_garden_growth_settings.sql', 'codex-rehearsal', 'SHA-256 $patchHash');"
+    Invoke-RehearsalQuery "INSERT INTO idolranking_restore.schema_patch_history (patch_name, applied_by, notes) VALUES ('$PatchName', 'codex-rehearsal', 'SHA-256 $patchHash');"
     $afterTables = Invoke-RehearsalQuery "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='$($cfg.DB_DATABASE)' AND table_type='BASE TABLE';"
     if ([int]$afterTables -ne $ExpectedTables) { throw "Unexpected post-patch table count: $afterTables" }
     & php $verifier after $snapshot

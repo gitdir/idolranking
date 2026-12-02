@@ -133,6 +133,7 @@ final class AdminFanGardenProductController extends Controller
             'category_code' => ['required', 'string', Rule::in(config('fan_garden.product_categories'))],
             'item_type' => ['required', 'in:placeable,background'],
             'heart_price' => ['required', 'integer', 'min:0', 'max:1000000000000'],
+            'sales_limit' => ['sometimes', 'required', 'integer', 'between:0,4294967295'],
             'duration_mode' => ['required', 'in:permanent,days'],
             'duration_days' => ['required_if:duration_mode,days', 'nullable', 'integer', 'min:1', 'max:65535'],
             'is_flippable' => ['required', 'boolean'], 'is_rotatable' => ['required', 'boolean'],
@@ -142,6 +143,7 @@ final class AdminFanGardenProductController extends Controller
             'category_code.*' => '목록에서 일반 상품 카테고리를 선택해 주세요.',
             'item_type.*' => '배치 유형을 선택해 주세요.',
             'heart_price.*' => '하트 가격을 0 이상의 정수로 입력해 주세요.',
+            'sales_limit.*' => '판매 수량 제한은 0~4,294,967,295 사이의 정수로 입력해 주세요.',
             'duration_mode.*' => '사용기간을 선택해 주세요.',
             'duration_days.*' => '사용기간은 1~65,535일로 입력해 주세요.',
         ]);
@@ -200,7 +202,9 @@ final class AdminFanGardenProductController extends Controller
         return DB::table('fan_garden_items as item')
             ->leftJoin('fan_garden_item_translations as ko', fn ($join) => $join->on('ko.item_idx', '=', 'item.idx')->where('ko.language_code', 'ko'))
             ->whereIn('item.item_type', ['placeable', 'background'])->orderBy('item.sort_order')->orderBy('item.idx')
-            ->get(['item.*', 'ko.name as korean_name'])->map(function ($item) use ($categories): array {
+            ->select(['item.*', 'ko.name as korean_name'])
+            ->selectSub(FanGarden::successfulSales()->selectRaw('COUNT(*)')->whereColumn('item_idx', 'item.idx'), 'sold_quantity')
+            ->get()->map(function ($item) use ($categories): array {
                 $path = (string) $item->image_path;
                 $image = str_starts_with($path, 'fan-garden/') ? Storage::disk('public')->url($path)
                     : (str_starts_with($path, 'images/fan-garden/') ? asset($path) : null);
@@ -213,6 +217,7 @@ final class AdminFanGardenProductController extends Controller
                         : '기존 코드: '.$item->category_code,
                     'image' => $image, 'width' => (int) $item->display_width, 'height' => (int) $item->display_height,
                     'heart_price' => (int) $item->heart_price, 'duration_days' => $item->duration_days === null ? null : (int) $item->duration_days,
+                    'sales_limit' => (int) $item->sales_limit, 'sold_quantity' => (int) $item->sold_quantity,
                     'is_flippable' => (int) $item->is_flippable, 'is_rotatable' => (int) $item->is_rotatable,
                     'is_removable' => (int) $item->is_removable, 'is_deletable' => (int) $item->is_deletable,
                     'is_on_sale' => (int) $item->is_on_sale, 'is_active' => (int) $item->is_active,

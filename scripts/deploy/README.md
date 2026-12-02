@@ -249,6 +249,16 @@ Keep `public/llms.txt` in English and link only to current public features at th
 
 ## Coordinated schema and code deployment
 
+For the Fan Garden sales limit release, capture and verify the native dump in the restricted backup directory, then use the existing rehearsal runner with the sales limit patch and verifier. The verifier compares product, inventory, and transaction row hashes and checks the purchase ledger counts before and after deployment. Use the current production base table count and the matching MariaDB version.
+
+```powershell
+.\scripts\deploy\rehearse-growth-settings.ps1 -Backup <dump> -MariaDbBin <11.8.9-bin> -ExpectedTables <production-count> -AppRoot <local-checkout> `
+  -PatchName 20261202_006_add_fan_garden_sales_limit.sql -VerifierName verify-fan-garden-sales-limit.php
+.\scripts\deploy\deploy.ps1 -Commit <full-pushed-SHA> -BaseUrl https://idolranking.com `
+  -BeforeCodePatch 20261202_006_add_fan_garden_sales_limit.sql `
+  -SchemaVerifier verify-fan-garden-sales-limit.php -VerifiedBackup <dump>
+```
+
 For the seed product release, the existing coordinator also accepts one `-BeforeCodePatch` without an after-code patch. Back up the current production database into the restricted backup directory and restore it with the same MariaDB 11.8.9 version before touching production. Run `rehearse-seed-release.ps1 -Backup <dump> -MariaDbBin <11.8.9-bin> -ExpectedTables <production-count> -AppRoot <local-checkout>`; it verifies existing records and the seed backfill on an isolated loopback server and writes the checksum sidecar. The release command is:
 
 ```powershell

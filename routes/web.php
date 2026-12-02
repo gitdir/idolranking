@@ -154,6 +154,7 @@ Route::get('/get-hearts', GetHeartsController::class)->name('get-hearts');
 Route::get('/fan-garden', \App\Http\Controllers\FanGardenController::class)->name('fan-garden.index');
 Route::get('/fan-garden/discover/random', [\App\Http\Controllers\FanGardenController::class, 'random'])->name('fan-garden.random');
 Route::post('/fan-garden/shop/purchase', [\App\Http\Controllers\FanGardenController::class, 'purchase'])->name('fan-garden.purchase');
+Route::get('/fan-garden/shop/stock', [\App\Http\Controllers\FanGardenController::class, 'shopStock'])->name('fan-garden.shop.stock');
 Route::get('/fan-garden/{member_code}', [\App\Http\Controllers\FanGardenController::class, 'show'])->whereAlphaNumeric('member_code')->name('fan-garden.show');
 Route::put('/fan-garden/{member_code}', [\App\Http\Controllers\FanGardenController::class, 'save'])->whereAlphaNumeric('member_code')->name('fan-garden.save');
 Route::post('/fan-garden/{member_code}/plant', [\App\Http\Controllers\FanGardenController::class, 'plant'])->whereAlphaNumeric('member_code')->name('fan-garden.plant');

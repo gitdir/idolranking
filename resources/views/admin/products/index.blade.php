@@ -34,6 +34,14 @@
         </fieldset>
         <fieldset>
             <legend>상품 옵션</legend>
+            <div class="admin-garden-product-stock">
+                <label>판매 수량 제한
+                    <input name="sales_limit" type="number" min="0" max="4294967295" step="1" value="0" required aria-describedby="garden-product-limit-help">
+                    <small id="garden-product-limit-help">0 입력 시 무제한 판매</small>
+                </label>
+                <div>누적 판매 <output data-product-sold>0</output></div>
+                <div>남은 수량 <output data-product-remaining>무제한</output></div>
+            </div>
             <div class="admin-garden-product-options">
                 <label><input class="admin-feature-switch" type="checkbox" role="switch" name="is_flippable" value="1" checked> 좌우 반전 허용</label>
                 <label><input class="admin-feature-switch" type="checkbox" role="switch" name="is_rotatable" value="1"> 90도 회전 허용</label>

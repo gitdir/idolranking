@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Collection;
@@ -265,12 +266,42 @@ final class FanGarden
     {
         return $this->saleProducts($this->localizedItems())
             ->orderBy('item.sort_order')->orderBy('item.idx')
-            ->get(['item.*', DB::raw('COALESCE(local.name, fallback.name, item.product_name, item.item_code) AS name')])
+            ->select(['item.*', DB::raw('COALESCE(local.name, fallback.name, item.product_name, item.item_code) AS name')])
+            ->selectSub($this->limitedSalesCount(), 'sold_quantity')
+            ->get()
             ->map(fn ($item) => [
                 'id' => (int) $item->idx, 'category' => $item->category_code, 'name' => $item->name,
                 'image' => $this->image($item), 'price' => (int) $item->heart_price,
                 'duration_days' => $item->duration_days === null ? null : (int) $item->duration_days,
-            ])->filter(fn ($item) => $item['image'] !== null)->values();
+            ] + $this->stock($item))->filter(fn ($item) => $item['image'] !== null)->values();
+    }
+
+    public static function successfulSales(): Builder
+    {
+        return DB::table('fan_garden_item_transactions')->where('transaction_type', 'acquire')
+            ->where('acquisition_reason', 'purchase');
+    }
+
+    public function shopStock(): Collection
+    {
+        return $this->saleProducts(DB::table('fan_garden_items as item'))
+            ->select(['item.idx', 'item.sales_limit'])->selectSub($this->limitedSalesCount(), 'sold_quantity')
+            ->orderBy('item.idx')->get()->keyBy('idx')->map(fn ($item) => $this->stock($item));
+    }
+
+    private function limitedSalesCount(): Builder
+    {
+        return self::successfulSales()->selectRaw('COUNT(*)')->whereColumn('item_idx', 'item.idx')
+            ->where('item.sales_limit', '>', 0);
+    }
+
+    private function stock(object $item, ?int $sold = null): array
+    {
+        $limit = (int) $item->sales_limit;
+        return [
+            'sales_limit' => $limit,
+            'remaining_quantity' => $limit === 0 ? null : max(0, $limit - ($sold ?? (int) $item->sold_quantity)),
+        ];
     }
 
     private function saleProducts(\Illuminate\Database\Query\Builder $query): \Illuminate\Database\Query\Builder
@@ -294,6 +325,9 @@ final class FanGarden
                 abort_unless((int) $previous->item_idx === $itemIdx && (int) $previous->heart_amount === $quotedPrice,
                     409, __('fan_garden.shop_changed'));
                 $inventoryIdx = (int) $previous->inventory_idx;
+                $item = DB::table('fan_garden_items as item')->select(['item.idx', 'item.sales_limit'])
+                    ->selectSub($this->limitedSalesCount(), 'sold_quantity')->where('item.idx', $itemIdx)->first();
+                $stock = $this->stock($item);
             } else {
                 // 상품을 잠근 뒤 확인 당시 조건을 비교하고, 서버 가격으로만 차감한다.
                 $item = $this->saleProducts(DB::table('fan_garden_items as item'))->where('item.idx', $itemIdx)
@@ -302,6 +336,12 @@ final class FanGarden
                 $price = (int) $item->heart_price;
                 $duration = $item->duration_days === null ? null : (int) $item->duration_days;
                 abort_unless($price === $quotedPrice && $duration === $quotedDuration, 409, __('fan_garden.shop_changed'));
+                // The locking count is a current read even if the idempotency lookup opened an older snapshot.
+                $sold = $item->sales_limit > 0
+                    ? self::successfulSales()->where('item_idx', $itemIdx)->lockForUpdate()->count() : 0;
+                if ($item->sales_limit > 0 && $sold >= $item->sales_limit) {
+                    abort(response()->json(['message' => __('fan_garden.shop_sold_out_error'), 'stock' => $this->stock($item, $sold)], 409));
+                }
                 abort_if($balance < $price, 422, __('fan_garden.shop_shortage'));
 
                 $now = now('UTC');
@@ -327,10 +367,11 @@ final class FanGarden
                     'heart_amount' => $price, 'heart_history_idx' => $historyIdx,
                     'operation_key' => $operation, 'created_at' => $now,
                 ]);
+                $stock = $this->stock($item, $sold + 1);
             }
 
             $owned = $this->inventory($memberIdx, ids: [$inventoryIdx])->get($inventoryIdx);
-            return ['balance' => $balance, 'inventory_item' => $owned ? $this->inventoryDisplay($owned) : null];
+            return ['balance' => $balance, 'inventory_item' => $owned ? $this->inventoryDisplay($owned) : null, 'stock' => $stock];
         }, 3);
     }
 

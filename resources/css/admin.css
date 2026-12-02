@@ -410,6 +410,9 @@ td.admin-table-empty, .admin-management-table td.admin-table-empty, .admin-distr
 .admin-flower-dialog .admin-flower-error { color: #a52c39; }
 .admin-seed-table td:last-child { white-space: nowrap; }
 .admin-seed-table td:last-child button + button { margin-left: 6px; }
+.admin-garden-product-dialog .admin-garden-product-stock { display: grid; grid-template-columns: minmax(0, 150px) repeat(2, minmax(0, 120px)); align-items: start; gap: 8px 12px; margin-bottom: 10px; color: #385487; font-size: 13px; font-weight: 700; }
+.admin-garden-product-dialog .admin-garden-product-stock output { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.admin-garden-product-dialog .admin-garden-product-stock small { font-size: 11px; font-weight: 400; }
 .admin-seed-image-fields { display: grid; grid-template-columns: 120px minmax(120px, 1fr) 120px 120px; gap: 12px; align-items: end; margin-top: 18px; }
 .admin-seed-image-fields .admin-flower-preview { height: 110px; }
 .admin-seed-image-fields label { display: grid; gap: 6px; color: #385487; font-size: 13px; }

@@ -20,7 +20,7 @@ if (section) {
     const field = name => form.elements[name];
     const current = () => products.find(item => item.idx === selected);
     const detailFields = [
-        'product_name', 'category_code', 'item_type', 'heart_price', 'duration_mode', 'duration_days',
+        'product_name', 'category_code', 'item_type', 'heart_price', 'duration_mode', 'duration_days', 'sales_limit',
     ];
     const optionFields = [
         'is_flippable', 'is_rotatable', 'is_removable', 'is_deletable', 'is_on_sale', 'is_active',
@@ -29,6 +29,14 @@ if (section) {
         ...detailFields.map(name => [name, field(name).value]),
         ...optionFields.map(name => [name, field(name).checked ? '1' : '0']),
     ]);
+
+    function renderStock() {
+        const sold = current()?.sold_quantity ?? 0;
+        const limit = Number(field('sales_limit').value);
+        form.querySelector('[data-product-sold]').value = sold.toLocaleString('ko-KR');
+        form.querySelector('[data-product-remaining]').value = !field('sales_limit').validity.valid ? '—'
+            : limit === 0 ? '무제한' : Math.max(0, limit - sold).toLocaleString('ko-KR');
+    }
 
     function renderRows() {
         rows.replaceChildren();
@@ -115,7 +123,7 @@ if (section) {
         categoryPlaceholder.textContent = '카테고리 선택';
         form.querySelector('h2').textContent = item ? '일반 상품 수정' : '상품 등록';
         if (item) {
-            for (const name of ['product_name', 'category_code', 'item_type', 'heart_price']) {
+            for (const name of ['product_name', 'category_code', 'item_type', 'heart_price', 'sales_limit']) {
                 field(name).value = String(item[name]);
             }
             for (const name of optionFields) {
@@ -132,6 +140,7 @@ if (section) {
         error.hidden = true;
         width.value = item?.width ?? 68;
         renderImage();
+        renderStock();
         syncOptions();
         dialog.showModal();
     }
@@ -209,6 +218,7 @@ if (section) {
     });
     preview.addEventListener('load', renderHeight);
     width.addEventListener('input', renderHeight);
+    field('sales_limit').addEventListener('input', renderStock);
     field('duration_mode').addEventListener('change', syncOptions);
     field('item_type').addEventListener('change', () => {
         if (field('item_type').value === 'placeable') width.value = width.defaultValue;

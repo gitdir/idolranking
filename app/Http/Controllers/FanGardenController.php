@@ -139,6 +139,11 @@ class FanGardenController extends Controller
         ]);
     }
 
+    public function shopStock(FanGarden $gardens)
+    {
+        return response()->json((object) $gardens->shopStock()->all())->header('Cache-Control', 'no-store');
+    }
+
     public function purchase(Request $request, FanGarden $gardens)
     {
         $viewer = $request->attributes->get('currentMember');

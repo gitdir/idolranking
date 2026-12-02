@@ -401,6 +401,7 @@ class FanGardenPreviewTest extends TestCase
         $this->assertDatabaseCount('heart_histories', 0);
 
         $id = $this->postJson($purchase, $data)->assertOk()->assertJsonPath('balance', 380)
+            ->assertJsonPath('stock.sales_limit', 0)->assertJsonPath('stock.remaining_quantity', null)
             ->assertJsonPath('inventory_item.duration_days', 7)->assertJsonPath('inventory_item.activated', false)
             ->assertJsonPath('inventory_item.expires_at', null)->json('inventory_item.id');
         $this->assertDatabaseMissing('fan_garden_placements', ['inventory_idx' => $id]);
@@ -438,6 +439,39 @@ class FanGardenPreviewTest extends TestCase
         $this->assertDatabaseHas('members', ['idx' => 1, 'heart_balance' => 500]);
         $this->assertDatabaseCount('heart_histories', 0);
         $this->assertDatabaseMissing('fan_garden_inventory', ['acquisition_type' => 'purchase']);
+    }
+
+    public function test_sales_limit_counts_only_successful_purchases_and_survives_inventory_deletion(): void
+    {
+        $this->database();
+        $this->editorFixtures();
+        $item = DB::table('fan_garden_items')->where('idx', 101);
+        $item->update(['sales_limit' => 1, 'is_active' => 1, 'is_on_sale' => 1, 'heart_price' => 120]);
+        $url = route('fan-garden.purchase');
+        $stock = route('fan-garden.shop.stock');
+        $first = ['item_id' => 101, 'price' => 120, 'duration_days' => null, 'request_key' => str_repeat('a', 32)];
+        $next = array_replace($first, ['request_key' => str_repeat('b', 32)]);
+
+        $this->getJson($stock)->assertOk()->assertJsonPath('101.remaining_quantity', 1);
+        $this->withSession(['member_idx' => 1]);
+        $id = $this->postJson($url, $first)->assertOk()->assertJsonPath('stock.remaining_quantity', 0)->json('inventory_item.id');
+        $this->postJson($url, $first)->assertOk()->assertJsonPath('inventory_item.id', $id)->assertJsonPath('stock.remaining_quantity', 0);
+        $this->postJson($url, $next)->assertConflict()->assertJsonPath('stock.remaining_quantity', 0);
+        $this->assertDatabaseHas('members', ['idx' => 1, 'heart_balance' => 380]);
+        $this->assertDatabaseCount('heart_histories', 1);
+        $this->assertDatabaseCount('fan_garden_item_transactions', 1);
+
+        DB::table('fan_garden_inventory')->where('idx', $id)->update(['deleted_at' => now(), 'expired_at' => now()]);
+        $this->getJson($stock)->assertJsonPath('101.remaining_quantity', 0);
+        $this->get(route('fan-garden.show', ['member_code' => 'memberCode01']))->assertOk()
+            ->assertSee('0 / 1')->assertSee(__('fan_garden.shop_sold_out'));
+        $item->update(['sales_limit' => 2]);
+        $this->getJson($stock)->assertJsonPath('101.remaining_quantity', 1);
+        $this->postJson($url, $next)->assertOk()->assertJsonPath('stock.remaining_quantity', 0);
+        $item->update(['sales_limit' => 0]);
+        $this->postJson($url, array_replace($next, ['request_key' => str_repeat('c', 32)]))
+            ->assertOk()->assertJsonPath('stock.sales_limit', 0)->assertJsonPath('stock.remaining_quantity', null);
+        $this->assertDatabaseCount('fan_garden_item_transactions', 3);
     }
 
     public function test_owned_inventory_is_private_and_keeps_instance_duration_snapshots(): void
@@ -1553,9 +1587,12 @@ class FanGardenPreviewTest extends TestCase
         $this->patchJson(route('admin.products.update', $idx), array_replace($fields, ['category_code' => 'night_scenes'])
             + ['is_active' => 0, 'is_on_sale' => 0])->assertUnprocessable()->assertJsonValidationErrors('category_code');
         $this->patchJson(route('admin.products.update', $idx), array_replace($fields, [
-            'heart_price' => 220, 'duration_mode' => 'permanent',
+            'heart_price' => 220, 'duration_mode' => 'permanent', 'sales_limit' => 20,
         ]) + ['is_active' => 0, 'is_on_sale' => 0])->assertOk();
-        $this->assertDatabaseHas('fan_garden_items', ['idx' => $idx, 'heart_price' => 220, 'duration_days' => null]);
+        $this->assertDatabaseHas('fan_garden_items', ['idx' => $idx, 'heart_price' => 220, 'duration_days' => null, 'sales_limit' => 20]);
+        $this->patchJson(route('admin.products.update', $idx), $fields + [
+            'is_active' => 0, 'is_on_sale' => 0, 'sales_limit' => -1,
+        ])->assertUnprocessable()->assertJsonValidationErrors('sales_limit');
         $this->assertDatabaseHas('fan_garden_item_translations', ['item_idx' => $idx, 'language_code' => 'ko', 'name' => '장식 화분']);
         $background = $this->postJson(route('admin.products.store'), array_replace($fields, [
             'product_name' => '밤하늘', 'category_code' => 'backgrounds', 'item_type' => 'background',

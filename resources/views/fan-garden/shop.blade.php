@@ -1,4 +1,6 @@
-<section id="garden-shop" class="fan-garden-card fan-garden-shop" aria-labelledby="garden-shop-title" data-own-garden="{{ $isOwner ? 'true' : 'false' }}">
+<section id="garden-shop" class="fan-garden-card fan-garden-shop" aria-labelledby="garden-shop-title"
+    data-own-garden="{{ $isOwner ? 'true' : 'false' }}" data-stock-url="{{ route('fan-garden.shop.stock') }}"
+    data-purchase-label="{{ __('fan_garden.purchase') }}" data-sold-out-label="{{ __('fan_garden.shop_sold_out') }}">
     <div class="fan-garden-shop-header">
         <h2 id="garden-shop-title">{{ __('fan_garden.garden_shop') }}</h2>
         @if ($shopItems->isNotEmpty())
@@ -13,27 +15,34 @@
     @if ($shopItems->isNotEmpty())
         <div class="fan-garden-shop-items" data-shop-grid tabindex="0" role="region" aria-labelledby="garden-shop-title">
             @foreach ($shopItems as $item)
-                <article class="fan-garden-shop-item" data-shop-category="{{ $item['category'] }}">
+                @php($soldOut = $item['remaining_quantity'] === 0)
+                <article class="fan-garden-shop-item" data-shop-category="{{ $item['category'] }}" data-shop-item="{{ $item['id'] }}">
                     <div class="fan-garden-inventory-preview">
                         <img src="{{ $item['image'] }}" alt="" loading="lazy">
                     </div>
                     <strong data-shop-name title="{{ $item['name'] }}">{{ $item['name'] }}</strong>
-                    <span data-shop-duration>{{ $item['duration_days'] === null
-                        ? __('fan_garden.inventory_permanent')
-                        : __('fan_garden.inventory_duration').' · '.$item['duration_days'].' '.__('fan_garden.inventory_days') }}</span>
+                    <div class="fan-garden-shop-details">
+                        <span data-shop-duration>{{ $item['duration_days'] === null
+                            ? __('fan_garden.inventory_permanent')
+                            : __('fan_garden.inventory_duration').' · '.$item['duration_days'].' '.__('fan_garden.inventory_days') }}</span>
+                        <span data-shop-stock @if ($item['sales_limit'] === 0) hidden @endif>
+                            <span class="sr-only">{{ __('fan_garden.shop_stock') }} </span>
+                            <span data-shop-stock-count>{{ $item['sales_limit'] > 0 ? number_format($item['remaining_quantity']).' / '.number_format($item['sales_limit']) : '' }}</span>
+                        </span>
+                    </div>
                     <span class="ranking-voter-heart-count">
                         <svg class="heart-icon--default" aria-hidden="true"><use href="#icon-heart"/></svg>
                         <span class="sr-only">{{ __('ui.balance_hearts') }}</span>
                         <span data-shop-price>{{ number_format($item['price']) }}</span>
                     </span>
-                    <button type="button"
+                    <button type="button" data-shop-action @disabled($soldOut)
                         @if ($shopBalance === null)
                             data-sign-in-open data-sign-in-return-url="{{ request()->fullUrl() }}" aria-controls="sign-in-modal"
                         @else
                             data-shop-buy="{{ $item['id'] }}" data-price="{{ $item['price'] }}" data-duration="{{ $item['duration_days'] }}"
                             aria-controls="garden-purchase-dialog"
                         @endif
-                        aria-haspopup="dialog">{{ __('fan_garden.purchase') }}</button>
+                        aria-haspopup="dialog">{{ $soldOut ? __('fan_garden.shop_sold_out') : __('fan_garden.purchase') }}</button>
                 </article>
             @endforeach
         </div>

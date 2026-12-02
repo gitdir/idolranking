@@ -101,8 +101,9 @@ class RankingLinksTest extends TestCase
         DB::statement('CREATE TABLE heart_reward_settings (action_code TEXT, is_enabled INTEGER, min_heart_amount INTEGER, max_heart_amount INTEGER, heart_amount INTEGER, daily_limit INTEGER)');
         DB::statement('CREATE TABLE daily_check_ins (idx INTEGER PRIMARY KEY, member_idx INTEGER, check_in_date TEXT, content TEXT, language_code TEXT, awarded_hearts INTEGER, created_at TEXT)');
         DB::statement('CREATE TABLE partner_banners (idx INTEGER PRIMARY KEY, title TEXT, image_path TEXT, target_url TEXT, heart_reward INTEGER, reward_enabled INTEGER, is_active INTEGER, starts_at TEXT, ends_at TEXT, display_order INTEGER)');
-        DB::statement('CREATE TABLE fan_garden_items (idx INTEGER PRIMARY KEY, item_code TEXT, item_type TEXT, category_code TEXT, product_name TEXT, is_active INTEGER, is_on_sale INTEGER, sort_order INTEGER)');
+        DB::statement('CREATE TABLE fan_garden_items (idx INTEGER PRIMARY KEY, item_code TEXT, item_type TEXT, category_code TEXT, product_name TEXT, is_active INTEGER, is_on_sale INTEGER, sort_order INTEGER, sales_limit INTEGER NOT NULL DEFAULT 0)');
         DB::statement('CREATE TABLE fan_garden_item_translations (item_idx INTEGER, language_code TEXT, name TEXT)');
+        DB::statement('CREATE TABLE fan_garden_item_transactions (item_idx INTEGER, transaction_type TEXT, acquisition_reason TEXT)');
 
         $this->withSession(['locale' => 'es']);
         $this->get('/')->assertOk()->assertSee('<html lang="ko">', false)->assertSessionHas('locale', 'ko');
