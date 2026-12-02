@@ -83,6 +83,165 @@ class RankingLinksTest extends TestCase
         $this->get('/member/demoMemberA1/fan-posts')->assertRedirect(route('home'));
     }
 
+    public function test_phase_one_public_urls_isolate_page_locale_and_preserve_existing_endpoints(): void
+    {
+        $this->enablePrefixedPublicUrls();
+        $this->database();
+        $this->addRealRecords();
+        foreach (range(100, 135) as $idx) {
+            DB::table('fan_posts')->insert([
+                'idx' => $idx, 'idol_idx' => 11, 'member_idx' => 1, 'title' => 'Post '.$idx,
+                'status' => 'published', 'created_at' => now(),
+            ]);
+        }
+
+        $this->withSession(['locale' => 'es']);
+        $this->get('/')->assertOk()->assertSee('<html lang="en">', false)->assertSessionHas('locale', 'es');
+        foreach (['ko' => 'ko', 'ja' => 'ja', 'es' => 'es', 'id' => 'id', 'pt-br' => 'pt-BR', 'zh-cn' => 'zh-CN'] as $prefix => $locale) {
+            $this->get('/'.$prefix)->assertOk()->assertSee('<html lang="'.$locale.'">', false)
+                ->assertSee('/'.$prefix.'/ranking/idol', false)
+                ->assertSee('/'.$prefix.'/ranking/group', false)
+                ->assertSessionHas('locale', 'es');
+        }
+
+        $ranking = '/ja/ranking/group?gender=girl&month=2025-01';
+        $this->get($ranking)->assertOk()->assertViewHas('rankingType', 'group')
+            ->assertViewHas('gender', 'girl')->assertViewHas('monthValue', '2025-01')
+            ->assertSee('<html lang="ja">', false)
+            ->assertSee('/ja/ranking/group?gender=girl&amp;month=2024-12', false)
+            ->assertSee('<link rel="canonical" href="'.e(url($ranking)).'">', false)
+            ->assertSessionHas('locale', 'es');
+        $this->post('/language', ['locale' => 'pt-BR', 'return_to' => $ranking])
+            ->assertRedirect('/pt-br/ranking/group?gender=girl&month=2025-01')->assertSessionHas('locale', 'pt-BR');
+        $this->get('/ko/ranking/idol')->assertOk()->assertSee('<html lang="ko">', false)->assertSessionHas('locale', 'pt-BR');
+        $this->get($ranking)->assertOk()->assertSee('<html lang="ja">', false)->assertSessionHas('locale', 'pt-BR');
+        $this->get('/privacy')->assertOk()->assertSee('<html lang="pt-BR">', false);
+        $this->post('/language', ['locale' => 'en', 'return_to' => '/ko?sort=liked'])
+            ->assertRedirect('/?sort=liked');
+
+        $home = $this->get('/ko?sort=latest')->assertOk();
+        $this->assertCount(18, $home->viewData('posts'));
+        $this->getJson('/ko?'.http_build_query([
+            'sort' => 'latest', 'fan_posts_page' => 2, 'fan_posts_window' => $home->viewData('fanPostWindow'),
+        ]))->assertOk()->assertJsonPath('next', 3)
+            ->assertJsonPath('moreUrl', route('fan-posts.index', ['sort' => 'latest', 'page' => 2]));
+
+        foreach (['/ko/fan-posts', '/ja/admin', '/ko/build/missing.js', '/fr/ranking/idol', '/en', '/pt-BR'] as $path) {
+            $this->get($path)->assertNotFound();
+        }
+        $this->get('/ranking/boy?month=2025-01')->assertStatus(301)
+            ->assertRedirect('/ranking/idol?gender=boy&month=2025-01');
+        $this->assertSame('/votes', route('votes.store', absolute: false));
+        $this->assertSame('/auth/google/callback', route('auth.google.callback', absolute: false));
+    }
+
+    private function enablePrefixedPublicUrls(): void
+    {
+        $previous = $_ENV['PREFIXED_PUBLIC_URLS'] ?? null;
+        $_ENV['PREFIXED_PUBLIC_URLS'] = 'true';
+        try {
+            $this->refreshApplication();
+        } finally {
+            if ($previous === null) {
+                unset($_ENV['PREFIXED_PUBLIC_URLS']);
+            } else {
+                $_ENV['PREFIXED_PUBLIC_URLS'] = $previous;
+            }
+        }
+    }
+
+    public function test_phase_two_publishes_reciprocal_seo_for_all_base_pages(): void
+    {
+        $this->enablePrefixedPublicUrls();
+        $this->database();
+        $this->addRealRecords();
+        $this->withSession(['locale' => 'ko']);
+
+        $prefixes = ['en' => '', 'ko' => '/ko', 'ja' => '/ja', 'es' => '/es', 'id' => '/id', 'pt-BR' => '/pt-br', 'zh-CN' => '/zh-cn'];
+        $canonicalUrls = [];
+        foreach (['home' => '/', 'idol' => '/ranking/idol', 'group' => '/ranking/group'] as $page => $path) {
+            $expected = array_map(fn ($prefix) => url($prefix === '' ? $path : $prefix.rtrim($path, '/')), $prefixes);
+            if ($page === 'home') {
+                $expected['en'] = rtrim(url('/'), '/').'/';
+            }
+            array_push($canonicalUrls, ...array_values($expected));
+            $expected['x-default'] = $expected['en'];
+
+            foreach ($prefixes as $locale => $prefix) {
+                $xpath = $this->page($expected[$locale]);
+                $this->assertSame($locale, $xpath->evaluate('string(/html/@lang)'));
+                $this->assertSame(0, $xpath->query('//meta[@name="robots" and contains(@content,"noindex")]')->length);
+                $this->assertSame(1, $xpath->query('//link[@rel="canonical"]')->length);
+                $this->assertSame($expected[$locale], $xpath->evaluate('string(//link[@rel="canonical"]/@href)'));
+                $this->assertSame($expected[$locale], $xpath->evaluate('string(//meta[@property="og:url"]/@content)'));
+                $actual = [];
+                foreach ($xpath->query('//link[@rel="alternate"][@hreflang]') as $tag) {
+                    $language = $tag->getAttribute('hreflang');
+                    $this->assertArrayNotHasKey($language, $actual);
+                    $actual[$language] = $tag->getAttribute('href');
+                }
+                $this->assertSame($expected, $actual);
+
+                $title = $page === 'home' ? __('seo.title', [], $locale) : __('seo.ranking_'.$page, [], $locale).' | IDOL RANKING';
+                $description = $page === 'home'
+                    ? __('seo.homepage_description', [], $locale)
+                    : __('seo.ranking_'.$page, [], $locale).' — '.__('seo.description', [], $locale);
+                $socialDescription = $page === 'home' && $locale === 'en' ? __('seo.description', [], 'en') : $description;
+                $this->assertSame($title, $xpath->evaluate('string(//title)'));
+                $this->assertSame($description, $xpath->evaluate('string(//meta[@name="description"]/@content)'));
+                $this->assertSame($title, $xpath->evaluate('string(//meta[@property="og:title"]/@content)'));
+                $this->assertSame($title, $xpath->evaluate('string(//meta[@name="twitter:title"]/@content)'));
+                $this->assertSame($socialDescription, $xpath->evaluate('string(//meta[@property="og:description"]/@content)'));
+                $this->assertSame($socialDescription, $xpath->evaluate('string(//meta[@name="twitter:description"]/@content)'));
+
+                $heading = $page === 'home'
+                    ? __('ui.ranking', [], $locale).' / '.__('ui.fan_posts', [], $locale)
+                    : __('seo.ranking_'.$page, [], $locale);
+                $this->assertSame($heading, $xpath->evaluate('normalize-space(//h1)'));
+                $bodyKey = $page === 'home' ? 'ui.homepage_boy_group_ranking' : 'ui.idol_ranking_hero_subtitle';
+                $bodyCopy = __($bodyKey, [], $locale);
+                $this->assertNotSame($bodyKey, $bodyCopy);
+                $this->assertStringContainsString($bodyCopy, $xpath->evaluate('normalize-space(//main)'));
+                if ($locale !== 'en') {
+                    $this->assertNotSame(__($bodyKey, [], 'en'), $bodyCopy);
+                }
+
+                $this->assertSame(1, $xpath->query('//script[@type="application/ld+json"]')->length);
+                $data = json_decode($xpath->evaluate('string(//script[@type="application/ld+json"])'), true, flags: JSON_THROW_ON_ERROR);
+                if ($page === 'home') {
+                    $this->assertSame(route('home').'#website', $data[0]['@id']);
+                    $this->assertSame($locale, $data[2]['inLanguage']);
+                    $data = $data[2];
+                }
+                $this->assertSame($expected[$locale], $data['url']);
+            }
+        }
+
+        $sitemap = simplexml_load_string($this->get('/sitemap.xml')->assertOk()->streamedContent());
+        $listed = array_map('strval', $sitemap->xpath('//*[local-name()="loc"]'));
+        $this->assertSame([], array_diff($canonicalUrls, $listed));
+        $this->assertCount(count($listed), array_unique($listed));
+        $this->assertStringNotContainsString('hreflang=', $this->get('/fan-posts')->assertOk()->getContent());
+
+        $filtered = $this->page('/pt-br/ranking/group?gender=girl&month=2025-01&page=4');
+        $this->assertSame(url('/pt-br/ranking/group?gender=girl&month=2025-01'), $filtered->evaluate('string(//link[@rel="canonical"]/@href)'));
+        $this->assertSame(url('/ranking/group?gender=girl&month=2025-01'), $filtered->evaluate('string(//link[@hreflang="x-default"]/@href)'));
+        $default = $this->page('/pt-br/ranking/group?gender=all&month='.now(\App\Support\BusinessTime::ZONE)->format('Y-m'));
+        $this->assertSame(url('/pt-br/ranking/group'), $default->evaluate('string(//link[@rel="canonical"]/@href)'));
+    }
+
+    public function test_disabled_phase_two_omits_alternates_and_localized_navigation_and_sitemap_entries(): void
+    {
+        $this->database();
+        $this->withSession(['locale' => 'ko']);
+        foreach (['/', '/ranking/idol', '/ranking/group'] as $path) {
+            $this->get($path)->assertOk()->assertDontSee('hreflang=', false)
+                ->assertDontSee('href="'.url('/ko'), false);
+        }
+        $this->assertStringNotContainsString('/ko/ranking/', $this->get('/sitemap.xml')->assertOk()->streamedContent());
+        $this->assertFalse(app('router')->getRoutes()->hasNamedRoute('localized.ko.home'));
+    }
+
     public function test_ranking_share_keeps_the_selected_month_and_category_without_changing_canonical_urls(): void
     {
         $this->database();

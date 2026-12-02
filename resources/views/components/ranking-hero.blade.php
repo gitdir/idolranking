@@ -1,12 +1,22 @@
 @props(['title', 'type' => 'boy', 'gender' => 'all'])
 
+@php
+    $localizedTitle = request()->routeIs('localized.*') ? $title : null;
+@endphp
+
 @if (in_array($type, ['boy', 'girl'], true))
     @php
         $rankingTitlePrefix = match ($gender) { 'boy' => 'Boy', 'girl' => 'Girl', default => 'Idol' };
     @endphp
     <section class="page-hero-banner ranking-banner ranking-banner--{{ $type }} ranking-banner--idol ranking-banner--idol-{{ $gender }}" aria-labelledby="ranking-hero-title">
         <div class="ranking-hero-copy">
-            <h1 id="ranking-hero-title"><span class="ranking-hero-title-accent ranking-hero-title-accent--{{ $gender }}">{{ $rankingTitlePrefix }}</span> <span>Ranking</span></h1>
+            <h1 id="ranking-hero-title">
+                @if ($localizedTitle !== null)
+                    <span class="ranking-hero-title-accent ranking-hero-title-accent--{{ $gender }}">{{ $localizedTitle }}</span>
+                @else
+                    <span class="ranking-hero-title-accent ranking-hero-title-accent--{{ $gender }}">{{ $rankingTitlePrefix }}</span> <span>Ranking</span>
+                @endif
+            </h1>
             <p>{{ __('ui.idol_ranking_hero_subtitle') }}</p>
         </div>
         <div class="ranking-hero-art" aria-hidden="true">
@@ -40,10 +50,14 @@
     <section class="page-hero-banner ranking-banner ranking-banner--{{ $type }} ranking-banner--idol ranking-banner--group ranking-banner--group-{{ $gender }}" aria-labelledby="ranking-hero-title">
         <div class="ranking-hero-copy">
             <h1 id="ranking-hero-title">
-                @foreach ($groupTitleWords as $word)
-                    <span class="ranking-hero-title-accent ranking-hero-title-accent--{{ $gender }}">{{ $word }}</span>
-                @endforeach
-                <span>Ranking</span>
+                @if ($localizedTitle !== null)
+                    <span class="ranking-hero-title-accent ranking-hero-title-accent--{{ $gender }}">{{ $localizedTitle }}</span>
+                @else
+                    @foreach ($groupTitleWords as $word)
+                        <span class="ranking-hero-title-accent ranking-hero-title-accent--{{ $gender }}">{{ $word }}</span>
+                    @endforeach
+                    <span>Ranking</span>
+                @endif
             </h1>
             <p>{{ __('ui.idol_ranking_hero_subtitle') }}</p>
         </div>

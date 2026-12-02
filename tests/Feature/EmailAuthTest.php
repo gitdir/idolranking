@@ -370,10 +370,10 @@ class EmailAuthTest extends TestCase
         $this->withSession(['locale' => 'ko'])->postJson('/login', [
             'email' => ' MEMBER@EXAMPLE.TEST ',
             'password' => 'Strong-password1!',
-            'return_url' => '/ranking/boy?period=monthly',
+            'return_url' => '/ko/ranking/idol?gender=boy',
         ])->assertOk()->assertJson([
             'success' => true,
-            'redirect' => '/ranking/boy?period=monthly',
+            'redirect' => '/ko/ranking/idol?gender=boy',
         ])->assertSessionHas('member_idx', $idx)->assertSessionHas('locale', 'ko');
         $this->assertSame(0, DB::table('daily_check_ins')->count());
         $this->assertSame(0, DB::table('heart_histories')->where('member_idx', $idx)->where('reason', 'daily_attendance')->count());

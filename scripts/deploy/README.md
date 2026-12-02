@@ -190,6 +190,20 @@ If a failure happens before application files change, the script attempts to cle
 
 The standalone initial-release and resumed-recovery workflows are historical one-time procedures, not the routine deployment path. Use them only to recover their exact matching interrupted state; they can replace the selected database in initial-release mode. Routine updates use the code-only procedure below and never run SQL.
 
+## 다국어 공개 URL 및 SEO
+
+`PREFIXED_PUBLIC_URLS`의 기본값은 `false`다. 활성화 범위는 홈과 `/ranking/idol`, `/ranking/group`의 GET/HEAD뿐이다. 영어는 기존 경로를 사용한다. 나머지 접두사는 `ko`, `ja`, `es`, `id`, `pt-br`, `zh-cn`이며 내부 로케일의 `pt-BR`, `zh-CN` 표기는 유지한다. 접두사 라우트 이름은 `localized.{prefix}.{기존 이름}`이다. 랭킹 성별·월 필터와 홈 정렬 링크는 같은 언어를 유지한다. 홈 더보기 JSON은 현재 홈 경로의 기존 요청 규격으로 응답하고, 전체 팬포스트 목록은 기존 주소를 사용한다.
+
+활성화된 세 화면의 표시 언어는 URL로 정한다. 링크 직접 방문으로 세션 선호를 변경하지 않는다. `POST /language`는 선호를 저장하고 대상 화면에서는 지원 쿼리(홈의 `sort`, `ref`, 랭킹의 `gender`, `month`)와 함께 해당 화면으로 이동한다. 홈 더보기의 일회성 요청 문맥은 언어 전환에 붙이지 않는다. 범위 밖 공개 화면과 관리자·OAuth·로그인·API·자산의 주소는 그대로 사용한다. 번역 API의 명시적 지원 대상 언어는 세션 선호와 독립적으로 유효하며, 이 호환 동작은 플래그를 꺼도 유지된다.
+
+플래그를 활성화하면 언어별 제목·설명과 본문을 검증한 세 화면에 절대 자기 canonical과 일곱 언어의 상호 `hreflang`을 제공한다. `x-default`는 대응하는 영어 URL이다. 지역 표기는 HTML과 `hreflang`에서 `pt-BR`, `zh-CN`을 사용한다. 랭킹에 남는 성별·과거 월 쿼리는 모든 대체 URL에 일관되게 적용한다. 사이트맵에는 쿼리가 없는 기본 접두사 주소 18개만 추가하고 기존 항목과 `robots.txt`는 유지한다. 활성화된 범위에서 임시 `noindex`를 해제한다.
+
+운영 활성화 전에 영어 홈 및 두 랭킹이 기존 주소에서 정상 응답하는지 확인한다. 활성화 후 검색 엔진에 사이트맵을 다시 제출하기 전에 일곱 언어 × 세 화면의 21개 주소를 쿠키 없는 GET으로 확인한다. 모두 HTTPS에서 HTTP 200이어야 하며, canonical과 `og:url`은 동일한 절대 URL이어야 한다. 각 응답의 HTML `lang`, 제목, 설명, H1, 본문의 번역 문구와 JSON-LD 페이지 URL을 확인한다. 대체 링크는 자기 참조를 포함해 일곱 언어와 `x-default`가 한 번씩 있어야 하며, 각 대응 페이지도 같은 링크를 반환해야 한다. `/sitemap.xml`에서 18개 신규 URL이 한 번씩 나오는지 확인하고 랭킹 필터 쿼리나 범위 밖 경로가 새로 추가되지 않았는지 확인한다. Apache 끝 슬래시 정규화, non-www HTTPS, 검색과 팬 가든의 기존 `noindex`도 확인한다.
+
+인증이 없는 HTML에도 세션 및 CSRF 데이터가 있을 수 있으므로 현재 공개 HTML을 공유 캐시 대상으로 전환하지 않는다. 언어가 다른 탭에서 OAuth 복귀, 초대 링크, 번역 오류·제한 응답도 운영과 같은 조건에서 검증한다.
+
+설정을 변경할 때는 같은 체크아웃에서 Laravel 설정 캐시와 라우트 캐시를 함께 다시 생성하고 일치 여부를 확인한다. 롤백은 값을 `false`로 되돌린 뒤 두 캐시를 다시 생성하고 기존 홈·랭킹·언어 선택을 검증한다. 접두사 라우트, 탐색 링크, `hreflang`, 사이트맵 항목이 모두 사라졌는지 확인하고 CDN에서 영향받은 HTML과 사이트맵 캐시를 갱신한다. 외부에 공유되거나 색인된 접두사 주소가 있다면 플래그를 끄기 전에 세 화면에 한정해 대응 비접두사 주소의 임시 302를 준비한다. DB 패치나 데이터 복원은 필요하지 않다.
+
 ## 팬 가든 성장단계 설정 배포
 
 `20261202_003_manage_fan_garden_growth_settings.sql`은 기존 `site_settings`에 기본 설정 7건만 추가한다. 운영 DB의 새 일관 백업을 `D:\backup\idolranking`에 접근 제한해 저장하고 크기·SHA-256 매니페스트를 검증한다. 동일한 MariaDB 11.8.9의 격리 복원 후 다음 명령으로 패치와 기존 회원·투표·꽃·배치 건수 보존을 시험한다. 성공한 백업과 `.rehearsal.json`을 사용해 정확한 커밋을 연속 배포한다. 실패 시 유지보수 모드와 패치 이력을 확인하고 백업을 보존한다.

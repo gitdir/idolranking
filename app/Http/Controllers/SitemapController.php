@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\PublicNavigation;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -16,6 +17,14 @@ class SitemapController extends Controller
 
             foreach (['/', '/ranking/idol', '/ranking/group', '/fan-posts', '/privacy', '/terms'] as $path) {
                 $this->writeUrl($base.$path);
+            }
+
+            foreach (array_keys(PublicNavigation::PATHS) as $name) {
+                foreach (PublicNavigation::alternateUrls($name) as $locale => $url) {
+                    if ($locale !== 'en' && $locale !== 'x-default') {
+                        $this->writeUrl($url);
+                    }
+                }
             }
 
             DB::table('idols')->where('status', 'active')->select(['idx', 'slug', 'type'])->orderBy('idx')

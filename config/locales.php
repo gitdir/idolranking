@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'prefixed_public_urls' => env('PREFIXED_PUBLIC_URLS', false),
     'public' => [
         'en' => 'English',
         'ko' => '한국어',

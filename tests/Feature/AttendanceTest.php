@@ -367,7 +367,7 @@ class AttendanceTest extends TestCase
         ]);
     }
 
-    public function test_translation_rejects_hidden_check_ins_and_noncurrent_targets(): void
+    public function test_translation_accepts_a_supported_target_independent_of_session_and_rejects_hidden_check_ins(): void
     {
         $hiddenIdx = $this->addCheckIn(2, 'Hidden message', 'en');
         $publicIdx = $this->addCheckIn(1, 'Public message', 'en', '2026-10-15');
@@ -375,6 +375,8 @@ class AttendanceTest extends TestCase
         $this->withSession(['locale' => 'ko'])->getJson(route('attendance.translation', ['idx' => $hiddenIdx, 'language' => 'ko']))
             ->assertNotFound();
         $this->withSession(['locale' => 'ko'])->getJson(route('attendance.translation', ['idx' => $publicIdx, 'language' => 'en']))
+            ->assertOk()->assertJsonPath('data.content', 'Public message')->assertSessionHas('locale', 'ko');
+        $this->getJson(route('attendance.translation', ['idx' => $publicIdx, 'language' => 'fr']))
             ->assertUnprocessable()->assertJsonPath('code', 'translation_target_invalid');
         Http::assertNothingSent();
     }

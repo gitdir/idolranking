@@ -48,13 +48,14 @@ use App\Http\Controllers\Admin\PartnerBannerController as AdminPartnerBannerCont
 use App\Http\Controllers\Admin\ActingDummyMemberController;
 use App\Support\PublicRanking;
 use App\Support\PublicFanPostList;
+use App\Support\PublicNavigation;
 
 Route::post('/language', [LocaleController::class, 'update'])->name('language.update');
 
 Route::get('/sitemap.xml', SitemapController::class)->name('sitemap');
 Route::get('/site.webmanifest', SiteManifestController::class)->name('site.manifest');
 
-Route::get('/', function (Request $request, PublicFanPostList $fanPosts) {
+$home = function (Request $request, PublicFanPostList $fanPosts) {
     $fanPostSort = $request->query('sort');
     if (!in_array($fanPostSort, PublicFanPostList::SORTS, true)) {
         $fanPostSort = 'latest';
@@ -117,7 +118,9 @@ Route::get('/', function (Request $request, PublicFanPostList $fanPosts) {
         'moreFanPostsUrl' => $moreFanPostsUrl,
         'fanPostSort' => $fanPostSort,
     ]);
-})->name('home');
+};
+
+Route::get('/', $home)->name('home');
 
 Route::get('/privacy', fn () => view('legal.privacy', [
     'legalHtml' => \App\Support\LegalDocuments::content('privacy', app()->getLocale()),
@@ -250,8 +253,25 @@ Route::put('/my-page/profile', [MyPageController::class, 'updateProfile'])
 Route::post('/my-page/nickname/check', [MyPageController::class, 'checkNickname'])
     ->middleware(RequireMember::class)->name('my-page.nickname.check');
 
-Route::get('/ranking/idol', RankingController::class)->defaults('type', 'idol')->name('ranking.idol');
-Route::get('/ranking/group', RankingController::class)->defaults('type', 'group')->name('ranking.group');
+foreach (['idol', 'group'] as $type) {
+    Route::get('/'.PublicNavigation::PATHS['ranking.'.$type], RankingController::class)
+        ->defaults('type', $type)->name('ranking.'.$type);
+}
+
+if (config('locales.prefixed_public_urls')) {
+    foreach (PublicNavigation::PREFIXES as $locale => $prefix) {
+        if ($prefix === '') {
+            continue;
+        }
+
+        Route::get('/'.$prefix, $home)->name(PublicNavigation::routeName('home', $locale));
+        foreach (['idol', 'group'] as $type) {
+            $name = 'ranking.'.$type;
+            Route::get('/'.$prefix.'/'.PublicNavigation::PATHS[$name], RankingController::class)
+                ->defaults('type', $type)->name(PublicNavigation::routeName($name, $locale));
+        }
+    }
+}
 
 foreach ([
     'boy' => ['ranking.idol', 'boy'],

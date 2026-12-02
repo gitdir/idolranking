@@ -74,7 +74,7 @@
             <div class="member-post-list-heading public-fan-posts-heading">
                 <div><h2 id="home-fan-posts-title">{{ __('ui.fan_posts') }}</h2></div>
                 <div class="idol-detail-fan-post-actions member-fan-post-actions fan-post-toolbar">
-                    <form method="get" action="{{ route('home') }}">
+                    <form method="get" action="{{ \App\Support\PublicNavigation::url('home') }}">
                         <label class="sr-only" for="home-fan-post-sort">{{ __('ui.sort_fan_posts') }}</label>
                         <select id="home-fan-post-sort" class="fan-post-sort-select" name="sort" onchange="this.form.submit()">
                             <option value="latest" @selected($fanPostSort === 'latest')>{{ __('ui.latest') }}</option>

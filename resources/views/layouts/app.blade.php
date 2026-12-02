@@ -4,7 +4,12 @@
     @php
         $publicSettings = \App\Support\SiteSettings::all();
         $pageSeo = $seo ?? [];
-        $isHomepage = request()->routeIs('home');
+        $logicalRoute = \App\Support\PublicNavigation::logicalName(request());
+        $isHomepage = $logicalRoute === 'home';
+        $alternateUrls = \App\Support\PublicNavigation::alternateUrls($logicalRoute ?? '', $pageSeo['canonical_query'] ?? []);
+        if (request()->routeIs('localized.*') && !isset($alternateUrls[app()->getLocale()])) {
+            $pageSeo['robots'] = 'noindex, follow';
+        }
         $isLocalizedHomepage = $isHomepage && app()->getLocale() !== 'en';
         if ($isLocalizedHomepage) {
             $pageSeo['title'] = __('seo.title');
@@ -19,12 +24,15 @@
         $metaDescription = $isHomepage && ($isLocalizedHomepage || $configuredDescription === null)
             ? __('seo.homepage_description')
             : $seoDescription;
+        if ($isLocalizedHomepage && $alternateUrls !== []) {
+            $seoDescription = $metaDescription;
+        }
         $seoImage = $pageSeo['image'] ?? ($publicSettings['social_image_path'] ?? null);
         $seoImageUrl = \App\Support\ManagedImageStorage::publicUrl($seoImage);
         if (app()->isProduction()) {
             $seoImageUrl = preg_replace('/^http:/i', 'https:', $seoImageUrl);
         }
-        $canonicalUrl = $pageSeo['url'] ?? request()->url();
+        $canonicalUrl = $alternateUrls[app()->getLocale()] ?? $pageSeo['url'] ?? request()->url();
         $authenticatedMember = request()->attributes->get('currentMember');
         $activityMember = request()->attributes->get('activityMember');
         $activityMemberIsAuthenticated = $authenticatedMember !== null && $activityMember !== null
@@ -41,6 +49,9 @@
     @if($publicSettings['site_keywords'] ?? null)<meta name="keywords" content="{{ $publicSettings['site_keywords'] }}">@endif
     @if($pageSeo['robots'] ?? null)<meta name="robots" content="{{ $pageSeo['robots'] }}">@endif
     <link rel="canonical" href="{{ $canonicalUrl }}">
+    @foreach ($alternateUrls as $language => $alternateUrl)
+        <link rel="alternate" hreflang="{{ $language }}" href="{{ $alternateUrl }}">
+    @endforeach
     <meta property="og:type" content="{{ $pageSeo['type'] ?? 'website' }}">
     <meta property="og:title" content="{{ $seoTitle }}">
     @if($seoDescription)<meta property="og:description" content="{{ $seoDescription }}">@endif

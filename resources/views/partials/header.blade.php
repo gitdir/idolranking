@@ -32,7 +32,7 @@
         @endif
         <div class="modal-overlay" id="navigation-overlay" hidden aria-hidden="true"></div>
         <div class="page-width header-inner">
-            <a class="brand" href="{{ url('/') }}" aria-label="{{ __('ui.home_aria') }}">
+            <a class="brand" href="{{ \App\Support\PublicNavigation::url('home') }}" aria-label="{{ __('ui.home_aria') }}">
                 <svg class="brand-crown" viewBox="0 0 48 40" aria-hidden="true">
                     <path fill="#ff4596" d="m5 11 11 7L24 3l8 15 11-7-6 23H11Z"/>
                     <path fill="#ff80b6" d="m5 11 11 7L24 3v31H11Z"/>
@@ -46,9 +46,10 @@
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
             </button>
             @php
+                $logicalRoute = \App\Support\PublicNavigation::logicalName(request());
                 $activeMainMenu = match (true) {
-                    request()->routeIs('ranking.idol', 'idol.show') => 'idol',
-                    request()->routeIs('ranking.group', 'group.show') => 'group',
+                    in_array($logicalRoute, ['ranking.idol', 'idol.show'], true) => 'idol',
+                    in_array($logicalRoute, ['ranking.group', 'group.show'], true) => 'group',
                     request()->routeIs('fan-posts.index', 'fan-post.*') => 'fan-posts',
                     request()->routeIs('quizzes.*') => 'quizzes',
                     request()->routeIs('get-hearts', 'get-hearts.*') => 'get-hearts',
@@ -63,7 +64,7 @@
                         $routeName = 'ranking.'.$key;
                         $isActive = $activeMainMenu === $key;
                     @endphp
-                    <a class="drawer-category-link header-{{ $key }}" href="{{ route($routeName) }}" @if ($isActive) aria-current="page" @endif>
+                    <a class="drawer-category-link header-{{ $key }}" href="{{ \App\Support\PublicNavigation::url($routeName) }}" @if ($isActive) aria-current="page" @endif>
                         <svg class="drawer-category-icon" viewBox="0 0 24 24" aria-hidden="true">
                             @if ($key === 'idol')
                                 <path d="m4 8 4 3 4-7 4 7 4-3-2 10H6Z"/><path d="M6 21h12"/>

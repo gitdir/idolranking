@@ -111,8 +111,8 @@ class GoogleAuthTest extends TestCase
         ]);
         $this->mockGoogleUser($this->googleUser());
 
-        $this->withSession(['auth.return_url' => '/ranking/boy?period=monthly'])
-            ->get('/auth/google/callback')->assertRedirect('/ranking/boy?period=monthly')->assertSessionHas('member_idx', $idx);
+        $this->withSession(['auth.return_url' => '/ja/ranking/group?gender=girl'])
+            ->get('/auth/google/callback')->assertRedirect('/ja/ranking/group?gender=girl')->assertSessionHas('member_idx', $idx);
         $this->assertDatabaseHas('member_login_histories', [
             'member_idx' => $idx, 'login_type' => 'google', 'result' => 'success', 'failure_reason' => null,
         ]);

@@ -436,7 +436,7 @@ class FanPostDetailTest extends TestCase
             'idx' => $postIdx, 'commentIdx' => $inactiveAuthorCommentIdx, 'language' => 'ko',
         ]))->assertNotFound()->assertJsonPath('code', 'comment_not_found');
         $this->withSession(['locale' => 'ko'])->getJson(route('fan-post.comments.translation', [
-            'idx' => $postIdx, 'commentIdx' => $unknownCommentIdx, 'language' => 'en',
+            'idx' => $postIdx, 'commentIdx' => $unknownCommentIdx, 'language' => 'fr',
         ]))->assertUnprocessable()->assertJsonPath('code', 'translation_target_invalid');
         Http::assertNothingSent();
     }
@@ -797,6 +797,8 @@ class FanPostDetailTest extends TestCase
 
         $this->withSession(['locale' => 'ko'])->get(route('fan-post.translation', ['idx' => $postIdx, 'language' => 'fr']))
             ->assertUnprocessable()->assertJsonPath('code', 'translation_target_invalid');
+        $this->getJson(route('fan-post.translation', ['idx' => $postIdx, 'language' => 'en']))
+            ->assertOk()->assertJsonPath('data.title', 'Public title')->assertSessionHas('locale', 'ko');
 
         DB::table('fan_posts')->where('idx', $postIdx)->update(['status' => 'hidden']);
         $this->withSession(['locale' => 'ko'])->get(route('fan-post.translation', ['idx' => $postIdx, 'language' => 'ko']))

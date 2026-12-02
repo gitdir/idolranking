@@ -150,8 +150,7 @@ class AttendanceController extends Controller
     public function translation(Request $request, string $idx)
     {
         $targetLanguage = $request->query('language', app()->getLocale());
-        if (!is_string($targetLanguage) || !array_key_exists($targetLanguage, config('locales.public', []))
-            || $targetLanguage !== app()->getLocale()) {
+        if (!is_string($targetLanguage) || !array_key_exists($targetLanguage, config('locales.public', []))) {
             return $this->translationError('translation_target_invalid', 422);
         }
 

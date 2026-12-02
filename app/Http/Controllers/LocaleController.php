@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\PublicNavigation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -18,9 +19,9 @@ class LocaleController extends Controller
         $returnTo = $request->input('return_to');
         if (is_string($returnTo) && str_starts_with($returnTo, '/')
             && ! str_starts_with($returnTo, '//') && ! str_contains($returnTo, '\\')) {
-            return redirect()->to($returnTo);
+            return redirect()->to(PublicNavigation::switchUrl($returnTo, $locale) ?? $returnTo);
         }
 
-        return redirect()->route('home');
+        return redirect()->to(PublicNavigation::url('home', locale: $locale));
     }
 }

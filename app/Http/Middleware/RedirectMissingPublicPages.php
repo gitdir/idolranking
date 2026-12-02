@@ -29,6 +29,10 @@ class RedirectMissingPublicPages
         }
 
         $path = trim($request->path(), '/');
+        // 언어처럼 보이는 잘못된 경로는 일반 공개 404의 홈 이동 대상에서 제외한다.
+        if (config('locales.prefixed_public_urls') && preg_match('~^[a-z]{2}(?:-[a-z]{2})?(?:/|$)~i', $path)) {
+            return null;
+        }
         $destination = match ($path) {
             'index.php', 'shop' => route('home'),
             'bbs/register.php' => route('register'),

@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\PublicNavigation;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\App;
@@ -12,6 +13,22 @@ class SetPublicLocale
 {
     public function handle(Request $request, Closure $next)
     {
+        $locale = PublicNavigation::pageLocale($request);
+        if ($locale !== null) {
+            App::setLocale($locale);
+
+            return $next($request);
+        }
+
+        if ($request->routeIs('fan-post.translation', 'fan-post.comments.translation', 'attendance.translation')) {
+            $target = $request->query('language');
+            if (is_string($target) && array_key_exists($target, config('locales.public', []))) {
+                App::setLocale($target);
+
+                return $next($request);
+            }
+        }
+
         if (! $request->session()->has('locale')) {
             $detectedLocale = $this->localeForIp($request->ip());
             if ($detectedLocale !== null) {

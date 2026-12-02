@@ -6,15 +6,16 @@ final class StructuredData
 {
     public static function homepage(string $title, string $description, string $url): array
     {
-        $websiteId = $url.'#website';
-        $organizationId = $url.'#organization';
+        $siteUrl = route('home');
+        $websiteId = $siteUrl.'#website';
+        $organizationId = $siteUrl.'#organization';
 
         return [
             ['@context' => 'https://schema.org', '@type' => 'WebSite', '@id' => $websiteId,
-                'url' => $url, 'name' => 'IDOL RANKING', 'description' => $description,
+                'url' => $siteUrl, 'name' => 'IDOL RANKING', 'description' => $description,
                 'inLanguage' => app()->getLocale(), 'publisher' => ['@id' => $organizationId]],
             ['@context' => 'https://schema.org', '@type' => 'Organization', '@id' => $organizationId,
-                'name' => 'IDOL RANKING', 'url' => $url, 'description' => $description,
+                'name' => 'IDOL RANKING', 'url' => $siteUrl, 'description' => $description,
                 'contactPoint' => ['@type' => 'ContactPoint', 'email' => SiteSettings::SUPPORT_EMAIL]],
             self::page('WebPage', $title, $description, $url, $websiteId),
         ];

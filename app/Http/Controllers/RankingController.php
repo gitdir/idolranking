@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Support\PublicRanking;
+use App\Support\PublicNavigation;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -27,7 +28,10 @@ class RankingController extends Controller
         $canonicalParameters = [];
         if ($gender !== 'all') $canonicalParameters['gender'] = $gender;
         if (!$month->equalTo($currentMonth)) $canonicalParameters['month'] = $month->format('Y-m');
-        $rankingTitle = $type === 'idol' ? __('ui.idol').' '.__('ui.ranking') : __('ui.group').' '.__('ui.ranking');
+        $rankingTitle = PublicNavigation::pageLocale($request) !== null
+            ? __('seo.ranking_'.$type)
+            : ($type === 'idol' ? __('ui.idol') : __('ui.group')).' '.__('ui.ranking');
+        $rankingUrl = PublicNavigation::url('ranking.'.$type, $canonicalParameters);
 
         return view('rankings.index', [
             'title' => $rankingTitle,
@@ -50,10 +54,11 @@ class RankingController extends Controller
             'seo' => [
                 'title' => $rankingTitle.' | IDOL RANKING',
                 'description' => $rankingTitle.' — '.__('seo.description'),
-                'url' => route('ranking.'.$type, $canonicalParameters),
+                'url' => $rankingUrl,
+                'canonical_query' => $canonicalParameters,
             ],
             'structuredData' => \App\Support\StructuredData::ranking(
-                $rankingTitle, route('ranking.'.$type, $canonicalParameters), $idols, $type
+                $rankingTitle, $rankingUrl, $idols, $type
             ),
         ]);
     }

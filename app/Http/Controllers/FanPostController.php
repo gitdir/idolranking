@@ -703,8 +703,7 @@ class FanPostController extends Controller
     public function translation(Request $request, string $idx)
     {
         $targetLanguage = $request->query('language', app()->getLocale());
-        if (!is_string($targetLanguage) || !array_key_exists($targetLanguage, config('locales.public', []))
-            || $targetLanguage !== app()->getLocale()) {
+        if (!is_string($targetLanguage) || !array_key_exists($targetLanguage, config('locales.public', []))) {
             return response()->json([
                 'success' => false,
                 'code' => 'translation_target_invalid',
@@ -824,8 +823,7 @@ class FanPostController extends Controller
     public function commentTranslation(Request $request, string $idx, string $commentIdx)
     {
         $targetLanguage = $request->query('language', app()->getLocale());
-        if (!is_string($targetLanguage) || !array_key_exists($targetLanguage, config('locales.public', []))
-            || $targetLanguage !== app()->getLocale()) {
+        if (!is_string($targetLanguage) || !array_key_exists($targetLanguage, config('locales.public', []))) {
             return response()->json([
                 'success' => false,
                 'code' => 'translation_target_invalid',
