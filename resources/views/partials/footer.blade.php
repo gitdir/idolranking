@@ -54,7 +54,6 @@
             <a href="{{ route('privacy') }}">{{ __('legal.footer_privacy') }}</a>
             <a href="{{ route('terms') }}">{{ __('legal.footer_terms') }}</a>
         </nav>
-        <p class="site-footer-copyright">{{ __('ui.fan_post_automated_engagement_notice') }}</p>
         <p class="site-footer-copyright">&copy; {{ date('Y') }} <span translate="no">IDOL RANKING.</span> {{ __('ui.all_rights_reserved') }}</p>
     </div>
 </footer>
