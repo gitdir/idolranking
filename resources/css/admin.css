@@ -117,27 +117,6 @@ td.admin-table-empty, .admin-management-table td.admin-table-empty, .admin-distr
 .admin-period-presets button[aria-pressed="true"] { background: #7045ec; color: #fff; }
 .admin-period-label { margin: 0 0 14px; color: #6b82ad; font-size: 13px; }
 .admin-period-label strong { color: #25447d; }
-.admin-growth-settings { display: grid; gap: 16px; max-width: 780px; padding: 20px; border: 1px solid #e0e6f1; border-radius: 9px; background: #fff; }
-.admin-growth-settings > label { display: grid; gap: 8px; max-width: 260px; color: #17346f; font-size: 13px; font-weight: 700; }
-.admin-growth-settings input { width: 100%; min-height: 38px; padding: 7px 10px; border: 1px solid #d6dfef; border-radius: 6px; color: #17346f; }
-.admin-growth-settings .admin-table-scroll { min-width: 0; }
-.admin-growth-table { width: 100%; min-width: 480px; table-layout: fixed; border-collapse: collapse; }
-.admin-growth-table th:first-child { width: 110px; }
-.admin-growth-table th:last-child { width: 170px; }
-.admin-growth-table :is(th, td) { padding: 11px 10px; border-bottom: 1px solid #edf1f7; text-align: left; }
-.admin-growth-table thead th { color: #6078a8; font-size: 12px; }
-.admin-growth-table tbody th { font-size: 13px; }
-.admin-growth-table :is(th, td):last-child { text-align: right; }
-.admin-growth-table output { font-variant-numeric: tabular-nums; font-weight: 700; }
-.admin-growth-settings [role="alert"] { color: #b42343; }
-.admin-growth-settings > button { justify-self: start; }
-@media (max-width: 600px) {
-    .admin-growth-settings { padding: 14px; }
-    .admin-growth-table { min-width: 0; }
-    .admin-growth-table th:first-child { width: 68px; }
-    .admin-growth-table th:last-child { width: 104px; }
-    .admin-growth-table :is(th, td) { padding-inline: 5px; font-size: 11px; }
-}
 .admin-metric-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr)); gap: 12px; margin-bottom: 18px; }
 .admin-metric-card { display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: center; align-content: start; container-type: inline-size; min-width: 0; min-height: 112px; gap: 8px 11px; padding: 17px 15px; border: 1px solid #e3e8f2; border-radius: 9px; background: #fff; box-shadow: 0 4px 15px rgba(34,61,114,.035); }
 .admin-metric-icon { display: grid; place-items: center; width: 34px; height: 34px; flex: 0 0 34px; border-radius: 9px; background: #eef3ff; color: #4a69ad; font-size: 17px; font-weight: 800; }
@@ -410,9 +389,6 @@ td.admin-table-empty, .admin-management-table td.admin-table-empty, .admin-distr
 .admin-flower-dialog .admin-flower-error { color: #a52c39; }
 .admin-seed-table td:last-child { white-space: nowrap; }
 .admin-seed-table td:last-child button + button { margin-left: 6px; }
-.admin-garden-product-dialog .admin-garden-product-stock { display: grid; grid-template-columns: minmax(0, 150px) repeat(2, minmax(0, 120px)); align-items: start; gap: 8px 12px; margin-bottom: 10px; color: #385487; font-size: 13px; font-weight: 700; }
-.admin-garden-product-dialog .admin-garden-product-stock output { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.admin-garden-product-dialog .admin-garden-product-stock small { font-size: 11px; font-weight: 400; }
 .admin-seed-image-fields { display: grid; grid-template-columns: 120px minmax(120px, 1fr) 120px 120px; gap: 12px; align-items: end; margin-top: 18px; }
 .admin-seed-image-fields .admin-flower-preview { height: 110px; }
 .admin-seed-image-fields label { display: grid; gap: 6px; color: #385487; font-size: 13px; }
@@ -434,6 +410,9 @@ td.admin-table-empty, .admin-management-table td.admin-table-empty, .admin-distr
     border: 1px solid #d5deed; border-radius: 6px; background: #fff; color: #17346f; font: inherit;
 }
 .admin-garden-product-dialog .admin-garden-product-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 12px; }
+.admin-garden-product-dialog .admin-garden-product-stock { display: grid; grid-template-columns: minmax(0, 150px) repeat(2, minmax(0, 120px)); align-items: start; gap: 8px 12px; margin-bottom: 10px; color: #385487; font-size: 13px; font-weight: 700; }
+.admin-garden-product-dialog .admin-garden-product-stock output { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.admin-garden-product-dialog .admin-garden-product-stock small { font-size: 11px; font-weight: 400; }
 .admin-garden-product-dialog .admin-garden-product-options label { display: flex; align-items: center; gap: 8px; }
 .admin-garden-product-dialog :is(input, select):disabled { opacity: .6; cursor: not-allowed; }
 .admin-garden-product-dialog .admin-garden-product-image-fields { display: grid; grid-template-columns: 92px max-content 104px minmax(0, 144px); align-items: center; gap: 8px 12px; }
@@ -522,23 +501,43 @@ td.admin-table-empty, .admin-management-table td.admin-table-empty, .admin-distr
 .admin-garden-catalog-panel .admin-flower-stages fieldset { display: grid; gap: 7px; }
 .admin-garden-stage-height { display: flex; justify-content: space-between; gap: 6px; }
 .admin-garden-stage-height output { font-variant-numeric: tabular-nums; }
-.admin-garden-catalog .admin-growth-settings { max-width: 780px; min-width: 0; padding: 0; border: 0; background: transparent; }
-.admin-garden-catalog .admin-growth-card { padding: 16px; }
-.admin-garden-catalog .admin-growth-card h2 { margin: 0 0 10px; color: #17346f; font-size: 16px; }
-.admin-garden-catalog .admin-growth-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 250px)); gap: 12px 20px; }
-.admin-garden-catalog .admin-growth-fields label { color: #385487; font-size: 13px; font-weight: 700; }
-.admin-garden-catalog .admin-growth-input { display: flex; align-items: center; gap: 8px; margin-top: 4px; color: #6078a8; font-size: 13px; }
-.admin-garden-catalog .admin-growth-settings input { min-width: 0; min-height: 36px; }
-.admin-garden-catalog .admin-growth-table { min-width: 0; }
-.admin-garden-catalog .admin-growth-table th:first-child { width: 22%; }
-.admin-garden-catalog .admin-growth-table th:last-child { width: 37%; }
-.admin-garden-catalog .admin-growth-table :is(th, td) { padding: 7px 6px; }
-.admin-garden-catalog .admin-growth-table td input { max-width: 132px; }
-.admin-garden-catalog .admin-growth-settings > button { justify-self: end; }
+.admin-growth-page { container: growth-settings / inline-size; }
+.admin-growth-settings { display: grid; align-items: start; gap: 14px; max-width: 920px; }
+.admin-growth-card { padding: 16px; }
+.admin-growth-card h2 { margin: 0 0 14px; color: #17346f; font-size: 16px; }
+.admin-growth-fields { display: grid; gap: 12px 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); max-width: 540px; }
+.admin-growth-fields label { display: block; margin-bottom: 5px; color: #385487; font-size: 13px; font-weight: 700; }
+.admin-growth-input { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; min-width: 0; border: 1px solid #d6dfef; border-radius: 6px; background: #fff; }
+.admin-growth-input:focus-within { outline: 2px solid #a992f2; outline-offset: 1px; }
+.admin-growth-input input { box-sizing: border-box; width: 100%; min-width: 0; height: 36px; padding: 5px 8px; border: 0; border-radius: inherit; background: transparent; color: #17346f; outline: 0; font: inherit; font-variant-numeric: tabular-nums; }
+.admin-growth-input span { padding-inline-end: 9px; color: #536c9e; font-size: 12px; white-space: nowrap; }
+.admin-growth-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 13px; }
+.admin-growth-table :is(th, td) { padding: 7px 8px; border-bottom: 1px solid #edf1f7; text-align: left; }
+.admin-growth-table thead th { background: #f7f8fd; color: #536c9e; font-size: 12px; white-space: nowrap; }
+.admin-growth-table th:first-child { width: 36%; }
+.admin-growth-table th:nth-child(2) { width: 28%; }
+.admin-growth-table :is(th, td):last-child { text-align: right; }
+.admin-growth-table td[colspan] { text-align: left; }
+.admin-growth-table .admin-growth-input { max-width: 112px; }
+.admin-growth-stage-number { display: inline-block; padding: 3px 6px; border-radius: 4px; background: #f3eeff; color: #5430b8; font-size: 11px; white-space: nowrap; }
+.admin-growth-stage-name { margin-inline-start: 4px; color: #17346f; }
+.admin-growth-table output { color: #17346f; font-variant-numeric: tabular-nums; font-weight: 700; overflow-wrap: anywhere; }
+.admin-growth-heart-unit { color: #536c9e; font-size: 11px; white-space: nowrap; }
+.admin-growth-settings [role="alert"] { margin-block: 4px 0; color: #b42343; font-size: 12px; }
+.admin-growth-settings .admin-growth-status { grid-column: 1 / -1; margin: 0; }
+.admin-growth-actions { display: flex; justify-content: flex-end; margin-top: 12px; }
+@container growth-settings (min-width: 720px) {
+    .admin-growth-settings { grid-template-columns: minmax(230px, .85fr) minmax(0, 1.9fr); }
+    .admin-growth-fields { grid-template-columns: minmax(0, 1fr); }
+}
+@container growth-settings (max-width: 420px) {
+    .admin-growth-card { padding: 12px; }
+    .admin-growth-table :is(th, td) { padding-inline: 4px; }
+    .admin-growth-stage-name { display: block; margin: 2px 0 0; font-size: 12px; }
+    .admin-growth-actions .admin-primary-button { width: 100%; }
+}
 @media (max-width: 560px) {
     .admin-garden-catalog .admin-garden-catalog-panel .admin-seed-image-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .admin-garden-catalog .admin-growth-card { padding: 12px; }
-    .admin-garden-catalog .admin-growth-table td { font-size: 12px; overflow-wrap: anywhere; }
 }
 .admin-page-heading > a.admin-primary-button { display: inline-flex; align-items: center; text-decoration: none; white-space: nowrap; }
 .admin-page-breadcrumb { margin-bottom: 5px; color: #7186ae; font-size: 12px; }
