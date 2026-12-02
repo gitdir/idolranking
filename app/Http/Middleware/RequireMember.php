@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\PublicNavigation;
 use Closure;
 use Illuminate\Http\Request;
 
@@ -19,6 +20,6 @@ class RequireMember
 
         $request->session()->put('url.intended', $request->fullUrl());
 
-        return redirect()->route('home')->with('open_sign_in', true);
+        return redirect()->to(PublicNavigation::url('home', absolute: false))->with('open_sign_in', true);
     }
 }

@@ -13,9 +13,8 @@ class SetPublicLocale
 {
     public function handle(Request $request, Closure $next)
     {
-        $locale = PublicNavigation::pageLocale($request);
-        if ($locale !== null) {
-            App::setLocale($locale);
+        if ($request->routeIs('admin.*')) {
+            App::setLocale('ko');
 
             return $next($request);
         }
@@ -29,17 +28,35 @@ class SetPublicLocale
             }
         }
 
-        if (! $request->session()->has('locale')) {
-            $detectedLocale = $this->localeForIp($request->ip());
-            if ($detectedLocale !== null) {
-                $request->session()->put('locale', $detectedLocale);
-            }
+        $urlLocale = PublicNavigation::pageLocale($request);
+        $savedLocale = $request->session()->get('locale');
+        $document = $this->isDocumentNavigation($request);
+        $detectedLocale = $urlLocale === null && $savedLocale === null && $document
+            ? $this->localeForIp($request->ip()) : null;
+        $locale = $urlLocale ?? $savedLocale ?? $detectedLocale ?? 'en';
+        App::setLocale(is_string($locale) && array_key_exists($locale, config('locales.public', [])) ? $locale : 'en');
+
+        $response = $next($request);
+        $preference = $urlLocale ?? $detectedLocale;
+
+        // Wait for a rendered page so missing details and redirects cannot change the preference.
+        if ($document && $preference !== null && $preference !== $savedLocale
+            && $response->getStatusCode() === 200
+            && str_starts_with(strtolower((string) $response->headers->get('Content-Type')), 'text/html')) {
+            $request->session()->put('locale', $preference);
         }
 
-        $locale = $request->routeIs('admin.*') ? 'ko' : $request->session()->get('locale', 'en');
-        App::setLocale(array_key_exists($locale, config('locales.public', [])) ? $locale : 'en');
+        return $response;
+    }
 
-        return $next($request);
+    private function isDocumentNavigation(Request $request): bool
+    {
+        return $request->isMethod('GET') && $request->accepts('text/html')
+            && ! $request->ajax() && ! $request->expectsJson() && ! $request->prefetch()
+            && ! str_starts_with(strtolower((string) $request->header('Sec-Purpose')), 'prefetch;')
+            && ! $request->headers->has('X-PJAX') && ! $request->headers->has('X-Inertia') && ! $request->headers->has('HX-Request')
+            && in_array($request->header('Sec-Fetch-Mode'), [null, 'navigate'], true)
+            && in_array($request->header('Sec-Fetch-Dest'), [null, 'document'], true);
     }
 
     private function localeForIp(?string $ip): ?string

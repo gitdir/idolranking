@@ -83,7 +83,7 @@ class RankingLinksTest extends TestCase
         $this->get('/member/demoMemberA1/fan-posts')->assertRedirect(route('home'));
     }
 
-    public function test_phase_one_public_urls_isolate_page_locale_and_preserve_existing_endpoints(): void
+    public function test_public_url_language_persists_in_functional_navigation_and_preserves_endpoints(): void
     {
         $this->enablePrefixedPublicUrls();
         $this->database();
@@ -95,13 +95,30 @@ class RankingLinksTest extends TestCase
             ]);
         }
 
+        DB::statement('CREATE TABLE quizzes (idx INTEGER PRIMARY KEY, title TEXT, member_idx INTEGER, question_count INTEGER, created_at TEXT, idol_idx INTEGER, cover_image_path TEXT, deleted_at TEXT)');
+        DB::statement('CREATE TABLE quiz_likes (quiz_idx INTEGER)');
+        DB::statement('CREATE TABLE quiz_attempts (idx INTEGER PRIMARY KEY, quiz_idx INTEGER, member_idx INTEGER, status TEXT, is_test_only INTEGER, completed_at TEXT)');
+        DB::statement('CREATE TABLE heart_reward_settings (action_code TEXT, is_enabled INTEGER, min_heart_amount INTEGER, max_heart_amount INTEGER, heart_amount INTEGER, daily_limit INTEGER)');
+        DB::statement('CREATE TABLE daily_check_ins (idx INTEGER PRIMARY KEY, member_idx INTEGER, check_in_date TEXT, content TEXT, language_code TEXT, awarded_hearts INTEGER, created_at TEXT)');
+        DB::statement('CREATE TABLE partner_banners (idx INTEGER PRIMARY KEY, title TEXT, image_path TEXT, target_url TEXT, heart_reward INTEGER, reward_enabled INTEGER, is_active INTEGER, starts_at TEXT, ends_at TEXT, display_order INTEGER)');
+        DB::statement('CREATE TABLE fan_garden_items (idx INTEGER PRIMARY KEY, item_code TEXT, item_type TEXT, category_code TEXT, product_name TEXT, is_active INTEGER, is_on_sale INTEGER, sort_order INTEGER)');
+        DB::statement('CREATE TABLE fan_garden_item_translations (item_idx INTEGER, language_code TEXT, name TEXT)');
+
         $this->withSession(['locale' => 'es']);
-        $this->get('/')->assertOk()->assertSee('<html lang="ko">', false)->assertSessionHas('locale', 'es');
+        $this->get('/')->assertOk()->assertSee('<html lang="ko">', false)->assertSessionHas('locale', 'ko');
         foreach (['en' => 'en', 'ja' => 'ja', 'es' => 'es', 'id' => 'id', 'pt-br' => 'pt-BR', 'zh-cn' => 'zh-CN'] as $prefix => $locale) {
             $this->get('/'.$prefix)->assertOk()->assertSee('<html lang="'.$locale.'">', false)
                 ->assertSee('/'.$prefix.'/ranking/idol', false)
                 ->assertSee('/'.$prefix.'/ranking/group', false)
-                ->assertSessionHas('locale', 'es');
+                ->assertSessionHas('locale', $locale);
+
+            $this->get('/quizzes')->assertOk()->assertSee('<html lang="'.$locale.'">', false)
+                ->assertSee(__('quiz.list_title', [], $locale))
+                ->assertSee('href="'.url('/'.$prefix).'"', false);
+            foreach (['/fan-posts', '/attendance', '/get-hearts', '/fan-garden'] as $functionalPage) {
+                $this->get($functionalPage)->assertOk()->assertSee('<html lang="'.$locale.'">', false)
+                    ->assertSee('href="'.url('/'.$prefix).'"', false);
+            }
         }
 
         $ranking = '/ja/ranking/group?gender=girl&month=2025-01';
@@ -110,12 +127,19 @@ class RankingLinksTest extends TestCase
             ->assertSee('<html lang="ja">', false)
             ->assertSee('/ja/ranking/group?gender=girl&amp;month=2024-12', false)
             ->assertSee('<link rel="canonical" href="'.e(url($ranking)).'">', false)
-            ->assertSessionHas('locale', 'es');
+            ->assertSessionHas('locale', 'ja');
         $this->post('/language', ['locale' => 'pt-BR', 'return_to' => $ranking])
             ->assertRedirect('/pt-br/ranking/group?gender=girl&month=2025-01')->assertSessionHas('locale', 'pt-BR');
-        $this->get('/ranking/idol')->assertOk()->assertSee('<html lang="ko">', false)->assertSessionHas('locale', 'pt-BR');
-        $this->get($ranking)->assertOk()->assertSee('<html lang="ja">', false)->assertSessionHas('locale', 'pt-BR');
-        $this->get('/privacy')->assertOk()->assertSee('<html lang="pt-BR">', false);
+        $this->get('/ranking/idol')->assertOk()->assertSee('<html lang="ko">', false)->assertSessionHas('locale', 'ko');
+        $this->get($ranking)->assertOk()->assertSee('<html lang="ja">', false)->assertSessionHas('locale', 'ja');
+        $this->get('/privacy')->assertOk()->assertSee('<html lang="ja">', false);
+        $this->post('/language', ['locale' => 'pt-BR', 'return_to' => '/quizzes'])->assertRedirect('/quizzes');
+        $this->get('/quizzes')->assertOk()->assertSee('<html lang="pt-BR">', false);
+        $this->get('/my-page')->assertRedirect('/pt-br')->assertSessionHas('locale', 'pt-BR');
+        $this->get('/admin/settings/management')->assertRedirect('/pt-br')->assertSessionHas('locale', 'pt-BR');
+        $this->get('/register')->assertOk()->assertSee('<html lang="pt-BR">', false);
+        $this->withSession(['member_idx' => 1])->post('/logout')->assertRedirect('/pt-br')
+            ->assertSessionMissing('member_idx')->assertSessionHas('locale', 'pt-BR');
         $this->post('/language', ['locale' => 'en', 'return_to' => '/ko?sort=liked'])
             ->assertRedirect('/en?sort=liked');
         $this->post('/language', ['locale' => 'ko', 'return_to' => '/en?sort=liked'])->assertRedirect('/?sort=liked');
@@ -128,10 +152,20 @@ class RankingLinksTest extends TestCase
 
         $home = $this->get('/en?sort=latest')->assertOk();
         $this->assertCount(18, $home->viewData('posts'));
-        $this->getJson('/en?'.http_build_query([
+        $this->withSession(['locale' => 'ko'])->getJson('/en?'.http_build_query([
             'sort' => 'latest', 'fan_posts_page' => 2, 'fan_posts_window' => $home->viewData('fanPostWindow'),
-        ]))->assertOk()->assertJsonPath('next', 3)
+        ]))->assertOk()->assertSessionHas('locale', 'ko')->assertJsonPath('next', 3)
             ->assertJsonPath('moreUrl', route('fan-posts.index', ['sort' => 'latest', 'page' => 2]));
+
+        $this->get('/en', ['Sec-Fetch-Mode' => 'cors', 'Sec-Fetch-Dest' => 'empty'])->assertOk()
+            ->assertSee('<html lang="en">', false)->assertSessionHas('locale', 'ko');
+        $this->get('/en', ['X-Requested-With' => 'XMLHttpRequest'])->assertOk()->assertSessionHas('locale', 'ko');
+        $this->get('/en', ['Sec-Purpose' => 'prefetch'])->assertOk()->assertSessionHas('locale', 'ko');
+        $this->get('/en', ['Sec-Purpose' => 'prefetch;prerender'])->assertOk()->assertSessionHas('locale', 'ko');
+        $this->get('/en', ['Accept' => 'image/webp'])->assertOk()->assertSessionHas('locale', 'ko');
+        $this->head('/en')->assertOk()->assertSessionHas('locale', 'ko');
+        $this->get('/en/idol/missing')->assertNotFound()->assertSessionHas('locale', 'ko');
+        $this->get('/en/build/missing.css')->assertNotFound()->assertSessionHas('locale', 'ko');
 
         foreach (['/ko/fan-posts', '/ja/admin', '/ko/build/missing.js', '/fr/ranking/idol', '/en/votes', '/pt-BR'] as $path) {
             $this->get($path)->assertNotFound();
@@ -329,7 +363,7 @@ class RankingLinksTest extends TestCase
             }
         }
 
-        $this->get('/idol/phase-idol?sort=liked')->assertSessionHas('locale', 'ja')
+        $this->get('/idol/phase-idol?sort=liked')->assertSessionHas('locale', 'ko')
             ->assertSee(url('/group/phase-group'), false)
             ->assertSee(url('/idol/phase-idol?sort=liked&amp;page=2').'#fan-posts-title', false)
             ->assertSee('list=idol&amp;list_key=phase-idol&amp;sort=liked', false);

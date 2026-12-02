@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\PublicNavigation;
 use Closure;
 use Illuminate\Http\Request;
 
@@ -13,8 +14,10 @@ class RequireAdmin
 
         if ($member === null) {
             $request->session()->put('url.intended', $request->fullUrl());
+            $locale = $request->session()->get('locale', 'en');
 
-            return redirect()->route('home')->with('open_sign_in', true);
+            return redirect()->to(PublicNavigation::url('home', locale: is_string($locale) ? $locale : 'en', absolute: false))
+                ->with('open_sign_in', true);
         }
 
         if ((int) $member->member_level !== 10 || (int) ($member->is_dummy ?? 0) !== 0) {

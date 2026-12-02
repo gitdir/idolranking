@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\PublicNavigation;
 use App\Rules\AllowedNickname;
 
 use App\Support\MemberCreator;
@@ -284,7 +285,7 @@ class GoogleAuthController extends Controller
     {
         $request->session()->forget(self::SIGNUP_SESSION_KEY);
 
-        $redirect = $this->safeReturnUrl($request, $request->session()->get(self::RETURN_URL_SESSION_KEY)) ?? '/';
+        $redirect = $this->safeReturnUrl($request, $request->session()->get(self::RETURN_URL_SESSION_KEY)) ?? PublicNavigation::url('home', absolute: false);
 
         return redirect()->to($redirect)->with(['open_sign_in' => true, 'auth_error' => $message]);
     }
@@ -293,7 +294,7 @@ class GoogleAuthController extends Controller
     {
         return $this->safeReturnUrl($request, $request->session()->pull(self::RETURN_URL_SESSION_KEY))
             ?? $this->safeReturnUrl($request, $request->session()->pull('url.intended'))
-            ?? '/';
+            ?? PublicNavigation::url('home', absolute: false);
     }
 
     private function recordLogin(Request $request, ?int $memberIdx, string $result, ?string $failureReason = null): void

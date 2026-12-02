@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\PublicNavigation;
 use App\Rules\AllowedNickname;
 
 use App\Support\MemberCreator;
@@ -365,7 +366,7 @@ class AuthController extends Controller
 
         $redirect = $this->safeReturnUrl($request, $request->input('return_url'))
             ?? $this->safeReturnUrl($request, $request->session()->pull('url.intended'))
-            ?? '/';
+            ?? PublicNavigation::url('home', absolute: false);
         $request->session()->regenerate();
         $request->session()->put('member_idx', $member->idx);
         $request->session()->forget(HeartRewardManager::REFERRAL_SESSION_KEY);
@@ -386,7 +387,7 @@ class AuthController extends Controller
         $request->session()->put('locale', $locale);
         $request->session()->regenerateToken();
 
-        return redirect()->route('home');
+        return redirect()->to(PublicNavigation::url('home', locale: $locale, absolute: false));
     }
 
     private function normalizeEmail(mixed $email): string

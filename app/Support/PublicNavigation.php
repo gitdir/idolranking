@@ -43,13 +43,13 @@ final class PublicNavigation
         return array_search($prefix, self::PREFIXES, true) ?: self::DEFAULT_LOCALE;
     }
 
-    public static function url(string $name, array $query = [], ?string $locale = null): string
+    public static function url(string $name, array $query = [], ?string $locale = null, bool $absolute = true): string
     {
         $route = config('locales.prefixed_public_urls') && self::supports($name)
             ? self::routeName($name, $locale ?? app()->getLocale())
             : $name;
 
-        $url = route($route, $query);
+        $url = route($route, $query, $absolute);
 
         return $name === 'home' && $route === 'home' && $query === [] ? rtrim($url, '/').'/' : $url;
     }
