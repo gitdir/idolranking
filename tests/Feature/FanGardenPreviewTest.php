@@ -1236,10 +1236,16 @@ class FanGardenPreviewTest extends TestCase
                 'garden_idx' => 1, 'visitor_member_idx' => $idx, 'last_visited_at' => sprintf('2026-12-01 12:00:%02d', $idx),
             ]);
         }
+        DB::table('members')->where('idx', 13)->update(['member_level' => 10]);
+        DB::table('members')->insert(['idx' => 15, 'member_code' => 'adminVisitor15', 'nickname' => 'Admin', 'member_level' => 10]);
+        $this->withSession(['member_idx' => 15])->get($url)->assertOk();
+        $this->assertDatabaseMissing('fan_garden_visitors', ['visitor_member_idx' => 15]);
+        $this->withSession(['member_idx' => 13])->get($url)->assertOk();
+        $this->assertDatabaseHas('fan_garden_visitors', ['visitor_member_idx' => 13, 'last_visited_at' => '2026-12-01 12:00:13']);
         DB::table('members')->where('idx', 14)->update(['status' => 'inactive']);
         $this->withSession(['member_idx' => 1])->get($url)->assertOk()
             ->assertViewHas('recentVisitors', fn ($visitors) => $visitors->pluck('member_code')->all()
-                === ['visitor2', 'visitor13', 'visitor12', 'visitor11', 'visitor10', 'visitor9', 'visitor8', 'visitor7', 'visitor6', 'visitor5']);
+                === ['visitor2', 'visitor12', 'visitor11', 'visitor10', 'visitor9', 'visitor8', 'visitor7', 'visitor6', 'visitor5', 'visitor4']);
     }
 
     public function test_admin_manages_flower_products_and_uploads_stages_without_changing_planted_identity(): void

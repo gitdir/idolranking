@@ -15,14 +15,16 @@ final class FanGardenVisitors
             return collect();
         }
 
-        if ($visitorIdx !== null && $visitorIdx !== $ownerIdx) {
+        if ($visitorIdx !== null && $visitorIdx !== $ownerIdx
+            && DB::table('members')->where('idx', $visitorIdx)->where('member_level', '<>', 10)->exists()) {
             self::record((int) $gardenIdx, $visitorIdx);
         }
 
         return DB::table('fan_garden_visitors as visit')
             ->join('members as visitor', 'visitor.idx', '=', 'visit.visitor_member_idx')
             ->where('visit.garden_idx', $gardenIdx)->where('visitor.status', 'active')
-            ->where('visitor.member_level', '>', 0)->whereNull('visitor.deleted_at')
+            ->where('visitor.member_level', '>', 0)->where('visitor.member_level', '<>', 10)
+            ->whereNull('visitor.deleted_at')
             ->orderByDesc('visit.last_visited_at')->orderByDesc('visit.idx')->limit(10)
             ->get(['visitor.member_code', 'visitor.nickname', 'visit.last_visited_at']);
     }

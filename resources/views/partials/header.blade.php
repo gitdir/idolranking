@@ -54,7 +54,6 @@
                     request()->routeIs('quizzes.*') => 'quizzes',
                     request()->routeIs('get-hearts', 'get-hearts.*') => 'get-hearts',
                     request()->routeIs('attendance', 'attendance.*') => 'attendance',
-                    request()->routeIs('fan-garden.*') => 'fan-garden',
                     default => null,
                 };
             @endphp
@@ -97,11 +96,6 @@
                     <span translate="no">{{ __('ui.attendance') }}</span>
                     <svg class="drawer-category-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>
                 </a>
-                <a class="drawer-category-link header-fan-garden" href="{{ route('fan-garden.random') }}" @if ($activeMainMenu === 'fan-garden') aria-current="page" @endif>
-                    <svg class="drawer-category-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V10m0 4c-5 0-8-3-8-8 5 0 8 3 8 8Zm0-3c0-4 3-7 8-7 0 5-3 8-8 8Z"/></svg>
-                    <span translate="no">{{ __('fan_garden.page_title') }}</span>
-                    <svg class="drawer-category-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>
-                </a>
                 <button class="header-search-trigger" type="button" data-search-open aria-label="{{ __('ui.search') }}" aria-haspopup="dialog" aria-controls="site-search-dialog">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>
                     <span class="header-search-label" translate="no">{{ __('ui.search') }}</span>
@@ -140,10 +134,6 @@
                             @endif
                             <span title="{{ $headerMember->email }}">{{ $headerMember->email }}</span>
                             <div @class(['drawer-member-actions', 'drawer-member-actions--admin' => $isHeaderAdmin])>
-                                <a href="{{ $headerMember->member_code ? route('fan-garden.show', ['member_code' => $headerMember->member_code]) : route('fan-garden.index') }}">
-                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V10m0 4c-5 0-8-3-8-8 5 0 8 3 8 8Zm0-3c0-4 3-7 8-7 0 5-3 8-8 8Z"/></svg>
-                                    {{ __('fan_garden.my_fan_garden') }}
-                                </a>
                                 <a href="{{ route('my-page') }}">
                                     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c.7-4.2 3.4-6.3 8-6.3s7.3 2.1 8 6.3"/></svg>
                                     {{ __('ui.my_page') }}
@@ -224,10 +214,6 @@
                             <a class="header-account-action" href="{{ route('my-page') }}" role="menuitem">
                                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c.7-4.2 3.4-6.3 8-6.3s7.3 2.1 8 6.3"/></svg>
                                 <span translate="no">{{ __('ui.my_page') }}</span>
-                            </a>
-                            <a class="header-account-action" href="{{ $headerMember->member_code ? route('fan-garden.show', ['member_code' => $headerMember->member_code]) : route('fan-garden.index') }}" role="menuitem">
-                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V10m0 4c-5 0-8-3-8-8 5 0 8 3 8 8Zm0-3c0-4 3-7 8-7 0 5-3 8-8 8Z"/></svg>
-                                <span>{{ __('fan_garden.my_fan_garden') }}</span>
                             </a>
                             @if ($isHeaderAdmin)
                                 <a class="header-account-action" href="{{ route('admin.index') }}" target="_blank" role="menuitem">
