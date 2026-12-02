@@ -15,7 +15,7 @@ class RequireMember
         }
 
         if ($request->expectsJson()) {
-            return response()->json(['success' => false, 'message' => 'Please sign in to continue.'], 401);
+            return response()->json(['success' => false, 'message' => __('messages.vote_sign_in')], 401);
         }
 
         $request->session()->put('url.intended', $request->fullUrl());

@@ -70,7 +70,7 @@ $translations = [
     'quiz_creator_reward_scope' => 'Once per quiz and participating member',
     'quiz_creator_reward_rule' => 'The creator receives Hearts when another member completes a quiz for the first time, regardless of score.',
     'activity_quiz_perfect' => 'Solve Quizzes', 'activity_quiz_perfect_desc' => 'Earn Hearts only by answering every question correctly. Each quiz can be attempted once per day, including attempts with incorrect answers.',
-    'quiz_perfect_daily_rule' => 'Each quiz can be attempted once per day; incorrect attempts count.',
+    'quiz_perfect_daily_rule' => 'Each quiz can be attempted once per day in Korea Standard Time (KST). Incorrect attempts count.',
     'quiz_perfect_reward_scope' => 'Rewarded once per perfect quiz',
     'create_quiz' => 'Create Quiz', 'solve_quizzes' => 'Solve Quizzes',
     'activity_recommend' => 'Get Recommended', 'activity_recommend_desc' => 'Receive recommendations on your fan posts!',
@@ -132,7 +132,7 @@ $translations = [
     'check_in_message_label' => 'Check-in message',
     'check_in_message_placeholder' => 'Share a short message about your day.',
     'check_in_language' => 'Message language', 'check_in_submit' => 'Post Check-in',
-    'check_in_complete_today' => 'Completed for today', 'once_per_utc_day' => 'Once per UTC day',
+    'check_in_complete_today' => 'Completed for today', 'once_per_utc_day' => 'Once per day in Korea Standard Time (KST)',
     'minimum_hearts' => 'Min Hearts', 'maximum_hearts' => 'Max Hearts',
 ];
 

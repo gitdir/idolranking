@@ -12,7 +12,7 @@
         @csrf @method('put')
         <label for="legal-locale">언어</label>
         <select id="legal-locale" name="locale" data-legal-locale data-current-locale="{{ $locale }}" data-url="{{ route('admin.legal.edit', $type) }}">
-            @foreach (['ko' => '한국어', 'en' => 'English', 'ja' => '日本語', 'id' => 'Bahasa Indonesia', 'pt-BR' => 'Português (Brasil)', 'zh-CN' => '简体中文', 'es' => 'Español'] as $code => $label)
+            @foreach (['ko' => '한국어', 'en' => '영어', 'ja' => '일본어', 'id' => '인도네시아어', 'pt-BR' => '브라질 포르투갈어', 'zh-CN' => '중국어 간체', 'es' => '스페인어', 'th' => '태국어', 'vi' => '베트남어'] as $code => $label)
                 <option value="{{ $code }}" @selected($locale === $code)>{{ $label }}</option>
             @endforeach
         </select>

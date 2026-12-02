@@ -77,7 +77,7 @@ return array (
   'reward_guide_title' => 'Guía de recompensas para el corazón',
   'reward_guide_description' => 'Las recompensas para los participantes se emiten automáticamente de acuerdo con la política del sitio.',
   'perfect_score_reward_label' => 'Recompensa por puntuación perfecta',
-  'daily_rule' => 'Cada miembro puede participar una vez por cuestionario al día. Los corazones se otorgan solo cuando todas las respuestas son correctas.',
+  'daily_rule' => 'Cada miembro puede participar una vez por cuestionario al día, según la hora estándar de Corea (KST). Los corazones solo se otorgan si todas las respuestas son correctas.',
   'reward_range' => ':label: +:range Corazones',
   'reward_unavailable' => 'Las recompensas por obtener la puntuación perfecta en forma de corazón no están disponibles actualmente.',
   'question_tab' => 'Pregunta :number',

@@ -77,7 +77,7 @@ return array (
   'reward_guide_title' => '心形奖励指南',
   'reward_guide_description' => '参与者奖励将根据网站政策自动发放。',
   'perfect_score_reward_label' => '完美得分奖励',
-  'daily_rule' => '每位成员每天只能参加一次测验。只有全部答对才能获得爱心。',
+  'daily_rule' => '每位会员按韩国标准时间（KST）每天可参加每项测验一次。只有全部答对才会获得爱心。',
   'reward_range' => ':label: +:range 爱心',
   'reward_unavailable' => '目前无法获得完美得分的心形奖励。',
   'question_tab' => '问题 :number',

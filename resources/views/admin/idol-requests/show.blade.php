@@ -92,7 +92,7 @@
         @forelse ($submittedLanguageRows as $languageCode => $rows)
             @php
                 $submitted = $rows->firstWhere('text_role', 'submitted');
-                $languageLabels = ['en' => '영어', 'ko' => '한국어', 'ja' => '일본어', 'zh-CN' => '중국어 (간체)', 'zh-TW' => '중국어 (번체)', 'und' => '언어 미확인'];
+                $languageLabels = ['en' => '영어', 'ko' => '한국어', 'ja' => '일본어', 'zh-CN' => '중국어 (간체)', 'zh-TW' => '중국어 (번체)', 'th' => '태국어', 'vi' => '베트남어', 'und' => '언어 미확인'];
             @endphp
             @if ($submitted)
                 <article class="admin-submitted-language">
@@ -129,7 +129,7 @@
             <div class="admin-review-grid">
                 @foreach ($reviewLanguageCodes as $languageCode)
                     @php
-                        $languageLabels = ['en' => '영어', 'ko' => '한국어', 'ja' => '일본어', 'zh-CN' => '중국어 (간체)', 'zh-TW' => '중국어 (번체)', 'und' => '언어 미확인'];
+                        $languageLabels = ['en' => '영어', 'ko' => '한국어', 'ja' => '일본어', 'zh-CN' => '중국어 (간체)', 'zh-TW' => '중국어 (번체)', 'th' => '태국어', 'vi' => '베트남어', 'und' => '언어 미확인'];
                         $languageLabel = $languageLabels[$languageCode] ?? $languageCode;
                     @endphp
                     @php $reviewedRow = $requestLocalizations->get($languageCode, collect())->firstWhere('text_role', 'reviewed'); @endphp

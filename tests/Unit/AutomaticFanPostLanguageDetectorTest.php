@@ -45,6 +45,19 @@ class AutomaticFanPostLanguageDetectorTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_vietnamese_fallback_preserves_the_supported_code_and_reuses_cache(): void
+    {
+        Http::fake(['translation.googleapis.com/*' => Http::response([
+            'data' => ['detections' => [[['language' => 'vi']]]],
+        ])]);
+        $detector = app(AutomaticFanPostLanguageDetector::class);
+        $caption = 'Tôi rất thích nghe nhạc và thường đọc các bài viết tiếng Việt của những người hâm mộ nhóm nhạc này.';
+
+        $this->assertSame('vi', $detector->detectOrKorean($caption));
+        $this->assertSame('vi', $detector->detectOrKorean($caption));
+        Http::assertSentCount(1);
+    }
+
     public function test_social_fallback_uses_korean_for_empty_failed_and_unsupported_detection(): void
     {
         Http::fake(['translation.googleapis.com/*' => Http::sequence()

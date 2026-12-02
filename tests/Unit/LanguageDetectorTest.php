@@ -54,4 +54,14 @@ class LanguageDetectorTest extends TestCase
         $this->assertTrue(FanPostLanguages::matchesUiLocale('pt', 'pt-BR'));
         $this->assertTrue(FanPostLanguages::matchesUiLocale('zh', 'zh-CN'));
     }
+
+    public function test_detects_thai_without_spaces_and_preserves_manual_vietnamese_selection(): void
+    {
+        $detector = new LanguageDetector();
+
+        $this->assertSame('th', $detector->detect('ภาษาไทยมีคำหลายคำที่เขียนต่อกันโดยไม่เว้นวรรคและต้องใช้พจนานุกรมเพื่อแบ่งคำให้ถูกต้อง'));
+        $this->assertNull($detector->detect('Tôi rất thích nghe nhạc và thường đọc các bài viết tiếng Việt của những người hâm mộ nhóm nhạc này.'));
+        $this->assertSame('vi', FanPostLanguages::canonicalCode('vi'));
+        $this->assertSame('th', FanPostLanguages::canonicalCode('th'));
+    }
 }

@@ -359,7 +359,7 @@ return array (
   'attendance_description_prefix' => 'Deja un mensaje corto y gana corazones. Recibe una recompensa aleatoria de',
   'attendance_description_suffix' => 'Corazones cuando te registras.',
   'attendance_check_in' => 'Registro diario',
-  'attendance_once_utc_day' => 'Un registro por día UTC',
+  'attendance_once_utc_day' => 'Un registro de asistencia al día, según la hora estándar de Corea (KST)',
   'attendance_complete_today' => 'Has hecho check-in hoy',
   'attendance_reward_unavailable' => 'El registro de entrada diario no está disponible temporalmente.',
   'attendance_sign_in_prompt' => 'Inicia sesión para compartir un mensaje y recibir la recompensa Corazón de hoy.',

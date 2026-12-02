@@ -3,14 +3,17 @@
 namespace Tests\Feature;
 
 use App\Http\Middleware\SetPublicLocale;
+use App\Mail\EmailVerificationCode;
+use App\Support\LegalDocuments;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Tests\TestCase;
 
 class PublicLocaleTest extends TestCase
 {
     public function test_language_selection_is_saved_in_the_session_and_returns_to_the_current_page(): void
     {
-        foreach (['en', 'ko', 'ja', 'es', 'id', 'pt-BR', 'zh-CN'] as $locale) {
+        foreach (['en', 'ko', 'ja', 'es', 'id', 'pt-BR', 'zh-CN', 'th', 'vi'] as $locale) {
             $response = $this->post('/language', [
                 'locale' => $locale,
                 'return_to' => '/ranking/idol?gender=girl',
@@ -49,12 +52,84 @@ class PublicLocaleTest extends TestCase
             $this->assertNotSame('js.report_failed', __('js.report_failed', [], $locale), $locale);
             $this->assertNotSame('legal.footer_navigation', __('legal.footer_navigation', [], $locale), $locale);
 
-            foreach (['ui', 'quiz', 'messages', 'js', 'legal', 'fan_garden', 'validation'] as $group) {
+            foreach (['ui', 'quiz', 'messages', 'js', 'legal', 'fan_garden', 'validation', 'seo', 'share', 'fan_post_list', 'rewarded_ad'] as $group) {
                 if ($group === 'validation' && in_array($locale, ['en', 'ko'], true)) {
                     continue;
                 }
-                $this->assertSame($keyPaths(trans($group, [], 'en')), $keyPaths(trans($group, [], $locale)), $locale.'/'.$group.' translation keys');
+                // 태국어와 베트남어의 법률 문서는 한국어 원문의 문단 수와 순서를 따른다.
+                $source = $group === 'legal' && in_array($locale, ['ko', 'th', 'vi'], true) ? 'ko' : 'en';
+                $this->assertSame($keyPaths(trans($group, [], $source)), $keyPaths(trans($group, [], $locale)), $locale.'/'.$group.' translation keys');
             }
+        }
+    }
+
+    public function test_new_catalogs_preserve_placeholders_and_render_email_validation_and_plural_forms(): void
+    {
+        $placeholders = static function (mixed $line): array {
+            preg_match_all('/(?<![\pL\pN]):[a-z_][a-z_0-9]*/iu', is_string($line) ? $line : '', $matches);
+            $tokens = $matches[0];
+            sort($tokens);
+
+            return $tokens;
+        };
+
+        foreach (['th', 'vi'] as $locale) {
+            foreach (['ui', 'quiz', 'messages', 'js', 'legal', 'fan_garden', 'validation', 'seo', 'share', 'fan_post_list', 'rewarded_ad'] as $group) {
+                $source = Arr::dot(trans($group, [], $group === 'legal' ? 'ko' : 'en'));
+                $translation = Arr::dot(trans($group, [], $locale));
+                foreach ($source as $key => $line) {
+                    $this->assertSame($placeholders($line), $placeholders($translation[$key]), "$locale/$group.$key");
+                }
+            }
+            app()->setLocale($locale);
+            foreach ([0, 1, 3] as $days) {
+                $line = trans_choice('fan_garden.flower_duration', $days, ['days' => $days]);
+                $this->assertStringNotContainsString('|', $line);
+                $this->assertStringNotContainsString(':days', $line);
+            }
+            $error = validator(['nickname' => 'x'], ['nickname' => 'min:2'])->errors()->first('nickname');
+            $this->assertStringContainsString('2', $error);
+            $this->assertStringNotContainsString(':min', $error);
+            $mail = (new EmailVerificationCode('123456'))->locale($locale);
+            $this->assertSame(__('messages.verification_email_subject'), $mail->envelope()->subject);
+            $this->assertStringContainsString('lang="'.$locale.'"', $mail->render());
+            $this->assertStringContainsString('123456', $mail->render());
+            $this->withSession(['locale' => $locale])->get('/auth/google/callback?error=access_denied')
+                ->assertRedirect()->assertSessionHas('auth_error', __('messages.google_cancelled', [], $locale));
+        }
+    }
+
+    public function test_korean_source_legal_translations_preserve_public_facts_and_structure(): void
+    {
+        $source = trans('legal', [], 'ko');
+        foreach (['th', 'vi'] as $locale) {
+            $translation = trans('legal', [], $locale);
+            $this->assertSame($source['effective_date_placeholder'], $translation['effective_date_placeholder']);
+            $this->assertSame(array_keys(Arr::dot($source)), array_keys(Arr::dot($translation)));
+            $privacy = LegalDocuments::content('privacy', $locale);
+            $terms = LegalDocuments::content('terms', $locale);
+            $this->assertSame(10, substr_count($privacy, '<section>'));
+            $this->assertSame(10, substr_count($terms, '<section>'));
+            $this->assertStringContainsString('NBRID', $privacy);
+            $this->assertStringContainsString('help@idolranking.com', $privacy);
+            $this->assertStringContainsString('help@idolranking.com', $terms);
+            foreach (['IP', 'User-Agent', '90', 'Hostinger', 'Asia/Seoul'] as $fact) {
+                $this->assertStringContainsString($fact, $privacy);
+            }
+            $this->assertDoesNotMatchRegularExpression('/\p{Hangul}/u', $privacy.$terms);
+        }
+        $this->assertStringContainsString('quyền của người tiêu dùng', LegalDocuments::content('terms', 'vi'));
+    }
+
+    public function test_attendance_and_quiz_daily_copy_uses_korea_standard_time_in_every_locale(): void
+    {
+        foreach (array_keys(config('locales.public')) as $locale) {
+            foreach (['ui.attendance_once_utc_day', 'ui.once_per_utc_day', 'quiz.daily_rule', 'ui.quiz_perfect_daily_rule'] as $key) {
+                $copy = __($key, [], $locale);
+                $this->assertStringContainsString('KST', $copy, "$locale/$key");
+                $this->assertStringNotContainsString('UTC', $copy, "$locale/$key");
+            }
+            $this->assertStringContainsString('2026-12-07', __('quiz.weekly_ranking_period', ['start' => '2026-12-07'], $locale));
         }
     }
 

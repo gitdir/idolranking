@@ -51,6 +51,7 @@ return array (
     'zoom_in' => 'Ampliar',
     'zoom_out' => 'Reduzir',
     'zoom_reset' => 'Redefinir zoom',
+    'top_voted_description' => 'Votar em um idol aumenta seu nível de afeto. Com mais afeto, você pode plantar sementes.',
     'top_voted' => 'Meus idols favoritos',
     'affection' => 'Afinidade',
     'plant_seed' => 'Plantar uma semente para :name',

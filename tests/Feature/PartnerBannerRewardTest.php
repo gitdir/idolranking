@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Support\BusinessTime;
 use App\Support\HeartRewardManager;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -64,7 +65,7 @@ class PartnerBannerRewardTest extends TestCase
         $this->assertDatabaseHas('heart_histories', [
             'member_idx' => 1, 'amount' => 37, 'balance_after' => 237,
             'reason' => HeartRewardManager::PARTNER_BANNER_REASON,
-            'operation_key' => 'partner_banner:'.$bannerIdx.':1:'.now()->format('Ymd'),
+            'operation_key' => 'partner_banner:'.$bannerIdx.':1:'.now(BusinessTime::ZONE)->format('Y-m-d'),
         ]);
     }
 
@@ -125,7 +126,7 @@ class PartnerBannerRewardTest extends TestCase
         $this->assertSame(25, (int) DB::table('members')->where('idx', 3)->value('heart_balance'));
         $this->assertDatabaseHas('heart_histories', [
             'member_idx' => 3, 'actor_member_idx' => 2, 'amount' => 25,
-            'operation_key' => 'partner_banner:'.$bannerIdx.':3:'.now()->format('Ymd'),
+            'operation_key' => 'partner_banner:'.$bannerIdx.':3:'.now(BusinessTime::ZONE)->format('Y-m-d'),
         ]);
     }
 
@@ -179,7 +180,7 @@ class PartnerBannerRewardTest extends TestCase
         $this->assertSame(25, (int) DB::table('members')->where('idx', 3)->value('heart_balance'));
         $this->assertDatabaseHas('heart_histories', [
             'member_idx' => 3, 'actor_member_idx' => 2, 'amount' => 25,
-            'operation_key' => 'partner_banner:'.$bannerIdx.':3:'.now()->format('Ymd'),
+            'operation_key' => 'partner_banner:'.$bannerIdx.':3:'.now(BusinessTime::ZONE)->format('Y-m-d'),
         ]);
     }
 }

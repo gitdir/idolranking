@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Schema;
 
 final class LegalDocuments
 {
-    public const LOCALES = ['ko', 'en', 'ja', 'id', 'pt-BR', 'zh-CN', 'es'];
+    public const LOCALES = ['ko', 'en', 'ja', 'id', 'pt-BR', 'zh-CN', 'es', 'th', 'vi'];
 
     public static function content(string $type, string $locale): string
     {

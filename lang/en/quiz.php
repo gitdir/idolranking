@@ -77,7 +77,7 @@ return [
     'reward_guide_title' => 'Heart Reward Guide',
     'reward_guide_description' => 'Participant rewards are issued automatically according to site policy.',
     'perfect_score_reward_label' => 'Perfect Score Reward',
-    'daily_rule' => 'Each member can participate once per quiz per calendar day. Hearts are awarded only when every answer is correct.',
+    'daily_rule' => 'Each member can participate once per quiz per day in Korea Standard Time (KST). Hearts are awarded only when every answer is correct.',
     'reward_range' => ':label: +:range Hearts',
     'reward_unavailable' => 'Perfect-score Heart rewards are currently unavailable.',
     'question_tab' => 'Question :number',

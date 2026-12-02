@@ -97,7 +97,7 @@ class AuthController extends Controller
             $codeHash = $this->verificationCodeHash($email, $code);
         } while (is_array($current) && isset($current['code_hash']) && hash_equals((string) $current['code_hash'], $codeHash));
         try {
-            Mail::to($email)->send(new EmailVerificationCode($code));
+            Mail::to($email)->locale(app()->getLocale())->send(new EmailVerificationCode($code));
         } catch (\Throwable $exception) {
             report($exception);
 

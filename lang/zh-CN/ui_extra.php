@@ -359,7 +359,7 @@ return array (
   'attendance_description_prefix' => '留言即可获得爱心。随机获得奖励。',
   'attendance_description_suffix' => '办理入住时会显示爱心图案。',
   'attendance_check_in' => '每日签到',
-  'attendance_once_utc_day' => '每个世界协调时 (UTC) 日限签到一次',
+  'attendance_once_utc_day' => '按韩国标准时间（KST）每天可签到一次',
   'attendance_complete_today' => '您今天已办理入住。',
   'attendance_reward_unavailable' => '每日签到功能暂时无法使用。',
   'attendance_sign_in_prompt' => '登录即可分享消息并获得今日的心形奖励。',

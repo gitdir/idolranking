@@ -51,6 +51,7 @@ return array (
     'zoom_in' => 'Acercar',
     'zoom_out' => 'Alejar',
     'zoom_reset' => 'Restablecer zoom',
+    'top_voted_description' => 'Votar por un idol aumenta tu nivel de afecto. Cuando sube, puedes plantar semillas.',
     'top_voted' => 'Mis idols favoritos',
     'affection' => 'Afecto',
     'plant_seed' => 'Plantar una semilla para :name',

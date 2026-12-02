@@ -237,7 +237,7 @@ if (localizationEditor) {
     const localizationEmpty = localizationEditor.querySelector('[data-localization-empty]');
     const englishNameInput = document.querySelector('input[name="english_name"]');
     const languageFeedback = localizationEditor.querySelector('[data-language-feedback]');
-    const languageLabels = { en: '영어', ko: '한국어', ja: '일본어', 'zh-CN': '중국어 간체', 'zh-TW': '중국어 번체' };
+    const languageLabels = { en: '영어', ko: '한국어', ja: '일본어', 'zh-CN': '중국어 간체', 'zh-TW': '중국어 번체', th: '태국어', vi: '베트남어' };
 
     const languageCode = (row) => row.querySelector('[data-language-code]')?.value.trim() ?? '';
     const refreshLanguageRow = (row, clearOnLeave = false) => {

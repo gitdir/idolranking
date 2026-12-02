@@ -359,7 +359,7 @@ return array (
   'attendance_description_prefix' => 'Tinggalkan pesan singkat dan dapatkan Hati. Terima hadiah acak berupa',
   'attendance_description_suffix' => 'Hati saat Anda melakukan check-in.',
   'attendance_check_in' => 'Check-in Harian',
-  'attendance_once_utc_day' => 'Satu kali check-in per hari UTC.',
+  'attendance_once_utc_day' => 'Check-in sekali sehari menurut Waktu Standar Korea (KST)',
   'attendance_complete_today' => 'Anda telah melakukan check-in hari ini.',
   'attendance_reward_unavailable' => 'Layanan check-in harian untuk sementara tidak tersedia.',
   'attendance_sign_in_prompt' => 'Masuk untuk berbagi pesan dan menerima hadiah Hati hari ini.',

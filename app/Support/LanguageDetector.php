@@ -18,12 +18,15 @@ final class LanguageDetector
         $hangul = preg_match_all('/[\x{AC00}-\x{D7A3}]/u', $text);
         $kana = preg_match_all('/[\x{3040}-\x{30FF}]/u', $text);
         $han = preg_match_all('/\p{Han}/u', $text);
+        $thai = preg_match_all('/(?=\p{L})\p{Thai}/u', $text);
         if ($hangul >= 12 && $hangul / $letters >= .65) return 'ko';
         if ($kana >= 8 && ($kana + $han) / $letters >= .65) return 'ja';
         if ($han >= 12 && $kana === 0 && $han / $letters >= .65) return 'zh';
+        if ($thai >= 12 && $thai / $letters >= .65) return 'th';
 
         // Avoid forcing a single label onto captions with substantial prose in two scripts.
-        if (($hangul + $kana + $han) >= 12 && ($hangul + $kana + $han) / $letters >= .25) return null;
+        $scriptLetters = $hangul + $kana + $han + $thai;
+        if ($scriptLetters >= 12 && $scriptLetters / $letters >= .25) return null;
         if ($letters < 25 || count(preg_split('/\s+/u', $text, -1, PREG_SPLIT_NO_EMPTY)) < 4) return null;
 
         $scores = [];

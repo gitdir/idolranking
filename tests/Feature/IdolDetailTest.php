@@ -400,7 +400,7 @@ class IdolDetailTest extends TestCase
             ['idol_idx' => 102, 'language_code' => 'ko', 'localized_name' => '테스트 그룹', 'description' => null,
                 'genre' => null, 'leader' => '한국 리더', 'created_at' => now(), 'updated_at' => now()],
         ]);
-        foreach (['ko', 'en', 'ja', 'zh-CN', 'es', 'pt-BR', 'id'] as $locale) {
+        foreach (['ko', 'en', 'ja', 'zh-CN', 'es', 'pt-BR', 'id', 'th', 'vi'] as $locale) {
             $this->withSession(['locale' => $locale])->get(\App\Support\PublicUrl::idol(101))->assertOk()
                 ->assertSee('datetime="2015-10-20">2015-10-20', false)
                 ->assertSee('datetime="2017-06">2017-06', false)

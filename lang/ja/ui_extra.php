@@ -359,7 +359,7 @@ return array (
   'attendance_description_prefix' => '短いメッセージを残してハートを獲得しましょう。ランダムな報酬を受け取ります。',
   'attendance_description_suffix' => 'チェックイン時にハートマークを送ってください。',
   'attendance_check_in' => '毎日のチェックイン',
-  'attendance_once_utc_day' => 'UTC日ごとに1回のチェックイン',
+  'attendance_once_utc_day' => '韓国標準時（KST）で1日1回チェックインできます',
   'attendance_complete_today' => '本日チェックインされました',
   'attendance_reward_unavailable' => '現在、毎日のチェックインは一時的にご利用いただけません。',
   'attendance_sign_in_prompt' => 'ログインしてメッセージを共有し、今日のハート報酬を受け取りましょう。',

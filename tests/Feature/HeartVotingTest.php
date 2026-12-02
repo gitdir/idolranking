@@ -122,7 +122,8 @@ class HeartVotingTest extends TestCase
         config(['app.debug' => true]);
         Log::spy();
 
-        foreach (array_keys(config('locales.public')) as $locale) {
+        $locales = array_keys(config('locales.public'));
+        foreach ($locales as $locale) {
             $this->withSession(['member_idx' => 1, 'locale' => $locale])->postJson('/votes', [
                 'idol_idx' => 10, 'heart_amount' => 25, 'request_key' => 'missing-country-vote-001',
             ])->assertInternalServerError()->assertExactJson([
@@ -130,7 +131,7 @@ class HeartVotingTest extends TestCase
             ]);
         }
 
-        Log::shouldHaveReceived('error')->times(7)->with('Vote database operation failed.', [
+        Log::shouldHaveReceived('error')->times(count($locales))->with('Vote database operation failed.', [
             'exception_class' => \Illuminate\Database\QueryException::class,
             'sqlstate' => 'HY000',
             'driver_code' => 1,

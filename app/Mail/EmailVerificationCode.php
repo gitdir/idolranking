@@ -18,7 +18,7 @@ class EmailVerificationCode extends Mailable
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: 'IDOL RANKING - Email Verification Code');
+        return new Envelope(subject: __('messages.verification_email_subject'));
     }
 
     public function content(): Content

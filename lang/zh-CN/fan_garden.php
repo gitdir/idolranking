@@ -51,6 +51,7 @@ return array (
     'zoom_in' => '放大',
     'zoom_out' => '缩小',
     'zoom_reset' => '重置缩放',
+    'top_voted_description' => '为偶像投票可以提升好感度。好感度提高后，就可以播种。',
     'top_voted' => '我最喜爱的偶像',
     'affection' => '喜爱度',
     'plant_seed' => '为 :name 播种',

@@ -162,7 +162,7 @@ return [
     'attendance_description' => '짧은 메시지를 남기고 하트를 받아 커뮤니티의 출석 메시지를 확인해 보세요.',
     'attendance_description_prefix' => '짧은 메시지를 남기고 하트를 받아보세요. 출석 시',
     'attendance_description_suffix' => '중 랜덤으로 지급됩니다.',
-    'attendance_check_in' => '일일 출석', 'attendance_once_utc_day' => 'UTC 기준 하루 한 번 출석할 수 있습니다',
+    'attendance_check_in' => '일일 출석', 'attendance_once_utc_day' => '한국 시간(KST) 기준 하루 한 번 출석할 수 있습니다',
     'attendance_complete_today' => '오늘 출석을 완료했습니다', 'attendance_reward_unavailable' => '현재 출석 체크를 이용할 수 없습니다.',
     'attendance_sign_in_prompt' => '로그인하고 메시지를 남겨 오늘의 하트 보상을 받으세요.',
     'attendance_text_only_hint' => '텍스트만 입력 · 최대 200자', 'attendance_community' => '커뮤니티 출석 메시지',

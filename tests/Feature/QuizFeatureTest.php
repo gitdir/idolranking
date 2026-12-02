@@ -484,10 +484,10 @@ class QuizFeatureTest extends TestCase
         $this->assertStringNotContainsString('quiz-list-create-button', $guestMarkup);
     }
 
-    public function test_quiz_list_shows_completion_badge_only_for_member_completed_today_in_utc(): void
+    public function test_quiz_list_shows_completion_badge_only_for_member_completed_today_in_kst(): void
     {
         config(['app.timezone' => 'UTC']);
-        $this->travelTo(Carbon::parse('2026-10-25 23:59:50', 'UTC'));
+        $this->travelTo(Carbon::parse('2026-10-25 23:59:50', 'Asia/Seoul'));
 
         $this->flushSession()->get(route('quizzes.index'))->assertOk()
             ->assertDontSee('quiz-list-completed-badge', false);
@@ -512,7 +512,7 @@ class QuizFeatureTest extends TestCase
             ->assertSee('class="quiz-list-completed-badge"', false)
             ->assertSee(__('quiz.today_completed_badge'));
 
-        $this->travelTo(Carbon::parse('2026-10-26 00:00:10', 'UTC'));
+        $this->travelTo(Carbon::parse('2026-10-26 00:00:10', 'Asia/Seoul'));
         $this->withSession(['member_idx' => 2])->get(route('quizzes.index'))->assertOk()
             ->assertDontSee('quiz-list-completed-badge', false);
     }

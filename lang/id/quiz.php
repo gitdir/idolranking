@@ -77,7 +77,7 @@ return array (
   'reward_guide_title' => 'Panduan Hadiah untuk Jantung',
   'reward_guide_description' => 'Hadiah bagi peserta diberikan secara otomatis sesuai dengan kebijakan situs.',
   'perfect_score_reward_label' => 'Hadiah Nilai Sempurna',
-  'daily_rule' => 'Setiap anggota dapat berpartisipasi sekali per kuis per hari kalender. Hati hanya diberikan jika semua jawaban benar.',
+  'daily_rule' => 'Setiap anggota dapat mengikuti setiap kuis sekali sehari menurut Waktu Standar Korea (KST). Heart hanya diberikan jika semua jawaban benar.',
   'reward_range' => ':label: +:range Hati',
   'reward_unavailable' => 'Hadiah Hati dengan skor sempurna saat ini tidak tersedia.',
   'question_tab' => 'Pertanyaan :number',

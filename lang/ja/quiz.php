@@ -77,7 +77,7 @@ return array (
   'reward_guide_title' => 'ハート報酬ガイド',
   'reward_guide_description' => '参加者への報酬は、サイトのポリシーに従って自動的に付与されます。',
   'perfect_score_reward_label' => '満点報酬',
-  'daily_rule' => '各メンバーは、1暦日につき1回、クイズに参加できます。ハートは、すべての解答が正解した場合にのみ付与されます。',
+  'daily_rule' => '会員はクイズごとに韓国標準時（KST）で1日1回参加できます。全問正解した場合にのみハートが付与されます。',
   'reward_range' => ':label: +:range ハート',
   'reward_unavailable' => '満点獲得時のハート報酬は現在ご利用いただけません。',
   'question_tab' => '質問 :number',

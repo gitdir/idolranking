@@ -45,20 +45,16 @@
             <div class="idol-request-fields-grid">
             @php($defaultSourceLanguage = app()->getLocale())
             @php($sourceLanguage = old('source_language_code', $defaultSourceLanguage))
-            @php($languageNames = ['ko' => __('ui.language_korean'), 'en' => __('ui.language_english'), 'ja' => __('ui.language_japanese'), 'es' => 'Español', 'id' => 'Bahasa Indonesia', 'pt-BR' => 'Português', 'zh-CN' => __('ui.language_chinese_simplified'), 'zh-TW' => __('ui.language_chinese_traditional')])
+            @php($sourceLanguage = is_string($sourceLanguage) ? $sourceLanguage : '')
+            @php($languageNames = ['ko' => __('ui.language_korean'), 'en' => __('ui.language_english'), 'ja' => __('ui.language_japanese'), 'es' => 'Español', 'id' => 'Bahasa Indonesia', 'pt-BR' => 'Português', 'zh-CN' => __('ui.language_chinese_simplified'), 'zh-TW' => __('ui.language_chinese_traditional'), 'th' => config('locales.public.th'), 'vi' => config('locales.public.vi')])
             <div class="fan-post-create-field idol-request-source-language-field idol-request-field-full">
                 <label for="idol-request-source-language">{{ __('ui.source_language') }} <span>*</span></label>
                 <div>
                     <select id="idol-request-source-language" class="fan-post-sort-select" name="source_language_code" required disabled data-progressive-required>
-                        <option value="" disabled @selected(!in_array($sourceLanguage, ['ko', 'en', 'ja', 'es', 'id', 'pt-BR', 'zh-CN', 'zh-TW'], true))>{{ __('ui.source_language_select') }}</option>
-                        <option value="ko" @selected($sourceLanguage === 'ko')>{{ __('ui.language_korean') }} (KO)</option>
-                        <option value="en" @selected($sourceLanguage === 'en')>{{ __('ui.language_english') }} (EN)</option>
-                        <option value="ja" @selected($sourceLanguage === 'ja')>{{ __('ui.language_japanese') }} (JA)</option>
-                        <option value="es" @selected($sourceLanguage === 'es')>Español (ES)</option>
-                        <option value="id" @selected($sourceLanguage === 'id')>Bahasa Indonesia (ID)</option>
-                        <option value="pt-BR" @selected($sourceLanguage === 'pt-BR')>Português (PT-BR)</option>
-                        <option value="zh-CN" @selected($sourceLanguage === 'zh-CN')>{{ __('ui.language_chinese_simplified') }} (ZH-CN)</option>
-                        <option value="zh-TW" @selected($sourceLanguage === 'zh-TW')>{{ __('ui.language_chinese_traditional') }} (ZH-TW)</option>
+                        <option value="" disabled @selected(!array_key_exists($sourceLanguage, $languageNames))>{{ __('ui.source_language_select') }}</option>
+                        @foreach ($languageNames as $code => $label)
+                            <option value="{{ $code }}" @selected($sourceLanguage === $code)>{{ $label }} ({{ strtoupper($code) }})</option>
+                        @endforeach
                     </select>
                     <small>{{ __('ui.source_language_help') }}</small>
                 </div>

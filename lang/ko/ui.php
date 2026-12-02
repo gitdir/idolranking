@@ -70,7 +70,7 @@ $translations = [
     'quiz_creator_reward_scope' => '퀴즈와 참여자마다 1회 지급',
     'quiz_creator_reward_rule' => '정답 여부와 관계없이, 다른 회원이 퀴즈를 처음 완료하면 제작자가 하트를 받습니다.',
     'activity_quiz_perfect' => '퀴즈 풀기', 'activity_quiz_perfect_desc' => '모든 문제를 맞혀야 하트를 받을 수 있어요. 퀴즈별 하루 1회 참여하며, 오답도 참여로 기록됩니다.',
-    'quiz_perfect_daily_rule' => '퀴즈별 하루 한 번 참여할 수 있으며 오답도 참여 기록에 포함됩니다.',
+    'quiz_perfect_daily_rule' => '퀴즈별로 한국 시간(KST) 기준 하루 한 번 참여할 수 있으며, 오답도 참여 기록에 포함됩니다.',
     'quiz_perfect_reward_scope' => '퀴즈 만점 시 퀴즈당 1회 지급',
     'create_quiz' => '퀴즈 만들기', 'solve_quizzes' => '퀴즈 풀기',
     'activity_recommend' => '추천 받기', 'activity_recommend_desc' => '내 팬 포스트 추천을 받아보세요!',
@@ -86,7 +86,7 @@ $translations = [
     'check_in_message_label' => '출석 메시지',
     'check_in_message_placeholder' => '오늘 하루를 짧은 메시지로 남겨 보세요.',
     'check_in_language' => '메시지 언어', 'check_in_submit' => '출석 등록',
-    'check_in_complete_today' => '오늘 출석을 완료했습니다', 'once_per_utc_day' => 'UTC 기준 하루 1회',
+    'check_in_complete_today' => '오늘 출석을 완료했습니다', 'once_per_utc_day' => '한국 시간(KST) 기준 하루 1회',
     'minimum_hearts' => '최소 하트', 'maximum_hearts' => '최대 하트',
 ];
 

@@ -1,11 +1,11 @@
 @php
     $languageCode = (string) ($localization['language_code'] ?? '');
     $isEnglish = $languageCode === 'en';
-    $isOtherLanguage = $languageCode !== '' && !in_array($languageCode, ['en', 'ko', 'ja', 'zh-CN', 'zh-TW'], true);
+    $isOtherLanguage = $languageCode !== '' && !in_array($languageCode, ['en', 'ko', 'ja', 'zh-CN', 'zh-TW', 'th', 'vi'], true);
     $isExistingLanguage = !empty($localization['is_existing']) && empty($template);
     $localizedName = $isEnglish ? $canonicalEnglishName : ($localization['localized_name'] ?? '');
     $aliases = array_values($localization['aliases'] ?? []);
-    $languageLabels = ['en' => '영어', 'ko' => '한국어', 'ja' => '일본어', 'zh-CN' => '중국어 간체', 'zh-TW' => '중국어 번체'];
+    $languageLabels = ['en' => '영어', 'ko' => '한국어', 'ja' => '일본어', 'zh-CN' => '중국어 간체', 'zh-TW' => '중국어 번체', 'th' => '태국어', 'vi' => '베트남어'];
     $languageLabel = $languageLabels[$languageCode] ?? ($languageCode !== '' ? '기타' : '새 언어');
 @endphp
 <article class="admin-multilingual-row" data-localization-row data-row-index="{{ $index }}" data-existing-language="{{ $isExistingLanguage ? 'true' : 'false' }}">
@@ -25,6 +25,8 @@
                 <option value="ja" @selected($languageCode === 'ja')>일본어 (ja)</option>
                 <option value="zh-CN" @selected($languageCode === 'zh-CN')>중국어 간체 (zh-CN)</option>
                 <option value="zh-TW" @selected($languageCode === 'zh-TW')>중국어 번체 (zh-TW)</option>
+                <option value="th" @selected($languageCode === 'th')>태국어 (th)</option>
+                <option value="vi" @selected($languageCode === 'vi')>베트남어 (vi)</option>
                 <option value="other" @selected($isOtherLanguage)>기타</option>
             </select>
             <input type="text" value="{{ $isOtherLanguage ? $languageCode : '' }}" maxlength="10" pattern="[a-z]{2,3}(-[A-Za-z0-9]{2,8})*" placeholder="예: fr" aria-label="사용자 지정 언어 코드" data-custom-language-code @if(!$isOtherLanguage) hidden @endif @disabled($isExistingLanguage)>

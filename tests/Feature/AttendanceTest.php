@@ -393,4 +393,23 @@ class AttendanceTest extends TestCase
             ->assertStatus(503)->assertJsonPath('code', 'translation_error');
         $this->assertDatabaseCount('daily_check_in_translations', 0);
     }
+
+    public function test_thai_and_vietnamese_explicit_targets_are_cached_without_altering_preference(): void
+    {
+        config(['services.google_translate.api_key' => 'test-translation-key']);
+        Http::fake(['*translation.googleapis.com/language/translate/v2*' => Http::sequence()
+            ->push(['data' => ['translations' => [['translatedText' => 'สวัสดี']]]])
+            ->push(['data' => ['translations' => [['translatedText' => 'Xin chào']]]])]);
+        $idx = $this->addCheckIn(1, 'Hello there', 'en');
+        $this->withSession(['locale' => 'ko']);
+
+        foreach (['th' => 'สวัสดี', 'vi' => 'Xin chào'] as $locale => $text) {
+            $url = route('attendance.translation', ['idx' => $idx, 'language' => $locale]);
+            $this->getJson($url)->assertOk()->assertJsonPath('data.content', $text)->assertSessionHas('locale', 'ko');
+            $this->getJson($url)->assertOk()->assertJsonPath('data.content', $text);
+            $this->assertDatabaseHas('daily_check_in_translations', ['daily_check_in_idx' => $idx, 'target_language_code' => $locale]);
+            Http::assertSent(fn ($request) => $request['source'] === 'en' && $request['target'] === $locale);
+        }
+        Http::assertSentCount(2);
+    }
 }

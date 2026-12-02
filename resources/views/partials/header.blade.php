@@ -12,7 +12,7 @@
         $selectedDummyMember = request()->attributes->get('selectedActivityMember');
         $selectedDummyIdx = $isHeaderAdmin && $selectedDummyMember !== null ? (int) $selectedDummyMember->idx : null;
         $activityDummyModeEnabled = $isHeaderAdmin && (bool) request()->attributes->get('activityDummyMode', false);
-        $languageFlags = ['en' => 'us', 'ko' => 'kr', 'ja' => 'jp', 'es' => 'es', 'id' => 'id', 'pt-BR' => 'br', 'zh-CN' => 'cn'];
+        $languageFlags = ['en' => 'us', 'ko' => 'kr', 'ja' => 'jp', 'es' => 'es', 'id' => 'id', 'pt-BR' => 'br', 'zh-CN' => 'cn', 'th' => 'th', 'vi' => 'vn'];
         $headerAvatar = \App\Support\ManagedImageStorage::publicUrl($headerMember?->profile_image_path);
         $inviteRewardAmount = number_format(app(\App\Support\HeartRewardManager::class)->configuredAmount('invite_friend'));
         $drawerLikesPercentile = $headerMember
@@ -267,7 +267,7 @@
                         <div class="language-selector-menu" id="header-language-menu" role="menu" aria-label="{{ __('ui.select_language') }}" hidden data-language-menu>
                             <div class="language-selector-menu-options" role="presentation">
                                 @foreach (config('locales.public', []) as $localeCode => $localeName)
-                                    <button class="language-selector-option" type="button" role="menuitemradio" aria-checked="{{ app()->getLocale() === $localeCode ? 'true' : 'false' }}" data-language-option="{{ $localeCode }}">
+                                    <button class="language-selector-option" type="button" role="menuitemradio" lang="{{ $localeCode }}" aria-checked="{{ app()->getLocale() === $localeCode ? 'true' : 'false' }}" data-language-option="{{ $localeCode }}">
                                         <img class="language-selector-option-flag" src="{{ asset('images/flags/'.($languageFlags[$localeCode] ?? 'us').'.svg') }}" alt="" aria-hidden="true">
                                         <span>{{ $localeName }}</span>
                                     </button>

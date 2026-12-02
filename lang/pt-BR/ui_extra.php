@@ -359,7 +359,7 @@ return array (
   'attendance_description_prefix' => 'Deixe uma mensagem curta e ganhe Corações. Receba uma recompensa aleatória de',
   'attendance_description_suffix' => 'Corações quando você faz check-in.',
   'attendance_check_in' => 'Check-in diário',
-  'attendance_once_utc_day' => 'Um check-in por dia UTC',
+  'attendance_once_utc_day' => 'Um check-in por dia no horário padrão da Coreia (KST)',
   'attendance_complete_today' => 'Você fez o check-in hoje.',
   'attendance_reward_unavailable' => 'O check-in diário está temporariamente indisponível.',
   'attendance_sign_in_prompt' => 'Inicie sessão para partilhar uma mensagem e receber a recompensa de Coração de hoje.',

@@ -77,7 +77,7 @@ return [
     'reward_guide_title' => '하트 보상 안내',
     'reward_guide_description' => '참여자 보상은 운영 정책에 따라 자동 지급됩니다.',
     'perfect_score_reward_label' => '만점 보상',
-    'daily_rule' => '회원은 퀴즈별로 서비스 날짜 기준 하루 한 번 참여할 수 있습니다. 모든 문제를 맞힌 경우에만 하트가 지급됩니다.',
+    'daily_rule' => '회원은 퀴즈별로 한국 시간(KST) 기준 하루 한 번 참여할 수 있습니다. 모든 문제를 맞힌 경우에만 하트가 지급됩니다.',
     'reward_range' => ':label: 하트 +:range개',
     'reward_unavailable' => '현재 만점 하트 보상을 받을 수 없습니다.',
     'question_tab' => ':number번 문제',

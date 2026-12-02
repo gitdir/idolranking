@@ -428,10 +428,10 @@ class MyPageTest extends TestCase
         $this->assertSame(6, substr_count($html, 'href="'.route('member.fan-posts', ['member_code' => 'memberCodeA1']).'"'));
     }
 
-    public function test_member_fan_posts_are_paginated_twenty_and_keep_sort_query(): void
+    public function test_member_fan_posts_are_paginated_twenty_eight_and_keep_sort_query(): void
     {
         $this->database();
-        for ($idx = 1; $idx <= 22; $idx++) {
+        for ($idx = 1; $idx <= 30; $idx++) {
             DB::table('fan_posts')->insert([
                 'idx' => $idx,
                 'member_idx' => 1,
@@ -462,13 +462,13 @@ class MyPageTest extends TestCase
             ->assertDontSee('Another member post');
 
         $response->assertViewHas('fanPosts', function ($posts) {
-            $this->assertSame(20, $posts->count());
-            $this->assertSame(22, $posts->total());
-            $this->assertSame('Member post 22', $posts->items()[0][2]);
+            $this->assertSame(28, $posts->count());
+            $this->assertSame(30, $posts->total());
+            $this->assertSame('Member post 30', $posts->items()[0][2]);
             $this->assertStringContainsString('sort=latest', $posts->url(2));
             return true;
         });
-        $this->assertSame(20, substr_count($response->getContent(), 'class="fan-post-card"'));
+        $this->assertSame(28, substr_count($response->getContent(), 'class="fan-post-card"'));
     }
 
     public function test_canonical_member_page_is_public_empty_safe_and_rejects_inaccessible_members(): void

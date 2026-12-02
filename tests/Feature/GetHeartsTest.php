@@ -89,7 +89,7 @@ class GetHeartsTest extends TestCase
             ->assertSee('href="'.route('quizzes.create').'"', false)
             ->assertSee('href="'.route('quizzes.index').'"', false)
             ->assertSee('Once per quiz and participating member')
-            ->assertSee('Each quiz can be attempted once per day; incorrect attempts count.')
+            ->assertSee('Each quiz can be attempted once per day in Korea Standard Time (KST). Incorrect attempts count.')
             ->assertDontSee('Publish a quiz and earn Hearts!');
 
         $document = new \DOMDocument();

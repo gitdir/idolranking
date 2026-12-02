@@ -45,17 +45,17 @@ class GoogleAuthController extends Controller
     public function callback(Request $request)
     {
         if ($request->filled('error')) {
-            return $this->authenticationError($request, 'Google sign-in was cancelled or could not be completed.');
+            return $this->authenticationError($request, __('messages.google_cancelled'));
         }
 
         try {
             $googleUser = Socialite::driver('google')->user();
         } catch (InvalidStateException $exception) {
-            return $this->authenticationError($request, 'Your Google sign-in session expired. Please try again.');
+            return $this->authenticationError($request, __('messages.google_signin_expired'));
         } catch (\Throwable $exception) {
             Log::warning('Google OAuth callback failed.', ['exception' => $exception::class]);
 
-            return $this->authenticationError($request, 'Google sign-in could not be completed. Please try again.');
+            return $this->authenticationError($request, __('messages.google_signin_failed'));
         }
 
         $providerId = trim((string) $googleUser->getId());
@@ -64,10 +64,10 @@ class GoogleAuthController extends Controller
         $emailVerified = ($rawUser['verified_email'] ?? $rawUser['email_verified'] ?? false) === true;
 
         if ($providerId === '' || $email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            return $this->authenticationError($request, 'Google did not provide a valid email address.');
+            return $this->authenticationError($request, __('messages.google_invalid_email'));
         }
         if (!$emailVerified) {
-            return $this->authenticationError($request, 'Your Google email address must be verified before signing in.');
+            return $this->authenticationError($request, __('messages.google_unverified_email'));
         }
 
         $linkedMember = DB::table('member_social_accounts as social')
@@ -79,12 +79,12 @@ class GoogleAuthController extends Controller
             if (mb_strtolower((string) $linkedMember->email) !== $email) {
                 $this->recordLogin($request, $linkedMember->idx, 'failed', 'google_email_mismatch');
 
-                return $this->authenticationError($request, 'This Google account does not match the linked email address.');
+                return $this->authenticationError($request, __('messages.google_email_mismatch'));
             }
             if ($linkedMember->member_level <= 0 || $linkedMember->status !== 'active' || $linkedMember->deleted_at !== null) {
                 $this->recordLogin($request, $linkedMember->idx, 'failed', 'member_unavailable');
 
-                return $this->authenticationError($request, 'This account is not available.');
+                return $this->authenticationError($request, __('messages.google_account_unavailable'));
             }
 
             return $this->login($request, $linkedMember->idx);
@@ -101,7 +101,7 @@ class GoogleAuthController extends Controller
                 || $existingMember->member_level >= 10 || $existingMember->is_dummy) {
                 $this->recordLogin($request, $existingMember->idx, 'failed', 'google_link_not_allowed');
 
-                return $this->authenticationError($request, 'This account cannot be linked with Google. Sign in with your existing method.');
+                return $this->authenticationError($request, __('messages.google_link_not_allowed'));
             }
 
             try {
@@ -135,7 +135,7 @@ class GoogleAuthController extends Controller
             if ($memberIdx === null) {
                 $this->recordLogin($request, $existingMember->idx, 'failed', 'google_link_conflict');
 
-                return $this->authenticationError($request, 'This account is already linked or unavailable. Sign in with your existing method.');
+                return $this->authenticationError($request, __('messages.google_already_linked'));
             }
 
             return $this->login($request, $memberIdx);
@@ -155,7 +155,7 @@ class GoogleAuthController extends Controller
     {
         $signup = $this->signupState($request);
         if ($signup === null) {
-            return $this->authenticationError($request, 'Your Google sign-up session is missing or expired. Please try again.');
+            return $this->authenticationError($request, __('messages.google_signup_expired'));
         }
 
         $suggestedNickname = trim((string) ($signup['name'] ?? ''));
@@ -170,7 +170,7 @@ class GoogleAuthController extends Controller
     {
         $signup = $this->signupState($request);
         if ($signup === null) {
-            return $this->authenticationError($request, 'Your Google sign-up session is missing or expired. Please try again.');
+            return $this->authenticationError($request, __('messages.google_signup_expired'));
         }
 
         $request->merge([
@@ -181,8 +181,8 @@ class GoogleAuthController extends Controller
             'nickname' => ['bail', 'required', 'string', 'min:2', 'max:20', new AllowedNickname, Rule::unique('members', 'nickname')],
             'country_code' => ['required', 'string', Rule::in(Countries::codes())],
         ], [
-            'nickname.min' => 'Nickname must be between 2 and 20 characters.',
-            'nickname.max' => 'Nickname must be between 2 and 20 characters.',
+            'nickname.min' => __('messages.google_nickname_length'),
+            'nickname.max' => __('messages.google_nickname_length'),
         ]);
         if ($validator->fails()) {
             return back()->withErrors($validator)->withInput();
@@ -234,7 +234,7 @@ class GoogleAuthController extends Controller
                     || DB::table('members')->where('nickname', $request->string('nickname')->toString())->exists());
 
             if ($isDuplicateAccount) {
-                return $this->authenticationError($request, 'This Google account, email, or nickname is already registered.');
+                return $this->authenticationError($request, __('messages.google_signup_conflict'));
             }
 
             report($exception);
@@ -243,7 +243,7 @@ class GoogleAuthController extends Controller
                 'registration' => 'Sign-up could not be completed. Please try again.',
             ])->withInput();
         } catch (\RuntimeException $exception) {
-            return $this->authenticationError($request, 'This Google account, email, or nickname is already registered.');
+            return $this->authenticationError($request, __('messages.google_signup_conflict'));
         }
 
         $request->session()->regenerate();

@@ -10,5 +10,7 @@ return [
         'id' => 'Bahasa Indonesia',
         'pt-BR' => 'Português (Brasil)',
         'zh-CN' => '简体中文',
+        'th' => 'ไทย',
+        'vi' => 'Tiếng Việt',
     ],
 ];

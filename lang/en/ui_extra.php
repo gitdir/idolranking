@@ -158,7 +158,7 @@ return [
     'attendance_description' => 'Share a short message, earn Hearts, and see what the community is checking in about.',
     'attendance_description_prefix' => 'Leave a short message and earn Hearts. Receive a random reward of',
     'attendance_description_suffix' => 'Hearts when you check in.',
-    'attendance_check_in' => 'Daily Check-in', 'attendance_once_utc_day' => 'One check-in per UTC day',
+    'attendance_check_in' => 'Daily Check-in', 'attendance_once_utc_day' => 'One check-in per day in Korea Standard Time (KST)',
     'attendance_complete_today' => 'You have checked in today', 'attendance_reward_unavailable' => 'Daily check-in is temporarily unavailable.',
     'attendance_sign_in_prompt' => 'Sign in to share a message and receive today’s Heart reward.',
     'attendance_text_only_hint' => 'Text only · up to 200 characters', 'attendance_community' => 'Community Check-ins',
