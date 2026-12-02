@@ -12,7 +12,7 @@ final class PublicUrl
         abort_if($idol === null || empty($idol->slug), 404);
 
         return PublicNavigation::url($idol->type === 'group' ? 'group.show' : 'idol.show', ['slug' => $idol->slug],
-            $localized ? null : 'en');
+            $localized ? null : PublicNavigation::DEFAULT_LOCALE);
     }
 
     public static function fanPost(int|array|object $value, array $query = []): string

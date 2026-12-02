@@ -50,12 +50,9 @@ class IdolController extends Controller
             : null;
         $resolved = $localizations->resolveMany($group ? [$idol, $group] : [$idol], localizations: $profiles);
         $detailUrl = PublicUrl::idol($idol, localized: true);
-        $alternateUrls = $profiles === null ? [] : PublicNavigation::alternateUrls(
-            $routeName, ['slug' => $idol->slug], $localizations->indexableLocales($idol, $profiles->get($idx)),
-        );
-        if ($request->routeIs('localized.*') && !isset($alternateUrls[app()->getLocale()])) {
-            $alternateUrls = [];
-        }
+        $eligibleLocales = $profiles === null ? null : $localizations->indexableLocales($idol, $profiles->get($idx));
+        $indexable = $eligibleLocales === null || in_array(app()->getLocale(), $eligibleLocales, true);
+        $alternateUrls = $indexable ? PublicNavigation::alternateUrls($routeName, ['slug' => $idol->slug], $eligibleLocales) : [];
         $name = $resolved[(int) $idol->idx]['name'];
         $description = $resolved[(int) $idol->idx]['description'];
         $agency = $resolved[(int) $idol->idx]['agency'];
@@ -206,6 +203,7 @@ class IdolController extends Controller
                 'image' => $imageUrl,
                 'url' => $detailUrl,
                 'alternates' => $alternateUrls,
+                'robots' => $indexable ? null : 'noindex, follow',
                 'type' => 'profile',
             ],
             'structuredData' => \App\Support\StructuredData::idol(

@@ -1,5 +1,6 @@
 <?php
 
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AdminFanGardenFlowerProductController;
 use App\Http\Controllers\AdminFanGardenSeedProductController;
@@ -261,6 +262,27 @@ foreach (['idol', 'group'] as $type) {
 }
 
 if (config('locales.prefixed_public_urls')) {
+    foreach (PublicNavigation::PATHS + PublicNavigation::DETAIL_PATHS as $name => $path) {
+        $detail = isset(PublicNavigation::DETAIL_PATHS[$name]);
+        $alias = Route::get('/ko'.($path === '' ? '' : '/'.$path).($detail ? '/{slug}' : ''),
+            function (Request $request, ?string $slug = null) use ($name) {
+                if ($slug !== null) {
+                    $type = $name === 'group.show' ? 'group' : 'individual';
+                    abort_if($type === 'individual' && ctype_digit($slug), 404);
+                    abort_unless(DB::table('idols')->where('slug', $slug)
+                        ->where('type', $type)->where('status', 'active')->exists(), 404);
+                }
+
+                $target = PublicNavigation::url($name, $slug === null ? [] : ['slug' => $slug], PublicNavigation::DEFAULT_LOCALE);
+                $query = (string) $request->server('QUERY_STRING');
+
+                return redirect()->to($target.($query === '' ? '' : '?'.$query), 301);
+            })->name('legacy.ko.'.$name);
+        if ($detail) {
+            $alias->where('slug', PublicNavigation::SLUG_PATTERN);
+        }
+    }
+
     foreach (PublicNavigation::PREFIXES as $locale => $prefix) {
         if ($prefix === '') {
             continue;

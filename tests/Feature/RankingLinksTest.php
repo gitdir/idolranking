@@ -96,8 +96,8 @@ class RankingLinksTest extends TestCase
         }
 
         $this->withSession(['locale' => 'es']);
-        $this->get('/')->assertOk()->assertSee('<html lang="en">', false)->assertSessionHas('locale', 'es');
-        foreach (['ko' => 'ko', 'ja' => 'ja', 'es' => 'es', 'id' => 'id', 'pt-br' => 'pt-BR', 'zh-cn' => 'zh-CN'] as $prefix => $locale) {
+        $this->get('/')->assertOk()->assertSee('<html lang="ko">', false)->assertSessionHas('locale', 'es');
+        foreach (['en' => 'en', 'ja' => 'ja', 'es' => 'es', 'id' => 'id', 'pt-br' => 'pt-BR', 'zh-cn' => 'zh-CN'] as $prefix => $locale) {
             $this->get('/'.$prefix)->assertOk()->assertSee('<html lang="'.$locale.'">', false)
                 ->assertSee('/'.$prefix.'/ranking/idol', false)
                 ->assertSee('/'.$prefix.'/ranking/group', false)
@@ -113,20 +113,27 @@ class RankingLinksTest extends TestCase
             ->assertSessionHas('locale', 'es');
         $this->post('/language', ['locale' => 'pt-BR', 'return_to' => $ranking])
             ->assertRedirect('/pt-br/ranking/group?gender=girl&month=2025-01')->assertSessionHas('locale', 'pt-BR');
-        $this->get('/ko/ranking/idol')->assertOk()->assertSee('<html lang="ko">', false)->assertSessionHas('locale', 'pt-BR');
+        $this->get('/ranking/idol')->assertOk()->assertSee('<html lang="ko">', false)->assertSessionHas('locale', 'pt-BR');
         $this->get($ranking)->assertOk()->assertSee('<html lang="ja">', false)->assertSessionHas('locale', 'pt-BR');
         $this->get('/privacy')->assertOk()->assertSee('<html lang="pt-BR">', false);
         $this->post('/language', ['locale' => 'en', 'return_to' => '/ko?sort=liked'])
-            ->assertRedirect('/?sort=liked');
+            ->assertRedirect('/en?sort=liked');
+        $this->post('/language', ['locale' => 'ko', 'return_to' => '/en?sort=liked'])->assertRedirect('/?sort=liked');
+        $this->get('/ko?sort=liked')->assertStatus(301)->assertRedirect(rtrim(url('/'), '/').'/?sort=liked');
+        $this->get('/ko/')->assertStatus(301)->assertRedirect(rtrim(url('/'), '/').'/');
+        $this->get('/ko/ranking/group?gender=girl&month=2025-01&page=4')->assertStatus(301)
+            ->assertRedirect('/ranking/group?gender=girl&month=2025-01&page=4');
+        $this->get('/ko/ranking/idol/?tag=two%20words&tag=three')->assertStatus(301)
+            ->assertHeader('Location', url('/ranking/idol').'?tag=two%20words&tag=three');
 
-        $home = $this->get('/ko?sort=latest')->assertOk();
+        $home = $this->get('/en?sort=latest')->assertOk();
         $this->assertCount(18, $home->viewData('posts'));
-        $this->getJson('/ko?'.http_build_query([
+        $this->getJson('/en?'.http_build_query([
             'sort' => 'latest', 'fan_posts_page' => 2, 'fan_posts_window' => $home->viewData('fanPostWindow'),
         ]))->assertOk()->assertJsonPath('next', 3)
             ->assertJsonPath('moreUrl', route('fan-posts.index', ['sort' => 'latest', 'page' => 2]));
 
-        foreach (['/ko/fan-posts', '/ja/admin', '/ko/build/missing.js', '/fr/ranking/idol', '/en', '/pt-BR'] as $path) {
+        foreach (['/ko/fan-posts', '/ja/admin', '/ko/build/missing.js', '/fr/ranking/idol', '/en/votes', '/pt-BR'] as $path) {
             $this->get($path)->assertNotFound();
         }
         $this->get('/ranking/boy?month=2025-01')->assertStatus(301)
@@ -157,15 +164,15 @@ class RankingLinksTest extends TestCase
         $this->addRealRecords();
         $this->withSession(['locale' => 'ko']);
 
-        $prefixes = ['en' => '', 'ko' => '/ko', 'ja' => '/ja', 'es' => '/es', 'id' => '/id', 'pt-BR' => '/pt-br', 'zh-CN' => '/zh-cn'];
+        $prefixes = ['en' => '/en', 'ko' => '', 'ja' => '/ja', 'es' => '/es', 'id' => '/id', 'pt-BR' => '/pt-br', 'zh-CN' => '/zh-cn'];
         $canonicalUrls = [];
         foreach (['home' => '/', 'idol' => '/ranking/idol', 'group' => '/ranking/group'] as $page => $path) {
             $expected = array_map(fn ($prefix) => url($prefix === '' ? $path : $prefix.rtrim($path, '/')), $prefixes);
             if ($page === 'home') {
-                $expected['en'] = rtrim(url('/'), '/').'/';
+                $expected['ko'] = rtrim(url('/'), '/').'/';
             }
             array_push($canonicalUrls, ...array_values($expected));
-            $expected['x-default'] = $expected['en'];
+            $expected['x-default'] = $expected['ko'];
 
             foreach ($prefixes as $locale => $prefix) {
                 $xpath = $this->page($expected[$locale]);
@@ -174,6 +181,10 @@ class RankingLinksTest extends TestCase
                 $this->assertSame(1, $xpath->query('//link[@rel="canonical"]')->length);
                 $this->assertSame($expected[$locale], $xpath->evaluate('string(//link[@rel="canonical"]/@href)'));
                 $this->assertSame($expected[$locale], $xpath->evaluate('string(//meta[@property="og:url"]/@content)'));
+                $localeHome = $locale === 'ko' ? rtrim(url('/'), '/').'/' : url($prefix);
+                $this->assertSame($localeHome, $xpath->evaluate('string(//header//a[@class="brand"]/@href)'));
+                $this->assertSame($localeHome, $xpath->evaluate('string(//footer//a[@class="footer-brand"]/@href)'));
+                $this->assertSame(url($prefix.'/ranking/idol'), $xpath->evaluate('string(//a[contains(@class,"drawer-category-link") and contains(@href,"/ranking/idol")]/@href)'));
                 $actual = [];
                 foreach ($xpath->query('//link[@rel="alternate"][@hreflang]') as $tag) {
                     $language = $tag->getAttribute('hreflang');
@@ -186,13 +197,12 @@ class RankingLinksTest extends TestCase
                 $description = $page === 'home'
                     ? __('seo.homepage_description', [], $locale)
                     : __('seo.ranking_'.$page, [], $locale).' — '.__('seo.description', [], $locale);
-                $socialDescription = $page === 'home' && $locale === 'en' ? __('seo.description', [], 'en') : $description;
                 $this->assertSame($title, $xpath->evaluate('string(//title)'));
                 $this->assertSame($description, $xpath->evaluate('string(//meta[@name="description"]/@content)'));
                 $this->assertSame($title, $xpath->evaluate('string(//meta[@property="og:title"]/@content)'));
                 $this->assertSame($title, $xpath->evaluate('string(//meta[@name="twitter:title"]/@content)'));
-                $this->assertSame($socialDescription, $xpath->evaluate('string(//meta[@property="og:description"]/@content)'));
-                $this->assertSame($socialDescription, $xpath->evaluate('string(//meta[@name="twitter:description"]/@content)'));
+                $this->assertSame($description, $xpath->evaluate('string(//meta[@property="og:description"]/@content)'));
+                $this->assertSame($description, $xpath->evaluate('string(//meta[@name="twitter:description"]/@content)'));
 
                 $heading = $page === 'home'
                     ? __('ui.ranking', [], $locale).' / '.__('ui.fan_posts', [], $locale)
@@ -221,6 +231,7 @@ class RankingLinksTest extends TestCase
         $listed = array_map('strval', $sitemap->xpath('//*[local-name()="loc"]'));
         $this->assertSame([], array_diff($canonicalUrls, $listed));
         $this->assertCount(count($listed), array_unique($listed));
+        $this->assertStringNotContainsString(url('/ko'), implode(' ', $listed));
         $this->assertStringNotContainsString('hreflang=', $this->get('/fan-posts')->assertOk()->getContent());
 
         $filtered = $this->page('/pt-br/ranking/group?gender=girl&month=2025-01&page=4');
@@ -233,15 +244,15 @@ class RankingLinksTest extends TestCase
     public function test_disabled_phase_two_omits_alternates_and_localized_navigation_and_sitemap_entries(): void
     {
         $this->database();
-        $this->withSession(['locale' => 'ko']);
+        $this->withSession(['locale' => 'es']);
         foreach (['/', '/ranking/idol', '/ranking/group'] as $path) {
             $this->get($path)->assertOk()->assertDontSee('hreflang=', false)
-                ->assertDontSee('href="'.url('/ko'), false);
+                ->assertDontSee('href="'.url('/en'), false)->assertSee('<html lang="es">', false);
         }
-        $this->assertStringNotContainsString('/ko/ranking/', $this->get('/sitemap.xml')->assertOk()->streamedContent());
-        $this->assertFalse(app('router')->getRoutes()->hasNamedRoute('localized.ko.home'));
-        $this->assertFalse(app('router')->getRoutes()->hasNamedRoute('localized.ko.idol.show'));
-        $this->assertFalse(app('router')->getRoutes()->hasNamedRoute('localized.ko.group.show'));
+        $this->assertStringNotContainsString('/en/ranking/', $this->get('/sitemap.xml')->assertOk()->streamedContent());
+        $this->assertFalse(app('router')->getRoutes()->hasNamedRoute('localized.en.home'));
+        $this->assertFalse(app('router')->getRoutes()->hasNamedRoute('localized.en.idol.show'));
+        $this->assertFalse(app('router')->getRoutes()->hasNamedRoute('localized.en.group.show'));
     }
 
     public function test_phase_three_detail_routes_share_translation_eligibility_navigation_and_seo(): void
@@ -250,6 +261,7 @@ class RankingLinksTest extends TestCase
         $this->database();
         $this->addRealRecords();
         DB::table('idols')->where('idx', 11)->update(['slug' => 'phase-idol']);
+        DB::table('idols')->where('idx', 12)->update(['slug' => 'phase-english-only']);
         DB::table('idols')->where('idx', 13)->update(['slug' => 'phase-group']);
         DB::table('idols')->where('idx', 14)->update(['slug' => 'phase-hidden', 'status' => 'inactive']);
         DB::table('idol_group_members')->insert(['individual_idx' => 11, 'group_idx' => 13]);
@@ -270,12 +282,15 @@ class RankingLinksTest extends TestCase
         }
 
         $this->withSession(['locale' => 'ja', 'member_idx' => 1]);
-        $prefixes = ['en' => '', 'ko' => '/ko', 'ja' => '/ja', 'es' => '/es', 'id' => '/id', 'pt-BR' => '/pt-br', 'zh-CN' => '/zh-cn'];
+        $prefixes = ['en' => '/en', 'ko' => '', 'ja' => '/ja', 'es' => '/es', 'id' => '/id', 'pt-BR' => '/pt-br', 'zh-CN' => '/zh-cn'];
         foreach ([
             ['/idol/phase-idol', 'ko', 11, 'Person', '현지화 & 아이돌', '이 아이돌은 무대와 음악을 통해 팬들과 소통합니다.'],
             ['/group/phase-group', 'es', 13, 'MusicGroup', 'Actual Boy Group', 'El grupo actúa en festivales y publica música original.'],
         ] as [$path, $eligible, $id, $type, $translatedName, $translatedDescription]) {
-            $alternates = ['en' => url($path), $eligible => url($prefixes[$eligible].$path), 'x-default' => url($path)];
+            $alternates = ['en' => url('/en'.$path), $eligible => url($prefixes[$eligible].$path)];
+            if ($eligible === 'ko') {
+                $alternates['x-default'] = url($path);
+            }
             foreach ($prefixes as $locale => $prefix) {
                 $target = url($prefix.$path);
                 $xpath = $this->page($target.'?page=1&sort=liked');
@@ -314,26 +329,34 @@ class RankingLinksTest extends TestCase
             }
         }
 
-        $this->get('/ko/idol/phase-idol?sort=liked')->assertSessionHas('locale', 'ja')
-            ->assertSee(url('/ko/group/phase-group'), false)
-            ->assertSee(url('/ko/idol/phase-idol?sort=liked&amp;page=2').'#fan-posts-title', false)
+        $this->get('/idol/phase-idol?sort=liked')->assertSessionHas('locale', 'ja')
+            ->assertSee(url('/group/phase-group'), false)
+            ->assertSee(url('/idol/phase-idol?sort=liked&amp;page=2').'#fan-posts-title', false)
             ->assertSee('list=idol&amp;list_key=phase-idol&amp;sort=liked', false);
-        $this->get('/ko/ranking/idol')->assertOk()->assertSee(url('/ko/idol/phase-idol'), false);
-        $this->get('/ko/ranking/group')->assertOk()->assertSee(url('/ko/group/phase-group'), false);
+        $this->get('/ranking/idol')->assertOk()->assertSee(url('/idol/phase-idol'), false);
+        $this->get('/en/ranking/group')->assertOk()->assertSee(url('/en/group/phase-group'), false);
+        $this->get('/en/idol/phase-idol?sort=liked')->assertOk()
+            ->assertSee(url('/en/idol/phase-idol?sort=liked&amp;page=2').'#fan-posts-title', false);
+        $this->get('/en/idol/phase-english-only')->assertOk()
+            ->assertDontSee('noindex, follow', false)->assertDontSee('hreflang=', false);
+        $this->get('/idol/phase-english-only')->assertOk()->assertSee('noindex, follow', false);
         $this->post('/language', ['locale' => 'es', 'return_to' => '/ko/idol/phase-idol?sort=liked&page=2&tracking=discard'])
             ->assertRedirect('/es/idol/phase-idol?sort=liked&page=2');
         $this->post('/language', ['locale' => 'en', 'return_to' => '/es/group/phase-group'])
-            ->assertRedirect('/group/phase-group');
+            ->assertRedirect('/en/group/phase-group');
+        $this->get('/ko/idol/phase-idol?sort=liked&page=2')->assertStatus(301)->assertRedirect('/idol/phase-idol?sort=liked&page=2');
+        $this->head('/ko/group/phase-group')->assertStatus(301)->assertRedirect('/group/phase-group');
         $this->get('/idol/11?sort=liked')->assertStatus(301)->assertRedirect('/idol/phase-idol?sort=liked');
         $this->get('/idol/13')->assertStatus(301)->assertRedirect('/group/phase-group');
         foreach (['/ko/idol/phase-group', '/es/group/phase-idol', '/ko/group/phase-hidden', '/ko/idol/11', '/ko/idol/Phase-Idol'] as $path) {
             $this->get($path)->assertNotFound();
         }
         $sitemap = $this->get('/sitemap.xml')->assertOk()->streamedContent();
-        foreach (['/idol/phase-idol', '/ko/idol/phase-idol', '/group/phase-group', '/es/group/phase-group'] as $path) {
+        foreach (['/idol/phase-idol', '/en/idol/phase-idol', '/en/idol/phase-english-only', '/en/group/phase-group', '/es/group/phase-group'] as $path) {
             $this->assertSame(1, substr_count($sitemap, '<loc>'.url($path).'</loc>'));
         }
-        foreach (['/ja/idol/phase-idol', '/pt-br/idol/phase-idol', '/id/idol/phase-idol', '/ko/group/phase-group', '/group/phase-hidden'] as $path) {
+        $this->assertStringNotContainsString('<loc>'.url('/group/phase-group').'</loc>', $sitemap);
+        foreach (['/ja/idol/phase-idol', '/pt-br/idol/phase-idol', '/id/idol/phase-idol', '/ko/group/phase-group', '/ko/idol/phase-idol', '/group/phase-hidden'] as $path) {
             $this->assertStringNotContainsString($path, $sitemap);
         }
     }

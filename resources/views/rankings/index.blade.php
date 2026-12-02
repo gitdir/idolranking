@@ -13,7 +13,7 @@
                 @endforeach
             </nav>
             <div class="ranking-month-actions">
-                <x-social-share :url="route('ranking.'.$rankingType, ['gender' => $gender, 'month' => $monthValue])"
+                <x-social-share :url="\App\Support\PublicNavigation::url('ranking.'.$rankingType, ['gender' => $gender, 'month' => $monthValue])"
                     :$title :modal-title="__('share.title').' · '.$title"
                     class="social-share-trigger--outlined ranking-share" />
                 <nav class="ranking-month-selector" aria-label="{{ __('ui.month') }}">

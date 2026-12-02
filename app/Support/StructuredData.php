@@ -52,7 +52,7 @@ final class StructuredData
             'itemListElement' => array_map(fn ($row, $index) => [
                 '@type' => 'ListItem', 'position' => $index + 1,
                 'item' => ['@type' => $type === 'group' ? 'MusicGroup' : 'Person', 'name' => $row['name'],
-                    'url' => PublicUrl::idol($row)],
+                    'url' => PublicUrl::idol($row, localized: true)],
             ], $rows, array_keys($rows)),
         ];
     }

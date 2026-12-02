@@ -158,18 +158,19 @@ class IdolDetailTest extends TestCase
     public function test_vote_trend_aggregates_the_latest_thirty_days_and_isolates_the_current_idol(): void
     {
         $this->database();
-        Carbon::setTestNow('2026-10-17 12:00:00');
+        Carbon::setTestNow('2026-10-17 14:59:59 UTC');
 
         try {
+            // KST midnight is 15:00 UTC on the preceding calendar date.
             DB::table('idol_votes')->insert([
-                ['idx' => 1, 'member_idx' => 1, 'idol_idx' => 101, 'heart_amount' => 120, 'created_at' => '2026-09-18 00:00:00'],
-                ['idx' => 2, 'member_idx' => 1, 'idol_idx' => 101, 'heart_amount' => 80, 'created_at' => '2026-09-18 23:59:59'],
+                ['idx' => 1, 'member_idx' => 1, 'idol_idx' => 101, 'heart_amount' => 120, 'created_at' => '2026-09-17 15:00:00'],
+                ['idx' => 2, 'member_idx' => 1, 'idol_idx' => 101, 'heart_amount' => 80, 'created_at' => '2026-09-18 14:59:59'],
                 ['idx' => 3, 'member_idx' => 1, 'idol_idx' => 101, 'heart_amount' => 35, 'created_at' => '2026-10-01 08:30:00'],
-                ['idx' => 7, 'member_idx' => 1, 'idol_idx' => 101, 'heart_amount' => 1200, 'created_at' => '2026-10-01 10:30:00'],
+                ['idx' => 7, 'member_idx' => 1, 'idol_idx' => 101, 'heart_amount' => 1200, 'created_at' => '2026-09-30 15:00:00'],
                 ['idx' => 4, 'member_idx' => 1, 'idol_idx' => 102, 'heart_amount' => 999, 'created_at' => '2026-10-01 08:30:00'],
-                ['idx' => 5, 'member_idx' => 1, 'idol_idx' => 101, 'heart_amount' => 500, 'created_at' => '2026-09-17 23:59:59'],
-                ['idx' => 6, 'member_idx' => 1, 'idol_idx' => 101, 'heart_amount' => 600, 'created_at' => '2026-10-18 00:00:00'],
-                ['idx' => 8, 'member_idx' => 1, 'idol_idx' => 101, 'heart_amount' => 50, 'created_at' => '2026-10-17 23:59:59'],
+                ['idx' => 5, 'member_idx' => 1, 'idol_idx' => 101, 'heart_amount' => 500, 'created_at' => '2026-09-17 14:59:59'],
+                ['idx' => 6, 'member_idx' => 1, 'idol_idx' => 101, 'heart_amount' => 600, 'created_at' => '2026-10-17 15:00:00'],
+                ['idx' => 8, 'member_idx' => 1, 'idol_idx' => 101, 'heart_amount' => 50, 'created_at' => '2026-10-17 14:59:59'],
             ]);
 
             $response = $this->withSession(['locale' => 'en'])->get(\App\Support\PublicUrl::idol(101))->assertOk();
@@ -196,7 +197,7 @@ class IdolDetailTest extends TestCase
     public function test_vote_trend_keeps_all_zero_days_in_the_chart(): void
     {
         $this->database();
-        Carbon::setTestNow('2026-10-17 12:00:00');
+        Carbon::setTestNow('2026-10-17 12:00:00 UTC');
 
         try {
             $response = $this->get(\App\Support\PublicUrl::idol(101))->assertOk();
@@ -306,14 +307,15 @@ class IdolDetailTest extends TestCase
                 DB::table('fan_posts')->insert([
                     'idx' => $idx, 'idol_idx' => $idolIdx, 'member_idx' => 1, 'media_type' => 'image',
                     'image_path' => $image, 'content' => 'Representative image', 'view_count' => 0,
-                    'status' => 'published', 'deleted_at' => null, 'created_at' => '2026-10-01 00:00:00',
+                    'status' => 'published', 'deleted_at' => null, 'created_at' => '2026-09-28 00:00:00',
                 ]);
             }
             DB::table('fan_post_likes')->insert([
-                ['fan_post_idx' => 1005, 'member_idx' => 2, 'created_at' => '2026-10-01 00:00:00'],
+                // October begins at 15:00 UTC on September 30 in the KST business calendar.
+                ['fan_post_idx' => 1005, 'member_idx' => 2, 'created_at' => '2026-09-30 15:00:00'],
                 ['fan_post_idx' => 1005, 'member_idx' => 3, 'created_at' => '2026-10-02 00:00:00'],
                 ['fan_post_idx' => 1006, 'member_idx' => 2, 'created_at' => '2026-10-03 00:00:00'],
-                ['fan_post_idx' => 1007, 'member_idx' => 2, 'created_at' => '2026-09-30 23:59:59'],
+                ['fan_post_idx' => 1007, 'member_idx' => 2, 'created_at' => '2026-09-30 14:59:59'],
                 ['fan_post_idx' => 1007, 'member_idx' => 3, 'created_at' => '2026-09-29 23:59:59'],
                 ['fan_post_idx' => 1007, 'member_idx' => 4, 'created_at' => '2026-09-28 23:59:59'],
                 ['fan_post_idx' => 1010, 'member_idx' => 2, 'created_at' => '2026-10-04 00:00:00'],

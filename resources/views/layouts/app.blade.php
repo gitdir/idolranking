@@ -7,10 +7,8 @@
         $logicalRoute = \App\Support\PublicNavigation::logicalName(request());
         $isHomepage = $logicalRoute === 'home';
         $alternateUrls = $pageSeo['alternates'] ?? \App\Support\PublicNavigation::alternateUrls($logicalRoute ?? '', $pageSeo['canonical_query'] ?? []);
-        if (request()->routeIs('localized.*') && !isset($alternateUrls[app()->getLocale()])) {
-            $pageSeo['robots'] = 'noindex, follow';
-        }
-        $isLocalizedHomepage = $isHomepage && app()->getLocale() !== 'en';
+        $urlLocale = \App\Support\PublicNavigation::pageLocale(request());
+        $isLocalizedHomepage = $isHomepage && ($urlLocale !== null || app()->getLocale() !== 'en');
         if ($isLocalizedHomepage) {
             $pageSeo['title'] = __('seo.title');
             $pageSeo['description'] = __('seo.description');

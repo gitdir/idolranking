@@ -104,7 +104,7 @@
             </div>
             <div class="fan-post-create-field idol-request-introduction-field"><label for="idol-request-content">{{ __('ui.short_introduction') }}</label><div><textarea id="idol-request-content" name="content" maxlength="1000" rows="6" disabled data-progressive-required placeholder="{{ __('ui.idol_introduction_placeholder') }}">{{ old('content') }}</textarea><output class="fan-post-counter" for="idol-request-content" data-intro-count>{{ mb_strlen(old('content', '')) }}/1000</output></div></div>
 
-            <div class="fan-post-create-actions"><button type="submit">{{ __('ui.submit_request') }}</button><a href="{{ route('home') }}">{{ __('ui.cancel') }}</a></div>
+            <div class="fan-post-create-actions"><button type="submit">{{ __('ui.submit_request') }}</button><a href="{{ \App\Support\PublicNavigation::url('home') }}">{{ __('ui.cancel') }}</a></div>
             </div>
         </form>
 

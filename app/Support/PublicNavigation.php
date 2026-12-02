@@ -6,7 +6,9 @@ use Illuminate\Http\Request;
 
 final class PublicNavigation
 {
-    public const PREFIXES = ['en' => '', 'ko' => 'ko', 'ja' => 'ja', 'es' => 'es', 'id' => 'id', 'pt-BR' => 'pt-br', 'zh-CN' => 'zh-cn'];
+    public const DEFAULT_LOCALE = 'ko';
+
+    public const PREFIXES = ['en' => 'en', self::DEFAULT_LOCALE => '', 'ja' => 'ja', 'es' => 'es', 'id' => 'id', 'pt-BR' => 'pt-br', 'zh-CN' => 'zh-cn'];
 
     public const PATHS = ['home' => '', 'ranking.idol' => 'ranking/idol', 'ranking.group' => 'ranking/group'];
     public const DETAIL_PATHS = ['idol.show' => 'idol', 'group.show' => 'group'];
@@ -38,7 +40,7 @@ final class PublicNavigation
 
         $prefix = $request->routeIs('localized.*') ? $request->segment(1) : '';
 
-        return array_search($prefix, self::PREFIXES, true) ?: 'en';
+        return array_search($prefix, self::PREFIXES, true) ?: self::DEFAULT_LOCALE;
     }
 
     public static function url(string $name, array $query = [], ?string $locale = null): string
@@ -47,7 +49,9 @@ final class PublicNavigation
             ? self::routeName($name, $locale ?? app()->getLocale())
             : $name;
 
-        return route($route, $query);
+        $url = route($route, $query);
+
+        return $name === 'home' && $route === 'home' && $query === [] ? rtrim($url, '/').'/' : $url;
     }
 
     public static function alternateUrls(string $name, array $query = [], ?array $eligibleLocales = null): array
@@ -63,11 +67,9 @@ final class PublicNavigation
                 $urls[$locale] = self::url($name, $query, $locale);
             }
         }
-        if ($name === 'home' && $query === []) {
-            // 영문 홈은 기존 사이트맵의 루트 경로 표기와 맞춘다.
-            $urls['en'] = rtrim($urls['en'], '/').'/';
+        if (isset($urls[self::DEFAULT_LOCALE])) {
+            $urls['x-default'] = $urls[self::DEFAULT_LOCALE];
         }
-        $urls['x-default'] = $urls['en'];
 
         return $urls;
     }
@@ -80,7 +82,7 @@ final class PublicNavigation
 
         $path = trim(parse_url($uri, PHP_URL_PATH) ?? '', '/');
         $prefix = explode('/', $path, 2)[0];
-        if ($prefix !== '' && in_array($prefix, self::PREFIXES, true)) {
+        if ($prefix !== '' && ($prefix === 'ko' || in_array($prefix, self::PREFIXES, true))) {
             $path = substr($path, strlen($prefix) + 1);
         }
 

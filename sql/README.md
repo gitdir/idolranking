@@ -19,7 +19,16 @@ The seed preserves the `watch_ads` reward configuration (50 Hearts, daily limit 
 
 ## Scheduled Fan Post likes
 
-`20261202_004_create_fan_post_automated_likes.sql` is the historical patch for the retired private store. After switching to the shared `fan_post_likes` writer, apply `20261202_005_archive_fan_post_automated_likes.sql` only where 004 was applied. Verify the original row count and archive name before and after the rename. Previously private records stay archived without being published or deleted. Fresh installations and databases that never applied 004 can skip both patches.
+`20261202_004_create_fan_post_automated_likes.sql` is the historical patch for the retired private store. The current code and fresh-install schema use `fan_post_likes`. Keep both patch files unchanged and choose the upgrade path from the patch ledger and actual table names:
+
+| Database state | Action |
+| --- | --- |
+| Neither patch recorded and neither table exists | Skip 004 and 005. This includes fresh installations. |
+| 004 recorded, original table exists, and 005 and the archive are absent | After switching to the shared writer, apply `20261202_005_archive_fan_post_automated_likes.sql` under the normal patch lock. Verify row counts and foreign keys before recording it. |
+| Both patches recorded and only the archive exists | No action required. |
+| Any other combination | Inspect the ledger and table definitions before retrying. MySQL and MariaDB commit the rename separately from the ledger insert. |
+
+The rename preserves the historical private rows and their foreign keys. The application reads and writes only the shared recommendation table.
 
 ## Partial idol dates
 

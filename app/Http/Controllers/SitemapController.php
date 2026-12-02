@@ -23,7 +23,7 @@ class SitemapController extends Controller
 
             foreach (array_keys(PublicNavigation::PATHS) as $name) {
                 foreach (PublicNavigation::alternateUrls($name) as $locale => $url) {
-                    if ($locale !== 'en' && $locale !== 'x-default') {
+                    if ($locale !== PublicNavigation::DEFAULT_LOCALE && $locale !== 'x-default') {
                         $this->writeUrl($url);
                     }
                 }
@@ -35,16 +35,14 @@ class SitemapController extends Controller
                 ->orderBy('idx')->chunkById(500, function ($idols) use ($localized, $localizations): void {
                     $profiles = $localized ? $localizations->profiles($idols->pluck('idx')->all()) : null;
                     foreach ($idols as $idol) {
-                        $this->writeUrl(PublicUrl::idol($idol));
                         if ($profiles === null) {
+                            $this->writeUrl(PublicUrl::idol($idol));
                             continue;
                         }
                         $name = $idol->type === 'group' ? 'group.show' : 'idol.show';
                         $eligible = $localizations->indexableLocales($idol, $profiles->get($idol->idx));
-                        foreach (PublicNavigation::alternateUrls($name, ['slug' => $idol->slug], $eligible) as $locale => $url) {
-                            if ($locale !== 'en' && $locale !== 'x-default') {
-                                $this->writeUrl($url);
-                            }
+                        foreach ($eligible as $locale) {
+                            $this->writeUrl(PublicNavigation::url($name, ['slug' => $idol->slug], $locale));
                         }
                     }
                 }, 'idx');
