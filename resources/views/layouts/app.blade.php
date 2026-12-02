@@ -16,9 +16,13 @@
         $seoTitle = collect([$pageSeo['title'] ?? null, $publicSettings['social_title'] ?? null, $publicSettings['site_title'] ?? null])
             ->first(fn ($value) => is_string($value) && trim($value) !== '') ?? __('seo.title');
         // 상세 제목은 번역 원문을 사용하고 각 메타 태그에서 한 번만 이스케이프한다.
+        // Inline Blade sections are escaped by startSection(); metadata uses raw text until output.
+        $sectionTitle = $__env->hasSection('title')
+            ? html_entity_decode($__env->yieldContent('title'), ENT_QUOTES | ENT_HTML5, 'UTF-8')
+            : $seoTitle;
         $seoTitle = isset(\App\Support\PublicNavigation::DETAIL_PATHS[$logicalRoute])
             ? trim($seoTitle)
-            : trim($__env->yieldContent('title', $seoTitle));
+            : trim($sectionTitle);
         $configuredDescription = collect([$pageSeo['description'] ?? null, $publicSettings['social_description'] ?? null, $publicSettings['site_description'] ?? null])
             ->first(fn ($value) => is_string($value) && trim($value) !== '');
         $seoDescription = $configuredDescription ?? __('seo.description');

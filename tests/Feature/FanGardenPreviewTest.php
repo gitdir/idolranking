@@ -232,6 +232,26 @@ class FanGardenPreviewTest extends TestCase
         $this->assertDatabaseCount('fan_gardens', 0);
     }
 
+    public function test_shared_metadata_escapes_special_characters_once(): void
+    {
+        $this->database();
+        DB::table('members')->insert([
+            'idx' => 1, 'member_code' => 'specialTitle01',
+            'nickname' => '관리자\'s "Garden" & <script>',
+            'status' => 'active', 'member_level' => 1,
+        ]);
+
+        $response = $this->withSession(['locale' => 'en'])
+            ->get(route('fan-garden.show', ['member_code' => 'specialTitle01']))->assertOk();
+        $title = '관리자\'s "Garden" & <script>\'s Garden | IDOL RANKING';
+        $escaped = e($title);
+        $response->assertSee('<title>'.$escaped.'</title>', false)
+            ->assertSee('property="og:title" content="'.$escaped.'"', false)
+            ->assertSee('name="twitter:title" content="'.$escaped.'"', false)
+            ->assertDontSee('&amp;#039;', false)
+            ->assertDontSee('<script>\'s Garden', false);
+    }
+
     public function test_member_garden_routes_redirect_and_reject_inaccessible_owners(): void
     {
         $this->database();
