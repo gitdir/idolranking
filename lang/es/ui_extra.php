@@ -426,4 +426,5 @@ return array (
   'idol_ranking_hero_title' => 'Ranking de ídolos',
   'idol_ranking_hero_subtitle' => 'Apoya a tus favoritos. Cada corazón cuenta.',
     'fan_posts_hero_subtitle' => '¡Explora las publicaciones creadas por los fans!',
+  'fan_post_automated_engagement_notice' => 'Los Me gusta y la clasificación de publicaciones de fans pueden incluir actividad de cuentas automatizadas.',
 );

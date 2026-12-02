@@ -426,4 +426,5 @@ return array (
   'idol_ranking_hero_title' => 'アイドルランキング',
   'idol_ranking_hero_subtitle' => 'あなたの推しを応援しましょう。ひとつひとつのハートがランキングに反映されます。',
     'fan_posts_hero_subtitle' => 'ファンが作成した投稿をご覧ください！',
+  'fan_post_automated_engagement_notice' => 'ファン投稿のいいね数と人気順には、自動化アカウントの活動が含まれる場合があります。',
 );

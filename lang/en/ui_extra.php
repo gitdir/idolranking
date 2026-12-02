@@ -212,4 +212,5 @@ return [
     'idol_ranking_hero_title' => 'Idol Ranking',
     'idol_ranking_hero_subtitle' => 'Celebrate your favorites. Every Heart counts.',
     'fan_posts_hero_subtitle' => 'Explore posts created by fans!',
+    'fan_post_automated_engagement_notice' => 'Fan post like counts and rankings may include activity from automated accounts.',
 ];

@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\AutomaticFanPostLikes;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -47,6 +48,13 @@ Schedule::command('quizzes:settle-weekly-ranking')->mondays()->at('00:05')
 // Run quick local work first so bounded external collection cannot delay voting or publishing.
 Schedule::call(static function (): bool {
     $allSucceeded = true;
+    try {
+        app(AutomaticFanPostLikes::class)->run();
+    } catch (\Throwable $exception) {
+        Log::error('Scheduled fan post like failed.', ['exception' => $exception::class]);
+        $allSucceeded = false;
+    }
+
     foreach ([
         'fan-posts:publish-queued',
         'fan-posts:boost-views',

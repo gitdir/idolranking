@@ -4,7 +4,7 @@ SQL files are the source of truth for database deployment. Laravel migrations an
 
 ## Fresh installation
 
-`deploy/mariadb11_schema.sql` is the authoritative fresh-install schema snapshot and production baseline. It currently contains 69 application tables plus `schema_patch_history` (70 tables total), 121 named foreign-key constraints, and no application records. Run it first, then run `deploy/mariadb11_seed.sql` for essential Heart reward configuration:
+`deploy/mariadb11_schema.sql` is the authoritative fresh-install schema snapshot. Run it first, then run `deploy/mariadb11_seed.sql` for essential Heart reward configuration:
 
 ```sh
 mariadb --default-character-set=utf8mb4 -u DB_USER -p DB_NAME < sql/deploy/mariadb11_schema.sql
@@ -16,6 +16,10 @@ Use an empty database. Create the database and a least-privilege database accoun
 The seed preserves the `watch_ads` reward configuration (50 Hearts, daily limit 10) but sets `is_enabled = 0`. Keep it unavailable until rewarded-ad delivery is implemented and verified.
 
 **Reconciled initial release state:** the local database and the latest external release dump match the canonical schema: 37 tables, 58 foreign keys, `schema_patch_history` present, and `fan_post_monthly_views` absent. The unused legacy table was confirmed empty and removed locally after explicit approval; patch `20261018_001_drop_unused_fan_post_monthly_views.sql` documents the guarded operation for databases that still have it. The external dump is sensitive and is never stored in Git.
+
+## Scheduled Fan Post likes
+
+`20261202_004_create_fan_post_automated_likes.sql` is the historical patch for the retired private store. After switching to the shared `fan_post_likes` writer, apply `20261202_005_archive_fan_post_automated_likes.sql` only where 004 was applied. Verify the original row count and archive name before and after the rename. Previously private records stay archived without being published or deleted. Fresh installations and databases that never applied 004 can skip both patches.
 
 ## Partial idol dates
 

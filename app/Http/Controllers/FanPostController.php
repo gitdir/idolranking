@@ -1495,29 +1495,18 @@ class FanPostController extends Controller
             }
             $activityMember = $reservation ? $randomActivities->member($reservation) : $member;
             abort_if($activityMember === null, 422, '사용할 수 있는 활성 더미 회원이 없습니다.');
-            $post = DB::table('fan_posts as p')->leftJoin('idols as i', 'i.idx', '=', 'p.idol_idx')->where('p.idx', $idx)
-                ->where('p.status', 'published')->whereNull('p.deleted_at')->where(fn ($query) => $query->whereNull('p.idol_idx')->orWhere('i.status', 'active'))
-                ->lockForUpdate()->first(['p.idx', 'p.member_idx']);
+            $post = \App\Support\FanPostRecommendation::lockPublicPost($idx);
             if ($post === null) {
                 return null;
             }
 
-            $recommendationExists = DB::table('fan_post_likes')
-                ->where('fan_post_idx', $post->idx)->where('member_idx', $activityMember->idx)->exists();
-            if (! $recommendationExists) {
-                DB::table('fan_post_likes')->insert([
-                    'fan_post_idx' => $post->idx,
-                    'member_idx' => $activityMember->idx,
-                    'actor_member_idx' => $actor->idx,
-                    'created_at' => now(),
-                ]);
-            }
+            $created = \App\Support\FanPostRecommendation::record($post->idx, $activityMember->idx, $actor->idx, now());
             if ($reservation) {
                 $randomActivities->complete($reservation, 'fan_post_recommendation', (int) $post->idx);
                 $randomActivities->log($request, $reservation, 'fan_post_recommended', '랜덤 더미 회원이 팬포스트를 추천했습니다.');
             }
 
-            if ($reservation && ! $recommendationExists && (int) $post->member_idx !== (int) $activityMember->idx) {
+            if ($reservation && $created && (int) $post->member_idx !== (int) $activityMember->idx) {
                 app(HeartRewardManager::class)->award(
                     (int) $post->member_idx,
                     'fan_post_recommend_received',
@@ -1533,7 +1522,7 @@ class FanPostController extends Controller
                 'recommended' => true,
                 'recommendations' => $recommendationCounts['lifetime'],
                 'monthly_recommendations' => $recommendationCounts['monthly'],
-                'created' => ! $recommendationExists,
+                'created' => $created,
                 'post_idx' => (int) $post->idx,
                 'author_member_idx' => (int) $post->member_idx,
                 'reservation' => $reservation,

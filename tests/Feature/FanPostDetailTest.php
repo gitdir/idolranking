@@ -1421,12 +1421,14 @@ class FanPostDetailTest extends TestCase
             ['fan_post_idx' => 70, 'member_idx' => 2, 'actor_member_idx' => 2, 'created_at' => now()->startOfMonth()],
             ['fan_post_idx' => 70, 'member_idx' => 3, 'actor_member_idx' => 3, 'created_at' => now()->startOfMonth()->subDay()],
         ]);
+        DB::table('fan_post_likes')->insert(['fan_post_idx' => 71, 'member_idx' => 3, 'actor_member_idx' => null, 'created_at' => now()]);
 
         $english = $this->get(\App\Support\PublicUrl::fanPost(70))->assertOk();
         $english->assertSee('<span data-monthly-recommendation-count>2</span> (<span data-recommendation-count>3</span>)</span> <span>Likes', false);
 
         $korean = $this->withSession(['locale' => 'ko'])->get(\App\Support\PublicUrl::fanPost(71))->assertOk();
-        $korean->assertSee('<span data-monthly-recommendation-count>0</span> (<span data-recommendation-count>0</span>)</span> <span>좋아요', false);
+        $korean->assertSee('<span data-monthly-recommendation-count>1</span> (<span data-recommendation-count>1</span>)</span> <span>좋아요', false);
+        $korean->assertSee('팬포스트 좋아요 수와 인기순에는 자동화 계정의 활동이 포함될 수 있습니다.');
     }
 
     public function test_self_comment_is_saved_without_reward_and_can_still_be_deleted(): void

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Support\AdminActivityLogger;
+use App\Support\AutomaticFanPostLikes;
 use App\Support\SiteIcons;
 use App\Support\SiteSettings;
 use Illuminate\Http\Request;
@@ -37,6 +38,8 @@ class SettingsController extends Controller
             'seo' => ['site_title'=>['nullable','string','max:100'],'site_description'=>['nullable','string','max:500'],'site_keywords'=>['nullable','string','max:500'],'social_title'=>['nullable','string','max:100'],'social_description'=>['nullable','string','max:500'],'social_image'=>['nullable','image','mimes:jpg,jpeg,png,webp','max:5120'],'remove_social_image'=>['nullable','boolean']],
             'management' => [
                 'fan_post_view_boost_enabled' => ['required', 'boolean'],
+                AutomaticFanPostLikes::ENABLED => ['sometimes', 'required', 'boolean'],
+                AutomaticFanPostLikes::INTERVAL => ['sometimes', 'required', 'integer', 'min:1', 'max:1440'],
                 'dummy_auto_vote_enabled' => ['required', 'boolean'],
                 'dummy_auto_create_enabled' => ['required', 'boolean'],
                 'dummy_auto_vote_interval_minutes' => ['required', 'integer', 'min:1', 'max:1440'],
@@ -59,7 +62,11 @@ class SettingsController extends Controller
                 $labels[$field] = $format['label'];
             }
         }
-        $data = $request->validate($rules, attributes: $labels);
+        $messages = $section === 'management' ? [
+            AutomaticFanPostLikes::ENABLED.'.boolean' => '자동 좋아요 사용 여부를 확인해 주세요.',
+            AutomaticFanPostLikes::INTERVAL.'.*' => '자동 좋아요 실행 간격은 1~1440분 사이의 정수로 입력해 주세요.',
+        ] : [];
+        $data = $request->validate($rules, messages: $messages, attributes: $labels);
         $admin = $request->attributes->get('currentMember');
         $removeFields = array_map(fn ($field) => 'remove_'.$field, $uploadFields);
         $values = collect($data)->except([...$uploadFields, ...$removeFields])->map(fn ($value) => (string) ($value ?? ''))->all();

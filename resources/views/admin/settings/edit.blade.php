@@ -104,44 +104,58 @@
             @endforeach
             </div>
         @elseif ($section === 'management')
-            <h2>팬포스트 조회수 자동 증가</h2>
-            <p>켜면 매분 공개된 팬포스트 중 하나의 조회수를 1~5 사이의 무작위 값만큼 올립니다. 대상 글이 없으면 아무 작업도 하지 않습니다.</p>
-            <label class="admin-check">
-                <input type="hidden" name="fan_post_view_boost_enabled" value="0">
-                <input type="checkbox" name="fan_post_view_boost_enabled" value="1" @checked(old('fan_post_view_boost_enabled', $settings['fan_post_view_boost_enabled'] ?? '0') === '1')>
-                팬포스트 조회수 자동 증가 사용
-            </label>
-            <h2>더미 계정 자동투표</h2>
-            <p>활성 더미 계정 한 명과 활성 아이돌 또는 그룹 한 명을 각각 무작위로 골라 투표합니다. 하트가 부족하면 부족분만 지급하고 이력에 남깁니다.</p>
-            <label class="admin-check">
-                <input type="hidden" name="dummy_auto_vote_enabled" value="0">
-                <input type="checkbox" name="dummy_auto_vote_enabled" value="1" @checked((string) old('dummy_auto_vote_enabled', $settings['dummy_auto_vote_enabled'] ?? '0') === '1')>
-                더미 계정 자동투표 사용
-            </label>
-            <h2>더미 회원 자동 생성</h2>
-            <p>매주 월요일 오전 4시(한국 시간)에 운영 관리용 더미 회원을 한 명 생성합니다. 일반 회원 통계에는 포함되지 않습니다.</p>
-            <label class="admin-check">
-                <input type="hidden" name="dummy_auto_create_enabled" value="0">
-                <input type="checkbox" name="dummy_auto_create_enabled" value="1" @checked((string) old('dummy_auto_create_enabled', $settings['dummy_auto_create_enabled'] ?? '0') === '1')>
-                더미 회원 자동 생성 사용
-            </label>
-            @if ($weeklyDummyCreations->isNotEmpty())
-                <h3>최근 자동 생성 내역</h3>
-                <ul>
-                    @foreach ($weeklyDummyCreations as $creation)
-                        <li>{{ $creation->week_start_date }} · {{ $creation->nickname }} ({{ $creation->member_code }}) · {{ $creation->created_at }}</li>
-                    @endforeach
-                </ul>
-            @endif
-            <div class="admin-auto-vote-fields">
-                <span>매</span>
-                <input type="number" name="dummy_auto_vote_interval_minutes" aria-label="투표 간격 (분)" min="1" max="1440" required value="{{ old('dummy_auto_vote_interval_minutes', $settings['dummy_auto_vote_interval_minutes'] ?? '5') }}">
-                <span>분 하트</span>
-                <input type="number" name="dummy_auto_vote_min_hearts" aria-label="최소 투표 하트" min="1" max="100000" required value="{{ old('dummy_auto_vote_min_hearts', $settings['dummy_auto_vote_min_hearts'] ?? '10') }}">
-                <span>개 ~</span>
-                <input type="number" name="dummy_auto_vote_max_hearts" aria-label="최대 투표 하트" min="1" max="100000" required value="{{ old('dummy_auto_vote_max_hearts', $settings['dummy_auto_vote_max_hearts'] ?? '50') }}">
-                <span>개 투표</span>
-            </div>
+            <?php
+                $features = [
+                    'fan_post_view_boost_enabled' => ['팬포스트 조회수 자동 증가', '켜면 매분 공개된 팬포스트 중 하나의 조회수를 1~5 사이의 무작위 값만큼 올립니다. 대상 글이 없으면 아무 작업도 하지 않습니다.'],
+                    'fan_post_auto_like_enabled' => ['팬포스트 자동 좋아요', '활성 더미 회원의 좋아요를 공개 팬포스트 추천 집계에 반영합니다. 하트 보상은 지급하지 않습니다.'],
+                    'dummy_auto_vote_enabled' => ['더미 계정 자동투표', '활성 더미 계정 한 명과 활성 아이돌 또는 그룹 한 명을 각각 무작위로 골라 투표합니다. 하트가 부족하면 부족분만 지급하고 이력에 남깁니다.'],
+                    'dummy_auto_create_enabled' => ['더미 회원 자동 생성', '매주 월요일 오전 4시(한국 시간)에 운영 관리용 더미 회원을 한 명 생성합니다. 일반 회원 통계에는 포함되지 않습니다.'],
+                ];
+            ?>
+            @foreach ($features as $key => [$title, $description])
+                <section class="admin-feature-card" aria-labelledby="{{ $key }}-title">
+                    <div class="admin-feature-heading">
+                        <div>
+                            <h2 id="{{ $key }}-title">{{ $title }}</h2>
+                            <p id="{{ $key }}-description">{{ $description }}</p>
+                        </div>
+                        <input type="hidden" name="{{ $key }}" value="0">
+                        <input class="admin-feature-switch" type="checkbox" role="switch" name="{{ $key }}" value="1"
+                               aria-labelledby="{{ $key }}-title" aria-describedby="{{ $key }}-description"
+                               @checked((string) old($key, $settings[$key] ?? '0') === '1')>
+                    </div>
+                    @if ($key === 'fan_post_auto_like_enabled')
+                        <div class="admin-feature-fields">
+                            <label>실행 간격 (분)
+                                <input type="number" name="fan_post_auto_like_interval_minutes" min="1" max="1440" required
+                                       value="{{ old('fan_post_auto_like_interval_minutes', $settings['fan_post_auto_like_interval_minutes'] ?? '5') }}">
+                            </label>
+                        </div>
+                    @elseif ($key === 'dummy_auto_vote_enabled')
+                        <div class="admin-feature-fields">
+                            <label>투표 간격 (분)
+                                <input type="number" name="dummy_auto_vote_interval_minutes" min="1" max="1440" required
+                                       value="{{ old('dummy_auto_vote_interval_minutes', $settings['dummy_auto_vote_interval_minutes'] ?? '5') }}">
+                            </label>
+                            <label>최소 투표 하트
+                                <input type="number" name="dummy_auto_vote_min_hearts" min="1" max="100000" required
+                                       value="{{ old('dummy_auto_vote_min_hearts', $settings['dummy_auto_vote_min_hearts'] ?? '10') }}">
+                            </label>
+                            <label>최대 투표 하트
+                                <input type="number" name="dummy_auto_vote_max_hearts" min="1" max="100000" required
+                                       value="{{ old('dummy_auto_vote_max_hearts', $settings['dummy_auto_vote_max_hearts'] ?? '50') }}">
+                            </label>
+                        </div>
+                    @elseif ($key === 'dummy_auto_create_enabled' && $weeklyDummyCreations->isNotEmpty())
+                        <h3>최근 자동 생성 내역</h3>
+                        <ul>
+                            @foreach ($weeklyDummyCreations as $creation)
+                                <li>{{ $creation->week_start_date }} · {{ $creation->nickname }} ({{ $creation->member_code }}) · {{ $creation->created_at }}</li>
+                            @endforeach
+                        </ul>
+                    @endif
+                </section>
+            @endforeach
         @else
             <div class="admin-code-warning">추가한 코드는 사이트 전체 화면에 영향을 줄 수 있습니다.</div>
             <label>
