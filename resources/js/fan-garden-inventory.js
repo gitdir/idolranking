@@ -3,6 +3,7 @@ const dialog = garden?.querySelector('[data-garden-inventory-dialog]');
 
 if (dialog) {
     const labels = JSON.parse(dialog.querySelector('[data-garden-inventory-labels]').textContent);
+    const categories = JSON.parse(dialog.querySelector('[data-garden-inventory-categories]').textContent);
     const filters = dialog.querySelector('[data-garden-inventory-filters]');
     const grid = dialog.querySelector('[data-garden-inventory-grid]');
     const empty = dialog.querySelector('[data-garden-inventory-empty]');
@@ -33,11 +34,12 @@ if (dialog) {
 
     function renderFilters() {
         filters.replaceChildren();
-        const codes = ['all', 'pots', 'decorations', 'backgrounds',
-            ...new Set(selectedItems().map(item => item.category).filter(code =>
-                !['pots', 'decorations', 'backgrounds'].includes(code)))];
-        for (const code of codes) {
-            const button = element('button', code === category ? 'is-active' : '', labels[code] ?? code);
+        const available = new Set(selectedItems().map(item => item.category));
+        if (state.background_id !== null) available.add('backgrounds');
+        const options = [['all', labels.all], ...Object.entries(categories).filter(([code]) => available.has(code))];
+        if (!options.some(([code]) => code === category)) category = 'all';
+        for (const [code, label] of options) {
+            const button = element('button', code === category ? 'is-active' : '', label);
             button.type = 'button';
             button.dataset.category = code;
             button.setAttribute('aria-pressed', String(code === category));

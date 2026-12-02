@@ -7,16 +7,24 @@ if (section) {
     const rows = section.querySelector('[data-product-rows]');
     const imageInput = form.querySelector('input[type="file"]');
     const width = form.querySelector('[data-product-width]');
+    const category = form.elements.category_code;
+    const categoryPlaceholder = category.options[0];
     const error = form.querySelector('[role="alert"]');
     let products = JSON.parse(section.dataset.products);
     let selected = null;
     let busy = false;
     const field = name => form.elements[name];
     const current = () => products.find(item => item.idx === selected);
-    const details = () => Object.fromEntries([
+    const detailFields = [
         'product_name', 'category_code', 'item_type', 'heart_price', 'duration_mode', 'duration_days',
+    ];
+    const optionFields = [
         'is_flippable', 'is_rotatable', 'is_removable', 'is_deletable', 'is_on_sale', 'is_active',
-    ].map(name => [name, field(name).value]));
+    ];
+    const details = () => Object.fromEntries([
+        ...detailFields.map(name => [name, field(name).value]),
+        ...optionFields.map(name => [name, field(name).checked ? '1' : '0']),
+    ]);
 
     function renderRows() {
         rows.replaceChildren();
@@ -31,7 +39,7 @@ if (section) {
             row.dataset.product = item.idx;
             const cell = value => { const td = row.insertCell(); td.textContent = value; return td; };
             cell(item.name);
-            cell(item.category_code);
+            cell(item.category_label);
             const imageCell = row.insertCell();
             if (item.image) {
                 const img = document.createElement('img');
@@ -55,7 +63,7 @@ if (section) {
 
     function syncOptions() {
         const timed = field('duration_mode').value === 'days';
-        form.querySelector('[data-duration-days]').hidden = !timed;
+        field('duration_days').disabled = !timed;
         field('duration_days').required = timed;
         const background = field('item_type').value === 'background';
         if (background) width.value = 900;
@@ -64,7 +72,7 @@ if (section) {
         form.querySelector('[data-background-note]').hidden = !background;
         for (const name of ['is_flippable', 'is_rotatable']) {
             field(name).disabled = background;
-            if (background) field(name).value = '0';
+            if (background) field(name).checked = false;
         }
         if (background) form.querySelector('[data-product-height]').value = '정원 전체';
     }
@@ -85,10 +93,19 @@ if (section) {
         if (busy || dialog.open) return;
         form.reset();
         selected = item?.idx ?? null;
+        categoryPlaceholder.textContent = '카테고리 선택';
         form.querySelector('h2').textContent = item ? '일반 상품 수정' : '상품 등록';
-        for (const name of ['product_name', 'category_code', 'item_type', 'heart_price', 'is_flippable',
-            'is_rotatable', 'is_removable', 'is_deletable', 'is_on_sale', 'is_active']) {
-            if (item) field(name).value = String(item[name]);
+        if (item) {
+            for (const name of ['product_name', 'category_code', 'item_type', 'heart_price']) {
+                field(name).value = String(item[name]);
+            }
+            for (const name of optionFields) {
+                field(name).checked = item[name] === 1;
+            }
+            if (category.selectedIndex === -1) {
+                categoryPlaceholder.textContent = `기존 코드: ${item.category_code} · 카테고리 선택`;
+                category.value = '';
+            }
         }
         field('item_type').disabled = !!item;
         field('duration_mode').value = item?.duration_days == null ? 'permanent' : 'days';

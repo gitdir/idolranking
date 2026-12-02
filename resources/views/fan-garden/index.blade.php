@@ -50,6 +50,7 @@
                 <div class="fan-garden-inventory-grid" data-garden-inventory-grid></div>
                 <p class="fan-garden-inventory-empty" data-garden-inventory-empty hidden>{{ __('fan_garden.inventory_empty') }}</p>
                 <script type="application/json" data-garden-inventory-labels>@json($inventoryLabels)</script>
+                <script type="application/json" data-garden-inventory-categories>@json($inventoryCategories)</script>
             </dialog>
         @endif
         @if ($canEdit)

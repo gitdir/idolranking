@@ -50,6 +50,9 @@ class PublicLocaleTest extends TestCase
         };
 
         foreach (array_keys(config('locales.public')) as $locale) {
+            foreach (config('fan_garden.product_categories') as $code) {
+                $this->assertTrue(app('translator')->hasForLocale('fan_garden.category_'.$code, $locale), "$locale/$code");
+            }
             $this->assertNotSame('quiz.list_title', __('quiz.list_title', [], $locale), $locale);
             $this->assertNotSame('messages.login_success', __('messages.login_success', [], $locale), $locale);
             $this->assertNotSame('js.report_failed', __('js.report_failed', [], $locale), $locale);

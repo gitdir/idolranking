@@ -87,6 +87,14 @@ class FanGardenController extends Controller
 
         $customTitle = $gardenState['title'] ?? null;
         $shopItems = $gardens->shopProducts();
+        $categoryLabels = collect(config('fan_garden.product_categories'))
+            ->mapWithKeys(fn ($code) => [$code => __('fan_garden.category_'.$code)]);
+        $shopCodes = $shopItems->pluck('category')->unique();
+        $inventoryCodes = collect($gardenState['inventory'] ?? [])->pluck('category');
+        // Keep old general products filterable under their stored code until an admin maps them.
+        $legacyLabels = $shopCodes->merge($inventoryCodes)->unique()->diff($categoryLabels->keys())->sort()
+            ->mapWithKeys(fn ($code) => [$code => ucwords(str_replace(['_', '-'], ' ', $code))]);
+        $categoryLabels = $categoryLabels->union($legacyLabels);
 
         return view('fan-garden.index', [
             'member' => $member,
@@ -100,18 +108,15 @@ class FanGardenController extends Controller
             'canEdit' => $canEdit,
             'gardenState' => $gardenState,
             'inventoryLabels' => collect([
-                'all' => 'category_all', 'pots' => 'category_pots',
-                'decorations' => 'category_decorations', 'backgrounds' => 'category_backgrounds',
+                'all' => 'category_all',
                 'permanent' => 'inventory_permanent', 'duration' => 'inventory_duration',
                 'remaining' => 'inventory_remaining', 'days' => 'inventory_days',
                 'hours' => 'inventory_hours', 'placed' => 'inventory_placed',
                 'place' => 'inventory_place', 'apply' => 'inventory_apply_background',
                 'delete' => 'delete', 'default' => 'edit_default_background',
                 'unavailable' => 'inventory_edit_unavailable', 'confirm' => 'edit_confirm_delete',
-            ])->map(fn ($key) => __('fan_garden.'.$key))
-                ->merge(collect($gardenState['inventory'] ?? [])->pluck('category')->unique()
-                    ->mapWithKeys(fn ($code) => [$code => \Illuminate\Support\Facades\Lang::has('fan_garden.category_'.$code)
-                        ? __('fan_garden.category_'.$code) : ucwords(str_replace(['_', '-'], ' ', $code))]))->all(),
+            ])->map(fn ($key) => __('fan_garden.'.$key))->all(),
+            'inventoryCategories' => $categoryLabels->all(),
             'flowerInformation' => $ownerIdx === null ? [] : $gardens->flowerInformation((int) $ownerIdx, $gardenState['items'], $localizations),
             'gardenNicknameUrl' => $canManageGarden ? route('fan-garden.nickname', ['member_code' => $member->member_code]) : null,
             'gardenTitle' => $member === null ? null : ($customTitle ?? $this->defaultTitle($member)),
@@ -124,10 +129,7 @@ class FanGardenController extends Controller
             'plantTargets' => $plantTargets->mapWithKeys(fn ($target) => [$target->idx => $plantNames[$target->idx]['name']]),
             'seedImage' => $gardens->itemImage($systemItems->get('system-seed')),
             'shopItems' => $shopItems,
-            'shopCategories' => $shopItems->pluck('category')->unique()->sort()->mapWithKeys(fn ($code) => [
-                $code => \Illuminate\Support\Facades\Lang::has('fan_garden.category_'.$code)
-                    ? __('fan_garden.category_'.$code) : ucwords(str_replace(['_', '-'], ' ', $code)),
-            ]),
+            'shopCategories' => $categoryLabels->only($shopCodes->all()),
             'shopBalance' => $viewer === null ? null : (int) $viewer->heart_balance,
             'seo' => [
                 'title' => __('fan_garden.page_title').' | IDOL RANKING',

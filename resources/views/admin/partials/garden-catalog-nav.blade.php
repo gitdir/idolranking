@@ -1,0 +1,10 @@
+<nav class="admin-garden-catalog-nav" aria-label="상품관리">
+    @foreach ([
+        'admin.seed-products.index' => '씨앗 상품',
+        'admin.flower-products.index' => '꽃 상품',
+        'admin.growth-settings.edit' => '성장단계',
+        'admin.products.index' => '일반 상품',
+    ] as $route => $label)
+        <a href="{{ route($route) }}" @if (request()->routeIs($route)) aria-current="page" @endif>{{ $label }}</a>
+    @endforeach
+</nav>

@@ -8,14 +8,14 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 final class AdminFanGardenProductController extends Controller
 {
     public function index()
     {
-        $categories = DB::table('fan_garden_items')->whereIn('item_type', ['placeable', 'background'])
-            ->distinct()->orderBy('category_code')->get(['category_code', 'item_type']);
+        $categories = config('fan_garden.product_categories');
 
         return view('admin.products.index', ['products' => $this->products(), 'categories' => $categories]);
     }
@@ -130,7 +130,7 @@ final class AdminFanGardenProductController extends Controller
     {
         $data = $request->validate([
             'product_name' => ['required', 'string', 'max:200'],
-            'category_code' => ['required', 'regex:/\A[a-z][a-z0-9_-]{0,23}\z/'],
+            'category_code' => ['required', 'string', Rule::in(config('fan_garden.product_categories'))],
             'item_type' => ['required', 'in:placeable,background'],
             'heart_price' => ['required', 'integer', 'min:0', 'max:1000000000000'],
             'duration_mode' => ['required', 'in:permanent,days'],
@@ -139,15 +139,12 @@ final class AdminFanGardenProductController extends Controller
             'is_removable' => ['required', 'boolean'], 'is_deletable' => ['required', 'boolean'],
         ], [
             'product_name.*' => '상품명을 200자 이내로 입력해 주세요.',
-            'category_code.*' => '카테고리 코드는 영문 소문자와 숫자, 밑줄, 붙임표로 24자 이내로 입력해 주세요.',
+            'category_code.*' => '목록에서 일반 상품 카테고리를 선택해 주세요.',
             'item_type.*' => '배치 유형을 선택해 주세요.',
             'heart_price.*' => '하트 가격을 0 이상의 정수로 입력해 주세요.',
             'duration_mode.*' => '사용기간을 선택해 주세요.',
             'duration_days.*' => '사용기간은 1~65,535일로 입력해 주세요.',
         ]);
-        if ($data['category_code'] === 'flowers') {
-            throw ValidationException::withMessages(['category_code' => '꽃 카테고리는 꽃·씨앗 상품 관리에서 사용합니다.']);
-        }
         if ($data['item_type'] === 'background') {
             $data['is_flippable'] = 0;
             $data['is_rotatable'] = 0;
@@ -198,10 +195,12 @@ final class AdminFanGardenProductController extends Controller
 
     private function products(): array
     {
+        $categories = config('fan_garden.product_categories');
+
         return DB::table('fan_garden_items as item')
             ->leftJoin('fan_garden_item_translations as ko', fn ($join) => $join->on('ko.item_idx', '=', 'item.idx')->where('ko.language_code', 'ko'))
             ->whereIn('item.item_type', ['placeable', 'background'])->orderBy('item.sort_order')->orderBy('item.idx')
-            ->get(['item.*', 'ko.name as korean_name'])->map(function ($item): array {
+            ->get(['item.*', 'ko.name as korean_name'])->map(function ($item) use ($categories): array {
                 $path = (string) $item->image_path;
                 $image = str_starts_with($path, 'fan-garden/') ? Storage::disk('public')->url($path)
                     : (str_starts_with($path, 'images/fan-garden/') ? asset($path) : null);
@@ -209,6 +208,9 @@ final class AdminFanGardenProductController extends Controller
                     'idx' => (int) $item->idx, 'name' => $item->product_name ?: ($item->korean_name ?: $item->item_code),
                     'product_name' => $item->product_name ?: ($item->korean_name ?: ''),
                     'category_code' => $item->category_code, 'item_type' => $item->item_type,
+                    'category_label' => in_array($item->category_code, $categories, true)
+                        ? __('fan_garden.category_'.$item->category_code, [], 'ko')
+                        : '기존 코드: '.$item->category_code,
                     'image' => $image, 'width' => (int) $item->display_width, 'height' => (int) $item->display_height,
                     'heart_price' => (int) $item->heart_price, 'duration_days' => $item->duration_days === null ? null : (int) $item->duration_days,
                     'is_flippable' => (int) $item->is_flippable, 'is_rotatable' => (int) $item->is_rotatable,

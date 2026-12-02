@@ -452,6 +452,7 @@ class FanGardenPreviewTest extends TestCase
         $this->withSession(['member_idx' => 1])->get($url)->assertOk()
             ->assertSee('data-garden-inventory-dialog', false)
             ->assertDontSee('data-garden-edit', false)
+            ->assertViewHas('inventoryCategories', fn ($labels) => array_keys($labels) === config('fan_garden.product_categories'))
             ->assertViewHas('gardenState', function ($state) {
                 $items = collect($state['inventory'])->keyBy('id');
                 return $items->keys()->sort()->values()->all() === [10, 11, 13]
@@ -463,6 +464,26 @@ class FanGardenPreviewTest extends TestCase
         DB::table('fan_garden_items')->where('idx', 101)->update(['is_on_sale' => 0, 'is_active' => 0]);
         $this->get($url)->assertViewHas('gardenState', fn ($state) => count($state['inventory']) === 3);
         $this->assertDatabaseCount('fan_garden_placements', 0);
+    }
+
+    public function test_general_category_filters_translate_predefined_codes_and_keep_legacy_products_visible(): void
+    {
+        $this->database();
+        $this->editorFixtures();
+        DB::table('fan_garden_items')->where('idx', 101)->update(['is_on_sale' => 1, 'is_active' => 1]);
+        DB::table('fan_garden_items')->where('idx', 102)->update([
+            'category_code' => 'night_scenes', 'is_on_sale' => 1, 'is_active' => 1,
+        ]);
+
+        $this->withSession(['member_idx' => 1, 'locale' => 'ja'])
+            ->get(route('fan-garden.show', ['member_code' => 'memberCode01']))->assertOk()
+            ->assertViewHas('shopCategories', fn ($labels) => $labels->all() === [
+                'pots' => __('fan_garden.category_pots', [], 'ja'), 'night_scenes' => 'Night Scenes',
+            ])
+            ->assertViewHas('inventoryCategories', fn ($labels) =>
+                $labels['furniture'] === __('fan_garden.category_furniture', [], 'ja')
+                && $labels['night_scenes'] === 'Night Scenes' && !isset($labels['flowers']));
+        $this->assertDatabaseHas('fan_garden_items', ['idx' => 102, 'category_code' => 'night_scenes']);
     }
 
     public function test_new_owned_placement_requires_an_image_and_cannot_duplicate_an_instance(): void
@@ -1520,22 +1541,28 @@ class FanGardenPreviewTest extends TestCase
         ];
         $this->get(route('admin.products.index'))->assertOk()->assertViewHas('products', fn ($items) =>
             collect($items)->every(fn ($item) => in_array($item['item_type'], ['placeable', 'background'], true)));
+        foreach (['flowers', 'night_scenes', 'POTS'] as $code) {
+            $this->postJson(route('admin.products.store'), array_replace($fields, ['category_code' => $code]))
+                ->assertUnprocessable()->assertJsonValidationErrors('category_code');
+        }
         $idx = $this->postJson(route('admin.products.store'), $fields)->assertCreated()->json('idx');
         $this->assertDatabaseHas('fan_garden_items', ['idx' => $idx, 'duration_days' => 30, 'heart_price' => 120, 'is_active' => 0]);
         $this->patchJson(route('admin.products.update', $idx), $fields + ['is_active' => 1, 'is_on_sale' => 1])->assertUnprocessable();
         $this->patchJson(route('admin.products.update', $idx), array_replace($fields, ['item_type' => 'background'])
             + ['is_active' => 0, 'is_on_sale' => 0])->assertUnprocessable();
+        $this->patchJson(route('admin.products.update', $idx), array_replace($fields, ['category_code' => 'night_scenes'])
+            + ['is_active' => 0, 'is_on_sale' => 0])->assertUnprocessable()->assertJsonValidationErrors('category_code');
         $this->patchJson(route('admin.products.update', $idx), array_replace($fields, [
             'heart_price' => 220, 'duration_mode' => 'permanent',
         ]) + ['is_active' => 0, 'is_on_sale' => 0])->assertOk();
         $this->assertDatabaseHas('fan_garden_items', ['idx' => $idx, 'heart_price' => 220, 'duration_days' => null]);
         $this->assertDatabaseHas('fan_garden_item_translations', ['item_idx' => $idx, 'language_code' => 'ko', 'name' => '장식 화분']);
         $background = $this->postJson(route('admin.products.store'), array_replace($fields, [
-            'product_name' => '밤하늘', 'category_code' => 'night_scenes', 'item_type' => 'background',
+            'product_name' => '밤하늘', 'category_code' => 'backgrounds', 'item_type' => 'background',
             'is_flippable' => 1, 'is_rotatable' => 1,
         ]))->assertCreated()->json('idx');
         $this->assertDatabaseHas('fan_garden_items', [
-            'idx' => $background, 'category_code' => 'night_scenes', 'item_type' => 'background',
+            'idx' => $background, 'category_code' => 'backgrounds', 'item_type' => 'background',
             'display_width' => 900, 'display_height' => 440, 'is_flippable' => 0, 'is_rotatable' => 0,
         ]);
     }
