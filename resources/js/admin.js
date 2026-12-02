@@ -6,6 +6,17 @@ import './idol-debut-dates';
 import './admin-flower-products';
 import './admin-seed-products';
 
+document.querySelectorAll('[data-growth-settings]').forEach((form) => {
+    const rate = form.elements.rate;
+    const update = () => form.querySelectorAll('[data-growth-hearts]').forEach((output) => {
+        const threshold = output.closest('tr').querySelector('input').value;
+        const hearts = Number(rate.value) * Number(threshold);
+        output.textContent = Number.isFinite(hearts) ? hearts.toLocaleString('ko-KR') : '—';
+    });
+    form.addEventListener('input', update);
+    update();
+});
+
 document.querySelectorAll('[data-admin-period-filter]').forEach((form) => {
     const start = form.elements.start_date;
     const end = form.elements.end_date;

@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Support\FanGarden;
+use App\Support\SiteSettings;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -9,6 +11,51 @@ use Tests\TestCase;
 
 class FanGardenPreviewTest extends TestCase
 {
+    public function test_growth_settings_validate_and_recalculate_without_downgrading_flowers(): void
+    {
+        $this->database();
+        DB::statement('CREATE TABLE site_settings (setting_key TEXT PRIMARY KEY, setting_value TEXT, updated_by_member_idx INTEGER, updated_at TEXT)');
+        SiteSettings::forget();
+        DB::table('members')->insert(['idx' => 1, 'member_code' => 'adminCode01', 'nickname' => 'Admin', 'member_level' => 10]);
+        $url = route('admin.growth-settings.update');
+        $this->withSession(['member_idx' => 1])->get(route('admin.growth-settings.edit'))->assertOk()
+            ->assertSee('10,000')->assertSee('100,000');
+        $this->put($url, ['rate' => 0, 'thresholds' => [1 => 20, 2 => 30, 3 => 40, 4 => 50, 5 => 60, 6 => 70]])
+            ->assertSessionHasErrors('rate');
+        $this->put($url, ['rate' => 50, 'thresholds' => [1 => 20, 2 => 20, 3 => 40, 4 => 50, 5 => 60, 6 => 70]])
+            ->assertSessionHasErrors('thresholds.2');
+        $this->assertDatabaseCount('site_settings', 0);
+        $this->put($url, ['rate' => 50, 'thresholds' => [1 => 20, 2 => 30, 3 => 40, 4 => 50, 5 => 60, 6 => 70]])
+            ->assertRedirect();
+        $this->assertDatabaseCount('site_settings', 7);
+        $this->assertSame(1, FanGarden::growthStage(1499));
+        $this->assertSame(2, FanGarden::growthStage(1500));
+        $this->assertSame(6, FanGarden::growthStage(3500));
+        $service = app(FanGarden::class);
+        $target = (object) ['hearts' => 999, 'affection_baseline' => 0, 'active_flower_idx' => null];
+        $this->assertSame('19.98%', $service->affection($target, true)['label']);
+        $this->assertFalse($service->affection($target, true)['can_plant']);
+        $target->hearts = 1000;
+        $this->assertTrue($service->affection($target, true)['can_plant']);
+        $this->assertEquals(100, $service->affection($target, true)['progress']);
+
+        DB::table('fan_gardens')->insert(['idx' => 1, 'member_idx' => 1]);
+        DB::table('idols')->insert(['idx' => 2, 'slug' => 'growth-idol', 'type' => 'individual', 'status' => 'active', 'name' => '대상', 'english_name' => 'Growth Idol']);
+        DB::table('fan_garden_flowers')->insert(['idx' => 1, 'garden_idx' => 1, 'idol_idx' => 2, 'item_idx' => 2,
+            'name' => '꽃', 'species_code' => '', 'color_code' => '', 'rarity_code' => '',
+            'growth_stage' => 6, 'planted_at' => now()]);
+        $service->updateGrowthAfterVote(1, 2);
+        $this->assertDatabaseHas('fan_garden_flowers', ['idx' => 1, 'growth_stage' => 6]);
+        DB::table('idols')->insert(['idx' => 3, 'slug' => 'second-growth-idol', 'type' => 'individual', 'status' => 'active', 'name' => '다른 대상', 'english_name' => 'Second Growth Idol']);
+        DB::table('fan_garden_flowers')->insert(['idx' => 2, 'garden_idx' => 1, 'idol_idx' => 3, 'item_idx' => 2,
+            'name' => '다른 꽃', 'species_code' => '', 'color_code' => '', 'rarity_code' => '',
+            'growth_stage' => 1, 'planted_at' => now()]);
+        DB::table('idol_votes')->insert(['idol_idx' => 3, 'member_idx' => 1, 'heart_amount' => 3500]);
+        $service->updateGrowthAfterVote(1, 3);
+        $this->assertDatabaseHas('fan_garden_flowers', ['idx' => 2, 'growth_stage' => 6]);
+        SiteSettings::forget();
+    }
+
     public function test_fan_garden_is_directly_accessible_to_guests_but_not_listed_in_the_sitemap(): void
     {
         $this->database();

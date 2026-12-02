@@ -382,6 +382,7 @@ CREATE TABLE `password_reset_tokens` (
   CONSTRAINT `fk_password_reset_member_idx` FOREIGN KEY (`member_idx`) REFERENCES `members` (`idx`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='만료시간이 있는 일회용 비밀번호 재설정 토큰 해시';
 
+-- 팬 가든 성장 환산율과 1~6단계 기준은 site_settings에 저장한다.
 CREATE TABLE `site_settings` (
   `setting_key` varchar(100) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `setting_value` mediumtext,

@@ -13,14 +13,12 @@ final class FanGarden
     public const WIDTH = 900;
     public const HEIGHT = 440;
     public const MAX_FLOWERS = 3;
-    private const HEARTS_PER_PERCENT = 100;
-    private const PLANTING_HEARTS = 10_000;
-
     public static function growthStage(int $hearts): int
     {
         $stage = 1;
-        foreach (config('fan_garden.growth_thresholds') as $candidate => $threshold) {
-            if ($hearts >= $threshold) {
+        $rate = FanGardenGrowthSettings::rate();
+        foreach (FanGardenGrowthSettings::thresholds() as $candidate => $threshold) {
+            if ($hearts >= $threshold * $rate) {
                 $stage = $candidate;
             }
         }
@@ -42,7 +40,7 @@ final class FanGarden
 
         $hearts = $this->growthHearts($ownerIdx, $idolIdx, $flower->garden_idx);
         $stage = self::growthStage($hearts);
-        if ((int) $flower->growth_stage !== $stage) {
+        if ((int) $flower->growth_stage < $stage) {
             DB::table('fan_garden_flowers')->where('idx', $flower->idx)->whereNull('deleted_at')
                 ->update(['growth_stage' => $stage]);
         }
@@ -77,7 +75,7 @@ final class FanGarden
         foreach ($flowers as $flower) {
             $hearts = max(0, (int) $votes->get($flower->idol_idx) - (int) $baselines->get($flower->idol_idx));
             $stage = self::growthStage($hearts);
-            if ((int) $flower->growth_stage !== $stage) {
+            if ((int) $flower->growth_stage < $stage) {
                 DB::table('fan_garden_flowers')->where('idx', $flower->idx)->whereNull('deleted_at')
                     ->where('growth_stage', $flower->growth_stage)->update(['growth_stage' => $stage]);
             }
@@ -104,15 +102,15 @@ final class FanGarden
     public function affection(object $target, bool $canPlant, bool $canTestPlanting = false): array
     {
         $hearts = max(0, (int) $target->hearts - (int) $target->affection_baseline);
-        $fraction = $hearts % self::HEARTS_PER_PERCENT;
-        $label = number_format(intdiv($hearts, self::HEARTS_PER_PERCENT))
-            .($fraction === 0 ? '' : '.'.rtrim(sprintf('%02d', $fraction), '0')).'%';
+        $rate = FanGardenGrowthSettings::rate();
+        $plantingHearts = FanGardenGrowthSettings::requiredHearts(1);
+        $label = rtrim(rtrim(number_format($hearts / $rate, 2), '0'), '.').'%';
 
         return [
             'hearts' => $hearts,
             'label' => $label,
-            'progress' => min($hearts, self::PLANTING_HEARTS) / self::HEARTS_PER_PERCENT,
-            'can_plant' => $canPlant && $target->active_flower_idx === null && ($canTestPlanting || $hearts >= self::PLANTING_HEARTS),
+            'progress' => min(100, $hearts / $plantingHearts * 100),
+            'can_plant' => $canPlant && $target->active_flower_idx === null && ($canTestPlanting || $hearts >= $plantingHearts),
         ];
     }
 
@@ -217,11 +215,12 @@ final class FanGarden
             ->orderByDesc('flower.deleted_at')->orderByDesc('flower.idx')
             ->get(['flower.idol_idx', 'flower.replant_vote_baseline'])
             ->unique('idol_idx')->pluck('replant_vote_baseline', 'idol_idx');
-        $thresholds = config('fan_garden.growth_thresholds');
+        $thresholds = FanGardenGrowthSettings::thresholds();
+        $rate = FanGardenGrowthSettings::rate();
         $today = BusinessTime::now()->startOfDay();
-        $degrees = static fn (int $hearts): string => rtrim(rtrim(number_format($hearts / self::HEARTS_PER_PERCENT, 2), '0'), '.').'°';
+        $degrees = static fn (int $hearts): string => rtrim(rtrim(number_format($hearts / $rate, 2), '0'), '.').'°';
 
-        return $flowers->mapWithKeys(function (object $flower) use ($names, $groupsByIdol, $votes, $baselines, $thresholds, $today, $degrees): array {
+        return $flowers->mapWithKeys(function (object $flower) use ($names, $groupsByIdol, $votes, $baselines, $thresholds, $today, $degrees, $rate): array {
             $stage = max(1, min(count($thresholds), (int) $flower->growth_stage));
             $next = $thresholds[$stage + 1] ?? null;
             $hearts = max(0, (int) $votes->get($flower->idol_idx) - (int) $baselines->get($flower->idol_idx));
@@ -236,8 +235,8 @@ final class FanGarden
                 'duration' => trans_choice('fan_garden.flower_duration', min($days, 2), ['days' => $days]),
                 'stage' => __('fan_garden.growth_stage_'.$stage).' '.$stage.'/'.count($thresholds),
                 'affection' => $degrees($hearts),
-                'next' => $next === null ? null : $degrees($next),
-                'progress' => $next === null ? null : min(100, $hearts / $next * 100),
+                'next' => $next === null ? null : number_format($next).'°',
+                'progress' => $next === null ? null : min(100, $hearts / ($next * $rate) * 100),
             ]];
         })->all();
     }

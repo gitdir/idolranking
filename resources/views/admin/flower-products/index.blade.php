@@ -12,7 +12,7 @@
         <table class="admin-management-table admin-flower-table">
             <thead><tr>
                 <th scope="col">상품명</th>
-                @foreach ($stages as $stage)<th scope="col">{{ $stage }}단계 이미지</th>@endforeach
+                @foreach ($stages as $stage)<th scope="col">{{ $stage }}단계({{ [2 => '새싹', 3 => '줄기', 4 => '잎 성장', 5 => '꽃봉오리', 6 => '개화'][$stage] }})</th>@endforeach
                 <th scope="col">등장 가중치</th>
                 <th scope="col">실제 등장 확률</th>
                 <th scope="col">사용 여부</th>

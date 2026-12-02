@@ -1,6 +1,15 @@
 -- Essential application configuration only. No member or activity data.
 SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci;
 
+INSERT INTO site_settings (setting_key, setting_value) VALUES
+('fan_garden_hearts_per_degree', '100'),
+('fan_garden_stage_1_degrees', '100'),
+('fan_garden_stage_2_degrees', '150'),
+('fan_garden_stage_3_degrees', '250'),
+('fan_garden_stage_4_degrees', '400'),
+('fan_garden_stage_5_degrees', '700'),
+('fan_garden_stage_6_degrees', '1000');
+
 INSERT INTO heart_reward_settings (action_code, action_name, heart_amount, daily_limit, is_enabled) VALUES
 ('comment_create', '댓글 작성', 10, 20, 1),
 ('daily_attendance', '일일 출석', 100, 1, 1),

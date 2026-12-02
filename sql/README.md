@@ -23,6 +23,8 @@ The baseline schemas store birth and debut dates as VARCHAR(10). Birth dates rem
 
 ## 팬 가든 스키마
 
+`20261202_003_manage_fan_garden_growth_settings.sql`은 기존 `site_settings`에 애정도 환산율과 1~6단계 기본값 7건을 추가한다. `20261202_002` 이후 적용하고 설정 캐시를 비운다. 기존 투표·꽃·배치 데이터는 변경하지 않는다. 신규 DB는 `deploy/mariadb11_seed.sql`에서 같은 값을 생성한다.
+
 `20261202_001_manage_fan_garden_flower_products.sql`은 팬 가든 패치 `012` 이후 상품명, 등장 가중치와 성장 이미지의 상품 FK 및 단계별 치수를 추가한다. 기존 성장 이미지는 연결되는 상품 ID에 복사하고 원본 행과 심어진 꽃의 상품 ID는 보존한다. 코드 변경 전에 적용하며, 2~6단계 그림이 없는 기존 상품은 관리자 화면에서 단계 이미지를 등록해야 신규 추첨에 포함된다.
 
 `20261201_012_create_fan_garden_visitors.sql`은 기존 정원과 회원을 참조하는 최근 방문자 테이블을 추가한다.

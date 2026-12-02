@@ -190,6 +190,17 @@ If a failure happens before application files change, the script attempts to cle
 
 The standalone initial-release and resumed-recovery workflows are historical one-time procedures, not the routine deployment path. Use them only to recover their exact matching interrupted state; they can replace the selected database in initial-release mode. Routine updates use the code-only procedure below and never run SQL.
 
+## 팬 가든 성장단계 설정 배포
+
+`20261202_003_manage_fan_garden_growth_settings.sql`은 기존 `site_settings`에 기본 설정 7건만 추가한다. 운영 DB의 새 일관 백업을 `D:\backup\idolranking`에 접근 제한해 저장하고 크기·SHA-256 매니페스트를 검증한다. 동일한 MariaDB 11.8.9의 격리 복원 후 다음 명령으로 패치와 기존 회원·투표·꽃·배치 건수 보존을 시험한다. 성공한 백업과 `.rehearsal.json`을 사용해 정확한 커밋을 연속 배포한다. 실패 시 유지보수 모드와 패치 이력을 확인하고 백업을 보존한다.
+
+```powershell
+.\scripts\deploy\rehearse-growth-settings.ps1 -Backup <덤프-경로> -MariaDbBin <MariaDB-11.8.9-bin> -ExpectedTables 70 -AppRoot D:\www\idolranking
+.\scripts\deploy\deploy.ps1 -Commit <푸시한-전체-SHA> -BaseUrl https://idolranking.com -BeforeCodePatch 20261202_003_manage_fan_garden_growth_settings.sql -SchemaVerifier verify-fan-garden-growth-settings.php -VerifiedBackup <덤프-경로>
+```
+
+일반 상품 관리는 이 배포에 포함하지 않는다. 성장 설정 패치 외의 운영 SQL은 실행하지 않는다.
+
 ## Fan Garden flower image uploads
 
 Enable PHP 8.4 Imagick in the Apache or hosting web PHP runtime and in the CLI used to run tests. ImageMagick needs PNG and GIF decoding and a libwebp build that decodes animated WebP and writes lossless WebP frames. The app assembles those frames itself to preserve exact GIF frame boundaries, delays, and repeat counts. No ImageMagick executable or shell access is needed at runtime. For Windows, use the official Imagick build matching the installed PHP version, architecture and thread-safety mode, and load its bundled ImageMagick DLLs before restarting Apache. For Hostinger, enable Imagick on the site's selected PHP version through the hosting controls or administrator.

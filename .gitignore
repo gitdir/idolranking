@@ -182,6 +182,8 @@ Thumbs.db
 !/sql/patches/20261201_012_create_fan_garden_visitors.sql
 !/sql/patches/20261202_001_manage_fan_garden_flower_products.sql
 !/sql/patches/20261202_002_manage_fan_garden_seeds.sql
+!/sql/patches/20261202_003_manage_fan_garden_growth_settings.sql
+!/sql/patches/20261202_003_manage_fan_garden_growth_settings.sql
 !/sql/patches/20261201_011_add_fan_garden_title.sql
 !/sql/patches/20261201_010_create_fan_garden_guestbook.sql
 !/sql/patches/20261201_009_standardize_fan_garden_webp_paths.sql

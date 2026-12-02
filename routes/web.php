@@ -266,6 +266,8 @@ foreach ([
 }
 
 Route::prefix('admin')->name('admin.')->middleware(RequireAdmin::class)->group(function () {
+    Route::get('/growth-settings', [\App\Http\Controllers\AdminFanGardenGrowthSettingsController::class, 'edit'])->name('growth-settings.edit');
+    Route::put('/growth-settings', [\App\Http\Controllers\AdminFanGardenGrowthSettingsController::class, 'update'])->name('growth-settings.update');
     Route::prefix('seed-products')->name('seed-products.')->controller(AdminFanGardenSeedProductController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::post('/', 'store')->name('store');

@@ -117,6 +117,27 @@ td.admin-table-empty, .admin-management-table td.admin-table-empty, .admin-distr
 .admin-period-presets button[aria-pressed="true"] { background: #7045ec; color: #fff; }
 .admin-period-label { margin: 0 0 14px; color: #6b82ad; font-size: 13px; }
 .admin-period-label strong { color: #25447d; }
+.admin-growth-settings { display: grid; gap: 16px; max-width: 780px; padding: 20px; border: 1px solid #e0e6f1; border-radius: 9px; background: #fff; }
+.admin-growth-settings > label { display: grid; gap: 8px; max-width: 260px; color: #17346f; font-size: 13px; font-weight: 700; }
+.admin-growth-settings input { width: 100%; min-height: 38px; padding: 7px 10px; border: 1px solid #d6dfef; border-radius: 6px; color: #17346f; }
+.admin-growth-settings .admin-table-scroll { min-width: 0; }
+.admin-growth-table { width: 100%; min-width: 480px; table-layout: fixed; border-collapse: collapse; }
+.admin-growth-table th:first-child { width: 110px; }
+.admin-growth-table th:last-child { width: 170px; }
+.admin-growth-table :is(th, td) { padding: 11px 10px; border-bottom: 1px solid #edf1f7; text-align: left; }
+.admin-growth-table thead th { color: #6078a8; font-size: 12px; }
+.admin-growth-table tbody th { font-size: 13px; }
+.admin-growth-table :is(th, td):last-child { text-align: right; }
+.admin-growth-table output { font-variant-numeric: tabular-nums; font-weight: 700; }
+.admin-growth-settings [role="alert"] { color: #b42343; }
+.admin-growth-settings > button { justify-self: start; }
+@media (max-width: 600px) {
+    .admin-growth-settings { padding: 14px; }
+    .admin-growth-table { min-width: 0; }
+    .admin-growth-table th:first-child { width: 68px; }
+    .admin-growth-table th:last-child { width: 104px; }
+    .admin-growth-table :is(th, td) { padding-inline: 5px; font-size: 11px; }
+}
 .admin-metric-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr)); gap: 12px; margin-bottom: 18px; }
 .admin-metric-card { display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: center; align-content: start; container-type: inline-size; min-width: 0; min-height: 112px; gap: 8px 11px; padding: 17px 15px; border: 1px solid #e3e8f2; border-radius: 9px; background: #fff; box-shadow: 0 4px 15px rgba(34,61,114,.035); }
 .admin-metric-icon { display: grid; place-items: center; width: 34px; height: 34px; flex: 0 0 34px; border-radius: 9px; background: #eef3ff; color: #4a69ad; font-size: 17px; font-weight: 800; }
