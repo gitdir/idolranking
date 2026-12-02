@@ -57,6 +57,21 @@ class AttendanceTest extends TestCase
         return $checkInIdx;
     }
 
+    public function test_admin_can_delete_check_in_and_suspend_author_atomically(): void
+    {
+        DB::table('members')->insert(['idx' => 3, 'member_code' => 'AdminCheckIn3', 'email' => 'admin@example.test',
+            'nickname' => 'admin', 'member_level' => 10, 'status' => 'active']);
+        $idx = $this->addCheckIn(1, 'Suspend this author');
+        $this->withSession(['member_idx' => 1])->delete(route('admin.attendance.suspend', $idx))->assertForbidden();
+        $this->assertSame('active', DB::table('members')->where('idx', 1)->value('status'));
+        $this->withSession(['member_idx' => 3])->get(route('attendance'))->assertOk()
+            ->assertSee(route('admin.attendance.suspend', $idx));
+        $this->delete(route('admin.attendance.suspend', $idx))->assertRedirect(route('attendance'));
+        $this->assertDatabaseHas('members', ['idx' => 1, 'status' => 'suspended', 'heart_balance' => -17]);
+        $this->assertNotNull(DB::table('daily_check_ins')->where('idx', $idx)->value('deleted_at'));
+        $this->assertDatabaseHas('heart_histories', ['member_idx' => 1, 'reason' => 'daily_attendance_reversal', 'amount' => -17]);
+    }
+
     public function test_admin_deletion_reverses_exact_reward_and_allows_negative_balance_once(): void
     {
         DB::table('members')->insert(['idx' => 3, 'member_code' => 'AdminCheckIn3', 'email' => 'admin@example.test',
@@ -195,7 +210,7 @@ class AttendanceTest extends TestCase
         $this->assertStringContainsString('+0', $zeroReward->json('data.card_html'));
         $this->assertDatabaseHas('heart_histories', [
             'member_idx' => 1, 'amount' => 0, 'reason' => 'daily_attendance',
-            'operation_key' => 'daily_attendance:1:'.now('UTC')->toDateString(),
+            'operation_key' => 'daily_attendance:1:' . \App\Support\BusinessTime::today(),
         ]);
         $this->withSession(['member_idx' => 1])->get(route('attendance'))->assertSee('+0');
     }

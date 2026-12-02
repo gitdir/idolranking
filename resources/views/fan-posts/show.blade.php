@@ -150,6 +150,11 @@
                                                 data-signed-in="{{ request()->attributes->get('currentMember') ? 'true' : 'false' }}"
                                                 aria-haspopup="dialog" aria-controls="fan-post-report-modal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17V10a5 5 0 0 1 10 0v7M5 17h14v4H5zM12 1v2M4.2 3.7l1.5 1.5M19.8 3.7l-1.5 1.5M1 10h2m18 0h2"/></svg>{{ __('ui.report') }}</button>
                                         @endif
+                                        @if ($comment['can_suspend'] ?? false)
+                                            <button class="fan-detail-comment-delete" type="button" data-comment-suspend
+                                                data-endpoint="{{ route('fan-post.comments.suspend', ['idx' => $post['idx'], 'commentIdx' => $comment['idx']]) }}"
+                                                data-csrf="{{ csrf_token() }}" data-confirm="{{ __('ui.suspend_confirm') }}">{{ __('ui.suspend_account') }}</button>
+                                        @endif
                                     </div>
                                     @if (\App\Support\FanPostLanguages::canonicalCode($comment['language_code'] ?? null) !== null && \App\Support\FanPostLanguages::canonicalCode($comment['language_code'] ?? null) !== app()->getLocale())
                                         <div class="fan-post-comment-translation" data-comment-translation

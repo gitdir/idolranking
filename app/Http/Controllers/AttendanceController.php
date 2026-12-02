@@ -53,7 +53,7 @@ class AttendanceController extends Controller
             ->select([
                 'check_in.idx', 'check_in.content', 'check_in.language_code', 'check_in.awarded_hearts', 'check_in.created_at',
                 'check_in.member_idx', 'check_in.check_in_date', $deletedAt,
-                'member.member_code', 'member.nickname', 'member.country_code', 'member.profile_image_path',
+                'member.member_code', 'member.nickname', 'member.member_level', 'member.country_code', 'member.profile_image_path',
             ])
             ->orderByDesc('check_in.created_at')->orderByDesc('check_in.idx')
             ->paginate(24);
@@ -64,7 +64,7 @@ class AttendanceController extends Controller
             ->where('reason', 'daily_attendance')->whereIn('operation_key', $operationKeys)
             ->pluck('amount', 'operation_key');
 
-        $checkIns->through(function ($checkIn) use ($rewardAmounts) {
+        $checkIns->through(function ($checkIn) use ($rewardAmounts, $currentMember) {
                 $operationKey = 'daily_attendance:'.$checkIn->member_idx.':'.$checkIn->check_in_date;
                 $rewardAwarded = $checkIn->deleted_at === null && $rewardAmounts->has($operationKey);
 
@@ -72,6 +72,10 @@ class AttendanceController extends Controller
                     'idx' => (int) $checkIn->idx,
                     'member_code' => $checkIn->member_code,
                     'nickname' => $checkIn->nickname,
+                    'can_suspend' => (int) ($currentMember?->member_level ?? 0) === 10
+                        && (int) ($currentMember?->is_dummy ?? 0) === 0
+                        && (int) $checkIn->member_level !== 10
+                        && (int) $checkIn->member_idx !== (int) $currentMember->idx,
                     'member_url' => route('member.fan-posts', ['member_code' => $checkIn->member_code]),
                     'profile_image_url' => ManagedImageStorage::publicUrl($checkIn->profile_image_path),
                     'country_name' => Countries::localizedName($checkIn->country_code, app()->getLocale()),
@@ -103,15 +107,17 @@ class AttendanceController extends Controller
     public function destroy(Request $request, string $idx)
     {
         abort_unless(Schema::hasColumn('daily_check_ins', 'deleted_at'), 503);
+        $suspend = $request->routeIs('admin.attendance.suspend');
         $adminIdx = (int) $request->attributes->get('currentMember')->idx;
-        DB::transaction(function () use ($idx, $adminIdx): void {
+        DB::transaction(function () use ($idx, $adminIdx, $suspend): void {
             $ownerIdx = DB::table('daily_check_ins')->where('idx', $idx)->value('member_idx');
             abort_if($ownerIdx === null, 404);
 
             // Match the lock order used by check-in rewards and other Heart operations.
             $member = DB::table('members')->where('idx', $ownerIdx)->lockForUpdate()
-                ->first(['idx', 'heart_balance']);
+                ->first(['idx', 'heart_balance', 'member_level']);
             abort_if($member === null, 404);
+            abort_if($suspend && ((int) $member->member_level === 10 || (int) $member->idx === $adminIdx), 403);
             $checkIn = DB::table('daily_check_ins')->where('idx', $idx)->lockForUpdate()
                 ->first(['idx', 'member_idx', 'check_in_date', 'awarded_hearts', 'deleted_at']);
             abort_if($checkIn === null || $checkIn->deleted_at !== null, 404);
@@ -140,6 +146,11 @@ class AttendanceController extends Controller
 
             DB::table('daily_check_ins')->where('idx', $idx)
                 ->update(['deleted_at' => now('UTC'), 'updated_at' => now('UTC')]);
+            if ($suspend) {
+                DB::table('members')->where('idx', $member->idx)->update(['status' => 'suspended', 'updated_at' => now('UTC')]);
+                AdminActivityLogger::record($adminIdx, 'member_restricted', 'member', (int) $member->idx,
+                    'Daily Check-in '.$idx.' deleted', 'Check-in and account suspended');
+            }
             AdminActivityLogger::record($adminIdx, 'daily_check_in_deleted', 'daily_check_in', (int) $idx,
                 null, '출석 글 삭제 및 하트 '.number_format((int) ($reward->amount ?? 0)).'개 회수');
         });

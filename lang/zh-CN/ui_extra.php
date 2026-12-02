@@ -1,6 +1,8 @@
 <?php
 
 return array (
+    'suspend_account' => '停用账号',
+    'suspend_confirm' => '删除这条内容并停用作者账号？',
     'attendance_delete' => '删除',
     'attendance_delete_confirm' => '删除这条签到并收回已发放的爱心吗？',
     'attendance_deleted_badge' => '已删除',

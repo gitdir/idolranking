@@ -1,6 +1,8 @@
 <?php
 
 return array (
+    'suspend_account' => 'Suspender cuenta',
+    'suspend_confirm' => '¿Eliminar esta publicación y suspender la cuenta de su autor?',
     'attendance_delete' => 'Eliminar',
     'attendance_delete_confirm' => '¿Eliminar este registro y retirar los Corazones otorgados?',
     'attendance_deleted_badge' => 'Eliminado',

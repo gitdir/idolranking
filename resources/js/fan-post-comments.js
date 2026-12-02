@@ -171,8 +171,8 @@ if (form) {
     });
 
     list.addEventListener('click', async (event) => {
-        const button = event.target.closest('[data-comment-delete]');
-        if (!button || !confirm(window.idolRankingT('confirm_delete_comment'))) return;
+        const button = event.target.closest('[data-comment-delete], [data-comment-suspend]');
+        if (!button || !confirm(button.dataset.confirm ?? window.idolRankingT('confirm_delete_comment'))) return;
 
         button.disabled = true;
         message.hidden = true;

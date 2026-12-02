@@ -162,6 +162,7 @@ Route::put('/fan-garden/{member_code}/flower-nickname', [\App\Http\Controllers\F
 Route::put('/fan-garden/{member_code}/title', [\App\Http\Controllers\FanGardenController::class, 'title'])->whereAlphaNumeric('member_code')->name('fan-garden.title');
 Route::post('/fan-garden/{member_code}/guestbook', [\App\Http\Controllers\FanGardenController::class, 'writeGuestbook'])->whereAlphaNumeric('member_code')->name('fan-garden.guestbook.store');
 Route::delete('/fan-garden/{member_code}/guestbook/{entry}', [\App\Http\Controllers\FanGardenController::class, 'deleteGuestbook'])->whereAlphaNumeric('member_code')->whereNumber('entry')->name('fan-garden.guestbook.destroy');
+Route::delete('/fan-garden/{member_code}/guestbook/{entry}/suspend', [\App\Http\Controllers\FanGardenController::class, 'suspendGuestbookAuthor'])->middleware(RequireAdmin::class)->whereAlphaNumeric('member_code')->whereNumber('entry')->name('fan-garden.guestbook.suspend');
 Route::post('/fan-garden/{member_code}/guestbook/{entry}/report', [\App\Http\Controllers\FanGardenController::class, 'reportGuestbook'])->whereAlphaNumeric('member_code')->whereNumber('entry')->name('fan-garden.guestbook.report');
 Route::get('/attendance', [AttendanceController::class, 'index'])->name('attendance');
 Route::get('/quizzes', [QuizController::class, 'index'])->name('quizzes.index');
@@ -223,6 +224,8 @@ Route::post('/fan-post/{idx}/comments', [FanPostController::class, 'storeComment
     ->middleware(RequireMember::class)->whereNumber('idx')->name('fan-post.comments.store');
 Route::delete('/fan-post/{idx}/comments/{commentIdx}', [FanPostController::class, 'destroyComment'])
     ->middleware(RequireMember::class)->whereNumber('idx')->whereNumber('commentIdx')->name('fan-post.comments.destroy');
+Route::delete('/fan-post/{idx}/comments/{commentIdx}/suspend', [FanPostController::class, 'suspendCommentAuthor'])
+    ->middleware(RequireAdmin::class)->whereNumber('idx')->whereNumber('commentIdx')->name('fan-post.comments.suspend');
 Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
 Route::post('/register/email-verification/send', [AuthController::class, 'sendVerificationCode'])
     ->name('register.verification.send');
@@ -346,6 +349,7 @@ Route::prefix('admin')->name('admin.')->middleware(RequireAdmin::class)->group(f
         Route::delete('/{idx}/images/{stage}', 'deleteImage')->whereNumber(['idx', 'stage'])->name('images.destroy');
     });
     Route::delete('/attendance/{idx}', [AttendanceController::class, 'destroy'])->whereNumber('idx')->name('attendance.destroy');
+    Route::delete('/attendance/{idx}/suspend', [AttendanceController::class, 'destroy'])->whereNumber('idx')->name('attendance.suspend');
     Route::get('/', AdminDashboardController::class)->name('index');
     Route::post('/acting-dummy-member', [ActingDummyMemberController::class, 'update'])->name('acting-dummy-member');
     Route::post('/acting-dummy-mode', [ActingDummyMemberController::class, 'toggleActivityMode'])->name('acting-dummy-mode');

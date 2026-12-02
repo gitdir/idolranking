@@ -36,9 +36,15 @@ if (compose) {
 const deleteDialog = guestbook?.querySelector('#garden-guestbook-delete');
 if (deleteDialog) {
     const form = deleteDialog.querySelector('form');
+    const title = deleteDialog.querySelector('#garden-guestbook-delete-title');
+    const submit = form.querySelector('button[type="submit"]');
+    const deleteConfirm = title.textContent;
+    const deleteLabel = submit.textContent;
     for (const button of guestbook.querySelectorAll('[data-guestbook-delete]')) {
         button.addEventListener('click', () => {
             form.action = button.dataset.guestbookDelete;
+            title.textContent = button.dataset.confirm || deleteConfirm;
+            submit.textContent = button.dataset.actionLabel || deleteLabel;
             deleteDialog.showModal();
         });
     }

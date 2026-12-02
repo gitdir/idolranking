@@ -54,6 +54,11 @@
                                 <button class="fan-detail-comment-delete" type="button" data-guestbook-delete="{{ route('fan-garden.guestbook.destroy', $routeParams) }}"
                                     aria-haspopup="dialog" aria-controls="garden-guestbook-delete">{{ __('ui.delete_comment') }}</button>
                             @endif
+                            @if ($viewer && (int) $viewer->member_level === 10 && (int) $viewer->is_dummy === 0 && (int) $entry->author_member_idx !== (int) $viewer->idx && (int) $entry->author_member_level !== 10)
+                                <button class="fan-detail-comment-delete" type="button" data-guestbook-delete="{{ route('fan-garden.guestbook.suspend', $routeParams) }}"
+                                    data-confirm="{{ __('ui.suspend_confirm') }}" data-action-label="{{ __('ui.suspend_account') }}"
+                                    aria-haspopup="dialog" aria-controls="garden-guestbook-delete">{{ __('ui.suspend_account') }}</button>
+                            @endif
                         </div>
                         <p>{{ $entry->body }}</p>
                     </div>

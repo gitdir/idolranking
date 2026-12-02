@@ -37,6 +37,13 @@
                 @method('DELETE')
                 <button class="attendance-admin-delete" type="submit">{{ __('ui.attendance_delete') }}</button>
             </form>
+            @if ($checkIn['can_suspend'] ?? false)
+                <form method="post" action="{{ route('admin.attendance.suspend', ['idx' => $checkIn['idx']]) }}" onsubmit="return confirm(@js(__('ui.suspend_confirm')))">
+                    @csrf
+                    @method('DELETE')
+                    <button class="attendance-admin-delete" type="submit">{{ __('ui.suspend_account') }}</button>
+                </form>
+            @endif
         @endif
         @if ($checkIn['reward_awarded'])
             <strong class="attendance-card-reward"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-heart"/></svg>+{{ number_format($checkIn['awarded_hearts']) }}</strong>

@@ -1,6 +1,8 @@
 <?php
 
 return array (
+    'suspend_account' => 'Tangguhkan akun',
+    'suspend_confirm' => 'Hapus postingan ini dan tangguhkan akun penulisnya?',
     'attendance_delete' => 'Hapus',
     'attendance_delete_confirm' => 'Hapus check-in ini dan tarik kembali Heart yang diberikan?',
     'attendance_deleted_badge' => 'Dihapus',

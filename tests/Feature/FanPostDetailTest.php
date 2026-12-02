@@ -1522,6 +1522,25 @@ class FanPostDetailTest extends TestCase
         $this->assertSame(1, DB::table('heart_histories')->count());
     }
 
+    public function test_admin_suspends_comment_author_and_deletes_comment(): void
+    {
+        $this->database();
+        $this->insertOtherMember();
+        DB::table('members')->insert(['idx' => 3, 'member_code' => 'adminCode03', 'nickname' => 'Admin',
+            'member_level' => 10, 'status' => 'active']);
+        DB::table('fan_posts')->insert(['idx' => 50, 'idol_idx' => 1, 'member_idx' => 2,
+            'actor_member_idx' => 2, 'title' => 'Post', 'content' => 'Body', 'status' => 'published',
+            'created_at' => now(), 'updated_at' => now()]);
+        DB::table('fan_post_comments')->insert(['idx' => 20, 'fan_post_idx' => 50, 'member_idx' => 1,
+            'actor_member_idx' => 1, 'content' => 'Bad comment', 'status' => 'published', 'created_at' => now()]);
+        $url = route('fan-post.comments.suspend', ['idx' => 50, 'commentIdx' => 20]);
+        $this->withSession(['member_idx' => 1])->deleteJson($url)->assertForbidden();
+        $this->withSession(['member_idx' => 3])->deleteJson($url)->assertOk()->assertJsonPath('data.comment_count', 0);
+        $this->assertDatabaseHas('members', ['idx' => 1, 'status' => 'suspended']);
+        $this->assertDatabaseHas('fan_post_comments', ['idx' => 20, 'status' => 'hidden']);
+        $this->assertNotNull(DB::table('fan_post_comments')->where('idx', 20)->value('deleted_at'));
+    }
+
     public function test_comment_reward_failure_is_logged_and_comment_remains_saved(): void
     {
         $this->database();

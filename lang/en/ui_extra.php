@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'suspend_account' => 'Suspend account',
+    'suspend_confirm' => 'Delete this post and suspend the author account?',
     'attendance_delete' => 'Delete',
     'attendance_delete_confirm' => 'Delete this check-in and reverse any Hearts awarded for it?',
     'attendance_deleted_badge' => 'Deleted',

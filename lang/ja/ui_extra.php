@@ -1,6 +1,8 @@
 <?php
 
 return array (
+    'suspend_account' => 'アカウント停止',
+    'suspend_confirm' => 'この投稿を削除し、投稿者のアカウントを停止しますか？',
     'attendance_delete' => '削除',
     'attendance_delete_confirm' => 'このチェックインを削除し、付与されたハートを取り消しますか？',
     'attendance_deleted_badge' => '削除済み',

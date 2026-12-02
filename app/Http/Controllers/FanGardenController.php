@@ -288,6 +288,33 @@ class FanGardenController extends Controller
         return redirect()->route('fan-garden.show', ['member_code' => $owner->member_code])->withFragment('garden-guestbook');
     }
 
+    public function suspendGuestbookAuthor(Request $request, string $member_code, string $entry)
+    {
+        $admin = $request->attributes->get('currentMember');
+        abort_unless($this->isAdmin($admin), 403);
+        $owner = $this->owner($member_code);
+
+        DB::transaction(function () use ($owner, $entry, $admin): void {
+            $authorIdx = DB::table('fan_garden_guestbook_entries')->where('idx', $entry)
+                ->where('owner_member_idx', $owner->idx)->value('author_member_idx');
+            abort_if($authorIdx === null, 404);
+            $author = DB::table('members')->where('idx', $authorIdx)->lockForUpdate()
+                ->first(['idx', 'member_level']);
+            abort_if($author === null, 404);
+            abort_if((int) $author->member_level === 10 || (int) $author->idx === (int) $admin->idx, 403);
+            $record = DB::table('fan_garden_guestbook_entries')->where('idx', $entry)
+                ->where('owner_member_idx', $owner->idx)->whereNull('deleted_at')->lockForUpdate()
+                ->first(['idx', 'author_member_idx']);
+            abort_if($record === null || (int) $record->author_member_idx !== (int) $author->idx, 404);
+            DB::table('fan_garden_guestbook_entries')->where('idx', $entry)->update(['deleted_at' => now('UTC')]);
+            DB::table('members')->where('idx', $author->idx)->update(['status' => 'suspended', 'updated_at' => now('UTC')]);
+            \App\Support\AdminActivityLogger::record((int) $admin->idx, 'member_restricted', 'member', (int) $author->idx,
+                'Fan Garden guestbook entry '.$entry.' deleted', 'Guestbook entry and account suspended');
+        });
+
+        return redirect()->route('fan-garden.show', ['member_code' => $owner->member_code])->withFragment('garden-guestbook');
+    }
+
     public function reportGuestbook(Request $request, string $member_code, string $entry)
     {
         $viewer = $request->attributes->get('currentMember');

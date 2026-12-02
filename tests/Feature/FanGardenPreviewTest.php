@@ -1345,6 +1345,26 @@ class FanGardenPreviewTest extends TestCase
         $this->assertDatabaseCount('fan_garden_guestbook_reports', 1);
     }
 
+    public function test_admin_suspends_guestbook_author_and_deletes_entry(): void
+    {
+        $this->database();
+        DB::table('members')->insert([
+            ['idx' => 1, 'member_code' => 'memberCode01', 'nickname' => 'Owner', 'member_level' => 1],
+            ['idx' => 2, 'member_code' => 'memberCode02', 'nickname' => 'Writer', 'member_level' => 1],
+            ['idx' => 3, 'member_code' => 'adminCode03', 'nickname' => 'Admin', 'member_level' => 10],
+        ]);
+        $garden = ['member_code' => 'memberCode01'];
+        $this->withSession(['member_idx' => 2])->post(route('fan-garden.guestbook.store', $garden),
+            ['guestbook_body' => 'Remove this'])->assertRedirect();
+        $url = route('fan-garden.guestbook.suspend', $garden + ['entry' => 1]);
+        $this->delete($url)->assertForbidden();
+        $this->withSession(['member_idx' => 3])->get(route('fan-garden.show', $garden))->assertOk()
+            ->assertSee($url);
+        $this->delete($url)->assertRedirect();
+        $this->assertDatabaseHas('members', ['idx' => 2, 'status' => 'suspended']);
+        $this->assertNotNull(DB::table('fan_garden_guestbook_entries')->where('idx', 1)->value('deleted_at'));
+    }
+
     public function test_guestbook_paginates_newest_first_for_guests(): void
     {
         $this->database();

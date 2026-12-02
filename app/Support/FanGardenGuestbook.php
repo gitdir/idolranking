@@ -33,7 +33,7 @@ final class FanGardenGuestbook
     {
         return self::visibleEntries($ownerIdx)->orderByDesc('entry.created_at')->orderByDesc('entry.idx')
             ->paginate(12, ['entry.idx', 'entry.author_member_idx', 'entry.body', 'entry.created_at',
-                'author.member_code', 'author.nickname', 'author.profile_image_path'], 'guestbook_page')
+                'author.member_code', 'author.nickname', 'author.member_level as author_member_level', 'author.profile_image_path'], 'guestbook_page')
             ->fragment('garden-guestbook');
     }
 

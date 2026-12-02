@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'suspend_account' => 'ระงับบัญชี',
+    'suspend_confirm' => 'ลบโพสต์นี้และระงับบัญชีผู้เขียนหรือไม่?',
     'attendance_delete' => 'ลบ',
     'attendance_delete_confirm' => 'ลบการเช็คอินนี้และย้อนกลับ Heart ที่ได้รับรางวัลหรือไม่',
     'attendance_deleted_badge' => 'ลบแล้ว',

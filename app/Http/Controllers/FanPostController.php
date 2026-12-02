@@ -541,6 +541,7 @@ class FanPostController extends Controller
         $commentsPage = filter_var($request->query('comments_page', 1), FILTER_VALIDATE_INT, [
             'options' => ['min_range' => 1],
         ]) ?: 1;
+        $currentMember = $request->attributes->get('currentMember');
         $commentsQuery = DB::table('fan_post_comments as comment')
             ->join('members as member', 'member.idx', '=', 'comment.member_idx')
             ->where('comment.fan_post_idx', $idx)->where('comment.status', 'published')->whereNull('comment.deleted_at')
@@ -560,7 +561,7 @@ class FanPostController extends Controller
             })
             ->forPage($commentsPage, 10)
             ->get(['comment.idx', 'comment.member_idx', 'comment.content', 'comment.language_code', 'comment.created_at',
-                'member.member_code', 'member.nickname', 'member.country_code', 'member.profile_image_path',
+                'member.member_code', 'member.nickname', 'member.member_level', 'member.country_code', 'member.profile_image_path',
                 'comment_reward.idx as reward_history_idx', 'comment_reward.amount as reward_amount'])
             ->map(fn ($comment) => [
                 'idx' => (int) $comment->idx,
@@ -573,6 +574,9 @@ class FanPostController extends Controller
                 'rewarded_hearts' => $comment->reward_history_idx === null ? null : (int) $comment->reward_amount,
                 'time' => \Illuminate\Support\Carbon::parse($comment->created_at, 'UTC')->timezone(\App\Support\BusinessTime::ZONE)->diffForHumans(),
                 'can_delete' => $member !== null && (int) $comment->member_idx === (int) $member->idx,
+                'can_suspend' => $currentMember !== null && (int) $currentMember->member_level === 10
+                    && (int) $currentMember->is_dummy === 0 && (int) $comment->member_idx !== (int) $currentMember->idx
+                    && (int) $comment->member_level !== 10,
                 'can_report' => $member === null || (int) $comment->member_idx !== (int) $member->idx,
                 'report_url' => route('fan-post.comments.report', ['idx' => $idx, 'commentIdx' => $comment->idx]),
             ]);
@@ -1332,6 +1336,36 @@ class FanPostController extends Controller
             'message' => __('ui.comment_deleted'),
             'data' => ['comment_count' => $commentCount],
         ]);
+    }
+
+    public function suspendCommentAuthor(Request $request, string $idx, string $commentIdx)
+    {
+        $admin = $request->attributes->get('currentMember');
+        abort_unless($admin && (int) $admin->member_level === 10 && (int) $admin->is_dummy === 0, 403);
+
+        $commentCount = DB::transaction(function () use ($idx, $commentIdx, $admin): int {
+            $authorIdx = DB::table('fan_post_comments')->where('idx', $commentIdx)
+                ->where('fan_post_idx', $idx)->value('member_idx');
+            abort_if($authorIdx === null, 404);
+            $author = DB::table('members')->where('idx', $authorIdx)->lockForUpdate()
+                ->first(['idx', 'member_level', 'status']);
+            abort_if($author === null, 404);
+            abort_if((int) $author->member_level === 10 || (int) $author->idx === (int) $admin->idx, 403);
+            $comment = DB::table('fan_post_comments')->where('idx', $commentIdx)
+                ->where('fan_post_idx', $idx)->whereNull('deleted_at')->lockForUpdate()->first(['idx', 'member_idx']);
+            abort_if($comment === null || (int) $comment->member_idx !== (int) $author->idx, 404);
+            DB::table('fan_post_comments')->where('idx', $commentIdx)->update([
+                'status' => 'hidden', 'deleted_at' => now('UTC'), 'updated_at' => now('UTC'),
+            ]);
+            DB::table('members')->where('idx', $author->idx)->update(['status' => 'suspended', 'updated_at' => now('UTC')]);
+            \App\Support\AdminActivityLogger::record((int) $admin->idx, 'member_restricted', 'member', (int) $author->idx,
+                'Fan Post comment '.$commentIdx.' deleted', 'Fan Post comment and account suspended');
+
+            return $this->publishedCommentCount((int) $idx);
+        });
+
+        return response()->json(['success' => true, 'message' => __('ui.comment_deleted'),
+            'data' => ['comment_count' => $commentCount]]);
     }
 
     private function publishedCommentCount(int $fanPostIdx): int

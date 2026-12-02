@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'suspend_account' => 'Đình chỉ tài khoản',
+    'suspend_confirm' => 'Xóa bài viết này và đình chỉ tài khoản của tác giả?',
     'attendance_delete' => 'Xóa',
     'attendance_delete_confirm' => 'Xóa thông tin đăng ký này và hủy bỏ mọi Heart được trao cho nó?',
     'attendance_deleted_badge' => 'Đã xóa',

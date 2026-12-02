@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'suspend_account' => '계정정지',
+    'suspend_confirm' => '이 글을 삭제하고 작성자의 계정을 사용 중지하시겠습니까?',
     'attendance_delete' => '삭제',
     'attendance_delete_confirm' => '이 출석 게시글을 삭제하고 지급된 하트를 회수하시겠습니까?',
     'attendance_deleted_badge' => '삭제됨',
