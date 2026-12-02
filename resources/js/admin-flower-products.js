@@ -17,6 +17,7 @@ if (section) {
         product_name: form.elements.product_name.value,
         appearance_weight: form.elements.appearance_weight.value,
         is_active: form.elements.is_active.value,
+        is_admin_only: form.elements.is_admin_only.checked,
     });
 
     function renderRows() {
@@ -37,7 +38,7 @@ if (section) {
             });
             row.cells[6].textContent = product.appearance_weight;
             row.cells[7].textContent = `${product.probability}%`;
-            row.cells[8].textContent = product.is_active ? '사용' : '미사용';
+            row.cells[8].textContent = `${product.is_active ? '사용' : '미사용'}${product.is_admin_only ? ' · 관리자 전용' : ''}`;
             fragment.append(row);
         }
         rows.prepend(fragment);
@@ -65,6 +66,7 @@ if (section) {
         form.elements.product_name.value = product?.name ?? '';
         form.elements.appearance_weight.value = product?.appearance_weight ?? 100;
         form.elements.is_active.value = product?.is_active ? '1' : '0';
+        form.elements.is_admin_only.checked = !!product?.is_admin_only;
         fields.forEach((field) => renderStage(field, true));
         dialog.showModal();
     }

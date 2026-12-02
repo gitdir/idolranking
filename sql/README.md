@@ -36,6 +36,8 @@ The baseline schemas store birth and debut dates as VARCHAR(10). Birth dates rem
 
 ## 팬 가든 스키마
 
+`20261202_007_add_fan_garden_admin_only_products.sql`은 일반 상품·씨앗·꽃이 공유하는 상품 테이블에 관리자 전용 여부를 추가한다. 기존 상품은 공개 기본값 0을 유지한다. 이후 관리자 전용 상품 구매는 기존 이력의 사유 `admin_test_purchase`로 구분하며 공개 판매량에는 집계하지 않는다. 기존 이력과 소유품은 변경하지 않는다.
+
 `20261202_006_add_fan_garden_sales_limit.sql`은 일반 상품의 누적 판매 제한(0은 무제한)과 성공 구매 이력 집계 인덱스를 추가한다. 기존 상품은 기본값 0을 사용하며, 기존 구매·소유품 행은 유지한다. 누적 판매량은 `acquire/purchase` 이력에서 계산하므로 별도 백필이 필요 없다. 기존 DB에는 이 패치를 코드보다 먼저 적용한다.
 
 `20261202_003_manage_fan_garden_growth_settings.sql`은 기존 `site_settings`에 애정도 환산율과 1~6단계 기본값 7건을 추가한다. `20261202_002` 이후 적용하고 설정 캐시를 비운다. 기존 투표·꽃·배치 데이터는 변경하지 않는다. 신규 DB는 `deploy/mariadb11_seed.sql`에서 같은 값을 생성한다.

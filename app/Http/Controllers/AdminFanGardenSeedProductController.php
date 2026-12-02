@@ -146,6 +146,7 @@ final class AdminFanGardenSeedProductController extends Controller
         return $request->validate([
             'product_name' => ['required', 'string', 'max:200'],
             'appearance_weight' => ['required', 'integer', 'min:0', 'max:4294967295'],
+            'is_admin_only' => ['sometimes', 'required', 'boolean'],
         ], [
             'product_name.*' => '상품 이름을 200자 이내로 입력해 주세요.',
             'appearance_weight.*' => '가중치를 0~4,294,967,295 사이의 정수로 입력해 주세요.',
@@ -161,7 +162,7 @@ final class AdminFanGardenSeedProductController extends Controller
 
     private function products(): array
     {
-        $catalog = Seeds::catalog()['seeds'];
+        $catalog = Seeds::catalog(includeAdminOnly: true)['seeds'];
         $total = $catalog->sum('eligible_weight');
         return $catalog->map(fn ($seed) => [
             'idx' => $seed->idx, 'name' => $seed->product_name ?: '씨앗 상품 '.$seed->idx,
@@ -172,6 +173,7 @@ final class AdminFanGardenSeedProductController extends Controller
             'image_valid' => Seeds::validImage($seed),
             'probability' => number_format($total ? 100 * $seed->eligible_weight / $total : 0, 2, '.', ''),
             'is_active' => (bool) $seed->is_active,
+            'is_admin_only' => (bool) $seed->is_admin_only,
             'flowers' => $seed->flowers->map(fn ($flower) => [
                 'idx' => $flower->idx,
                 'name' => $flower->product_name ?: '꽃 상품 '.$flower->idx,

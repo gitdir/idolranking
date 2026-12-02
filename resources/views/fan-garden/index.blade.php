@@ -214,7 +214,6 @@
                                 data-sign-in-return-url="{{ route('fan-garden.index') }}" aria-haspopup="dialog" aria-controls="sign-in-modal">{{ __('ui.sign_in') }}</button>
                         @endif
                     </section>
-                    @if (!$member || $canManageGarden)
                     <section class="fan-garden-card" aria-labelledby="garden-top-voted-title">
                         <h2 id="garden-top-voted-title">{{ __('fan_garden.top_voted') }}</h2>
                         <p class="fan-garden-vote-description">{{ __('fan_garden.top_voted_description') }}</p>
@@ -280,7 +279,6 @@
                             <p class="fan-garden-note">{{ $member ? __('fan_garden.no_votes') : __('fan_garden.sign_in_note') }}</p>
                         @endif
                     </section>
-                    @endif
                     <div class="fan-garden-toolbar">
                         <a href="{{ route('fan-garden.random', $member ? ['from' => $member->member_code] : []) }}" class="fan-garden-random-button">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

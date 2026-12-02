@@ -14,6 +14,11 @@ final class FanGarden
     public const WIDTH = 900;
     public const HEIGHT = 440;
     public const MAX_FLOWERS = 3;
+
+    public static function isAdmin(?object $member): bool
+    {
+        return $member !== null && (int) $member->member_level === 10 && (int) $member->is_dummy === 0;
+    }
     public static function growthStage(int $hearts): int
     {
         $stage = 1;
@@ -147,7 +152,7 @@ final class FanGarden
             $gardenIdx = $garden?->idx ?? DB::table('fan_gardens')->insertGetId([
                 'member_idx' => $ownerIdx, 'created_at' => $now, 'updated_at' => $now,
             ]);
-            $selection = FanGardenSeedProducts::choose();
+            $selection = FanGardenSeedProducts::choose(includeAdminOnly: true);
             if ($selection === null) {
                 throw ValidationException::withMessages(['idol_idx' => __('fan_garden.plant_unavailable')]);
             }
@@ -175,7 +180,7 @@ final class FanGarden
         }, 3);
     }
 
-    public function systemItems(): Collection
+    public function systemItems(bool $includeAdminOnly = false): Collection
     {
         return DB::table('fan_garden_items as item')
             ->leftJoin('fan_garden_item_translations as local', fn ($join) => $join->on('local.item_idx', '=', 'item.idx')
@@ -184,6 +189,7 @@ final class FanGarden
                 ->where('fallback.language_code', config('app.fallback_locale', 'en')))
             ->where(fn ($query) => $query->where('item.item_code', 'system-seed')->orWhere(fn ($flowers) =>
                 $flowers->where('item.item_type', 'flower')->where('item.category_code', 'flowers')))
+            ->when(!$includeAdminOnly, fn ($query) => $query->where('item.is_admin_only', 0))
             ->orderBy('item.sort_order')->orderBy('item.idx')
             ->get(['item.*', DB::raw('COALESCE(item.product_name, local.name, fallback.name) AS catalog_name')])->keyBy('item_code');
     }
@@ -262,9 +268,9 @@ final class FanGarden
         return $item ? $this->image($item) : null;
     }
 
-    public function shopProducts(): Collection
+    public function shopProducts(bool $includeAdminOnly = false): Collection
     {
-        return $this->saleProducts($this->localizedItems())
+        return $this->saleProducts($this->localizedItems(), $includeAdminOnly)
             ->orderBy('item.sort_order')->orderBy('item.idx')
             ->select(['item.*', DB::raw('COALESCE(local.name, fallback.name, item.product_name, item.item_code) AS name')])
             ->selectSub($this->limitedSalesCount(), 'sold_quantity')
@@ -282,32 +288,33 @@ final class FanGarden
             ->where('acquisition_reason', 'purchase');
     }
 
-    public function shopStock(): Collection
+    public function shopStock(bool $includeAdminOnly = false): Collection
     {
-        return $this->saleProducts(DB::table('fan_garden_items as item'))
-            ->select(['item.idx', 'item.sales_limit'])->selectSub($this->limitedSalesCount(), 'sold_quantity')
+        return $this->saleProducts(DB::table('fan_garden_items as item'), $includeAdminOnly)
+            ->select(['item.idx', 'item.sales_limit', 'item.is_admin_only'])->selectSub($this->limitedSalesCount(), 'sold_quantity')
             ->orderBy('item.idx')->get()->keyBy('idx')->map(fn ($item) => $this->stock($item));
     }
 
     private function limitedSalesCount(): Builder
     {
         return self::successfulSales()->selectRaw('COUNT(*)')->whereColumn('item_idx', 'item.idx')
-            ->where('item.sales_limit', '>', 0);
+            ->where('item.sales_limit', '>', 0)->where('item.is_admin_only', 0);
     }
 
     private function stock(object $item, ?int $sold = null): array
     {
-        $limit = (int) $item->sales_limit;
+        $limit = $item->is_admin_only ? 0 : (int) $item->sales_limit;
         return [
             'sales_limit' => $limit,
             'remaining_quantity' => $limit === 0 ? null : max(0, $limit - ($sold ?? (int) $item->sold_quantity)),
         ];
     }
 
-    private function saleProducts(\Illuminate\Database\Query\Builder $query): \Illuminate\Database\Query\Builder
+    private function saleProducts(Builder $query, bool $includeAdminOnly): Builder
     {
         return $query->whereIn('item.item_type', ['placeable', 'background'])
-            ->where('item.is_active', 1)->where('item.is_on_sale', 1);
+            ->where('item.is_active', 1)->where('item.is_on_sale', 1)
+            ->when(!$includeAdminOnly, fn ($query) => $query->where('item.is_admin_only', 0));
     }
 
     public function purchase(int $memberIdx, int $itemIdx, int $quotedPrice, ?int $quotedDuration, string $requestKey): array
@@ -317,6 +324,7 @@ final class FanGarden
             $member = DB::table('members')->where('idx', $memberIdx)->where('member_level', '>', 0)
                 ->where('status', 'active')->whereNull('deleted_at')->lockForUpdate()->first();
             abort_unless($member, 401, __('ui.sign_in'));
+            $isAdmin = self::isAdmin($member);
 
             $operation = 'fan_garden:purchase:'.$memberIdx.':'.strtolower($requestKey);
             $previous = DB::table('fan_garden_item_transactions')->where('operation_key', $operation)->first();
@@ -325,21 +333,23 @@ final class FanGarden
                 abort_unless((int) $previous->item_idx === $itemIdx && (int) $previous->heart_amount === $quotedPrice,
                     409, __('fan_garden.shop_changed'));
                 $inventoryIdx = (int) $previous->inventory_idx;
-                $item = DB::table('fan_garden_items as item')->select(['item.idx', 'item.sales_limit'])
+                $item = DB::table('fan_garden_items as item')->select(['item.idx', 'item.sales_limit', 'item.is_admin_only'])
                     ->selectSub($this->limitedSalesCount(), 'sold_quantity')->where('item.idx', $itemIdx)->first();
+                abort_unless($item && (!$item->is_admin_only || $isAdmin), 409, __('fan_garden.shop_changed'));
                 $stock = $this->stock($item);
             } else {
                 // 상품을 잠근 뒤 확인 당시 조건을 비교하고, 서버 가격으로만 차감한다.
-                $item = $this->saleProducts(DB::table('fan_garden_items as item'))->where('item.idx', $itemIdx)
+                $item = $this->saleProducts(DB::table('fan_garden_items as item'), $isAdmin)->where('item.idx', $itemIdx)
                     ->lockForUpdate()->first();
                 abort_unless($item && $this->image($item), 409, __('fan_garden.shop_changed'));
                 $price = (int) $item->heart_price;
                 $duration = $item->duration_days === null ? null : (int) $item->duration_days;
                 abort_unless($price === $quotedPrice && $duration === $quotedDuration, 409, __('fan_garden.shop_changed'));
                 // The locking count is a current read even if the idempotency lookup opened an older snapshot.
-                $sold = $item->sales_limit > 0
+                $limited = !$item->is_admin_only && $item->sales_limit > 0;
+                $sold = $limited
                     ? self::successfulSales()->where('item_idx', $itemIdx)->lockForUpdate()->count() : 0;
-                if ($item->sales_limit > 0 && $sold >= $item->sales_limit) {
+                if ($limited && $sold >= $item->sales_limit) {
                     abort(response()->json(['message' => __('fan_garden.shop_sold_out_error'), 'stock' => $this->stock($item, $sold)], 409));
                 }
                 abort_if($balance < $price, 422, __('fan_garden.shop_shortage'));
@@ -363,7 +373,8 @@ final class FanGarden
                 ]);
                 DB::table('fan_garden_item_transactions')->insert([
                     'member_idx' => $memberIdx, 'actor_member_idx' => $memberIdx, 'item_idx' => $itemIdx,
-                    'inventory_idx' => $inventoryIdx, 'transaction_type' => 'acquire', 'acquisition_reason' => 'purchase',
+                    'inventory_idx' => $inventoryIdx, 'transaction_type' => 'acquire',
+                    'acquisition_reason' => $item->is_admin_only ? 'admin_test_purchase' : 'purchase',
                     'heart_amount' => $price, 'heart_history_idx' => $historyIdx,
                     'operation_key' => $operation, 'created_at' => $now,
                 ]);

@@ -991,6 +991,7 @@ CREATE TABLE fan_garden_items (
     duration_days SMALLINT UNSIGNED NULL COMMENT '소유자에게 제공되는 사용 기간',
     is_on_sale TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '판매 여부',
     is_active TINYINT UNSIGNED NOT NULL DEFAULT 1 COMMENT '활성 여부',
+    is_admin_only TINYINT NOT NULL DEFAULT 0 COMMENT '실제 로그인 관리자 전용 상품 여부',
     sort_order INT UNSIGNED NOT NULL DEFAULT 0 COMMENT '표시 순서',
     created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '생성 시각',
     updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '수정 시각',

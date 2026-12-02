@@ -23,12 +23,13 @@ final class FanGardenSeedProducts
     }
 
     /** @return array{seeds: Collection, flowers: Collection} */
-    public static function catalog(bool $forPlanting = false): array
+    public static function catalog(bool $forPlanting = false, bool $includeAdminOnly = false): array
     {
         $seeds = self::query()->orderBy('idx');
+        if (!$includeAdminOnly) $seeds->where('is_admin_only', 0);
         if ($forPlanting) $seeds->lockForUpdate();
         $seeds = $seeds->get();
-        $flowers = FanGardenFlowerProducts::catalog($forPlanting);
+        $flowers = FanGardenFlowerProducts::catalog($forPlanting, $includeAdminOnly);
         $multipliers = DB::table('fan_garden_seed_flower_weights')
             ->whereIn('seed_item_idx', $seeds->pluck('idx')->all())
             ->whereIn('flower_item_idx', $flowers->pluck('idx')->all())
@@ -62,9 +63,9 @@ final class FanGardenSeedProducts
     }
 
     /** @return array{object, object}|null */
-    public static function choose(): ?array
+    public static function choose(bool $includeAdminOnly = false): ?array
     {
-        $seeds = self::catalog(forPlanting: true)['seeds'];
+        $seeds = self::catalog(forPlanting: true, includeAdminOnly: $includeAdminOnly)['seeds'];
         $seed = self::weighted($seeds, 'eligible_weight');
         if (!$seed) return null;
         $flower = self::weighted($seed->flowers, 'effective_units');

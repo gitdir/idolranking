@@ -23,7 +23,7 @@ if (section) {
         'product_name', 'category_code', 'item_type', 'heart_price', 'duration_mode', 'duration_days', 'sales_limit',
     ];
     const optionFields = [
-        'is_flippable', 'is_rotatable', 'is_removable', 'is_deletable', 'is_on_sale', 'is_active',
+        'is_flippable', 'is_rotatable', 'is_removable', 'is_deletable', 'is_on_sale', 'is_active', 'is_admin_only',
     ];
     const details = () => Object.fromEntries([
         ...detailFields.map(name => [name, field(name).value]),
@@ -64,7 +64,7 @@ if (section) {
             cell(`${Number(item.heart_price).toLocaleString('ko-KR')} 하트`);
             cell(item.duration_days === null ? '영구' : `${item.duration_days}일`);
             cell(item.is_on_sale ? '판매' : '판매 안 함');
-            cell(item.is_active ? '사용' : '미사용');
+            cell(`${item.is_active ? '사용' : '미사용'}${item.is_admin_only ? ' · 관리자 전용' : ''}`);
             const button = document.createElement('button');
             button.type = 'button';
             button.className = 'admin-action-button';

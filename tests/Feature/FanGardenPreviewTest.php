@@ -89,12 +89,17 @@ class FanGardenPreviewTest extends TestCase
         ]);
         $this->activateGarden(2);
         $url = route('fan-garden.show', ['member_code' => 'memberCode01']);
+        DB::table('idols')->insert(['idx' => 2, 'slug' => 'public-affection-idol', 'type' => 'individual',
+            'status' => 'active', 'name' => 'Public Affection Idol', 'english_name' => 'Public Affection Idol']);
+        DB::table('idol_votes')->insert(['idol_idx' => 2, 'member_idx' => 1, 'heart_amount' => 125]);
 
         $this->get($url)->assertOk()->assertDontSee('class="ranking-voter-heart-count"', false)
+            ->assertSee('id="garden-top-voted-title"', false)->assertSee('data-garden-affection="2"', false)
             ->assertDontSee('63,482,913')->assertDontSee('63482913');
         $this->withSession(['member_idx' => 2, 'acting_dummy_member_idx' => 1])->get($url.'?member_code=memberCode02')->assertOk()
             ->assertViewHas('member', fn ($member) => (int) $member->idx === 1)
             ->assertViewHas('ownerHeartBalance', null)->assertSee('Other Owner')
+            ->assertSee('data-garden-affection="2"', false)->assertDontSee('id="garden-plant-seed"', false)
             ->assertDontSee('data-garden-state', false)
             ->assertDontSee('data-fan-garden-member="memberCode01"', false)
             ->assertDontSee('63,482,913')->assertDontSee('63482913');
@@ -472,6 +477,61 @@ class FanGardenPreviewTest extends TestCase
         $this->postJson($url, array_replace($next, ['request_key' => str_repeat('c', 32)]))
             ->assertOk()->assertJsonPath('stock.sales_limit', 0)->assertJsonPath('stock.remaining_quantity', null);
         $this->assertDatabaseCount('fan_garden_item_transactions', 3);
+    }
+
+    public function test_admin_only_shop_purchases_keep_test_identity_and_do_not_use_public_stock(): void
+    {
+        $this->database();
+        $this->editorFixtures();
+        DB::table('members')->where('idx', 1)->update(['member_level' => 10]);
+        DB::table('members')->insert(['idx' => 3, 'member_code' => 'dummyAdmin03', 'nickname' => 'Dummy',
+            'member_level' => 10, 'is_dummy' => 1, 'heart_balance' => 500]);
+        $item = DB::table('fan_garden_items')->where('idx', 101);
+        $item->update(['is_admin_only' => 1, 'sales_limit' => 1, 'is_active' => 1, 'is_on_sale' => 1,
+            'heart_price' => 120, 'duration_days' => 2]);
+        $url = route('fan-garden.purchase');
+        $stock = route('fan-garden.shop.stock');
+        $garden = route('fan-garden.show', 'memberCode01');
+        $data = ['item_id' => 101, 'price' => 120, 'duration_days' => 2, 'request_key' => str_repeat('a', 32)];
+
+        $this->get($garden)->assertOk()->assertDontSee('data-shop-item="101"', false);
+        $this->getJson($stock)->assertOk()->assertJsonMissingPath('101');
+        $this->postJson($url, $data)->assertUnauthorized();
+        foreach ([2, 3] as $memberIdx) {
+            $this->withSession(['member_idx' => $memberIdx])->get($garden)->assertOk()->assertDontSee('data-shop-item="101"', false);
+            $this->getJson($stock)->assertOk()->assertJsonMissingPath('101');
+            $this->postJson($url, $data)->assertConflict();
+        }
+        $this->assertDatabaseCount('heart_histories', 0);
+
+        $this->withSession(['member_idx' => 1])->get($garden)->assertOk()->assertSee('data-shop-item="101"', false);
+        $this->getJson($stock)->assertJsonPath('101.sales_limit', 0);
+        $id = $this->postJson($url, $data)->assertOk()->assertJsonPath('balance', 380)
+            ->assertJsonPath('inventory_item.duration_days', 2)->assertJsonPath('inventory_item.activated', false)->json('inventory_item.id');
+        $this->postJson($url, $data)->assertOk()->assertJsonPath('inventory_item.id', $id);
+        $this->postJson($url, array_replace($data, ['request_key' => str_repeat('b', 32)]))
+            ->assertOk()->assertJsonPath('balance', 260)->assertJsonPath('stock.remaining_quantity', null);
+        $this->assertSame(0, \App\Support\FanGarden::successfulSales()->count());
+        $this->assertSame(2, DB::table('fan_garden_item_transactions')->where('acquisition_reason', 'admin_test_purchase')->count());
+        $this->putJson($garden, ['revision' => 0, 'items' => [$this->placement($id)]])->assertOk();
+        $this->travel(3)->days();
+        try {
+            $this->assertSame(1, app(\App\Support\FanGarden::class)->expire());
+            $this->assertNotNull(DB::table('fan_garden_inventory')->where('idx', $id)->value('expired_at'));
+        } finally {
+            $this->travelBack();
+        }
+
+        $item->update(['is_admin_only' => 0]);
+        $this->withSession(['member_idx' => 2])->getJson($stock)->assertJsonPath('101.remaining_quantity', 1);
+        $this->postJson($url, $data)->assertOk()->assertJsonPath('stock.remaining_quantity', 0);
+        $this->assertSame(1, \App\Support\FanGarden::successfulSales()->count());
+
+        $item->update(['sales_limit' => 2]);
+        $this->withSession(['member_idx' => 1])->postJson($url, array_replace($data, ['request_key' => str_repeat('c', 32)]))
+            ->assertOk()->assertJsonPath('stock.remaining_quantity', 0);
+        $this->assertSame(2, \App\Support\FanGarden::successfulSales()->count());
+        $this->assertSame(2, DB::table('fan_garden_item_transactions')->where('acquisition_reason', 'admin_test_purchase')->count());
     }
 
     public function test_owned_inventory_is_private_and_keeps_instance_duration_snapshots(): void
@@ -1383,6 +1443,32 @@ class FanGardenPreviewTest extends TestCase
 
         $disk->delete('fan-garden/flowers/legacy/cherry-blossom.webp');
         $this->assertSame(0, \App\Support\FanGardenFlowerProducts::catalog()->firstWhere('idx', $legacy->idx)->eligible_weight);
+    }
+
+    public function test_admin_only_seeds_and_flowers_are_filtered_before_weighted_selection(): void
+    {
+        $this->database();
+        $disk = Storage::fake('public');
+        $disk->put('fan-garden/flowers/common/step1.webp', 'seed');
+        $disk->put('fan-garden/flowers/legacy/cherry-blossom.webp', 'flower');
+        DB::table('members')->insert(['idx' => 1, 'member_code' => 'seedAdmin01', 'nickname' => 'Admin', 'member_level' => 10]);
+        DB::table('idols')->insert(['idx' => 1, 'slug' => 'seed-target', 'name' => 'Target', 'english_name' => 'Target',
+            'type' => 'individual', 'status' => 'active']);
+        DB::table('fan_garden_items')->where('item_type', 'flower')->where('item_code', '<>', 'system-flower-cherry')
+            ->update(['is_active' => 0]);
+        $seed = DB::table('fan_garden_items')->where('item_code', 'system-seed')->value('idx');
+        $flower = DB::table('fan_garden_items')->where('item_code', 'system-flower-cherry')->value('idx');
+        $fields = ['product_name' => '테스트 상품', 'appearance_weight' => 100, 'is_active' => 1, 'is_admin_only' => 1];
+        $this->withSession(['member_idx' => 1])->patchJson(route('admin.seed-products.update', $seed), $fields)->assertOk();
+        $this->patchJson(route('admin.flower-products.update', $flower), $fields)->assertOk();
+        $this->assertNull(\App\Support\FanGardenSeedProducts::choose());
+        $this->assertNull(\App\Support\FanGardenFlowerProducts::choose());
+        $this->post(route('fan-garden.plant', 'seedAdmin01'), ['idol_idx' => 1])->assertRedirect();
+        $this->assertDatabaseHas('fan_garden_flowers', ['seed_item_idx' => $seed, 'item_idx' => $flower]);
+        $this->patchJson(route('admin.seed-products.update', $seed), array_replace($fields, ['is_admin_only' => 0]))->assertOk();
+        $this->assertNull(\App\Support\FanGardenSeedProducts::choose());
+        $this->patchJson(route('admin.flower-products.update', $flower), array_replace($fields, ['is_admin_only' => 0]))->assertOk();
+        $this->assertSame([$seed, $flower], array_map(fn ($product) => $product->idx, \App\Support\FanGardenSeedProducts::choose()));
     }
 
     public function test_seed_weights_select_persist_and_render_the_selected_products(): void

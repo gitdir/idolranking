@@ -488,6 +488,8 @@ td.admin-table-empty, .admin-management-table td.admin-table-empty, .admin-distr
 .admin-garden-catalog-panel :is(legend, h3) { margin: 0; color: #17346f; font-size: 14px; font-weight: 700; }
 .admin-garden-catalog-panel legend { padding-inline: 4px; }
 .admin-garden-catalog-panel label { gap: 4px; }
+.admin-garden-catalog-panel .admin-garden-admin-only { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+.admin-garden-catalog-panel .admin-garden-admin-only input { width: 16px; height: 16px; padding: 0; accent-color: #7045ec; }
 .admin-garden-catalog .admin-garden-catalog-panel .admin-flower-details { margin: 0; gap: 8px 12px; }
 .admin-garden-catalog-panel :is(input:not([type="file"]), select), .admin-garden-weights-table input { box-sizing: border-box; height: 36px; padding: 5px 8px; }
 .admin-garden-catalog .admin-garden-catalog-panel .admin-seed-image-fields { grid-template-columns: 80px max-content 106px minmax(0, 144px); align-items: center; gap: 8px 12px; margin: 0; }

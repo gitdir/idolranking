@@ -49,6 +49,7 @@
                 <label><input class="admin-feature-switch" type="checkbox" role="switch" name="is_deletable" value="1" checked> 영구 삭제 허용</label>
                 <label><input class="admin-feature-switch" type="checkbox" role="switch" name="is_on_sale" value="1"> 판매 여부</label>
                 <label><input class="admin-feature-switch" type="checkbox" role="switch" name="is_active" value="1"> 사용 여부</label>
+                <label><input class="admin-feature-switch" type="checkbox" role="switch" name="is_admin_only" value="1"> 관리자 전용</label>
             </div>
         </fieldset>
         <fieldset>

@@ -35,7 +35,7 @@
                         @endforeach
                         <td>{{ $product['appearance_weight'] }}</td>
                         <td>{{ $product['probability'] }}%</td>
-                        <td>{{ $product['is_active'] ? '사용' : '미사용' }}</td>
+                        <td>{{ $product['is_active'] ? '사용' : '미사용' }}@if ($product['is_admin_only']) · 관리자 전용 @endif</td>
                         <td><button type="button" class="admin-action-button" data-edit-flower>수정</button></td>
                     </tr>
                 @endforeach
@@ -64,6 +64,7 @@
                     <label>등장 가중치 <input name="appearance_weight" type="number" min="0" max="4294967295" step="1" value="100" required></label>
                     <label>사용 여부 <select name="is_active"><option value="0">미사용</option><option value="1">사용</option></select></label>
                 </div>
+                <label class="admin-garden-admin-only"><input type="checkbox" name="is_admin_only" value="1"> 관리자 전용</label>
             </fieldset>
             <section class="admin-garden-catalog-panel" aria-labelledby="flower-images-heading">
                 <h3 id="flower-images-heading">단계별 이미지</h3>

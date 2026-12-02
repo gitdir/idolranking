@@ -46,9 +46,10 @@ final class FanGardenFlowerProducts
             && Storage::disk('public')->exists($product->image_path);
     }
 
-    public static function catalog(bool $forPlanting = false): Collection
+    public static function catalog(bool $forPlanting = false, bool $includeAdminOnly = false): Collection
     {
         $items = self::query()->orderBy('idx');
+        if (!$includeAdminOnly) $items->where('is_admin_only', 0);
         if ($forPlanting) {
             // 심기와 이미지 삭제는 같은 상품 행을 잠가 참조가 끊기지 않게 한다.
             $items->where('is_active', 1)->where('appearance_weight', '>', 0)->lockForUpdate();
@@ -65,9 +66,9 @@ final class FanGardenFlowerProducts
         });
     }
 
-    public static function choose(): ?object
+    public static function choose(bool $includeAdminOnly = false): ?object
     {
-        $products = self::catalog(forPlanting: true);
+        $products = self::catalog(forPlanting: true, includeAdminOnly: $includeAdminOnly);
         $total = $products->sum('eligible_weight');
         if ($total === 0) {
             return null;

@@ -69,10 +69,10 @@ class FanGardenController extends Controller
         $plantTargets = $canTestPlanting && $gardenState['active_flower_count'] < FanGarden::MAX_FLOWERS
             ? $gardens->plantTargets((int) $member->idx) : collect();
         $plantNames = $localizations->resolveMany($plantTargets);
-        $systemItems = $gardens->systemItems();
+        $systemItems = $gardens->systemItems($isAdmin);
         $topVoted = [];
-        if ($canManageGarden) {
-            $rows = $gardens->topVoted((int) $member->idx);
+        if ($ownerIdx !== null) {
+            $rows = $gardens->topVoted((int) $ownerIdx);
             $names = $localizations->resolveMany($rows);
             $images = $ranking->representativeImageUrls($rows->pluck('idx')->all(), ...BusinessTime::month());
             $canPlant = $canEdit && $gardenState['active_flower_count'] < FanGarden::MAX_FLOWERS;
@@ -86,7 +86,7 @@ class FanGardenController extends Controller
         }
 
         $customTitle = $gardenState['title'] ?? null;
-        $shopItems = $gardens->shopProducts();
+        $shopItems = $gardens->shopProducts($isAdmin);
         $categoryLabels = collect(config('fan_garden.product_categories'))
             ->mapWithKeys(fn ($code) => [$code => __('fan_garden.category_'.$code)]);
         $shopCodes = $shopItems->pluck('category')->unique();
@@ -139,9 +139,10 @@ class FanGardenController extends Controller
         ]);
     }
 
-    public function shopStock(FanGarden $gardens)
+    public function shopStock(Request $request, FanGarden $gardens)
     {
-        return response()->json((object) $gardens->shopStock()->all())->header('Cache-Control', 'no-store');
+        return response()->json((object) $gardens->shopStock($this->isAdmin($request->attributes->get('currentMember')))->all())
+            ->header('Cache-Control', 'no-store');
     }
 
     public function purchase(Request $request, FanGarden $gardens)
@@ -311,7 +312,7 @@ class FanGardenController extends Controller
 
     private function isAdmin(?object $viewer): bool
     {
-        return $viewer !== null && (int) $viewer->member_level === 10 && (int) $viewer->is_dummy === 0;
+        return FanGarden::isAdmin($viewer);
     }
 
     private function owner(string $code): object

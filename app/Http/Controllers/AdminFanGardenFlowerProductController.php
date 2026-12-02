@@ -169,6 +169,7 @@ final class AdminFanGardenFlowerProductController extends Controller
         return $request->validate([
             'product_name' => ['required', 'string', 'max:200'],
             'appearance_weight' => ['required', 'integer', 'min:0', 'max:4294967295'],
+            'is_admin_only' => ['sometimes', 'required', 'boolean'],
         ], [
             'product_name.*' => '상품명을 200자 이내로 입력해 주세요.',
             'appearance_weight.*' => '등장 가중치를 0~4,294,967,295 사이의 정수로 입력해 주세요.',
@@ -177,7 +178,7 @@ final class AdminFanGardenFlowerProductController extends Controller
 
     private function products(): array
     {
-        $catalog = Products::catalog();
+        $catalog = Products::catalog(includeAdminOnly: true);
         $total = $catalog->sum('eligible_weight');
         return $catalog->map(fn ($product) => [
             'idx' => $product->idx,
@@ -186,6 +187,7 @@ final class AdminFanGardenFlowerProductController extends Controller
             'appearance_weight' => $product->appearance_weight,
             'probability' => number_format($total ? 100 * $product->eligible_weight / $total : 0, 2, '.', ''),
             'is_active' => (bool) $product->is_active,
+            'is_admin_only' => (bool) $product->is_admin_only,
             'stages' => $product->stages->map(fn ($stage) => [
                 'url' => Storage::disk('public')->url($stage->image_path),
                 'width' => $stage->display_width, 'height' => $stage->display_height,

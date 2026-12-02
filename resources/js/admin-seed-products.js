@@ -20,6 +20,7 @@ if (section) {
         product_name: form.elements.product_name.value,
         appearance_weight: form.elements.appearance_weight.value,
         is_active: form.elements.is_active.value,
+        is_admin_only: form.elements.is_admin_only.checked,
     });
     const cell = (row, content) => {
         const td = row.insertCell();
@@ -55,7 +56,7 @@ if (section) {
             imageCell.append(dimensions);
             cell(row, seed.appearance_weight);
             cell(row, `${seed.probability}%`);
-            cell(row, seed.is_active ? '사용' : '미사용');
+            cell(row, `${seed.is_active ? '사용' : '미사용'}${seed.is_admin_only ? ' · 관리자 전용' : ''}`);
             const actions = row.insertCell();
             for (const [label, action] of [['수정', 'edit'], ['꽃 가중치 설정', 'weights']]) {
                 const button = document.createElement('button');
@@ -87,6 +88,7 @@ if (section) {
         form.elements.product_name.value = seed?.name ?? '';
         form.elements.appearance_weight.value = seed?.appearance_weight ?? 100;
         form.elements.is_active.value = seed?.is_active ? '1' : '0';
+        form.elements.is_admin_only.checked = !!seed?.is_admin_only;
         width.value = seed?.width ?? 22;
         form.querySelector('[role="alert"]').hidden = true;
         renderImage();
