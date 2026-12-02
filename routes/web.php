@@ -266,6 +266,12 @@ foreach ([
 }
 
 Route::prefix('admin')->name('admin.')->middleware(RequireAdmin::class)->group(function () {
+    Route::prefix('products')->name('products.')->controller(\App\Http\Controllers\AdminFanGardenProductController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/', 'store')->name('store');
+        Route::patch('/{idx}', 'update')->whereNumber('idx')->name('update');
+        Route::post('/{idx}/image', 'updateImage')->whereNumber('idx')->name('image.update');
+    });
     Route::get('/growth-settings', [\App\Http\Controllers\AdminFanGardenGrowthSettingsController::class, 'edit'])->name('growth-settings.edit');
     Route::put('/growth-settings', [\App\Http\Controllers\AdminFanGardenGrowthSettingsController::class, 'update'])->name('growth-settings.update');
     Route::prefix('seed-products')->name('seed-products.')->controller(AdminFanGardenSeedProductController::class)->group(function () {

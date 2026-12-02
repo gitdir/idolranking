@@ -417,6 +417,15 @@ td.admin-table-empty, .admin-management-table td.admin-table-empty, .admin-distr
 .admin-seed-weights-dialog { width: min(960px, calc(100% - 28px)); }
 .admin-seed-weights-dialog .admin-table-scroll { max-height: 55vh; overflow: auto; }
 .admin-seed-weights-dialog td:nth-child(4) { min-width: 100px; }
+.admin-garden-product-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 18px; }
+.admin-garden-product-table td:last-child { white-space: nowrap; }
+.admin-garden-product-dialog .admin-garden-product-image-fields { grid-template-columns: 120px minmax(140px, 1fr) 120px 160px; }
+.admin-garden-product-image-fields output { display: block; min-height: 31px; padding: 7px 0; color: #385487; font-size: 13px; }
+@media (max-width: 767px) {
+    .admin-garden-product-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .admin-garden-product-dialog .admin-garden-product-image-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) { .admin-garden-product-fields { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 767px) { .admin-seed-image-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 560px) {
     .admin-flower-dialog .admin-flower-details { grid-template-columns: repeat(2, minmax(0, 1fr)); }

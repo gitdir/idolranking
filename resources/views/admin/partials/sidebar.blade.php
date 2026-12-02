@@ -27,7 +27,7 @@
             ['admin.seed-products.index', '씨앗 상품 관리'],
             ['admin.flower-products.index', '꽃 상품 관리'],
             ['admin.growth-settings.edit', '성장단계 관리'],
-            [null, '일반 상품 관리'],
+            ['admin.products.index', '일반 상품 관리'],
         ]],
         ['admin.settings.edit', '환경설정', 'settings', ['section' => 'general']],
     ];
@@ -51,7 +51,8 @@
         'admin.activity-logs.index' => ['admin.activity-logs.*'],
         'admin.settings.edit' => ['admin.settings.*'],
         'admin.flower-products.index' => ['admin.flower-products.*'],
-        'admin.seed-products.index' => ['admin.seed-products.*', 'admin.flower-products.*', 'admin.growth-settings.*'],
+        'admin.seed-products.index' => ['admin.seed-products.*', 'admin.flower-products.*', 'admin.growth-settings.*', 'admin.products.*'],
+        'admin.products.index' => ['admin.products.*'],
     ];
     $isAdminMenuRouteActive = fn (string $routeName): bool => request()->routeIs(...($adminRoutePatterns[$routeName] ?? [$routeName]));
     $activeAdminChildPatterns = [

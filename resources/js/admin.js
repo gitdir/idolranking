@@ -5,6 +5,7 @@ import './country-select';
 import './idol-debut-dates';
 import './admin-flower-products';
 import './admin-seed-products';
+import './admin-garden-products';
 
 document.querySelectorAll('[data-growth-settings]').forEach((form) => {
     const rate = form.elements.rate;

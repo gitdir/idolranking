@@ -554,7 +554,7 @@ final class FanGarden
             ->orderBy('item.sort_order')->orderBy('inv.idx')
             ->get(['inv.*', 'item.item_type', 'item.category_code', 'item.image_path', 'item.display_width', 'item.display_height',
                 'item.is_flippable', 'item.is_rotatable', 'item.is_removable', 'item.is_deletable',
-                DB::raw('COALESCE(local.name, fallback.name, item.item_code) AS name')])->keyBy('idx');
+                DB::raw('COALESCE(local.name, fallback.name, item.product_name, item.item_code) AS name')])->keyBy('idx');
     }
 
     private function flowers(?int $gardenIdx)
@@ -597,7 +597,7 @@ final class FanGarden
 
     private function background(?object $item): ?string
     {
-        return $item && $item->item_type === 'background' && $item->category_code === 'backgrounds' ? $this->image($item) : null;
+        return $item && $item->item_type === 'background' ? $this->image($item) : null;
     }
 
     private function isPlaceable(?object $item): bool
@@ -618,6 +618,11 @@ final class FanGarden
             return null;
         }
         if (str_starts_with($path, 'fan-garden/')) {
+            if (($item->item_type ?? null) === 'placeable' || ($item->item_type ?? null) === 'background') {
+                if (preg_match('~\Afan-garden/products/[1-9][0-9]*/[0-9a-f-]{36}\.webp\z~D', $path)) {
+                    return Storage::disk('public')->url($path);
+                }
+            }
             if (!str_starts_with($path, 'fan-garden/'.$item->category_code.'/')) {
                 return null;
             }
