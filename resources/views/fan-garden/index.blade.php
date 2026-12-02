@@ -297,6 +297,9 @@
                         @unless ($member)
                             <p class="fan-garden-note" role="status">{{ __('fan_garden.random_empty') }}</p>
                         @endunless
+                        @if ($myGardenUrl)
+                            <a href="{{ $myGardenUrl }}" class="fan-garden-random-button fan-garden-my-button">{{ __('fan_garden.my_fan_garden') }}</a>
+                        @endif
                         <a href="{{ route('fan-garden.random', $member ? ['from' => $member->member_code] : []) }}" class="fan-garden-random-button">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <path d="M3 7h3c4 0 6 10 10 10h5m-4-4 4 4-4 4M3 17h3c1.5 0 2.7-1.4 3.8-3.2M14 8.4C14.6 7.5 15.3 7 16 7h5m-4-4 4 4-4 4"/>

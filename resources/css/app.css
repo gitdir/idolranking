@@ -81,11 +81,13 @@
 }
 
 .fan-garden-page { --garden-line: #e1e8f4; --garden-navy: #123577; padding: 12px 0 42px; color: var(--garden-navy); }
-.fan-garden-toolbar { display: flex; justify-content: flex-end; }
+.fan-garden-toolbar { display: flex; justify-content: flex-end; align-items: center; gap: 8px; flex-wrap: wrap; }
 .fan-garden-random-button { display: inline-flex; align-items: center; gap: 5px; box-sizing: border-box; height: 32px; padding: 0 12px; border: 1px solid #d3dfc1; border-radius: 999px; background: #fcfdf5; color: #42613b; font: inherit; font-size: 13px; font-weight: 500; }
+.fan-garden-my-button { border-color: #cbd8eb; background: #f8fbff; color: #274d83; }
 .fan-garden-random-button svg { flex: none; }
 @media (hover: hover) {
     .fan-garden-random-button:hover { background: #f4f7e9; }
+    .fan-garden-my-button:hover { background: #edf4ff; }
 }
 .fan-garden-button, .fan-garden-edit-button { display: inline-flex; align-items: center; justify-content: center; min-height: 42px; padding: 8px 16px; border: 1px solid #5576ff; border-radius: 8px; background: #fff; color: #1641bf; font: inherit; font-weight: 700; text-align: center; }
 .fan-garden-button:not(:disabled), .fan-garden-edit-button:not(:disabled) { cursor: pointer; }

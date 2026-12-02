@@ -43,15 +43,22 @@ if (section) {
         rows.replaceChildren();
         if (!products.length) {
             const cell = rows.insertRow().insertCell();
-            cell.colSpan = 9;
-            cell.textContent = '등록된 일반 상품이 없습니다.';
+            cell.colSpan = welcome ? 6 : 9;
+            cell.textContent = welcome ? '등록된 웰컴 아이템이 없습니다. 상품을 등록해 주세요.' : '등록된 일반 상품이 없습니다.';
             return;
         }
         for (const item of products) {
             const row = rows.insertRow();
             row.dataset.product = item.idx;
             const cell = value => { const td = row.insertCell(); td.textContent = value; return td; };
-            cell(item.name);
+            const nameCell = row.insertCell();
+            nameCell.textContent = item.name;
+            if (welcome && item.idx === Number(section.dataset.welcomeItemIdx)) {
+                const badge = document.createElement('small');
+                badge.className = 'admin-welcome-current';
+                badge.textContent = '현재 선택';
+                nameCell.append(badge);
+            }
             cell(item.category_label);
             const imageCell = row.insertCell();
             if (item.image) {
@@ -62,10 +69,13 @@ if (section) {
                 imageCell.append(img);
             } else imageCell.textContent = '미등록';
             cell(item.item_type === 'background' ? '정원 전체' : `${item.width} × ${item.height} px`);
-            cell(`${Number(item.heart_price).toLocaleString('ko-KR')} 하트`);
-            cell(item.duration_days === null ? '영구' : `${item.duration_days}일`);
-            cell(item.is_on_sale ? '판매' : '판매 안 함');
-            cell(`${item.is_active ? '사용' : '미사용'}${item.is_admin_only ? ' · 관리자 전용' : ''}`);
+            if (!welcome) {
+                cell(`${Number(item.heart_price).toLocaleString('ko-KR')} 하트`);
+                cell(item.duration_days === null ? '영구' : `${item.duration_days}일`);
+                cell(item.is_on_sale ? '판매' : '판매 안 함');
+            }
+            cell(welcome ? (item.is_active ? '사용' : '미사용')
+                : `${item.is_active ? '사용' : '미사용'}${item.is_admin_only ? ' · 관리자 전용' : ''}`);
             const button = document.createElement('button');
             button.type = 'button';
             button.className = 'admin-action-button';
@@ -122,7 +132,7 @@ if (section) {
         form.reset();
         selected = item?.idx ?? null;
         categoryPlaceholder.textContent = '카테고리 선택';
-        form.querySelector('h2').textContent = item ? '일반 상품 수정' : '상품 등록';
+        form.querySelector('h2').textContent = item ? (welcome ? '웰컴 아이템 수정' : '일반 상품 수정') : (welcome ? '웰컴 아이템 등록' : '상품 등록');
         if (item) {
             for (const name of ['product_name', 'category_code', 'item_type', 'heart_price', 'sales_limit']) {
                 field(name).value = String(item[name]);
@@ -175,7 +185,7 @@ if (section) {
         const result = await request('', 'POST', details());
         selected = result.idx;
         field('item_type').disabled = true;
-        form.querySelector('h2').textContent = '일반 상품 수정';
+        form.querySelector('h2').textContent = welcome ? '웰컴 아이템 수정' : '일반 상품 수정';
     }
 
     async function run(action) {

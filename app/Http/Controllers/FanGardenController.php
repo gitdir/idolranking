@@ -111,6 +111,8 @@ class FanGardenController extends Controller
                 $viewer !== null && $request->isMethod('GET') ? (int) $viewer->idx : null,
             ),
             'isOwner' => $isOwner,
+            'myGardenUrl' => $viewer !== null && $member !== null && !$isOwner
+                ? route('fan-garden.show', ['member_code' => $viewer->member_code]) : null,
             'canManageGarden' => $canManageGarden,
             'canEdit' => $canEdit,
             'gardenState' => $gardenState,

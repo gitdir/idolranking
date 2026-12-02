@@ -25,6 +25,10 @@ class FanGardenPreviewTest extends TestCase
         DB::table('members')->insert(['idx' => 2, 'member_code' => 'welcomeDummy2', 'nickname' => 'Dummy', 'member_level' => 1, 'is_dummy' => 1]);
         $this->withSession(['member_idx' => 2])->postJson(route('admin.welcome-items.store'), $fields)->assertForbidden();
         $this->withSession(['member_idx' => 1]);
+        $this->get(route('admin.welcome-items.index'))->assertOk()
+            ->assertSee('자동 지급 설정')->assertSee('웰컴 아이템 목록')
+            ->assertDontSee('<th scope="col">가격</th>', false)
+            ->assertDontSee('<th scope="col">판매 여부</th>', false);
         $idx = $this->postJson(route('admin.welcome-items.store'), $fields)->assertCreated()->json('idx');
         $this->assertDatabaseHas('fan_garden_items', ['idx' => $idx, 'heart_price' => 0,
             'duration_days' => null, 'sales_limit' => 0, 'is_admin_only' => 0, 'is_on_sale' => 0]);
@@ -251,7 +255,9 @@ class FanGardenPreviewTest extends TestCase
             ->assertSee('content="noindex, follow"', false)
             ->assertSee('value="'.$own.'" data-social-share-url', false)
             ->assertSee('data-garden-share-download', false)
-            ->assertSee($random);
+            ->assertSee($random)
+            ->assertDontSee('fan-garden-my-button');
+        $this->get($other)->assertOk()->assertDontSee('fan-garden-my-button');
         $this->assertDatabaseCount('fan_gardens', 0);
 
         DB::table('fan_gardens')->insert([['member_idx' => 2], ['member_idx' => 3]]);
@@ -261,6 +267,9 @@ class FanGardenPreviewTest extends TestCase
         DB::table('fan_gardens')->insert(['member_idx' => 1]);
         $this->get($random)->assertRedirect($other);
         $this->withSession(['member_idx' => 1])->get('/fan-garden?member_code=memberCode02')->assertRedirect($own);
+        $this->get($own)->assertOk()->assertDontSee('fan-garden-my-button');
+        $this->get($other)->assertOk()->assertSee('href="'.$own.'" class="fan-garden-random-button fan-garden-my-button"', false)
+            ->assertSee(__('fan_garden.my_fan_garden'));
         DB::table('members')->insert(['idx' => 6, 'member_code' => 'memberCode06']);
         DB::table('fan_gardens')->insert(['member_idx' => 6]);
         $this->get(route('fan-garden.random', ['from' => 'memberCode02']))
