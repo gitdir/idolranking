@@ -282,6 +282,19 @@ For Fan Garden 004/005, run `rehearse-fan-garden.ps1 -Backup <dump> -MariaDbBin 
   -SchemaVerifier verify-fan-garden-release.php -VerifiedBackup <dump>
 ```
 
+For per-item Welcome Item grants and placement, rehearse both patches on the verified production backup with the matching MariaDB version, then deploy the exact pushed commit:
+
+```powershell
+.\scripts\deploy\rehearse-growth-settings.ps1 -Backup <dump> -MariaDbBin <11.8.9-bin> -ExpectedTables <production-count> -AppRoot <local-checkout> `
+  -PatchName 20261203_001_enable_per_item_welcome_grants.sql -AfterPatchName 20261203_002_add_welcome_item_auto_placement.sql `
+  -VerifierName verify-fan-garden-welcome-items.php
+.\scripts\deploy\deploy.ps1 -Commit <full-pushed-SHA> -BaseUrl https://idolranking.com `
+  -BeforeCodePatch 20261203_001_enable_per_item_welcome_grants.sql -AfterCodePatch 20261203_002_add_welcome_item_auto_placement.sql `
+  -SchemaVerifier verify-fan-garden-welcome-items.php -VerifiedBackup <dump>
+```
+
+Both columns are additive and the legacy settings remain available to the prior application. If a patch fails, leave maintenance active and verify the existing columns and ledger records before repairing the release. To run the prior code, retain applied columns and ledger entries, restore compatible code and assets, and verify them before reopening.
+
 Review the recovery path before starting. Keep the previous deployed SHA, the verified dump, and the private stage containing the prior Vite manifest. If a failure follows any attempted patch, keep maintenance enabled, inspect the actual schema and ledger, and reconcile any partial DDL before retrying. If code must return to the prior behavior after only 004, retain the additive catalog schema and the ledger entry. If 005 succeeded, restore compatibility before running the prior code, using a reviewed, separately recorded forward repair that adds the original nullable `pot_inventory_idx`, its `uq_fg_flower_pot` unique key, and `fk_fg_flowers_5` referencing `fan_garden_inventory(idx)`. The Fan Garden preflight requires zero old links, so the restored column starts with the expected NULLs. Keep 004's catalog references and any newer rows, and retain both patch history entries. Restore the prior code and release assets through a forward Git revert or continue with a forward fix. Verify the resulting schema and code together, refresh Laravel caches, then reopen. A full production restore requires separate approval.
 
 The forward repair for a fully applied 005 is:

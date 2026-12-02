@@ -19,9 +19,7 @@ final class AdminFanGardenProductController extends Controller
         $welcome = request()->routeIs('admin.welcome-items.*');
 
         return view('admin.products.index', ['products' => $this->products($welcome), 'categories' => $categories,
-            'welcome' => $welcome,
-            'welcomeItemIdx' => (int) DB::table('site_settings')->where('setting_key', 'fan_garden_welcome_item_idx')->value('setting_value'),
-            'welcomeEnabled' => DB::table('site_settings')->where('setting_key', 'fan_garden_welcome_enabled')->value('setting_value') === '1']);
+            'welcome' => $welcome]);
     }
 
     public function store(Request $request)
@@ -134,29 +132,39 @@ final class AdminFanGardenProductController extends Controller
         return response()->json(['products' => $this->products($welcome)]);
     }
 
-    public function selectWelcome(Request $request)
+    public function updateWelcomeGrant(Request $request, int $idx)
     {
-        $data = $request->validate(['item_idx' => ['required', 'integer', 'min:0'], 'enabled' => ['required', 'boolean']]);
-        DB::transaction(function () use ($data, $request): void {
-            $idx = (int) $data['item_idx'];
-            if ($idx > 0) {
-                $item = DB::table('fan_garden_items')->where('idx', $idx)->where('item_type', 'placeable')
-                    ->where('item_code', 'like', 'welcome-%')->where('is_active', 1)
-                    ->where('is_on_sale', 0)->whereNull('duration_days')->lockForUpdate()->first();
-                if (!$item || !$this->validImage($item) || !$item->display_width || !$item->display_height) {
-                    throw ValidationException::withMessages(['item_idx' => '사용 가능한 웰컴 아이템을 선택해 주세요.']);
-                }
-            } elseif ($data['enabled']) {
-                throw ValidationException::withMessages(['item_idx' => '자동 지급할 웰컴 아이템을 선택해 주세요.']);
+        $data = array_map('intval', $request->validate([
+            'enabled' => ['required_without:place', 'boolean'],
+            'place' => ['required_without:enabled', 'boolean'],
+        ]));
+        $updates = [];
+        foreach (['enabled' => 'welcome_enabled', 'place' => 'welcome_auto_place'] as $field => $column) {
+            if (array_key_exists($field, $data)) {
+                $updates[$column] = $data[$field];
             }
-            foreach (['fan_garden_welcome_item_idx' => (string) $idx, 'fan_garden_welcome_enabled' => $data['enabled'] ? '1' : '0'] as $key => $value) {
-                DB::table('site_settings')->updateOrInsert(['setting_key' => $key], [
-                    'setting_value' => $value, 'updated_by_member_idx' => $request->attributes->get('currentMember')->idx,
-                    'updated_at' => now('UTC'),
-                ]);
-            }
+        }
+        DB::transaction(function () use ($idx, $updates): void {
+            $this->lockProduct($idx);
+            DB::table('fan_garden_items')->where('idx', $idx)
+                ->update($updates + ['updated_at' => now('UTC')]);
         });
-        return back()->with('admin_success', '웰컴 아이템 설정을 저장했습니다.');
+
+        return response()->json($data);
+    }
+
+    public function testWelcomeGrant(Request $request, int $idx)
+    {
+        $actor = $request->attributes->get('currentMember');
+        $inventoryIdx = DB::transaction(function () use ($idx, $actor): int {
+            $admin = FanGarden::accessibleMembers()->where('members.idx', $actor->idx)->lockForUpdate()->first();
+            abort_unless(FanGarden::isAdmin($admin), 403);
+            $this->lockProduct($idx);
+
+            return FanGarden::recordWelcomeGrant((int) $admin->idx, $idx, (int) $admin->idx);
+        });
+
+        return response()->json(['inventory_idx' => $inventoryIdx], 201);
     }
 
     private function details(Request $request): array
@@ -265,6 +273,8 @@ final class AdminFanGardenProductController extends Controller
                     'is_flippable' => (int) $item->is_flippable, 'is_rotatable' => (int) $item->is_rotatable,
                     'is_removable' => (int) $item->is_removable, 'is_deletable' => (int) $item->is_deletable,
                     'is_on_sale' => (int) $item->is_on_sale, 'is_active' => (int) $item->is_active,
+                    'welcome_enabled' => (int) $item->welcome_enabled,
+                    'welcome_auto_place' => (int) $item->welcome_auto_place,
                 ];
             })->all();
     }

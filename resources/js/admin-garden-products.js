@@ -6,6 +6,7 @@ if (section) {
     const dialog = section.querySelector('dialog');
     const form = dialog.querySelector('form');
     const rows = section.querySelector('[data-product-rows]');
+    const welcomeStatus = section.querySelector('[data-welcome-status]');
     const imageInput = form.querySelector('input[type="file"]');
     const preview = form.querySelector('.admin-flower-preview img');
     const previewPlaceholder = form.querySelector('.admin-flower-preview span');
@@ -17,7 +18,12 @@ if (section) {
     let products = JSON.parse(section.dataset.products);
     let selected = null;
     let busy = false;
+    let pendingWelcomeActions = 0;
     let previewUrl = null;
+    const welcomeOptions = {
+        enabled: { column: 'welcome_enabled', label: '신규 지급' },
+        place: { column: 'welcome_auto_place', label: '배치' },
+    };
     const field = name => form.elements[name];
     const current = () => products.find(item => item.idx === selected);
     const detailFields = [
@@ -43,7 +49,7 @@ if (section) {
         rows.replaceChildren();
         if (!products.length) {
             const cell = rows.insertRow().insertCell();
-            cell.colSpan = welcome ? 6 : 9;
+            cell.colSpan = welcome ? 8 : 9;
             cell.textContent = welcome ? '등록된 웰컴 아이템이 없습니다. 상품을 등록해 주세요.' : '등록된 일반 상품이 없습니다.';
             return;
         }
@@ -51,14 +57,7 @@ if (section) {
             const row = rows.insertRow();
             row.dataset.product = item.idx;
             const cell = value => { const td = row.insertCell(); td.textContent = value; return td; };
-            const nameCell = row.insertCell();
-            nameCell.textContent = item.name;
-            if (welcome && item.idx === Number(section.dataset.welcomeItemIdx)) {
-                const badge = document.createElement('small');
-                badge.className = 'admin-welcome-current';
-                badge.textContent = '현재 선택';
-                nameCell.append(badge);
-            }
+            cell(item.name);
             cell(item.category_label);
             const imageCell = row.insertCell();
             if (item.image) {
@@ -76,11 +75,33 @@ if (section) {
             }
             cell(welcome ? (item.is_active ? '사용' : '미사용')
                 : `${item.is_active ? '사용' : '미사용'}${item.is_admin_only ? ' · 관리자 전용' : ''}`);
-            const button = document.createElement('button');
-            button.type = 'button';
-            button.className = 'admin-action-button';
-            button.textContent = '수정';
-            row.insertCell().append(button);
+            if (welcome) {
+                for (const [field, { column, label }] of Object.entries(welcomeOptions)) {
+                    const toggle = document.createElement('input');
+                    toggle.type = 'checkbox';
+                    toggle.className = 'admin-feature-switch';
+                    toggle.dataset.welcomeOption = field;
+                    toggle.setAttribute('role', 'switch');
+                    toggle.setAttribute('aria-label', `${item.name} ${label}`);
+                    toggle.checked = item[column] === 1;
+                    row.insertCell().append(toggle);
+                }
+            }
+            const actions = row.insertCell();
+            const edit = document.createElement('button');
+            edit.type = 'button';
+            edit.className = 'admin-action-button';
+            edit.textContent = '수정';
+            actions.append(edit);
+            if (welcome) {
+                const test = document.createElement('button');
+                test.type = 'button';
+                test.className = 'admin-action-button';
+                test.dataset.testGrant = '';
+                test.textContent = '테스트 지급';
+                actions.className = 'admin-welcome-actions';
+                actions.append(test);
+            }
         }
     }
 
@@ -128,7 +149,7 @@ if (section) {
     }
 
     function open(item = null) {
-        if (busy || dialog.open) return;
+        if (busy || dialog.open || pendingWelcomeActions) return;
         form.reset();
         selected = item?.idx ?? null;
         categoryPlaceholder.textContent = '카테고리 선택';
@@ -175,8 +196,10 @@ if (section) {
         const response = await fetch(endpoint + path, { method, headers, body: data });
         const result = response.headers.get('content-type')?.includes('application/json') ? await response.json() : null;
         if (!response.ok || !result) throw new Error(Object.values(result?.errors ?? {}).flat()[0] ?? '저장하지 못했습니다. 다시 시도해 주세요.');
-        products = result.products;
-        renderRows();
+        if (result.products) {
+            products = result.products;
+            renderRows();
+        }
         return result;
     }
 
@@ -208,9 +231,53 @@ if (section) {
     }
 
     section.querySelector('[data-register-product]').addEventListener('click', () => open());
+    function rowItem(control) {
+        return products.find(item => String(item.idx) === control.closest('tr').dataset.product);
+    }
+
+    async function runWelcomeAction(control, action) {
+        pendingWelcomeActions++;
+        control.disabled = true;
+        welcomeStatus.textContent = '';
+        try {
+            await action();
+        } catch (exception) {
+            welcomeStatus.textContent = exception instanceof TypeError
+                ? '연결에 실패했습니다. 다시 시도해 주세요.' : exception.message;
+        } finally {
+            control.disabled = false;
+            pendingWelcomeActions--;
+        }
+    }
+
+    rows.addEventListener('change', event => {
+        const toggle = event.target;
+        const field = toggle.dataset.welcomeOption;
+        if (!field) return;
+        const item = rowItem(toggle);
+        const { column, label } = welcomeOptions[field];
+        runWelcomeAction(toggle, async () => {
+            try {
+                const result = await request(`/${item.idx}/grant`, 'PATCH', { [field]: toggle.checked });
+                item[column] = result[field];
+                welcomeStatus.textContent = `${label} 설정을 저장했습니다.`;
+            } finally {
+                toggle.checked = item[column] === 1;
+            }
+        });
+    });
     rows.addEventListener('click', event => {
         const button = event.target.closest('button');
-        if (button) open(products.find(item => String(item.idx) === button.closest('tr').dataset.product));
+        if (!button) return;
+        const item = rowItem(button);
+        if ('testGrant' in button.dataset) {
+            runWelcomeAction(button, async () => {
+                await request(`/${item.idx}/test-grant`, 'POST');
+                welcomeStatus.textContent = `${item.name} 1개를 내 인벤토리에 지급했습니다.`;
+            });
+        } else {
+            open(item);
+        }
     });
     form.addEventListener('submit', event => {
         event.preventDefault();
@@ -230,7 +297,6 @@ if (section) {
             }
             await request(`/${selected}`, 'PATCH', details());
             dialog.close();
-            if (welcome) window.location.reload();
         });
     });
     imageInput.addEventListener('change', () => {

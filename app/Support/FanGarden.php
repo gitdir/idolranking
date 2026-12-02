@@ -17,54 +17,121 @@ final class FanGarden
 
     public static function createDefault(int $memberIdx): void
     {
-        DB::table('fan_gardens')->insertOrIgnore([
-            'member_idx' => $memberIdx,
-            'created_at' => now('UTC'),
-            'updated_at' => now('UTC'),
-        ]);
-        self::grantWelcomeItem($memberIdx);
+        DB::transaction(function () use ($memberIdx): void {
+            $created = DB::table('fan_gardens')->insertOrIgnore([
+                'member_idx' => $memberIdx, 'created_at' => now('UTC'), 'updated_at' => now('UTC'),
+            ]);
+            if ($created) {
+                self::grantWelcomeItems($memberIdx);
+            }
+        });
     }
 
-    public static function grantWelcomeItem(int $memberIdx): bool
+    public static function pendingWelcomeItems(string $memberColumn): Builder
     {
-        $operation = 'fan_garden:welcome:'.$memberIdx;
-        $enabled = DB::table('site_settings')->where('setting_key', 'fan_garden_welcome_enabled')->value('setting_value');
-        if ($enabled !== '1') return false;
-        // 거래 이력은 영구 삭제 후에도 남으므로 상품 변경과 재실행 시 중복 지급을 막는다.
-        if (DB::table('fan_garden_item_transactions')->where('operation_key', $operation)->exists()) return false;
-        $selected = DB::table('site_settings')->where('setting_key', 'fan_garden_welcome_item_idx')->value('setting_value');
-        if (!filter_var($selected, FILTER_VALIDATE_INT)) return false;
-        $item = DB::table('fan_garden_items')->where('idx', (int) $selected)
-            ->where('item_type', 'placeable')->where('item_code', 'like', 'welcome-%')
-            ->where('is_active', 1)->where('is_on_sale', 0)->whereNull('duration_days')->first();
-        if (!$item || !$item->image_path || !$item->display_width || !$item->display_height) return false;
-        $garden = DB::table('fan_gardens')->where('member_idx', $memberIdx)->lockForUpdate()->first();
-        if (!$garden || DB::table('members')->where('idx', $memberIdx)->where('member_level', '>', 0)
-            ->where('status', 'active')->whereNull('deleted_at')->doesntExist()) return false;
+        return DB::table('fan_garden_items as item')->where('item.item_type', 'placeable')
+            ->where('item.item_code', 'like', 'welcome-%')->where('item.is_active', 1)
+            ->where('item.welcome_enabled', 1)->where('item.is_on_sale', 0)->whereNull('item.duration_days')
+            ->where('item.image_path', '<>', '')->whereBetween('item.display_width', [1, self::WIDTH])
+            ->whereBetween('item.display_height', [1, self::HEIGHT])
+            ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('fan_garden_item_transactions as tx')
+                ->whereColumn('tx.member_idx', $memberColumn)->whereColumn('tx.item_idx', 'item.idx')
+                ->where('tx.transaction_type', 'acquire')->where('tx.acquisition_reason', 'welcome'));
+    }
+
+    public static function grantWelcomeItems(int $memberIdx): int
+    {
+        return DB::transaction(function () use ($memberIdx): int {
+            $member = self::accessibleMembers()->where('members.idx', $memberIdx)->lockForUpdate()->first(['idx']);
+            if (!$member) {
+                return 0;
+            }
+            $garden = DB::table('fan_gardens')->where('member_idx', $memberIdx)->lockForUpdate()->first();
+            if (!$garden) {
+                return 0;
+            }
+
+            $items = self::pendingWelcomeItems('members.idx')->crossJoin('members')
+                ->where('members.idx', $memberIdx)->orderBy('item.sort_order')->orderBy('item.idx')->get(['item.*']);
+            $canPlace = $garden->background_inventory_idx === null
+                && DB::table('fan_garden_placements')->where('garden_idx', $garden->idx)->doesntExist();
+            $center = $items->where('welcome_auto_place', 1)->count() === 1;
+            $placed = [];
+            $now = now('UTC');
+            foreach ($items as $item) {
+                $inventoryIdx = self::recordWelcomeGrant($memberIdx, (int) $item->idx);
+                $width = (int) $item->display_width;
+                $height = (int) $item->display_height;
+                $position = $canPlace && $item->welcome_auto_place
+                    ? self::welcomePosition($width, $height, $placed, $center) : null;
+                if ($position === null) {
+                    continue;
+                }
+                [$left, $top] = $position;
+                DB::table('fan_garden_placements')->insert([
+                    'garden_idx' => $garden->idx, 'inventory_idx' => $inventoryIdx,
+                    'position_x' => $left + $width / 2, 'position_y' => $top + $height,
+                    'flip_x' => 0, 'rotation_angle' => 0, 'z_index' => count($placed),
+                    'created_at' => $now, 'updated_at' => $now,
+                ]);
+                $placed[] = [$left, $top, $left + $width, $top + $height];
+                DB::table('fan_garden_inventory')->where('idx', $inventoryIdx)->update(['activated_at' => $now]);
+            }
+            if ($placed) {
+                DB::table('fan_gardens')->where('idx', $garden->idx)
+                    ->update(['revision' => DB::raw('revision + 1'), 'updated_at' => $now]);
+            }
+            return $items->count();
+        });
+    }
+
+    private static function welcomePosition(int $width, int $height, array $placed, bool $center): ?array
+    {
+        if ($center) {
+            return [(self::WIDTH - $width) / 2, (self::HEIGHT - $height) / 2];
+        }
+
+        $lefts = [0, ...array_column($placed, 2)];
+        $tops = [0, ...array_column($placed, 3)];
+        sort($lefts, SORT_NUMERIC);
+        sort($tops, SORT_NUMERIC);
+        foreach ($tops as $top) {
+            foreach ($lefts as $left) {
+                $right = $left + $width;
+                $bottom = $top + $height;
+                if ($right > self::WIDTH || $bottom > self::HEIGHT) {
+                    continue;
+                }
+                foreach ($placed as [$otherLeft, $otherTop, $otherRight, $otherBottom]) {
+                    if ($left < $otherRight && $right > $otherLeft && $top < $otherBottom && $bottom > $otherTop) {
+                        continue 2;
+                    }
+                }
+                return [$left, $top];
+            }
+        }
+        return null;
+    }
+
+    // The caller owns the transaction so inventory and its acquisition history commit together.
+    public static function recordWelcomeGrant(int $memberIdx, int $itemIdx, ?int $adminIdx = null): int
+    {
         $now = now('UTC');
         $inventoryIdx = DB::table('fan_garden_inventory')->insertGetId([
-            'member_idx' => $memberIdx, 'item_idx' => $item->idx, 'acquisition_type' => 'welcome',
+            'member_idx' => $memberIdx, 'item_idx' => $itemIdx, 'acquisition_type' => 'welcome',
             'duration_days' => null, 'acquired_at' => $now,
         ]);
         DB::table('fan_garden_item_transactions')->insert([
-            'member_idx' => $memberIdx, 'actor_member_idx' => null, 'item_idx' => $item->idx,
-            'inventory_idx' => $inventoryIdx, 'transaction_type' => 'acquire',
-            'acquisition_reason' => 'welcome', 'heart_amount' => 0,
-            'operation_key' => $operation, 'created_at' => $now,
+            'member_idx' => $memberIdx, 'actor_member_idx' => $adminIdx, 'item_idx' => $itemIdx,
+            'inventory_idx' => $inventoryIdx, 'transaction_type' => 'acquire', 'heart_amount' => 0,
+            'acquisition_reason' => $adminIdx === null ? 'welcome' : 'admin_test_welcome',
+            'operation_key' => $adminIdx === null
+                ? "fan_garden:welcome:{$memberIdx}:{$itemIdx}" : "fan_garden:welcome_test:{$inventoryIdx}",
+            'created_at' => $now,
         ]);
-        if (DB::table('fan_garden_placements')->where('garden_idx', $garden->idx)->doesntExist()
-            && $garden->background_inventory_idx === null) {
-            DB::table('fan_garden_placements')->insert([
-                'garden_idx' => $garden->idx, 'inventory_idx' => $inventoryIdx,
-                'position_x' => self::WIDTH / 2, 'position_y' => (self::HEIGHT + (int) $item->display_height) / 2,
-                'flip_x' => 0, 'rotation_angle' => 0, 'z_index' => 0,
-                'created_at' => $now, 'updated_at' => $now,
-            ]);
-            DB::table('fan_garden_inventory')->where('idx', $inventoryIdx)->update(['activated_at' => $now]);
-            DB::table('fan_gardens')->where('idx', $garden->idx)->update(['revision' => DB::raw('revision + 1'), 'updated_at' => $now]);
-        }
-        return true;
+        return $inventoryIdx;
     }
+
     private const RANDOM_GARDEN_LIMIT = 100;
 
     public static function accessibleMembers(): Builder

@@ -207,3 +207,7 @@ The scheduler runs `fan-posts:publish-queued` each minute. Confirm the hosting a
 Only the approved SQL sources and this documentation are allowlisted in the root `.gitignore`. Add an explicit allowlist entry for every new schema, seed, or patch file. Keep dumps and credentials out of all allowlisted paths.
 
 `20261202_002_manage_fan_garden_seeds.sql`은 꽃 상품 패치 `20261202_001` 다음에 적용한다. 기존 `system-seed`를 가중치 100의 기본 씨앗 상품으로 전환하고 기존 꽃의 `seed_item_idx`를 채운다. 씨앗별 꽃 배수 테이블은 두 상품 FK와 복합 기본키를 갖는다. 패치 전후 꽃 건수, 꽃 `item_idx`, 성장 단계, 애정도, 배치 좌표와 기본 씨앗 이미지 경로를 확인한다. 새 DB 기준 스키마와 시드는 최종 구조를 포함한다.
+
+Apply `20261203_001_enable_per_item_welcome_grants.sql` to existing databases. It enables the previously selected Welcome Item if automatic grants were on. Inventory and acquisition history are preserved. Fresh schemas already include the per-item setting.
+
+Apply `20261203_002_add_welcome_item_auto_placement.sql` after `20261203_001`. It preserves automatic placement for currently enabled Welcome Items. New items default to inventory-only delivery until placement is enabled.

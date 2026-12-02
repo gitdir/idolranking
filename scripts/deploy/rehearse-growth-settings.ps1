@@ -5,10 +5,14 @@ param(
     [Parameter(Mandatory = $true)][int]$ExpectedTables,
     [Parameter(Mandatory = $true)][string]$AppRoot,
     [ValidatePattern('^\d{8}_\d{3}_[a-z0-9_]+\.sql$')][string]$PatchName = '20261202_003_manage_fan_garden_growth_settings.sql',
+    [ValidatePattern('^\d{8}_\d{3}_[a-z0-9_]+\.sql$')][string]$AfterPatchName,
     [ValidatePattern('^[a-z0-9-]+\.php$')][string]$VerifierName = 'verify-fan-garden-growth-settings.php'
 )
 
 $ErrorActionPreference = 'Stop'
+if ($AfterPatchName -and [string]::CompareOrdinal($PatchName, $AfterPatchName) -ge 0) {
+    throw 'Release patches must be in ledger order.'
+}
 $backupFile = Get-Item -LiteralPath $Backup
 $manifest = Get-Content -LiteralPath ($backupFile.FullName + '.json') -Raw | ConvertFrom-Json
 if ($backupFile.Length -ne $manifest.size -or (Get-FileHash $backupFile.FullName).Hash -ne $manifest.sha256) {
@@ -102,6 +106,15 @@ try {
     Import-RehearsalSql $patch
     $patchHash = (Get-FileHash $patch -Algorithm SHA256).Hash.ToLowerInvariant()
     Invoke-RehearsalQuery "INSERT INTO idolranking_restore.schema_patch_history (patch_name, applied_by, notes) VALUES ('$PatchName', 'codex-rehearsal', 'SHA-256 $patchHash');"
+    $afterHash = $null
+    if ($AfterPatchName) {
+        & php $verifier intermediate $snapshot
+        if ($LASTEXITCODE -ne 0) { throw 'Intermediate verification failed.' }
+        $afterPatch = Join-Path $PSScriptRoot "../../sql/patches/$AfterPatchName"
+        $afterHash = (Get-FileHash $afterPatch -Algorithm SHA256).Hash
+        Import-RehearsalSql $afterPatch
+        Invoke-RehearsalQuery "INSERT INTO idolranking_restore.schema_patch_history (patch_name, applied_by, notes) VALUES ('$AfterPatchName', 'codex-rehearsal', 'SHA-256 $($afterHash.ToLowerInvariant())');"
+    }
     $afterTables = Invoke-RehearsalQuery "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='$($cfg.DB_DATABASE)' AND table_type='BASE TABLE';"
     if ([int]$afterTables -ne $ExpectedTables) { throw "Unexpected post-patch table count: $afterTables" }
     & php $verifier after $snapshot
@@ -109,6 +122,7 @@ try {
     @{
         backupSha256 = $manifest.sha256
         beforeSha256 = (Get-FileHash $patch -Algorithm SHA256).Hash
+        afterSha256 = $afterHash
         verifierSha256 = (Get-FileHash $verifier).Hash
         databaseVersion = $version
         baseTables = [int]$tableCount

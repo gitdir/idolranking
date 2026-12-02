@@ -324,7 +324,8 @@ Route::prefix('admin')->name('admin.')->middleware(RequireAdmin::class)->group(f
         Route::post('/', 'store')->name('store');
         Route::patch('/{idx}', 'update')->whereNumber('idx')->name('update');
         Route::post('/{idx}/image', 'updateImage')->whereNumber('idx')->name('image.update');
-        Route::put('/selection', 'selectWelcome')->name('selection');
+        Route::patch('/{idx}/grant', 'updateWelcomeGrant')->whereNumber('idx')->name('grant.update');
+        Route::post('/{idx}/test-grant', 'testWelcomeGrant')->whereNumber('idx')->name('grant.test');
     });
     Route::prefix('products')->name('products.')->controller(\App\Http\Controllers\AdminFanGardenProductController::class)->group(function () {
         Route::get('/', 'index')->name('index');

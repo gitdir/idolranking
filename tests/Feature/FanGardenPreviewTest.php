@@ -11,7 +11,7 @@ use Tests\TestCase;
 
 class FanGardenPreviewTest extends TestCase
 {
-    public function test_admin_welcome_product_is_free_permanent_private_and_requires_valid_selection(): void
+    public function test_admin_welcome_product_is_free_permanent_private_and_supports_independent_grants(): void
     {
         $this->database();
         DB::table('members')->insert(['idx' => 1, 'member_code' => 'welcomeAdmin1', 'nickname' => 'Admin', 'member_level' => 10]);
@@ -22,11 +22,11 @@ class FanGardenPreviewTest extends TestCase
             'sales_limit' => 10, 'is_admin_only' => 1,
         ];
         $this->postJson(route('admin.welcome-items.store'), $fields)->assertRedirect();
-        DB::table('members')->insert(['idx' => 2, 'member_code' => 'welcomeDummy2', 'nickname' => 'Dummy', 'member_level' => 1, 'is_dummy' => 1]);
+        DB::table('members')->insert(['idx' => 2, 'member_code' => 'welcomeDummy2', 'nickname' => 'Dummy', 'member_level' => 10, 'is_dummy' => 1]);
         $this->withSession(['member_idx' => 2])->postJson(route('admin.welcome-items.store'), $fields)->assertForbidden();
         $this->withSession(['member_idx' => 1]);
         $this->get(route('admin.welcome-items.index'))->assertOk()
-            ->assertSee('자동 지급 설정')->assertSee('웰컴 아이템 목록')
+            ->assertDontSee('자동 지급 설정')->assertSee('신규 지급')->assertSee('웰컴 아이템 목록')
             ->assertDontSee('<th scope="col">가격</th>', false)
             ->assertDontSee('<th scope="col">판매 여부</th>', false);
         $idx = $this->postJson(route('admin.welcome-items.store'), $fields)->assertCreated()->json('idx');
@@ -34,16 +34,35 @@ class FanGardenPreviewTest extends TestCase
             'duration_days' => null, 'sales_limit' => 0, 'is_admin_only' => 0, 'is_on_sale' => 0]);
         $this->assertStringStartsWith('welcome-', DB::table('fan_garden_items')->where('idx', $idx)->value('item_code'));
         $this->patchJson(route('admin.products.update', $idx), $fields + ['is_active' => 0, 'is_on_sale' => 0])->assertNotFound();
-        $this->put(route('admin.welcome-items.selection'), ['item_idx' => $idx, 'enabled' => 1])
-            ->assertSessionHasErrors('item_idx');
-        $this->assertDatabaseCount('site_settings', 0);
+        $toggle = route('admin.welcome-items.grant.update', $idx);
+        $testGrant = route('admin.welcome-items.grant.test', $idx);
+        $this->withSession(['member_idx' => 2])->patchJson($toggle, ['enabled' => true])->assertForbidden();
+        $this->patchJson($toggle, ['place' => true])->assertForbidden();
+        $this->postJson($testGrant)->assertForbidden();
+        $this->withSession(['member_idx' => 1])->patchJson($toggle, ['enabled' => 'invalid'])->assertUnprocessable();
+        $this->patchJson(route('admin.welcome-items.grant.update', 101), ['enabled' => true])->assertNotFound();
+        $this->postJson(route('admin.welcome-items.grant.test', 101))->assertNotFound();
         DB::table('fan_garden_items')->where('idx', $idx)->update([
             'image_path' => 'images/fan-garden/garden_grass_tile.webp',
             'display_width' => 60, 'display_height' => 40, 'is_active' => 1,
         ]);
-        $this->put(route('admin.welcome-items.selection'), ['item_idx' => $idx, 'enabled' => 1])->assertRedirect();
-        $this->assertDatabaseHas('site_settings', ['setting_key' => 'fan_garden_welcome_enabled', 'setting_value' => '1']);
-        $this->assertDatabaseHas('site_settings', ['setting_key' => 'fan_garden_welcome_item_idx', 'setting_value' => (string) $idx]);
+        $this->patchJson($toggle, ['enabled' => true])->assertOk()->assertJsonPath('enabled', 1);
+        $this->assertDatabaseHas('fan_garden_items', ['idx' => $idx, 'welcome_enabled' => 1, 'welcome_auto_place' => 0]);
+        $this->patchJson($toggle, ['place' => true])->assertOk()->assertJsonPath('place', 1);
+        $this->assertDatabaseHas('fan_garden_items', ['idx' => $idx, 'welcome_enabled' => 1, 'welcome_auto_place' => 1]);
+        $this->patchJson($toggle, ['enabled' => false])->assertOk()->assertJsonPath('enabled', 0);
+        $this->assertDatabaseHas('fan_garden_items', ['idx' => $idx, 'welcome_enabled' => 0, 'welcome_auto_place' => 1]);
+        for ($i = 0; $i < 2; $i++) {
+            $this->postJson($testGrant, ['member_idx' => 2])->assertCreated();
+        }
+        $this->assertSame(2, DB::table('fan_garden_inventory')->where('member_idx', 1)->where('item_idx', $idx)
+            ->whereNull('duration_days')->whereNull('activated_at')->count());
+        $this->assertDatabaseCount('fan_garden_inventory', 2);
+        $this->assertDatabaseCount('fan_garden_placements', 0);
+        $this->assertDatabaseCount('heart_histories', 0);
+        $this->assertSame(0, FanGarden::successfulSales()->count());
+        $this->assertSame(2, DB::table('fan_garden_item_transactions')->where('actor_member_idx', 1)
+            ->where('acquisition_reason', 'admin_test_welcome')->where('heart_amount', 0)->count());
     }
 
     public function test_welcome_grant_is_once_only_and_backfill_respects_existing_placements(): void
@@ -60,10 +79,7 @@ class FanGardenPreviewTest extends TestCase
             'image_path' => 'images/fan-garden/garden_grass_tile.webp', 'display_width' => 60,
             'display_height' => 40, 'is_active' => 1, 'is_on_sale' => 0, 'heart_price' => 0,
         ]);
-        DB::table('site_settings')->insert([
-            ['setting_key' => 'fan_garden_welcome_item_idx', 'setting_value' => (string) $item],
-            ['setting_key' => 'fan_garden_welcome_enabled', 'setting_value' => '1'],
-        ]);
+        DB::table('fan_garden_items')->where('idx', $item)->update(['welcome_enabled' => 1, 'welcome_auto_place' => 1]);
         FanGarden::createDefault(1);
         $this->assertDatabaseHas('fan_garden_placements', ['position_x' => 450, 'position_y' => 240]);
         $this->assertDatabaseHas('fan_garden_item_transactions', ['member_idx' => 1, 'item_idx' => $item,
@@ -83,12 +99,13 @@ class FanGardenPreviewTest extends TestCase
         $this->assertDatabaseHas('fan_garden_inventory', ['member_idx' => 2, 'item_idx' => $item]);
         $this->assertDatabaseMissing('fan_garden_inventory', ['member_idx' => 3]);
         DB::table('fan_garden_inventory')->where('member_idx', 1)->update(['deleted_at' => now()]);
-        DB::table('site_settings')->where('setting_key', 'fan_garden_welcome_item_idx')->update(['setting_value' => '101']);
+        DB::table('fan_garden_item_transactions')->where('member_idx', 1)
+            ->update(['operation_key' => 'fan_garden:welcome:1']);
         $this->artisan('fan-gardens:backfill-welcome')->assertSuccessful();
         $this->assertSame(2, DB::table('fan_garden_item_transactions')->where('acquisition_reason', 'welcome')->count());
     }
 
-    public function test_welcome_product_edits_follow_existing_grants_and_selection_only_changes_future_grants(): void
+    public function test_welcome_product_edits_follow_existing_grants_and_new_gardens_receive_all_enabled_items(): void
     {
         $this->database();
         DB::table('members')->insert([
@@ -108,10 +125,7 @@ class FanGardenPreviewTest extends TestCase
             'image_path' => 'images/fan-garden/seeds.webp', 'display_width' => 30,
             'display_height' => 30, 'is_active' => 1, 'is_on_sale' => 0, 'heart_price' => 0,
         ]);
-        DB::table('site_settings')->insert([
-            ['setting_key' => 'fan_garden_welcome_item_idx', 'setting_value' => (string) $first],
-            ['setting_key' => 'fan_garden_welcome_enabled', 'setting_value' => '1'],
-        ]);
+        DB::table('fan_garden_items')->where('idx', $first)->update(['welcome_enabled' => 1, 'welcome_auto_place' => 1]);
         FanGarden::createDefault(1);
         $before = app(FanGarden::class)->read(1, true)['items'][0];
         $this->assertSame('First item', $before['name']);
@@ -129,10 +143,41 @@ class FanGardenPreviewTest extends TestCase
         $this->assertSame(36, $after['width']);
         $this->assertSame(24, $after['height']);
         $this->assertNotSame($before['image'], $after['image']);
-        $this->put(route('admin.welcome-items.selection'), ['item_idx' => $second, 'enabled' => 1])->assertRedirect();
+        $third = DB::table('fan_garden_items')->insertGetId([
+            'item_code' => 'welcome-third', 'category_code' => 'decorations', 'item_type' => 'placeable',
+            'image_path' => 'images/fan-garden/seeds.webp', 'display_width' => 450, 'display_height' => 440,
+            'is_active' => 1, 'welcome_enabled' => 1,
+        ]);
+        DB::table('fan_garden_items')->where('idx', $second)->update(['welcome_enabled' => 1, 'welcome_auto_place' => 1]);
+        DB::table('fan_garden_items')->insert([
+            'item_code' => 'welcome-inactive', 'category_code' => 'decorations', 'item_type' => 'placeable',
+            'image_path' => 'images/fan-garden/seeds.webp', 'display_width' => 30, 'display_height' => 30,
+            'is_active' => 0, 'welcome_enabled' => 1,
+        ]);
+        FanGarden::createDefault(1);
+        $this->assertSame(1, DB::table('fan_garden_inventory')->where('member_idx', 1)->count());
         FanGarden::createDefault(2);
         $this->assertDatabaseHas('fan_garden_inventory', ['member_idx' => 1, 'item_idx' => $first]);
         $this->assertDatabaseHas('fan_garden_inventory', ['member_idx' => 2, 'item_idx' => $second]);
+        $this->assertSame([$first, $second, $third], DB::table('fan_garden_inventory')
+            ->where('member_idx', 2)->orderBy('idx')->pluck('item_idx')->all());
+        $garden = DB::table('fan_gardens')->where('member_idx', 2)->first();
+        $placed = DB::table('fan_garden_placements as p')->join('fan_garden_inventory as i', 'i.idx', '=', 'p.inventory_idx')
+            ->join('fan_garden_items as item', 'item.idx', '=', 'i.item_idx')->where('p.garden_idx', $garden->idx)
+            ->orderBy('p.z_index')->get(['p.position_x', 'p.position_y', 'item.display_width', 'item.display_height']);
+        $this->assertCount(2, $placed);
+        $this->assertDatabaseHas('fan_garden_inventory', [
+            'member_idx' => 2, 'item_idx' => $third, 'activated_at' => null,
+        ]);
+        foreach ($placed as $index => $a) {
+            foreach ($placed->skip($index + 1) as $b) {
+                $this->assertTrue(abs($a->position_x - $b->position_x) >= ($a->display_width + $b->display_width) / 2
+                    || $a->position_y <= $b->position_y - $b->display_height
+                    || $b->position_y <= $a->position_y - $a->display_height);
+            }
+        }
+        $this->assertSame(0, FanGarden::grantWelcomeItems(2));
+
         $this->assertSame('Edited item', app(FanGarden::class)->read(1, true)['items'][0]['name']);
     }
 
