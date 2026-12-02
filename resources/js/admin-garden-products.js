@@ -6,6 +6,9 @@ if (section) {
     const form = dialog.querySelector('form');
     const rows = section.querySelector('[data-product-rows]');
     const imageInput = form.querySelector('input[type="file"]');
+    const preview = form.querySelector('.admin-flower-preview img');
+    const previewPlaceholder = form.querySelector('.admin-flower-preview span');
+    const height = form.querySelector('[data-product-height]');
     const width = form.querySelector('[data-product-width]');
     const category = form.elements.category_code;
     const categoryPlaceholder = category.options[0];
@@ -13,6 +16,7 @@ if (section) {
     let products = JSON.parse(section.dataset.products);
     let selected = null;
     let busy = false;
+    let previewUrl = null;
     const field = name => form.elements[name];
     const current = () => products.find(item => item.idx === selected);
     const detailFields = [
@@ -67,26 +71,41 @@ if (section) {
         field('duration_days').required = timed;
         const background = field('item_type').value === 'background';
         if (background) width.value = 900;
-        else if (!current() && width.value === '900') width.value = 68;
         width.disabled = background;
         form.querySelector('[data-background-note]').hidden = !background;
         for (const name of ['is_flippable', 'is_rotatable']) {
             field(name).disabled = background;
             if (background) field(name).checked = false;
         }
-        if (background) form.querySelector('[data-product-height]').value = '정원 전체';
+        renderHeight();
     }
 
     function renderImage() {
-        const item = current();
-        const image = dialog.querySelector('.admin-flower-preview img');
-        if (item?.image) image.src = item.image;
-        else image.removeAttribute('src');
-        image.hidden = !item?.image;
-        dialog.querySelector('.admin-flower-preview span').hidden = !!item?.image;
-        width.value = item?.width ?? 68;
-        form.querySelector('[data-product-height]').value = item?.image ? `${item.height} px` : '이미지 선택 후 계산';
-        syncOptions();
+        const source = previewUrl ?? current()?.image;
+        if (source) preview.src = source;
+        else preview.removeAttribute('src');
+        preview.hidden = !source;
+        previewPlaceholder.hidden = !!source;
+        renderHeight();
+    }
+
+    function renderHeight() {
+        if (field('item_type').value === 'background') {
+            height.value = '정원 전체';
+        } else if (!previewUrl && current()?.image && Number(width.value) === current().width) {
+            height.value = `${current().height} px`;
+        } else if (previewUrl || current()?.image) {
+            height.value = preview.complete && preview.naturalWidth && width.validity.valid && Number(width.value) > 0
+                ? `약 ${Math.max(1, Math.round(Number(width.value) * preview.naturalHeight / preview.naturalWidth))} px`
+                : '저장 시 계산';
+        } else {
+            height.value = '이미지 선택 후 계산';
+        }
+    }
+
+    function clearPreview() {
+        if (previewUrl) URL.revokeObjectURL(previewUrl);
+        previewUrl = null;
     }
 
     function open(item = null) {
@@ -111,7 +130,9 @@ if (section) {
         field('duration_mode').value = item?.duration_days == null ? 'permanent' : 'days';
         field('duration_days').value = item?.duration_days ?? 30;
         error.hidden = true;
+        width.value = item?.width ?? 68;
         renderImage();
+        syncOptions();
         dialog.showModal();
     }
 
@@ -164,32 +185,37 @@ if (section) {
         event.preventDefault();
         if (!form.reportValidity()) return;
         run(async () => {
+            const upload = imageInput.files[0];
             await ensureProduct();
+            const item = current();
+            if (upload || (item?.image && Number(width.value) !== item.width)) {
+                const data = new FormData();
+                data.set('width', width.value);
+                if (upload) data.set('image', upload);
+                await request(`/${selected}/image`, 'POST', data);
+                imageInput.value = '';
+                clearPreview();
+                renderImage();
+            }
             await request(`/${selected}`, 'PATCH', details());
             dialog.close();
         });
     });
     imageInput.addEventListener('change', () => {
+        clearPreview();
         const upload = imageInput.files[0];
-        if (!upload || !form.reportValidity()) return;
-        const data = new FormData();
-        data.set('width', field('item_type').value === 'background' ? '900' : width.value);
-        data.set('image', upload);
-        run(async () => {
-            await ensureProduct();
-            await request(`/${selected}/image`, 'POST', data);
-            imageInput.value = '';
-            renderImage();
-        });
+        if (upload) previewUrl = URL.createObjectURL(upload);
+        renderImage();
     });
-    width.addEventListener('change', () => {
-        if (!current()?.image || !width.reportValidity()) return;
-        const data = new FormData();
-        data.set('width', width.value);
-        run(async () => { await request(`/${selected}/image`, 'POST', data); renderImage(); });
-    });
+    preview.addEventListener('load', renderHeight);
+    width.addEventListener('input', renderHeight);
     field('duration_mode').addEventListener('change', syncOptions);
-    field('item_type').addEventListener('change', syncOptions);
+    field('item_type').addEventListener('change', () => {
+        if (field('item_type').value === 'placeable') width.value = width.defaultValue;
+        syncOptions();
+    });
+    dialog.addEventListener('cancel', event => { if (busy) event.preventDefault(); });
+    dialog.addEventListener('close', clearPreview);
     form.querySelector('[data-close-admin-dialog]').addEventListener('click', () => dialog.close());
     renderRows();
 }

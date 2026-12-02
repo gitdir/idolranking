@@ -52,7 +52,7 @@
                 <label for="garden-product-height">자동 높이 <output id="garden-product-height" data-product-height>이미지 선택 후 계산</output></label>
             </div>
             <p data-background-note hidden>배경은 정원 전체에 표시하며 일반 상품의 표시 크기, 반전, 회전을 사용하지 않습니다.</p>
-            <p>PNG·GIF는 무손실 WebP로 변환합니다. 이미지와 표시 크기는 즉시 저장됩니다.</p>
+            <p>이미지와 표시 크기는 저장 버튼을 눌러 반영합니다. PNG·GIF는 저장 시 무손실 WebP로 변환합니다.</p>
         </fieldset>
         <p class="admin-flower-error" role="alert" hidden></p>
         <div class="admin-dialog-actions"><button class="admin-action-button" type="button" data-close-admin-dialog>닫기</button><button class="admin-primary-button" type="submit">저장</button></div>
