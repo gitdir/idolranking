@@ -2470,8 +2470,8 @@ select.fan-post-sort-select, .country-picker-trigger.fan-post-sort-select { padd
 .attendance-translate-toggle:disabled { opacity: .6; cursor: wait; }
 .attendance-card-translation-status { margin: 6px 0 0; color: #7d89a1; font-size: 11px; line-height: 1.4; }
 .attendance-card-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 14px; padding-top: 10px; border-top: 1px solid #edf0f6; }
-.attendance-card-footer time { color: #939cb0; font-size: 10px; }
-.attendance-card-footer form { margin: 0 0 0 auto; }
+.attendance-card-footer time { margin-right: auto; color: #939cb0; font-size: 10px; }
+.attendance-card-footer form { margin: 0; }
 .attendance-admin-delete { padding: 3px 8px; border: 1px solid #e4bac2; border-radius: 5px; background: #fff; color: #b83e56; font: inherit; font-size: 11px; cursor: pointer; }
 .attendance-admin-result { margin: 0 0 12px; color: #2b7651; font-size: 13px; }
 .attendance-card--deleted { background: #f3f5f8; border-color: #dce1e8; }
