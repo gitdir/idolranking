@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Support\FanGarden;
+use App\Support\FanGardenProductNames as Names;
 use App\Support\FanGardenSeedProducts as Seeds;
 use App\Support\FanGardenWebp;
 use Illuminate\Http\Request;
@@ -21,24 +22,31 @@ final class AdminFanGardenSeedProductController extends Controller
     public function store(Request $request)
     {
         $data = $this->details($request);
-        $idx = Seeds::query()->insertGetId($data + [
-            'item_code' => 'seed-'.Str::uuid()->getHex(),
-            'category_code' => 'flowers', 'item_type' => 'seed',
-            'image_path' => 'fan-garden/flowers/common/step1.webp',
-            'display_width' => 22, 'display_height' => 22,
-            'is_flippable' => 1, 'is_rotatable' => 1, 'is_removable' => 0,
-            'is_on_sale' => 0, 'is_active' => 0,
-        ]);
+        $translations = Names::validate($request);
+        $idx = DB::transaction(function () use ($data, $translations): int {
+            $idx = Seeds::query()->insertGetId($data + [
+                'item_code' => 'seed-'.Str::uuid()->getHex(),
+                'category_code' => 'flowers', 'item_type' => 'seed',
+                'image_path' => 'fan-garden/flowers/common/step1.webp',
+                'display_width' => 22, 'display_height' => 22,
+                'is_flippable' => 1, 'is_rotatable' => 1, 'is_removable' => 0,
+                'is_on_sale' => 0, 'is_active' => 0,
+            ]);
+            Names::save($idx, $data['product_name'], $translations);
+
+            return $idx;
+        });
         return response()->json(['idx' => $idx, 'products' => $this->products()], 201);
     }
 
     public function update(Request $request, int $idx)
     {
         $data = $this->details($request);
+        $translations = Names::validate($request);
         $active = $request->validate(['is_active' => ['required', 'boolean']], [
             'is_active.*' => '사용 여부를 선택해 주세요.',
         ])['is_active'];
-        DB::transaction(function () use ($idx, $data, $active): void {
+        DB::transaction(function () use ($idx, $data, $active, $translations): void {
             $seed = $this->lockSeed($idx);
             if ($active && !Seeds::validImage($seed)) {
                 throw ValidationException::withMessages(['is_active' => '사용하려면 유효한 씨앗 이미지를 등록해 주세요.']);
@@ -46,6 +54,7 @@ final class AdminFanGardenSeedProductController extends Controller
             Seeds::query()->where('idx', $idx)->update($data + [
                 'is_active' => $active, 'is_on_sale' => 0, 'updated_at' => now('UTC'),
             ]);
+            Names::save($idx, $data['product_name'], $translations);
         });
         return response()->json(['products' => $this->products()]);
     }
@@ -163,12 +172,16 @@ final class AdminFanGardenSeedProductController extends Controller
     private function products(): array
     {
         $catalog = Seeds::catalog(includeAdminOnly: true)['seeds'];
+        $ids = $catalog->pluck('idx');
+        $ids = $ids->merge($catalog->flatMap(fn ($seed) => $seed->flowers->pluck('idx')))->unique();
+        $names = Names::forItems($ids);
         $total = $catalog->sum('eligible_weight');
         return $catalog->map(fn ($seed) => [
-            'idx' => $seed->idx, 'name' => $seed->product_name ?: '씨앗 상품 '.$seed->idx,
+            'idx' => $seed->idx, 'name' => ($names->get($seed->idx)['ko'] ?? null) ?: $seed->product_name ?: '씨앗 상품 '.$seed->idx,
             'image' => $seed->item_code === 'system-seed' || str_starts_with($seed->image_path, 'fan-garden/flowers/seeds/'.$seed->idx.'/')
                 ? Storage::disk('public')->url($seed->image_path) : null,
             'width' => $seed->display_width, 'height' => $seed->display_height,
+            'translations' => array_intersect_key($names->get($seed->idx, []), Names::targetLocales()),
             'appearance_weight' => $seed->appearance_weight,
             'image_valid' => Seeds::validImage($seed),
             'probability' => number_format($total ? 100 * $seed->eligible_weight / $total : 0, 2, '.', ''),
@@ -176,7 +189,7 @@ final class AdminFanGardenSeedProductController extends Controller
             'is_admin_only' => (bool) $seed->is_admin_only,
             'flowers' => $seed->flowers->map(fn ($flower) => [
                 'idx' => $flower->idx,
-                'name' => $flower->product_name ?: '꽃 상품 '.$flower->idx,
+                'name' => ($names->get($flower->idx)['ko'] ?? null) ?: $flower->product_name ?: '꽃 상품 '.$flower->idx,
                 'image' => $flower->stages->has(2)
                     ? Storage::disk('public')->url($flower->stages[2]->image_path)
                     : Storage::disk('public')->url($flower->image_path),

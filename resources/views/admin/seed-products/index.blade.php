@@ -22,12 +22,13 @@
             <fieldset class="admin-garden-catalog-panel">
                 <legend>기본 정보</legend>
                 <div class="admin-review-grid admin-flower-details">
-                    <label>이름 <input name="product_name" maxlength="200" required></label>
+                    <label>이름 (한국어) <input name="product_name" maxlength="200" required></label>
                     <label>가중치 <input name="appearance_weight" type="number" min="0" max="4294967295" step="1" value="100" required></label>
                     <label>사용 여부 <select name="is_active"><option value="0">미사용</option><option value="1">사용</option></select></label>
                 </div>
                 <label class="admin-garden-admin-only"><input type="checkbox" name="is_admin_only" value="1"> 관리자 전용</label>
             </fieldset>
+            @include('admin.partials.product-translations')
             <fieldset class="admin-garden-catalog-panel">
                 <legend>상품 이미지</legend>
                 <div class="admin-seed-image-fields">

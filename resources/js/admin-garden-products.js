@@ -1,3 +1,5 @@
+import { productTranslations } from './admin-product-translations';
+
 const section = document.querySelector('[data-garden-products]');
 
 if (section) {
@@ -5,6 +7,7 @@ if (section) {
     const endpoint = section.dataset.endpoint;
     const dialog = section.querySelector('dialog');
     const form = dialog.querySelector('form');
+    const translations = productTranslations(form);
     const rows = section.querySelector('[data-product-rows]');
     const welcomeStatus = section.querySelector('[data-welcome-status]');
     const imageInput = form.querySelector('input[type="file"]');
@@ -32,10 +35,10 @@ if (section) {
     const optionFields = [
         'is_flippable', 'is_rotatable', 'is_removable', 'is_deletable', 'is_on_sale', 'is_active', 'is_admin_only',
     ];
-    const details = () => Object.fromEntries([
+    const details = () => ({ ...Object.fromEntries([
         ...detailFields.map(name => [name, field(name).value]),
         ...optionFields.map(name => [name, field(name).checked ? '1' : '0']),
-    ]);
+    ]), translations: translations.values() });
 
     function renderStock() {
         const sold = current()?.sold_quantity ?? 0;
@@ -151,6 +154,7 @@ if (section) {
     function open(item = null) {
         if (busy || dialog.open || pendingWelcomeActions) return;
         form.reset();
+        translations.reset(item?.translations);
         selected = item?.idx ?? null;
         categoryPlaceholder.textContent = '카테고리 선택';
         form.querySelector('h2').textContent = item ? (welcome ? '웰컴 아이템 수정' : '일반 상품 수정') : (welcome ? '웰컴 아이템 등록' : '상품 등록');
@@ -230,6 +234,7 @@ if (section) {
         }
     }
 
+    translations.bind(run);
     section.querySelector('[data-register-product]').addEventListener('click', () => open());
     function rowItem(control) {
         return products.find(item => String(item.idx) === control.closest('tr').dataset.product);

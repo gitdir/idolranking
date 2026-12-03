@@ -1,9 +1,12 @@
+import { productTranslations } from './admin-product-translations';
+
 const section = document.querySelector('[data-seed-products]');
 
 if (section) {
     const endpoint = section.dataset.endpoint;
     const dialog = section.querySelector('.admin-seed-dialog');
     const form = dialog.querySelector('form');
+    const translations = productTranslations(form);
     const weightsDialog = section.querySelector('.admin-seed-weights-dialog');
     const weightsForm = weightsDialog.querySelector('form');
     const rows = section.querySelector('[data-seed-rows]');
@@ -18,6 +21,7 @@ if (section) {
     const csrf = () => form.elements._token.value;
     const details = () => ({
         product_name: form.elements.product_name.value,
+        translations: translations.values(),
         appearance_weight: form.elements.appearance_weight.value,
         is_active: form.elements.is_active.value,
         is_admin_only: form.elements.is_admin_only.checked,
@@ -83,6 +87,7 @@ if (section) {
     function open(seed = null) {
         if (busy || dialog.open) return;
         form.reset();
+        translations.reset(seed?.translations);
         selected = seed?.idx ?? null;
         form.querySelector('h2').textContent = seed ? '씨앗 상품 수정' : '씨앗 등록';
         form.elements.product_name.value = seed?.name ?? '';
@@ -137,6 +142,7 @@ if (section) {
         }
     }
 
+    translations.bind(action => run(form, action));
     section.querySelector('[data-register-seed]').addEventListener('click', () => open());
     rows.addEventListener('click', event => {
         const button = event.target.closest('[data-seed-action]');

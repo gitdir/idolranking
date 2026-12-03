@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Support\FanGarden;
 use App\Support\FanGardenFlowerProducts as Products;
+use App\Support\FanGardenProductNames as Names;
 use App\Support\FanGardenWebp;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -21,13 +22,19 @@ final class AdminFanGardenFlowerProductController extends Controller
     public function store(Request $request)
     {
         $data = $this->details($request);
-        $idx = DB::table('fan_garden_items')->insertGetId($data + [
-            'item_code' => 'flower-'.Str::uuid()->getHex(),
-            'category_code' => 'flowers', 'item_type' => 'flower',
-            'image_path' => 'fan-garden/flowers/common/step1.webp',
-            'display_width' => 22, 'display_height' => 22,
-            'is_rotatable' => 1, 'is_removable' => 0, 'is_on_sale' => 0, 'is_active' => 0,
-        ]);
+        $translations = Names::validate($request);
+        $idx = DB::transaction(function () use ($data, $translations): int {
+            $idx = DB::table('fan_garden_items')->insertGetId($data + [
+                'item_code' => 'flower-'.Str::uuid()->getHex(),
+                'category_code' => 'flowers', 'item_type' => 'flower',
+                'image_path' => 'fan-garden/flowers/common/step1.webp',
+                'display_width' => 22, 'display_height' => 22,
+                'is_rotatable' => 1, 'is_removable' => 0, 'is_on_sale' => 0, 'is_active' => 0,
+            ]);
+            Names::save($idx, $data['product_name'], $translations);
+
+            return $idx;
+        });
 
         return response()->json(['idx' => $idx, 'products' => $this->products()], 201);
     }
@@ -35,16 +42,18 @@ final class AdminFanGardenFlowerProductController extends Controller
     public function update(Request $request, int $idx)
     {
         $data = $this->details($request);
+        $translations = Names::validate($request);
         $active = $request->validate(['is_active' => ['required', 'boolean']], [
             'is_active.*' => '사용 여부를 선택해 주세요.',
         ])['is_active'];
 
-        DB::transaction(function () use ($idx, $data, $active): void {
+        DB::transaction(function () use ($idx, $data, $active, $translations): void {
             $product = $this->lockProduct($idx);
             if ($active && !Products::hasPlantableImages($product, Products::stages([$idx])->get())) {
                 throw ValidationException::withMessages(['is_active' => '사용하려면 2~6단계 이미지와 표시 크기를 모두 등록해 주세요.']);
             }
             Products::query()->where('idx', $idx)->update($data + ['is_active' => $active, 'is_on_sale' => 0, 'updated_at' => now('UTC')]);
+            Names::save($idx, $data['product_name'], $translations);
         });
 
         return response()->json(['products' => $this->products()]);
@@ -179,11 +188,13 @@ final class AdminFanGardenFlowerProductController extends Controller
     private function products(): array
     {
         $catalog = Products::catalog(includeAdminOnly: true);
+        $names = Names::forItems($catalog->pluck('idx'));
         $total = $catalog->sum('eligible_weight');
         return $catalog->map(fn ($product) => [
             'idx' => $product->idx,
-            'name' => $product->product_name ?? (\Illuminate\Support\Facades\Lang::has('fan_garden.flower_'.$product->flower_species_code, 'ko')
+            'name' => ($names->get($product->idx)['ko'] ?? null) ?: $product->product_name ?: (\Illuminate\Support\Facades\Lang::has('fan_garden.flower_'.$product->flower_species_code, 'ko')
                 ? __('fan_garden.flower_'.$product->flower_species_code, [], 'ko') : '꽃 상품 '.$product->idx),
+            'translations' => array_intersect_key($names->get($product->idx, []), Names::targetLocales()),
             'appearance_weight' => $product->appearance_weight,
             'probability' => number_format($total ? 100 * $product->eligible_weight / $total : 0, 2, '.', ''),
             'is_active' => (bool) $product->is_active,

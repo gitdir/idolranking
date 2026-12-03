@@ -319,6 +319,8 @@ foreach ([
 }
 
 Route::prefix('admin')->name('admin.')->middleware(RequireAdmin::class)->group(function () {
+    Route::post('/garden-product-translations', \App\Http\Controllers\AdminFanGardenProductTranslationController::class)
+        ->middleware('throttle:garden-product-translations')->name('garden-product-translations.generate');
     Route::prefix('welcome-items')->name('welcome-items.')->controller(\App\Http\Controllers\AdminFanGardenProductController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::post('/', 'store')->name('store');

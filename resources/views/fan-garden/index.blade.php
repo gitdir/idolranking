@@ -17,6 +17,7 @@
         <div class="fan-garden-flower-idol">
             <span data-flower-idol></span><span data-flower-group></span>
         </div>
+        <div data-flower-product hidden></div>
         <div class="fan-garden-flower-growth">
             <strong data-flower-stage></strong>
             <span class="fan-garden-flower-affection">

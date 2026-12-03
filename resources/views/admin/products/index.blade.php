@@ -18,7 +18,7 @@
         <fieldset>
             <legend>기본 정보</legend>
             <div class="admin-garden-product-fields admin-garden-product-identity">
-                <label>상품명 <input name="product_name" maxlength="200" required></label>
+                <label>상품명 (한국어) <input name="product_name" maxlength="200" required></label>
                 <label>카테고리
                     <select name="category_code" required>
                         <option value="" disabled selected>카테고리 선택</option>
@@ -36,6 +36,7 @@
             </div>
             @unless ($welcome)<p>사용기간은 구매 시점부터 시작합니다.</p>@endunless
         </fieldset>
+        @include('admin.partials.product-translations')
         <fieldset>
             <legend>상품 옵션</legend>
             <div class="admin-garden-product-stock" @if ($welcome) hidden @endif>

@@ -1,8 +1,11 @@
+import { productTranslations } from './admin-product-translations';
+
 const section = document.querySelector('[data-flower-products]');
 
 if (section) {
     const dialog = section.querySelector('dialog');
     const form = dialog.querySelector('form');
+    const translations = productTranslations(form);
     const fields = [...form.querySelectorAll('[data-stage]')];
     const rows = section.querySelector('[data-flower-rows]');
     const empty = rows.querySelector('[data-flower-empty]');
@@ -15,6 +18,7 @@ if (section) {
     const current = () => products.find((product) => product.idx === idx);
     const details = () => ({
         product_name: form.elements.product_name.value,
+        translations: translations.values(),
         appearance_weight: form.elements.appearance_weight.value,
         is_active: form.elements.is_active.value,
         is_admin_only: form.elements.is_admin_only.checked,
@@ -60,6 +64,7 @@ if (section) {
     function open(product = null) {
         if (busy || dialog.open) return;
         form.reset();
+        translations.reset(product?.translations);
         error.hidden = true;
         idx = product?.idx ?? null;
         form.querySelector('h2').textContent = product ? '꽃 상품 수정' : '꽃 등록';
@@ -114,6 +119,7 @@ if (section) {
         }
     }
 
+    translations.bind(run);
     section.querySelector('[data-register-flower]').addEventListener('click', () => open());
     rows.addEventListener('click', (event) => {
         const button = event.target.closest('[data-edit-flower]');

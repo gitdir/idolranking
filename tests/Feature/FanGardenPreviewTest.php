@@ -6,11 +6,72 @@ use App\Support\FanGarden;
 use App\Support\SiteSettings;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class FanGardenPreviewTest extends TestCase
 {
+    public function test_product_name_auto_translation_uses_korean_and_all_eight_target_locales(): void
+    {
+        $this->database();
+        DB::table('members')->insert([
+            ['idx' => 1, 'member_code' => 'adminCode01', 'nickname' => 'Admin', 'member_level' => 10, 'is_dummy' => 0],
+            ['idx' => 2, 'member_code' => 'dummyCode02', 'nickname' => 'Dummy', 'member_level' => 10, 'is_dummy' => 1],
+        ]);
+        config(['services.google_translate.api_key' => 'fixture-key']);
+        Http::fake(['translation.googleapis.com/*' => function ($request) {
+            $this->assertSame('ko', $request['source']);
+            $this->assertSame('장식', $request['q']);
+            return Http::response(['data' => ['translations' => [['translatedText' => 'Name '.$request['target']]]]]);
+        }]);
+        $url = route('admin.garden-product-translations.generate');
+        $this->withSession(['member_idx' => 2])->postJson($url, ['product_name' => '장식'])->assertForbidden();
+        $this->withSession(['member_idx' => 1])->postJson($url, ['product_name' => ''])->assertUnprocessable();
+        $response = $this->postJson($url, ['product_name' => '장식'])->assertOk()->assertJsonPath('missing', []);
+        $this->assertSame(array_keys(array_diff_key(config('locales.public'), ['ko' => true])),
+            array_keys($response->json('translations')));
+        $response->assertJsonPath('translations.pt-BR', 'Name pt-BR');
+        Http::assertSentCount(8);
+        $this->assertDatabaseCount('fan_garden_item_translations', 0);
+    }
+
+    public function test_product_name_translations_are_editable_for_every_catalog_and_preserve_existing_names(): void
+    {
+        $this->database();
+        DB::table('members')->insert(['idx' => 1, 'member_code' => 'adminCode01', 'nickname' => 'Admin', 'member_level' => 10]);
+        $this->withSession(['member_idx' => 1, 'locale' => 'ja']);
+        $details = [
+            'product_name' => '한국어 상품', 'category_code' => 'decorations', 'item_type' => 'placeable',
+            'heart_price' => 0, 'duration_mode' => 'permanent', 'appearance_weight' => 100,
+            'is_flippable' => 1, 'is_rotatable' => 0, 'is_removable' => 1, 'is_deletable' => 1,
+            'is_active' => 0, 'is_on_sale' => 0,
+        ];
+        foreach (['products', 'welcome-items', 'seed-products', 'flower-products'] as $catalog) {
+            $management = 'admin.'.$catalog;
+            $this->get(route($management.'.index'))->assertOk()->assertSee('AI 자동 번역')
+                ->assertSee('data-translation-locale="zh-CN"', false);
+            $idx = $this->postJson(route($management.'.store'), $details + [
+                'translations' => ['en' => 'English name', 'ja' => 'Japanese name'],
+            ])->assertCreated()->json('idx');
+            $this->assertDatabaseHas('fan_garden_item_translations', ['item_idx' => $idx, 'language_code' => 'ko', 'name' => '한국어 상품']);
+            DB::table('fan_garden_item_translations')->where(['item_idx' => $idx, 'language_code' => 'ja'])
+                ->update(['description' => 'Keep description']);
+            $updated = $this->patchJson(route($management.'.update', $idx), $details + [
+                'translations' => ['ja' => null, 'vi' => 'Vietnamese name'],
+            ])->assertOk();
+            $item = collect($updated->json('products'))->firstWhere('idx', $idx);
+            $this->assertSame('한국어 상품', $item['name']);
+            $this->assertSame('English name', $item['translations']['en']);
+            $this->assertSame('Vietnamese name', $item['translations']['vi']);
+            $this->assertDatabaseHas('fan_garden_item_translations', [
+                'item_idx' => $idx, 'language_code' => 'ja', 'name' => '', 'description' => 'Keep description',
+            ]);
+            $this->patchJson(route($management.'.update', $idx), $details + ['translations' => ['xx' => 'Invalid']])
+                ->assertUnprocessable();
+        }
+    }
+
     public function test_admin_welcome_product_is_free_permanent_private_and_supports_independent_grants(): void
     {
         $this->database();
@@ -660,16 +721,29 @@ class FanGardenPreviewTest extends TestCase
 
     public function test_shop_purchases_are_private_idempotent_and_activate_only_on_save(): void
     {
+        $this->freezeTime();
         $this->database();
         $this->editorFixtures();
         $this->activateGarden(1);
         DB::table('fan_garden_items')->where('idx', 101)->update([
             'is_active' => 1, 'is_on_sale' => 1, 'heart_price' => 120, 'duration_days' => 7,
         ]);
+        DB::table('fan_garden_items')->where('idx', 101)->update(['product_name' => 'Original pot']);
+        DB::table('fan_garden_item_translations')->insert([
+            ['item_idx' => 101, 'language_code' => 'en', 'name' => 'English pot'],
+            ['item_idx' => 101, 'language_code' => 'ja', 'name' => 'Japanese pot'],
+            ['item_idx' => 101, 'language_code' => 'vi', 'name' => ''],
+        ]);
         $purchase = route('fan-garden.purchase');
         $garden = route('fan-garden.show', ['member_code' => 'memberCode01']);
         $data = ['item_id' => 101, 'price' => 120, 'duration_days' => 7, 'request_key' => str_repeat('a', 32)];
 
+        foreach (['ja' => 'Japanese pot', 'vi' => 'English pot'] as $locale => $name) {
+            $this->withSession(['locale' => $locale])->get($garden)->assertOk()->assertSee($name);
+        }
+        DB::table('fan_garden_item_translations')->where(['item_idx' => 101, 'language_code' => 'en'])->update(['name' => '']);
+        $this->withSession(['locale' => 'vi'])->get($garden)->assertOk()->assertSee('Original pot');
+        $this->withSession(['locale' => 'ja']);
         $this->get($garden)->assertOk()->assertViewHas('shopItems', fn ($items) => $items->pluck('id')->all() === [101])
             ->assertViewHas('shopBalance', null)->assertDontSee('data-shop-balance', false);
         $this->postJson($purchase, $data)->assertUnauthorized();
@@ -683,7 +757,7 @@ class FanGardenPreviewTest extends TestCase
 
         $id = $this->postJson($purchase, $data)->assertOk()->assertJsonPath('balance', 380)
             ->assertJsonPath('stock.sales_limit', 0)->assertJsonPath('stock.remaining_quantity', null)
-            ->assertJsonPath('inventory_item.duration_days', 7)->assertJsonPath('inventory_item.activated', false)
+            ->assertJsonPath('inventory_item.name', 'Japanese pot')->assertJsonPath('inventory_item.duration_days', 7)->assertJsonPath('inventory_item.activated', false)
             ->json('inventory_item.id');
         $firstExpiry = DB::table('fan_garden_inventory')->where('idx', $id)->value('expires_at');
         $this->assertSame(7, (int) round(now('UTC')->diffInDays(\Illuminate\Support\Carbon::parse($firstExpiry, 'UTC'))));
@@ -1189,12 +1263,18 @@ class FanGardenPreviewTest extends TestCase
             ['idol_idx' => 1, 'member_idx' => 1, 'heart_amount' => 10500],
             ['idol_idx' => 3, 'member_idx' => 1, 'heart_amount' => 125000],
         ]);
+        DB::table('fan_garden_item_translations')->insert([
+            ['item_idx' => DB::table('fan_garden_items')->where('item_code', 'system-seed')->value('idx'), 'language_code' => 'en', 'name' => 'Garden seed'],
+            ['item_idx' => $this->flowerItem('rose'), 'language_code' => 'en', 'name' => 'Garden rose'],
+        ]);
         $index = route('fan-garden.show', ['member_code' => 'memberCode01']);
         $rename = route('fan-garden.nickname', ['member_code' => 'memberCode01']);
         $view = $this->withSession(['locale' => 'en'])->get($index)->assertOk()->assertSee('data-garden-flower="1"', false)
             ->assertDontSee('data-flower-add', false)->assertDontSee('data-flower-rename', false)
             ->assertDontSee('id="garden-flower-nickname"', false)->assertViewHas('ownerHeartBalance', null);
         $flowers = $view->viewData('flowerInformation');
+        $this->assertSame('Garden seed', $flowers[1]['product_name']);
+        $this->assertSame('Garden rose', $flowers[3]['product_name']);
         $this->assertSame('The Group', $flowers[1]['group']);
         $this->assertSame('First Meeting', $flowers[1]['duration']);
         $this->assertSame('+1 Day', $flowers[2]['duration']);

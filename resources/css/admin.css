@@ -904,3 +904,9 @@ td.admin-table-empty, .admin-management-table td.admin-table-empty, .admin-distr
     .admin-scraping-global { flex-wrap: wrap; }
     .admin-scraping-global > div { flex-basis: 100%; }
 }
+
+.admin-product-translations { display: grid; justify-items: start; gap: 8px; margin-block: 12px; }
+.admin-product-translations details { width: 100%; }
+.admin-product-translations summary { cursor: pointer; font-weight: 700; }
+.admin-product-translation-fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); margin-top: 8px; }
+.admin-product-translations [role="status"] { margin: 0; }

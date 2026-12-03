@@ -335,21 +335,18 @@ final class FanGarden
 
     public function systemItems(bool $includeAdminOnly = false): Collection
     {
-        return DB::table('fan_garden_items as item')
-            ->leftJoin('fan_garden_item_translations as local', fn ($join) => $join->on('local.item_idx', '=', 'item.idx')
-                ->where('local.language_code', app()->getLocale()))
-            ->leftJoin('fan_garden_item_translations as fallback', fn ($join) => $join->on('fallback.item_idx', '=', 'item.idx')
-                ->where('fallback.language_code', config('app.fallback_locale', 'en')))
+        return $this->localizedItems()
             ->where(fn ($query) => $query->where('item.item_code', 'system-seed')->orWhere(fn ($flowers) =>
                 $flowers->where('item.item_type', 'flower')->where('item.category_code', 'flowers')))
             ->when(!$includeAdminOnly, fn ($query) => $query->where('item.is_admin_only', 0))
             ->orderBy('item.sort_order')->orderBy('item.idx')
-            ->get(['item.*', DB::raw('COALESCE(item.product_name, local.name, fallback.name) AS catalog_name')])->keyBy('item_code');
+            ->get(['item.*', DB::raw(FanGardenProductNames::expression().' AS catalog_name')])->keyBy('item_code');
     }
 
     public function flowerInformation(int $ownerIdx, array $items, IdolLocalizationResolver $localizations): array
     {
-        $ids = collect($items)->where('grounded', true)->pluck('key')->map(fn ($key) => (int) substr($key, 7));
+        $placedFlowers = collect($items)->where('grounded', true)->keyBy(fn ($item) => (int) substr($item['key'], 7));
+        $ids = $placedFlowers->keys();
         if ($ids->isEmpty()) {
             return [];
         }
@@ -380,7 +377,7 @@ final class FanGarden
         $today = BusinessTime::now()->startOfDay();
         $degrees = static fn (int $hearts): string => rtrim(rtrim(number_format($hearts / $rate, 2), '0'), '.').'°';
 
-        return $flowers->mapWithKeys(function (object $flower) use ($names, $groupsByIdol, $votes, $baselines, $thresholds, $today, $degrees, $rate): array {
+        return $flowers->mapWithKeys(function (object $flower) use ($names, $groupsByIdol, $votes, $baselines, $thresholds, $today, $degrees, $rate, $placedFlowers): array {
             $stage = max(1, min(count($thresholds), (int) $flower->growth_stage));
             $next = $thresholds[$stage + 1] ?? null;
             $hearts = max(0, (int) $votes->get($flower->idol_idx) - (int) $baselines->get($flower->idol_idx));
@@ -390,6 +387,7 @@ final class FanGarden
 
             return [(string) $flower->idx => [
                 'nickname' => $flower->name,
+                'product_name' => $placedFlowers[$flower->idx]['product_name'] ?? null,
                 'idol' => $names[$flower->idol_idx]['name'] ?? '',
                 'group' => $group ? $names[$group->idx]['name'] : null,
                 'duration' => trans_choice('fan_garden.flower_duration', min($days, 2), ['days' => $days]),
@@ -425,7 +423,7 @@ final class FanGarden
     {
         return $this->saleProducts($this->localizedItems(), $includeAdminOnly)
             ->orderBy('item.sort_order')->orderBy('item.idx')
-            ->select(['item.*', DB::raw('COALESCE(local.name, fallback.name, item.product_name, item.item_code) AS name')])
+            ->select(['item.*', DB::raw('COALESCE('.FanGardenProductNames::expression().', item.item_code) AS name')])
             ->selectSub($this->limitedSalesCount(), 'sold_quantity')
             ->get()
             ->map(fn ($item) => [
@@ -838,7 +836,7 @@ final class FanGarden
             ->orderBy('item.sort_order')->orderBy('inv.idx')
             ->get(['inv.*', 'item.item_type', 'item.category_code', 'item.image_path', 'item.display_width', 'item.display_height',
                 'item.is_flippable', 'item.is_rotatable', 'item.is_removable', 'item.is_deletable',
-                DB::raw('COALESCE(local.name, fallback.name, item.product_name, item.item_code) AS name')])->keyBy('idx');
+                DB::raw('COALESCE('.FanGardenProductNames::expression().', item.item_code) AS name')])->keyBy('idx');
     }
 
     private function availableInventory(Builder $query, \DateTimeInterface $now): Builder
@@ -849,9 +847,7 @@ final class FanGarden
 
     private function localizedItems(): \Illuminate\Database\Query\Builder
     {
-        return DB::table('fan_garden_items as item')
-            ->leftJoin('fan_garden_item_translations as local', fn ($join) => $join->on('local.item_idx', '=', 'item.idx')->where('local.language_code', app()->getLocale()))
-            ->leftJoin('fan_garden_item_translations as fallback', fn ($join) => $join->on('fallback.item_idx', '=', 'item.idx')->where('fallback.language_code', config('app.fallback_locale', 'en')));
+        return FanGardenProductNames::addLocaleJoins(DB::table('fan_garden_items as item'));
     }
 
     private function inventoryDisplay(object $item): array
@@ -865,7 +861,11 @@ final class FanGarden
 
     private function flowers(?int $gardenIdx)
     {
-        return $gardenIdx ? DB::table('fan_garden_flowers as flower')->join('fan_garden_items as item', 'item.idx', '=', 'flower.item_idx')
+        if (!$gardenIdx) {
+            return collect();
+        }
+
+        $query = DB::table('fan_garden_flowers as flower')->join('fan_garden_items as item', 'item.idx', '=', 'flower.item_idx')
             ->leftJoin('fan_garden_growth_images as growth', fn ($join) => $join
                 ->on('growth.growth_stage', '=', 'flower.growth_stage')
                 ->on('growth.item_idx', '=', 'flower.item_idx')->whereBetween('growth.growth_stage', [2, 6]))
@@ -873,14 +873,21 @@ final class FanGarden
             ->leftJoin('fan_garden_items as default_seed', fn ($join) => $join->where('default_seed.item_code', 'system-seed'))
             ->leftJoin('fan_garden_growth_images as seed_image', fn ($join) => $join
                 ->on('seed_image.item_idx', '=', 'default_seed.idx')->where('seed_image.growth_stage', 1))
-            ->where('flower.garden_idx', $gardenIdx)->whereNull('flower.deleted_at')
+            ->where('flower.garden_idx', $gardenIdx)->whereNull('flower.deleted_at');
+        foreach (['item', 'seed', 'default_seed'] as $alias) {
+            FanGardenProductNames::addLocaleJoins($query, $alias);
+        }
+
+        return $query
+            ->selectRaw('CASE WHEN flower.growth_stage = 1 THEN COALESCE('.FanGardenProductNames::expression('seed')
+                .', '.FanGardenProductNames::expression('default_seed').') ELSE '.FanGardenProductNames::expression().' END AS product_name')
             ->selectRaw('CASE WHEN flower.growth_stage = 1 THEN COALESCE(seed.image_path, default_seed.image_path, seed_image.image_path) ELSE COALESCE(growth.image_path, item.image_path) END AS image_path')
             ->selectRaw('CASE WHEN flower.growth_stage = 1 THEN COALESCE(seed_image.image_path, default_seed.image_path, seed.image_path) ELSE item.image_path END AS fallback_image_path')
             ->selectRaw('CASE WHEN flower.growth_stage = 1 THEN COALESCE(seed.display_width, default_seed.display_width, item.display_width) ELSE COALESCE(growth.display_width, item.display_width) END AS display_width')
             ->selectRaw('CASE WHEN flower.growth_stage = 1 THEN COALESCE(seed.display_height, default_seed.display_height, item.display_height) ELSE COALESCE(growth.display_height, item.display_height) END AS display_height')
             ->orderBy('flower.idx')
             ->addSelect(['flower.*', 'item.item_type', 'item.category_code',
-                'item.is_flippable', 'item.is_rotatable', 'item.is_removable', 'item.is_deletable'])->get()->keyBy('idx') : collect();
+                'item.is_flippable', 'item.is_rotatable', 'item.is_removable', 'item.is_deletable'])->get()->keyBy('idx');
     }
 
     private function itemDisplay(object $item): array
@@ -888,10 +895,11 @@ final class FanGarden
         $image = $this->image($item);
         $grounded = $item->item_type === 'flower';
         return [
-            'name' => $item->name, 'image' => $image, 'fallback_image' => isset($item->fallback_image_path)
+            'name' => $item->product_name ?? $item->name, 'image' => $image, 'fallback_image' => isset($item->fallback_image_path)
                 ? $this->image((object) ['image_path' => $item->fallback_image_path, 'category_code' => $item->category_code])
                 : null, 'width' => (int) $item->display_width,
             'grounded' => $grounded,
+            ...($grounded ? ['product_name' => $item->product_name] : []),
             'visible_bounds' => FanGardenBounds::image($image && $item->item_type !== 'background' ? $item->image_path : null,
                 $item->display_width, $item->display_height, $grounded),
             'is_flippable' => (bool) $item->is_flippable, 'is_rotatable' => (bool) $item->is_rotatable,

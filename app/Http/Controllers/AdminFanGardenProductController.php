@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Support\FanGarden;
+use App\Support\FanGardenProductNames as Names;
 use App\Support\FanGardenWebp;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -25,8 +26,9 @@ final class AdminFanGardenProductController extends Controller
     public function store(Request $request)
     {
         $data = $this->details($request);
+        $translations = Names::validate($request);
         $welcome = $request->routeIs('admin.welcome-items.*');
-        $idx = DB::transaction(function () use ($data, $welcome): int {
+        $idx = DB::transaction(function () use ($data, $welcome, $translations): int {
             $this->checkCategory($data['category_code'], $data['item_type']);
             $idx = DB::table('fan_garden_items')->insertGetId($data + [
                 'item_code' => ($welcome ? 'welcome-' : 'product-').Str::uuid()->getHex(),
@@ -34,7 +36,7 @@ final class AdminFanGardenProductController extends Controller
                 'display_height' => $data['item_type'] === 'background' ? FanGarden::HEIGHT : 1,
                 'is_on_sale' => 0, 'is_active' => 0,
             ]);
-            $this->saveKoreanName($idx, $data['product_name']);
+            Names::save($idx, $data['product_name'], $translations);
             return $idx;
         });
 
@@ -44,12 +46,13 @@ final class AdminFanGardenProductController extends Controller
     public function update(Request $request, int $idx)
     {
         $data = $this->details($request);
+        $translations = Names::validate($request);
         $welcome = $request->routeIs('admin.welcome-items.*');
         $states = $request->validate([
             'is_on_sale' => ['required', 'boolean'], 'is_active' => ['required', 'boolean'],
         ], ['is_on_sale.*' => '판매 여부를 선택해 주세요.', 'is_active.*' => '사용 여부를 선택해 주세요.']);
         if ($welcome) $states = ['is_on_sale' => 0, 'is_active' => (int) $states['is_active']];
-        DB::transaction(function () use ($idx, $data, $states): void {
+        DB::transaction(function () use ($idx, $data, $states, $translations): void {
             $item = $this->lockProduct($idx);
             if ($item->item_type !== $data['item_type']) {
                 throw ValidationException::withMessages(['item_type' => '등록한 상품의 배치 유형은 변경할 수 없습니다.']);
@@ -62,7 +65,7 @@ final class AdminFanGardenProductController extends Controller
                 throw ValidationException::withMessages(['image' => '사용하거나 판매하려면 유효한 상품 이미지를 등록해 주세요.']);
             }
             DB::table('fan_garden_items')->where('idx', $idx)->update($data + $states + ['updated_at' => now('UTC')]);
-            $this->saveKoreanName($idx, $data['product_name']);
+            Names::save($idx, $data['product_name'], $translations);
         });
 
         return response()->json(['products' => $this->products($welcome)]);
@@ -213,14 +216,6 @@ final class AdminFanGardenProductController extends Controller
         if ($existing) throw ValidationException::withMessages(['category_code' => '같은 카테고리는 동일한 배치 유형으로 등록해 주세요.']);
     }
 
-    private function saveKoreanName(int $idx, string $name): void
-    {
-        DB::table('fan_garden_item_translations')->updateOrInsert(
-            ['item_idx' => $idx, 'language_code' => 'ko'],
-            ['name' => $name, 'updated_at' => now('UTC')],
-        );
-    }
-
     private function lockProduct(int $idx): object
     {
         $item = DB::table('fan_garden_items')->where('idx', $idx)
@@ -249,19 +244,24 @@ final class AdminFanGardenProductController extends Controller
     {
         $categories = config('fan_garden.product_categories');
 
-        return DB::table('fan_garden_items as item')
-            ->leftJoin('fan_garden_item_translations as ko', fn ($join) => $join->on('ko.item_idx', '=', 'item.idx')->where('ko.language_code', 'ko'))
+        $items = DB::table('fan_garden_items as item')
             ->whereIn('item.item_type', ['placeable', 'background'])->orderBy('item.sort_order')->orderBy('item.idx')
             ->where('item.item_code', $welcome ? 'like' : 'not like', 'welcome-%')
-            ->select(['item.*', 'ko.name as korean_name'])
+            ->select('item.*')
             ->selectSub(FanGarden::successfulSales()->selectRaw('COUNT(*)')->whereColumn('item_idx', 'item.idx'), 'sold_quantity')
-            ->get()->map(function ($item) use ($categories): array {
+            ->get();
+        $names = Names::forItems($items->pluck('idx'));
+
+        return $items->map(function ($item) use ($categories, $names): array {
+                $translations = $names->get($item->idx, []);
+                $source = ($translations['ko'] ?? '') ?: $item->product_name;
                 $path = (string) $item->image_path;
                 $image = str_starts_with($path, 'fan-garden/') ? Storage::disk('public')->url($path)
                     : (str_starts_with($path, 'images/fan-garden/') ? asset($path) : null);
                 return [
-                    'idx' => (int) $item->idx, 'name' => $item->product_name ?: ($item->korean_name ?: $item->item_code),
-                    'product_name' => $item->product_name ?: ($item->korean_name ?: ''),
+                    'idx' => (int) $item->idx, 'name' => $source ?: $item->item_code,
+                    'product_name' => $source ?: '',
+                    'translations' => array_intersect_key($translations, Names::targetLocales()),
                     'category_code' => $item->category_code, 'item_type' => $item->item_type,
                     'category_label' => in_array($item->category_code, $categories, true)
                         ? __('fan_garden.category_'.$item->category_code, [], 'ko')

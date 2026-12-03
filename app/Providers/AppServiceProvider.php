@@ -66,6 +66,9 @@ class AppServiceProvider extends ServiceProvider
                 ], 429, $headers));
         });
 
+        RateLimiter::for('garden-product-translations', fn (Request $request) =>
+            Limit::perMinute(6)->by('garden-product-translations:'.$request->session()->get('member_idx', 'guest')));
+
         RateLimiter::for('public-translations', function (Request $request) {
             $routeName = $request->route()?->getName() ?? 'unknown';
 

@@ -60,12 +60,13 @@
             <fieldset class="admin-garden-catalog-panel">
                 <legend>기본 정보</legend>
                 <div class="admin-review-grid admin-flower-details">
-                    <label>상품명 <input name="product_name" type="text" maxlength="200" required placeholder="예: 하얀 라벤더"></label>
+                    <label>상품명 (한국어) <input name="product_name" type="text" maxlength="200" required placeholder="예: 하얀 라벤더"></label>
                     <label>등장 가중치 <input name="appearance_weight" type="number" min="0" max="4294967295" step="1" value="100" required></label>
                     <label>사용 여부 <select name="is_active"><option value="0">미사용</option><option value="1">사용</option></select></label>
                 </div>
                 <label class="admin-garden-admin-only"><input type="checkbox" name="is_admin_only" value="1"> 관리자 전용</label>
             </fieldset>
+            @include('admin.partials.product-translations')
             <section class="admin-garden-catalog-panel" aria-labelledby="flower-images-heading">
                 <h3 id="flower-images-heading">단계별 이미지</h3>
                 <p class="admin-garden-catalog-note">1단계 이미지는 씨앗 상품에서 관리합니다. PNG·GIF는 무손실 WebP로 변환합니다. 첫 업로드 시 새 상품은 미사용으로 등록되며, 이미지와 표시 크기는 즉시 저장됩니다.</p>
