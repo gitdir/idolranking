@@ -186,22 +186,34 @@ final class PublicRanking
     {
         if ($idolIds === []) return [];
 
-        $eligiblePostIds = $this->eligibleImagePostsForIdols($idolIds)->select('p.idx');
+        $eligiblePosts = $this->eligibleImagePostsForIdols($idolIds);
+        $eligiblePostIds = (clone $eligiblePosts)->select('p.idx');
         $monthlyLikes = DB::table('fan_post_likes')
             ->where('created_at', '>=', $monthStart)->where('created_at', '<', $nextMonthStart)
-            ->whereIn('fan_post_idx', clone $eligiblePostIds)
+            ->whereIn('fan_post_idx', $eligiblePostIds)
             ->select('fan_post_idx')->selectRaw('COUNT(*) as like_count')->groupBy('fan_post_idx');
-        $monthlyCandidates = $this->eligibleImagePostsForIdols($idolIds)
+        $monthlyCandidates = (clone $eligiblePosts)
             ->joinSub($monthlyLikes, 'likes', 'likes.fan_post_idx', '=', 'p.idx')
             ->select('p.idol_idx', 'p.media_type', 'p.image_path', 'p.youtube_video_id')
             ->selectRaw('ROW_NUMBER() OVER (PARTITION BY p.idol_idx ORDER BY likes.like_count DESC, COALESCE(p.published_at, p.created_at) DESC, p.idx DESC) as image_rank');
         $monthly = DB::query()->fromSub($monthlyCandidates, 'ranked')
             ->where('ranked.image_rank', 1)->get(['ranked.idol_idx', 'ranked.media_type', 'ranked.image_path', 'ranked.youtube_video_id']);
 
+        $images = [];
+        foreach ($monthly as $post) {
+            $images[(int) $post->idol_idx] = $this->imageUrl($post);
+        }
+
+        $fallbackIds = array_diff($idolIds, array_keys($images));
+        if ($fallbackIds === []) {
+            return $images;
+        }
+
+        $fallbackPosts = $eligiblePosts->whereIn('p.idol_idx', $fallbackIds);
         $lifetimeLikes = DB::table('fan_post_likes')
-            ->whereIn('fan_post_idx', clone $eligiblePostIds)
+            ->whereIn('fan_post_idx', (clone $fallbackPosts)->select('p.idx'))
             ->select('fan_post_idx')->selectRaw('COUNT(*) as like_count')->groupBy('fan_post_idx');
-        $lifetimeCandidates = $this->eligibleImagePostsForIdols($idolIds)
+        $lifetimeCandidates = $fallbackPosts
             ->leftJoinSub($lifetimeLikes, 'likes', 'likes.fan_post_idx', '=', 'p.idx')
             ->select('p.idol_idx', 'p.media_type', 'p.image_path', 'p.youtube_video_id')
             ->selectRaw('COALESCE(likes.like_count, 0) as like_count')
@@ -209,11 +221,7 @@ final class PublicRanking
         $lifetime = DB::query()->fromSub($lifetimeCandidates, 'ranked')
             ->where('ranked.image_rank', 1)->get(['ranked.idol_idx', 'ranked.media_type', 'ranked.image_path', 'ranked.youtube_video_id']);
 
-        $images = [];
         foreach ($lifetime as $post) {
-            $images[(int) $post->idol_idx] = $this->imageUrl($post);
-        }
-        foreach ($monthly as $post) {
             $images[(int) $post->idol_idx] = $this->imageUrl($post);
         }
 
@@ -245,6 +253,25 @@ final class PublicRanking
 
         $url = $profileImageUrl ?: ManagedImageStorage::defaultUrl();
         return [['url' => $url, 'original_url' => $url]];
+    }
+
+    public function supportingCountries(int $idolIdx, CarbonInterface $month, int $totalHearts): array
+    {
+        if ($totalHearts <= 0) return [];
+
+        [$start, $end] = BusinessTime::month($month);
+        return DB::table('idol_votes')->where('idol_idx', $idolIdx)
+            ->where('created_at', '>=', $start)->where('created_at', '<', $end)
+            ->whereNotNull('country_code_at_vote')
+            ->groupBy('country_code_at_vote')
+            ->select('country_code_at_vote')->selectRaw('SUM(heart_amount) AS hearts')
+            ->orderByDesc('hearts')->orderBy('country_code_at_vote')->get()
+            ->filter(fn ($row) => $row->hearts > 0 && Countries::localizedName($row->country_code_at_vote, app()->getLocale()) !== null)
+            ->take(3)->map(fn ($row) => [
+                'code' => $row->country_code_at_vote,
+                'name' => Countries::localizedName($row->country_code_at_vote, app()->getLocale()),
+                'percentage' => round(100 * $row->hearts / $totalHearts, 1),
+            ])->values()->all();
     }
 
     public function topVoters(int $idolIdx, CarbonInterface $month): array

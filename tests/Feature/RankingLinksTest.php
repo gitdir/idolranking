@@ -22,11 +22,70 @@ class RankingLinksTest extends TestCase
         DB::statement("CREATE TABLE idol_localizations (idx INTEGER PRIMARY KEY AUTOINCREMENT, idol_idx INTEGER NOT NULL, language_code TEXT NOT NULL, localized_name TEXT, description TEXT, agency TEXT, position TEXT, genre TEXT, leader TEXT, created_at TEXT, updated_at TEXT, UNIQUE(idol_idx, language_code))");
         DB::statement("CREATE TABLE idol_name_aliases (idx INTEGER PRIMARY KEY AUTOINCREMENT, idol_idx INTEGER NOT NULL, language_code TEXT NOT NULL, alias_name TEXT NOT NULL, created_at TEXT, updated_at TEXT)");
         DB::statement('CREATE TABLE idol_group_members (individual_idx INTEGER, group_idx INTEGER, PRIMARY KEY (individual_idx, group_idx))');
-        DB::statement('CREATE TABLE idol_votes (idx INTEGER PRIMARY KEY, member_idx INTEGER, idol_idx INTEGER, heart_amount INTEGER, created_at TEXT)');
+        DB::statement('CREATE TABLE idol_votes (idx INTEGER PRIMARY KEY, member_idx INTEGER, idol_idx INTEGER, heart_amount INTEGER, country_code_at_vote TEXT, created_at TEXT)');
         DB::statement("CREATE TABLE fan_posts (idx INTEGER PRIMARY KEY, fan_post_code TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT ('Fp' || hex(randomblob(5))), idol_idx INTEGER, member_idx INTEGER, title TEXT, media_type TEXT, language_code TEXT, image_path TEXT, youtube_video_id TEXT, content TEXT, view_count INTEGER DEFAULT 0, status TEXT, queued_at TEXT, published_at TEXT, deleted_at TEXT, created_at TEXT)");
         DB::statement('CREATE TABLE fan_post_likes (fan_post_idx INTEGER, member_idx INTEGER, created_at TEXT)');
         DB::statement('CREATE TABLE fan_post_comments (idx INTEGER PRIMARY KEY, fan_post_idx INTEGER, member_idx INTEGER, content TEXT, language_code TEXT, status TEXT, deleted_at TEXT, created_at TEXT)');
         DB::statement('CREATE TABLE fan_post_tags (idx INTEGER PRIMARY KEY, fan_post_idx INTEGER, tag TEXT)');
+    }
+
+    public function test_all_ranking_categories_share_one_featured_image_and_keep_voting_and_top_voters(): void
+    {
+        $this->database();
+        $this->addRealRecords();
+        foreach (array_keys(config('locales.public')) as $locale) {
+            foreach (['idol', 'group'] as $type) {
+                foreach (['boy', 'girl'] as $gender) {
+                    $response = $this->withSession(['locale' => $locale])
+                        ->get('/ranking/'.$type.'?gender='.$gender)->assertOk();
+                    $document = new DOMDocument();
+                    @$document->loadHTML('<?xml encoding="utf-8" ?>'.$response->getContent());
+                    $xpath = new DOMXPath($document);
+                    $this->assertSame(1, $xpath->query('//a[contains(@class, "ranking-featured-portrait")]/img')->length);
+                    $this->assertSame(1, $xpath->query('//section[contains(@class, "ranking-featured")]//button[@data-heart-vote-open]')->length);
+                    $this->assertSame(1, $xpath->query('//aside[contains(@class, "ranking-top-voters")]')->length);
+                    $response->assertDontSee('ranking_featured.');
+                }
+            }
+        }
+    }
+
+    public function test_featured_support_uses_monthly_heart_snapshots_and_all_votes_as_denominator(): void
+    {
+        $this->database();
+        $this->addRealRecords();
+        $this->travelTo(Carbon::parse('2026-12-15 00:00:00', 'UTC'));
+        $month = Carbon::parse('2026-12-01', \App\Support\BusinessTime::ZONE);
+        DB::table('idol_votes')->delete();
+        foreach ([
+            [1, 'KR', 450, '2026-11-30 15:00:00'],
+            [2, 'JP', 300, '2026-12-10 00:00:00'],
+            [3, 'US', 200, '2026-12-10 00:00:00'],
+            [4, null, 50, '2026-12-10 00:00:00'],
+            [5, 'US', 9999, '2026-11-30 14:59:59'],
+            [6, 'US', 9999, '2026-12-31 15:00:00'],
+        ] as [$idx, $country, $hearts, $created]) {
+            DB::table('idol_votes')->insert([
+                'idx' => $idx, 'member_idx' => 1, 'idol_idx' => 11, 'heart_amount' => $hearts,
+                'country_code_at_vote' => $country, 'created_at' => $created,
+            ]);
+        }
+        $countries = app(\App\Support\PublicRanking::class)->supportingCountries(11, $month, 1000);
+        $this->assertSame(['KR', 'JP', 'US'], array_column($countries, 'code'));
+        $this->assertSame([45.0, 30.0, 20.0], array_column($countries, 'percentage'));
+        $this->assertSame([], app(\App\Support\PublicRanking::class)->supportingCountries(11, $month, 0));
+        DB::table('idols')->insert([
+            'idx' => 15, 'type' => 'individual', 'gender' => 'male', 'name' => 'Second idol',
+            'english_name' => 'Second idol', 'status' => 'active',
+        ]);
+        DB::table('idol_votes')->insert([
+            'idx' => 7, 'member_idx' => 1, 'idol_idx' => 15, 'heart_amount' => 300,
+            'country_code_at_vote' => 'KR', 'created_at' => '2026-12-10 00:00:00',
+        ]);
+        $this->get('/ranking/idol?gender=boy')->assertOk()
+            ->assertViewHas('featuredLead', 700)
+            ->assertViewHas('featuredCountries', fn ($rows) => array_column($rows, 'percentage') === [45.0, 30.0, 20.0]);
+
     }
 
     private function addRealRecords(): void
@@ -249,12 +308,21 @@ class RankingLinksTest extends TestCase
                     ? __('ui.ranking', [], $locale).' / '.__('ui.fan_posts', [], $locale)
                     : __('seo.ranking_'.$page, [], $locale);
                 $this->assertSame($heading, $xpath->evaluate('normalize-space(//h1)'));
-                $bodyKey = $page === 'home' ? 'ui.homepage_boy_group_ranking' : 'ui.idol_ranking_hero_subtitle';
-                $bodyCopy = __($bodyKey, [], $locale);
-                $this->assertNotSame($bodyKey, $bodyCopy);
-                $this->assertStringContainsString($bodyCopy, $xpath->evaluate('normalize-space(//main)'));
-                if ($locale !== 'en') {
-                    $this->assertNotSame(__($bodyKey, [], 'en'), $bodyCopy);
+                if ($page === 'home') {
+                    $bodyKey = 'ui.homepage_boy_group_ranking';
+                    $bodyCopy = __($bodyKey, [], $locale);
+                    $this->assertNotSame($bodyKey, $bodyCopy);
+                    $this->assertStringContainsString($bodyCopy, $xpath->evaluate('normalize-space(//main)'));
+                    if ($locale !== 'en') {
+                        $this->assertNotSame(__($bodyKey, [], 'en'), $bodyCopy);
+                    }
+                } else {
+                    $this->assertSame(1, $xpath->query('//h1[@class="ranking-page-title"]')->length);
+                    $this->assertSame(0, $xpath->query('//*[@id="ranking-hero-title"]')->length);
+                    $this->assertStringNotContainsString(
+                        __('ui.idol_ranking_hero_subtitle', [], $locale),
+                        $xpath->evaluate('normalize-space(//main)'),
+                    );
                 }
 
                 $this->assertSame(1, $xpath->query('//script[@type="application/ld+json"]')->length);
@@ -596,7 +664,7 @@ class RankingLinksTest extends TestCase
             ->assertDontSee('Jungkook')->assertDontSee('golden_army');
     }
 
-    public function test_home_and_full_ranking_image_strips_fall_back_without_changing_fan_post_priority(): void
+    public function test_home_and_full_ranking_images_fall_back_without_changing_fan_post_priority(): void
     {
         $this->database();
         $this->addRealRecords();
@@ -606,8 +674,7 @@ class RankingLinksTest extends TestCase
 
         $home = $this->get('/')->assertOk();
         $home->assertSee('src="'.$profileImage.'"', false)->assertDontSee('No Fan Post images yet.');
-        $ranking = $this->get('/ranking/idol')->assertOk()
-            ->assertViewHas('featuredImages', [$profileImage]);
+        $ranking = $this->get('/ranking/idol')->assertOk();
         $ranking->assertSee('src="'.$profileImage.'"', false)->assertDontSee('No Fan Post images yet.');
 
         $fanPostImage = 'https://images.example.test/fan-posts/ranking.jpg';
@@ -618,7 +685,7 @@ class RankingLinksTest extends TestCase
         ]);
 
         $this->get('/ranking/idol')->assertOk()
-            ->assertViewHas('featuredImages', [$fanPostImage]);
+            ->assertSee('src="'.$fanPostImage.'"', false);
     }
 
     public function test_home_and_full_ranking_use_global_crown_when_profile_and_fan_post_images_are_absent(): void
@@ -630,7 +697,7 @@ class RankingLinksTest extends TestCase
         $fallback = asset('images/no-image.png');
         $this->get('/')->assertOk()->assertSee('src="'.$fallback.'"', false)
             ->assertDontSee('No Fan Post images yet.');
-        $this->get('/ranking/idol')->assertOk()->assertViewHas('featuredImages', [$fallback])
+        $this->get('/ranking/idol')->assertOk()
             ->assertSee('src="'.$fallback.'"', false)
             ->assertDontSee('No Fan Post images yet.');
     }

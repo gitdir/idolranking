@@ -20,9 +20,6 @@ class RankingController extends Controller
         $databaseGender = match ($gender) { 'boy' => 'male', 'girl' => 'female', default => null };
         $idols = $publicRanking->ranking($type === 'idol' ? 'individual' : 'group', $databaseGender, $month);
         $featured = $idols[0] ?? null;
-        $featuredImages = $featured
-            ? $publicRanking->representativeImages((int) $featured['idx'], $featured['image_url'] ?? null)
-            : [];
         $topVoters = $featured ? $publicRanking->topVoters((int) $featured['idx'], $month) : [];
 
         $canonicalParameters = [];
@@ -37,9 +34,6 @@ class RankingController extends Controller
             'title' => $rankingTitle,
             'theme' => $type === 'idol' ? 'blue' : 'pink',
             'activeMenu' => 'ranking-'.$type,
-            'heroType' => $type === 'idol'
-                ? ($gender === 'girl' ? 'girl' : 'boy')
-                : ($gender === 'girl' ? 'girl-group' : 'boy-group'),
             'rankingType' => $type,
             'gender' => $gender,
             'month' => $month,
@@ -49,8 +43,12 @@ class RankingController extends Controller
             'nextMonth' => $month->lt($currentMonth) ? $month->copy()->addMonth()->format('Y-m') : null,
             'idols' => $idols,
             'featured' => $featured,
-            'featuredImages' => $featuredImages,
             'topVoters' => $topVoters,
+            'featuredCountries' => $featured
+                ? $publicRanking->supportingCountries((int) $featured['idx'], $month, $featured['hearts']) : [],
+            'featuredLead' => $featured && isset($idols[1]) ? $featured['hearts'] - $idols[1]['hearts'] : null,
+            'featuredMonth' => $month->copy()->locale(app()->getLocale())->translatedFormat('F'),
+
             'seo' => [
                 'title' => $rankingTitle.' | IDOL RANKING',
                 'description' => $rankingTitle.' — '.__('seo.description'),

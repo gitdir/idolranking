@@ -23,7 +23,7 @@ class IdolDetailTest extends TestCase
         DB::statement("CREATE TABLE idol_localizations (idx INTEGER PRIMARY KEY AUTOINCREMENT, idol_idx INTEGER NOT NULL, language_code TEXT NOT NULL, localized_name TEXT, description TEXT, agency TEXT, position TEXT, genre TEXT, leader TEXT, created_at TEXT, updated_at TEXT, UNIQUE(idol_idx, language_code))");
         DB::statement("CREATE TABLE members (idx INTEGER PRIMARY KEY, member_code TEXT, email TEXT, nickname TEXT, country_code TEXT, profile_image_path TEXT, heart_balance INTEGER DEFAULT 0, member_level INTEGER DEFAULT 1, is_dummy INTEGER DEFAULT 0, status TEXT DEFAULT 'active', deleted_at TEXT)");
         DB::statement("CREATE TABLE idol_group_members (individual_idx INTEGER, group_idx INTEGER, PRIMARY KEY (individual_idx, group_idx))");
-        DB::statement("CREATE TABLE idol_votes (idx INTEGER PRIMARY KEY, member_idx INTEGER, idol_idx INTEGER, heart_amount INTEGER, created_at TEXT)");
+        DB::statement("CREATE TABLE idol_votes (idx INTEGER PRIMARY KEY, member_idx INTEGER, idol_idx INTEGER, heart_amount INTEGER, country_code_at_vote TEXT, created_at TEXT)");
         DB::statement("CREATE TABLE fan_posts (idx INTEGER PRIMARY KEY, fan_post_code TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT ('Fp' || hex(randomblob(5))), idol_idx INTEGER, member_idx INTEGER, media_type TEXT, language_code TEXT, image_path TEXT, youtube_video_id TEXT, content TEXT, view_count INTEGER DEFAULT 0, status TEXT, queued_at TEXT, published_at TEXT, deleted_at TEXT, created_at TEXT)");
         DB::statement("CREATE TABLE fan_post_likes (fan_post_idx INTEGER, member_idx INTEGER, created_at TEXT)");
         DB::statement("CREATE TABLE fan_post_comments (idx INTEGER PRIMARY KEY, fan_post_idx INTEGER, status TEXT, deleted_at TEXT)");
@@ -126,20 +126,19 @@ class IdolDetailTest extends TestCase
         }
     }
 
-    public function test_detail_banner_uses_group_ranking_title_for_groups(): void
+    public function test_idol_and_group_details_start_with_the_profile_heading(): void
     {
         $this->database();
 
-        $groupPage = $this->withSession(['locale' => 'en'])->get(\App\Support\PublicUrl::idol(102))->assertOk();
-        $this->assertMatchesRegularExpression('/Girl<\/span>\s*<span[^>]*>Group<\/span>\s*<span>Ranking<\/span>/', $groupPage->getContent());
-        $groupPage->assertViewHas('heroType', 'group');
-
-        DB::table('idols')->where('idx', 102)->update(['gender' => 'male']);
-        $boyGroupPage = $this->withSession(['locale' => 'en'])->get(\App\Support\PublicUrl::idol(102))->assertOk();
-        $this->assertMatchesRegularExpression('/Boy<\/span>\s*<span[^>]*>Group<\/span>\s*<span>Ranking<\/span>/', $boyGroupPage->getContent());
-
-        $this->withSession(['locale' => 'en'])->get(\App\Support\PublicUrl::idol(101))->assertOk()
-            ->assertViewHas('heroType', 'boy');
+        foreach ([101 => 'Test Idol', 102 => 'Test Group'] as $idx => $name) {
+            $page = $this->withSession(['locale' => 'en'])
+                ->get(\App\Support\PublicUrl::idol($idx))->assertOk()
+                ->assertDontSee('ranking-hero-title', false);
+            $this->assertMatchesRegularExpression(
+                '/<div class="idol-detail">\s*<header class="idol-detail-heading">\s*<h1><a[^>]*>'.preg_quote($name, '/').'<\/a><\/h1>/',
+                $page->getContent(),
+            );
+        }
     }
 
     public function test_detail_page_offers_a_report_action_for_its_current_managed_profile_image(): void
@@ -297,7 +296,8 @@ class IdolDetailTest extends TestCase
                 'idx' => 103, 'type' => 'individual', 'gender' => 'female', 'name' => 'Second Idol', 'status' => 'active',
             ]);
             DB::table('idol_votes')->insert([
-                'idx' => 20, 'member_idx' => 1, 'idol_idx' => 101, 'heart_amount' => 1, 'created_at' => '2026-10-01 00:00:00',
+                'idx' => 20, 'member_idx' => 1, 'idol_idx' => 101, 'heart_amount' => 1,
+                'country_code_at_vote' => 'KR', 'created_at' => '2026-10-01 00:00:00',
             ]);
             foreach ([
                 [1005, 101, 'https://images.example.test/monthly-first.jpg'], [1006, 101, 'https://images.example.test/monthly-second.jpg'],
@@ -323,14 +323,22 @@ class IdolDetailTest extends TestCase
                 ['fan_post_idx' => 1011, 'member_idx' => 3, 'created_at' => '2026-10-05 00:00:00'],
             ]);
 
-            $rankOne = $this->get(\App\Support\PublicUrl::idol(101))->assertOk()->viewData('idol')['popular_images'];
-            $this->assertSame(['monthly-first.jpg', 'monthly-second.jpg'], array_map(
-                fn (array $image) => basename(parse_url($image['original_url'], PHP_URL_PATH)), $rankOne
-            )); // Missing third monthly slot is not filled with a lifetime image.
+            $rankOnePage = $this->get(\App\Support\PublicUrl::idol(101))->assertOk()
+                ->assertSee('class="ranking-featured"', false)
+                ->assertSee('data-original-src="https://images.example.test/monthly-first.jpg"', false)
+                ->assertViewHas('rankingSummary', fn ($featured) => $featured['countries'][0]['code'] === 'KR'
+                    && $featured['lead'] === 1 && $featured['voteMonth'] === '2026-10');
+            $this->assertCount(1, $rankOnePage->viewData('idol')['popular_images']);
 
-            $rankTwo = $this->get(\App\Support\PublicUrl::idol(103))->assertOk()->viewData('idol')['popular_images'];
+            $rankTwo = $this->get(\App\Support\PublicUrl::idol(103))->assertOk()
+                ->assertSee('class="ranking-featured ranking-featured--neutral"', false)
+                ->assertDontSee('class="ranking-featured-title"', false)->viewData('idol')['popular_images'];
             $this->assertCount(1, $rankTwo);
             $this->assertStringEndsWith('rank-two-first.jpg', $rankTwo[0]['original_url']);
+
+            $this->get(\App\Support\PublicUrl::idol(102))->assertOk()
+                ->assertSee('class="ranking-featured"', false)
+                ->assertSee('class="ranking-featured-title"', false);
 
             DB::table('fan_post_likes')->whereIn('fan_post_idx', [1005, 1006])->delete();
             $lifetimeFallback = $this->get(\App\Support\PublicUrl::idol(101))->assertOk()->viewData('idol')['popular_images'];

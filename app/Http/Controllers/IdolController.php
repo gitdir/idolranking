@@ -127,7 +127,8 @@ class IdolController extends Controller
         }
         $addTextField($profile, 'Description', $description);
 
-        $voters = collect($publicRanking->topVoters((int) $idol->idx, \App\Support\BusinessTime::now()->startOfMonth()))
+        $month = \App\Support\BusinessTime::now()->startOfMonth();
+        $voters = collect($publicRanking->topVoters($idx, $month))
             ->map(fn (array $voter): array => $voter + ['votes' => $voter['hearts']])
             ->all();
         $page = filter_var($request->query('page'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 1;
@@ -136,7 +137,7 @@ class IdolController extends Controller
             ->appends($sort === 'latest' ? [] : ['sort' => $sort])
             ->fragment('fan-posts-title');
         $imageUrl = ManagedImageStorage::publicUrl($idol->image_path);
-        $popularImages = $publicRanking->representativeImageEntries((int) $idol->idx, $imageUrl, $rankIndex === 0 ? 3 : 1);
+        $popularImages = $publicRanking->representativeImageEntries($idx, $imageUrl, 1);
         $currentMember = $request->attributes->get('activityMember');
         $profileImageReportable = is_string($idol->image_path)
             && str_starts_with($idol->image_path, 'storage/')
@@ -172,8 +173,12 @@ class IdolController extends Controller
 
         return view('idols.show', [
             'activeMenu' => $category,
-            'heroType' => $type === 'group' ? 'group' : 'boy',
-            'heroGender' => $idol->gender === 'male' ? 'boy' : 'girl',
+            'rankingSummary' => [
+                'countries' => $publicRanking->supportingCountries($idx, $month, (int) ($rankRow['hearts'] ?? 0)),
+                'lead' => $rankIndex === 0 && isset($rankings[1]) ? $rankRow['hearts'] - $rankings[1]['hearts'] : null,
+                'monthLabel' => $month->copy()->locale(app()->getLocale())->translatedFormat('F'),
+                'voteMonth' => $month->format('Y-m'),
+            ],
             'idol' => [
                 'idx' => (int) $idol->idx,
                 'slug' => $idol->slug,

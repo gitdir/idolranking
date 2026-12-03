@@ -4,7 +4,7 @@
 
 @section('content')
     <div class="ranking-page ranking-page--{{ $theme }}">
-        <x-ranking-hero :title="$title" :type="$heroType" :gender="$gender" />
+        <h1 class="ranking-page-title">{{ $title }}</h1>
 
         <div class="ranking-controls">
             <nav class="ranking-gender-filter" aria-label="{{ __('ui.ranking_filter') }}">
@@ -30,7 +30,7 @@
 
         @if ($featured)
             <div class="ranking-featured-layout">
-                <x-ranking-featured :idol="$featured" :images="$featuredImages" :vote-month="$monthValue" />
+                <x-ranking-featured :idol="$featured" :vote-month="$monthValue" :month-label="$featuredMonth" :countries="$featuredCountries" :lead="$featuredLead" />
                 <x-ranking-top-voters :voters="$topVoters" :idol-name="$featured['name']" :month-label="$monthLabel" />
             </div>
         @else

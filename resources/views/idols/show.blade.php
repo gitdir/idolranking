@@ -2,7 +2,6 @@
 
 @section('content')
     <div class="idol-detail">
-        <x-ranking-hero :title="__('seo.ranking_'.($idol['type'] === 'group' ? 'group' : 'idol'))" :type="$heroType" :gender="$heroGender" :detail="true" />
         <header class="idol-detail-heading">
             <h1><a translate="no" href="{{ \App\Support\PublicUrl::idol($idol, localized: true) }}">{{ $idol['name'] }}</a></h1>
             @if (!empty($idol['group_idx']))
@@ -13,32 +12,10 @@
         </header>
         <div class="idol-detail-columns">
             <div class="idol-detail-main">
-                <div class="idol-detail-images {{ $idol['monthly_rank'] === 1 ? 'idol-detail-images--first' : '' }}" @if ($idol['monthly_rank'] === 1) style="--image-count: {{ count($idol['popular_images']) }}" @endif aria-label="{{ __('ui.popular_idol_images') }}">
-                    @foreach ($idol['popular_images'] as $image)
-                        <img src="{{ $image['url'] }}" width="320" height="320" alt="{{ __('ui.popular_fan_post', ['name' => $idol['name']]) }}" loading="lazy" role="button" tabindex="0" data-idol-image-popup data-original-src="{{ $image['original_url'] }}">
-                    @endforeach
-                </div>
-                <div class="idol-detail-summary">
-                    <dl class="idol-detail-metrics">
-                        <div>
-                            <dt>{{ __('ui.current_month_rank') }}</dt>
-                            <dd><svg class="detail-crown" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="m2 6 5 4 5-7 5 7 5-4-3 13H5Z"/><path stroke="currentColor" stroke-width="2" d="M5 22h14"/></svg>{{ $idol['monthly_rank'] }}</dd>
-                        </div>
-                        <div>
-                            <dt>{{ __('ui.monthly_votes') }}</dt>
-                            <dd><svg class="detail-heart" aria-hidden="true"><use href="#icon-heart"/></svg><span data-vote-total-display="{{ $idol['idx'] }}">{{ number_format($idol['monthly_votes']) }}</span></dd>
-                        </div>
-                        <div>
-                            <dt>{{ __('ui.total_fan_posts') }}</dt>
-                            <dd><a href="#fan-posts-title" aria-label="{{ __('ui.fan_posts_count_aria', ['amount' => number_format($idol['fan_posts'])]) }}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.5"/><path d="m4 17 5-5 4 4 3-3 5 5"/></svg>{{ number_format($idol['fan_posts']) }}</a></dd>
-                        </div>
-                    </dl>
-                    <div class="idol-detail-actions">
-                        <button class="idol-ranking-vote idol-detail-vote" type="button" data-heart-vote-open data-vote-target-id="{{ $idol['idx'] }}" data-vote-name="{{ $idol['name'] }}" data-vote-meta="{{ $idol['group'] }}" data-vote-image="{{ \App\Support\ManagedImageStorage::publicUrl($idol['image_url'] ?? null) }}" data-vote-total="{{ $idol['monthly_votes'] }}" data-vote-posts="{{ $idol['fan_posts'] }}" data-vote-month="{{ \App\Support\BusinessTime::now()->format('Y-m') }}" aria-label="{{ __('ui.vote_for_idol', ['name' => $idol['name']]) }}" aria-haspopup="dialog" aria-controls="heart-vote-modal"><svg aria-hidden="true"><use href="#icon-heart"/></svg><span>{{ __('ui.vote_for_idol', ['name' => $idol['name']]) }}</span></button>
-                        <x-social-share :url="$seo['url']" :title="$idol['name']"
-                            :modal-title="__('share.title').' · '.$idol['name']" class="social-share-trigger--outlined idol-detail-share" />
-                    </div>
-                </div>
+                <x-ranking-featured :idol="$idol + ['hearts' => $idol['monthly_votes'], 'posts' => $idol['fan_posts']]"
+                    :rank="$idol['monthly_rank']" :countries="$rankingSummary['countries']"
+                    :lead="$rankingSummary['lead']" :month-label="$rankingSummary['monthLabel']"
+                    :vote-month="$rankingSummary['voteMonth']" :detail-image="$idol['popular_images'][0]" />
                 <section class="idol-detail-box idol-profile" aria-labelledby="profile-title">
                     <div class="idol-profile-heading"><h2 id="profile-title">{{ __('ui.profile') }}</h2>
                         @if ($idol['profile_image_reportable'])
