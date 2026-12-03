@@ -86,12 +86,17 @@ class RankingLinksTest extends TestCase
             ->assertViewHas('featuredLead', 700)
             ->assertViewHas('featuredCountries', fn ($rows) => array_column($rows, 'percentage') === [45.0, 30.0, 20.0]);
 
+        $ranking = $this->page('/ranking/idol?gender=boy');
+        $secondCard = '//ol[@class="idol-ranking-grid"]/li[1]';
+        $this->assertSame('0.3', $ranking->evaluate('string('.$secondCard.'//progress/@value)'));
+        $this->assertSame(1, $ranking->query($secondCard.'//div[@class="idol-ranking-position"]/img[contains(@src,"rank2-glow.png")]')->length);
+
         $home = $this->withSession(['locale' => 'en'])->page('/');
         $this->assertSame(4, $home->query('//li[contains(@class,"ranking-entry--single-leader")]')->length);
         $leader = '//section[@id="ranking-boy"]//li[contains(@class,"ranking-entry--first")]';
         $this->assertSame('December NO.1', $home->evaluate('normalize-space('.$leader.'//p[@class="ranking-leader-month"])'));
         $this->assertSame('1,000', $home->evaluate('normalize-space('.$leader.'//*[@data-vote-total-display])'));
-        $this->assertStringEndsWith('+700', $home->evaluate('normalize-space('.$leader.'//p[contains(@class,"ranking-leader-lead")])'));
+        $this->assertStringNotContainsString('+700', $home->evaluate('normalize-space('.$leader.')'));
         $this->assertSame(1, $home->query($leader.'//a[contains(@class,"top-post-images")]/img[not(contains(@class,"idol-ranking-badge"))]')->length);
     }
 
@@ -734,6 +739,9 @@ class RankingLinksTest extends TestCase
         $this->get('/ranking/idol')->assertOk()
             ->assertViewHas('idols', fn (array $idols): bool => count($idols) === 3
                 && $idols[2]['idx'] === 15 && $idols[2]['representative_image_url'] === $fanPostImage);
+
+        $zeroVotes = $this->page('/ranking/idol?month=2000-01');
+        $this->assertSame(2, $zeroVotes->query('//ol[@class="idol-ranking-grid"]//progress[@value="0"]')->length);
     }
 
     public function test_monthly_rankings_and_top_voters_use_kst_half_open_boundaries_without_resetting_history(): void

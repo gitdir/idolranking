@@ -176,6 +176,14 @@ if (modal) {
                         element.textContent = formatter.format(monthlyTotal);
                     }
                 });
+                const leaderVote = document.querySelector('.ranking-page .ranking-featured [data-heart-vote-open]');
+                if (leaderVote) {
+                    const leaderTotal = number(leaderVote.dataset.voteTotal);
+                    document.querySelectorAll('.idol-ranking-grid .idol-ranking-progress').forEach((progress) => {
+                        const vote = progress.closest('.idol-ranking-card').querySelector('[data-heart-vote-open]');
+                        progress.value = leaderTotal > 0 ? Math.min(1, number(vote.dataset.voteTotal) / leaderTotal) : 0;
+                    });
+                }
             }
 
             document.dispatchEvent(new CustomEvent('idolranking:heart-vote-success', {

@@ -32,12 +32,6 @@
                     <h3><a translate="no" href="{{ $detailUrl }}">{{ $member[0] }}</a></h3>
                         <div class="ranking-row-stats">
                             <p class="ranking-stat heart-total"><svg aria-hidden="true"><use href="#icon-heart"/></svg><span class="sr-only">{{ __('ui.hearts_aria') }}</span><span data-vote-total-display="{{ $member['idx'] }}">{{ number_format($member[1]) }}</span></p>
-                            @if ($singleImageLeader && isset($panel['members'][1]))
-                                <p class="ranking-stat ranking-leader-lead" title="{{ __('ranking_featured.lead') }}">
-                                    <span class="sr-only">{{ __('ranking_featured.lead') }}</span>
-                                    +{{ number_format($member[1] - $panel['members'][1][1]) }}
-                                </p>
-                            @endif
                             @if (($member[2] ?? 0) > 0)
                                 <a class="ranking-stat ranking-row-posts" href="{{ $detailUrl }}#fan-posts-title" aria-label="{{ __('ui.fan_posts_count_aria', ['amount' => number_format($member[2])]) }}">
                                     <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.5"/><path d="m4 17 5-5 4 4 3-3 5 5"/></svg><span>{{ number_format($member[2]) }}</span>

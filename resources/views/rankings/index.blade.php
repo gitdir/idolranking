@@ -41,7 +41,8 @@
             <ol class="idol-ranking-grid" start="2" aria-label="{{ $title }}: rank 2 onward">
                 @foreach (array_slice($idols, 1) as $idol)
                     <li>
-                        <x-idol-ranking-card :idol="$idol" :rank="$loop->iteration + 1" :vote-month="$monthValue" />
+                        <x-idol-ranking-card :idol="$idol" :rank="$loop->iteration + 1" :vote-month="$monthValue"
+                            :leader-hearts="$featured['hearts']" />
                     </li>
                 @endforeach
             </ol>
