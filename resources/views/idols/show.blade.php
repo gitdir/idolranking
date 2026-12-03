@@ -11,7 +11,7 @@
             @endif
         </header>
         <div class="idol-detail-columns">
-            <div class="idol-detail-main">
+            <div @class(['idol-detail-main', 'idol-detail-main--stacked' => $idol['type'] === 'individual' && $idol['monthly_rank'] === 1])>
                 <x-ranking-featured :idol="$idol + ['hearts' => $idol['monthly_votes'], 'posts' => $idol['fan_posts']]"
                     :rank="$idol['monthly_rank']" :countries="$rankingSummary['countries']"
                     :lead="$rankingSummary['lead']" :month-label="$rankingSummary['monthLabel']"
