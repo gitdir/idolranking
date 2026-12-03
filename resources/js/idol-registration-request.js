@@ -45,12 +45,7 @@ if (requestForm) {
             const result = await response.json();
             if (!response.ok || !result.success || !Array.isArray(result.groups)) throw new Error('group_search_failed');
             result.groups.forEach((group) => {
-                const english = group.localized_english_name || group.english_name || group.name;
-                const korean = group.localized_korean_name || group.name;
-                const label = korean && korean.toLocaleLowerCase() !== english.toLocaleLowerCase()
-                    ? `${english} · ${korean}`
-                    : english;
-                groupName.add(new Option(label, String(group.idx)));
+                groupName.add(new Option(group.display_name, String(group.idx)));
             });
             if (restoreSelectedGroup && selectedGroupId && [...groupName.options].some((option) => option.value === selectedGroupId)) {
                 groupName.value = selectedGroupId;

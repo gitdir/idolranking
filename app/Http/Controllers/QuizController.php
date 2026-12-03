@@ -47,7 +47,7 @@ class QuizController extends Controller
             ->join('members as creator', 'creator.idx', '=', 'quiz.member_idx')
             ->leftJoin('idols as idol', 'idol.idx', '=', 'quiz.idol_idx')
             ->select('quiz.idx', 'quiz.title', 'quiz.member_idx', 'quiz.question_count', 'quiz.created_at',
-                'quiz.idol_idx', 'quiz.cover_image_path', 'idol.name as idol_name', 'idol.type as idol_type',
+                'quiz.idol_idx', 'quiz.cover_image_path', DB::raw(app(\App\Support\IdolLocalizationResolver::class)->publicNameExpression('idol').' AS idol_name'), 'idol.type as idol_type',
                 'creator.member_code as creator_member_code', 'creator.nickname as creator_nickname', 'creator.profile_image_path as creator_image_path',
                 'creator.country_code as creator_country_code');
 
@@ -205,7 +205,7 @@ class QuizController extends Controller
             [$idolType, $idolGender] = $idolCategories[$selectedIdolCategory];
             $selectedIdol = DB::table('idols')->where('idx', $selectedIdolIdx)
                 ->where('status', 'active')->where('type', $idolType)->where('gender', $idolGender)
-                ->first(['idx', 'name', 'type']);
+                ->select(['idx', 'type'])->selectRaw(app(\App\Support\IdolLocalizationResolver::class)->publicNameExpression('idols').' AS name')->first();
         }
         $creatorRewardSettings = $this->creatorRewardSettings();
         $randomDummyMode = $editingQuiz === null && $this->quizDummyMode($request);
@@ -511,7 +511,7 @@ class QuizController extends Controller
             ->where('quiz.idx', $idx)->whereNull('quiz.deleted_at')
             ->first(['quiz.idx', 'quiz.title', 'quiz.member_idx', 'quiz.idol_idx', 'quiz.cover_image_path', 'quiz.question_count', 'quiz.quiz_version', 'quiz.created_at',
                 'creator.member_code as creator_member_code', 'creator.nickname as creator_nickname', 'creator.country_code as creator_country_code', 'creator.profile_image_path as creator_image_path',
-                'idol.name as idol_name', 'idol.type as idol_type', 'idol.gender as idol_gender', 'idol.status as idol_status']);
+                DB::raw(app(\App\Support\IdolLocalizationResolver::class)->publicNameExpression('idol').' AS idol_name'), 'idol.type as idol_type', 'idol.gender as idol_gender', 'idol.status as idol_status']);
         abort_if($quiz === null, 404);
 
         $actor = $request->attributes->get('currentMember');
@@ -1132,9 +1132,9 @@ class QuizController extends Controller
             'questions.*.prompt' => ['required', 'string', 'max:500'],
             'questions.*.image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'questions.*.existing_question_idx' => ['nullable', 'integer', 'min:1'],
-            'questions.*.choices' => ['sometimes', 'array', 'size:5'],
+            'questions.*.choices' => ['sometimes', 'array', 'size:4'],
             'questions.*.choices.*' => ['required', 'string', 'max:200'],
-            'questions.*.correct_choice_order' => ['nullable', 'integer', 'between:1,5'],
+            'questions.*.correct_choice_order' => ['nullable', 'integer', 'between:1,4'],
             'questions.*.correct_answer' => ['nullable', Rule::in(['O', 'X'])],
         ]);
         $validator->after(function ($validator) use ($request, $quizIdx, $quizVersion): void {
@@ -1153,10 +1153,10 @@ class QuizController extends Controller
                         if (! $existingImage) $validator->errors()->add("questions.$index.image", __('quiz.image_required'));
                     }
                     $choices = $question['choices'] ?? null;
-                    if (! is_array($choices) || count($choices) !== 5) {
-                        $validator->errors()->add("questions.$index.choices", __('quiz.five_choices_required'));
+                    if (! is_array($choices) || count($choices) !== 4) {
+                        $validator->errors()->add("questions.$index.choices", __('quiz.four_choices_required'));
                     }
-                    if (! isset($question['correct_choice_order']) || ! in_array((int) $question['correct_choice_order'], [1, 2, 3, 4, 5], true)) {
+                    if (! isset($question['correct_choice_order']) || ! in_array((int) $question['correct_choice_order'], [1, 2, 3, 4], true)) {
                         $validator->errors()->add("questions.$index.correct_choice_order", __('quiz.correct_answer_required'));
                     }
                 } elseif ($type === 'ox' && ! in_array($question['correct_answer'] ?? null, ['O', 'X'], true)) {
@@ -1173,8 +1173,8 @@ class QuizController extends Controller
         foreach (array_values($validated['questions']) as $question) {
             $type = $question['type'];
             $choices = $type === 'ox' ? ['O', 'X'] : array_map('trim', $question['choices']);
-            if (count(array_filter($choices, fn (string $choice): bool => $choice !== '')) !== 5 && $type !== 'ox') {
-                throw ValidationException::withMessages(['quiz' => __('quiz.five_choices_required')]);
+            if (count(array_filter($choices, fn (string $choice): bool => $choice !== '')) !== 4 && $type !== 'ox') {
+                throw ValidationException::withMessages(['quiz' => __('quiz.four_choices_required')]);
             }
             $correctOrder = $type === 'ox'
                 ? ($question['correct_answer'] === 'O' ? 1 : 2)

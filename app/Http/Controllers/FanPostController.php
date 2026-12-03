@@ -277,7 +277,8 @@ class FanPostController extends Controller
         [$type, $gender] = $this->categoryParts($category);
 
         return DB::table('idols')->where('status', 'active')->where('type', $type)->where('gender', $gender)
-            ->orderBy('name')->orderBy('idx')->get(['idx', 'name', 'type']);
+            ->orderBy('name')->orderBy('idx')->select(['idx', 'type'])
+            ->selectRaw(app(\App\Support\IdolLocalizationResolver::class)->publicNameExpression('idols').' AS name')->get();
     }
 
     private function categoryParts(string $category): array
@@ -306,7 +307,7 @@ class FanPostController extends Controller
             ->where('post.idx', $idx)->where('post.member_idx', $member->idx)->whereNull('post.deleted_at')
             ->first([
                 'post.idx', 'post.idol_idx', 'post.title', 'post.content', 'post.language_code',
-                'post.media_type', 'post.image_path', 'post.youtube_video_id', 'idol.name as idol_name',
+                'post.media_type', 'post.image_path', 'post.youtube_video_id', DB::raw(app(\App\Support\IdolLocalizationResolver::class)->publicNameExpression('idol').' AS idol_name'),
                 'idol.type as idol_type',
             ]);
         abort_if($post === null, 404);
@@ -456,7 +457,7 @@ class FanPostController extends Controller
             ->where('member.status', 'active')->whereNull('member.deleted_at')
             ->first(['post.idx', 'post.fan_post_code', 'post.idol_idx', 'post.status', 'post.title', 'post.language_code', 'post.media_type', 'post.image_path', 'post.youtube_video_id',
                 'post.content', 'post.view_count', DB::raw('COALESCE(post.published_at, post.created_at) as published_at'), 'member.idx as author_idx',
-                'member.member_code', 'member.nickname', 'member.country_code', 'member.profile_image_path', 'idol.name as idol_name']);
+                'member.member_code', 'member.nickname', 'member.country_code', 'member.profile_image_path', DB::raw(app(\App\Support\IdolLocalizationResolver::class)->publicNameExpression('idol').' AS idol_name')]);
         abort_if($record === null, 404);
         if ($record->status === 'hidden') {
             return $this->redirectFromHiddenPost($request);

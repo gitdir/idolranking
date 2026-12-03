@@ -45,7 +45,9 @@ final class IdolLocalizationResolver
             $current = $localizations->get($idx)?->get($locale);
             $english = $localizations->get($idx)?->get('en');
             $resolved[$idx] = [
-                'name' => $this->firstNonEmpty($current->localized_name ?? null, $fallback['english_name'], $fallback['name']) ?? '—',
+                'name' => ($locale === 'ko'
+                    ? $this->firstNonEmpty($current->localized_name ?? null, $fallback['name'], $fallback['english_name'])
+                    : $this->firstNonEmpty($fallback['english_name'], $fallback['name'])) ?? '—',
                 'description' => $this->firstNonEmpty($current->description ?? null, $english->description ?? null, $fallback['content']),
                 'agency' => $this->firstNonEmpty($current->agency ?? null, $english->agency ?? null, $fallback['agency']),
                 'position' => $this->firstNonEmpty($current->position ?? null, $english->position ?? null, $fallback['position']),
@@ -55,6 +57,18 @@ final class IdolLocalizationResolver
         }
 
         return $resolved;
+    }
+
+    public function publicNameExpression(string $alias): string
+    {
+        $english = "NULLIF(TRIM($alias.english_name), '')";
+        $original = "NULLIF(TRIM($alias.name), '')";
+        if (app()->getLocale() !== 'ko') {
+            return "COALESCE($english, $original)";
+        }
+
+        return "COALESCE((SELECT NULLIF(TRIM(public_ko_name.localized_name), '') FROM idol_localizations AS public_ko_name"
+            ." WHERE public_ko_name.idol_idx = $alias.idx AND public_ko_name.language_code = 'ko'), $original, $english)";
     }
 
     public function profiles(array $idolIds, ?array $locales = null): Collection

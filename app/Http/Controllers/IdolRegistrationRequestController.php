@@ -41,6 +41,9 @@ class IdolRegistrationRequestController extends Controller
                 ->where('type', 'group')->where('gender', $gender)->where('status', 'active')
                 ->first(['idx', 'name', 'english_name', 'gender']);
         }
+        if ($selectedGroup) {
+            $selectedGroup->display_name = app(IdolLocalizationResolver::class)->resolveMany([$selectedGroup])[$selectedGroup->idx]['name'];
+        }
         $requestKey = bin2hex(random_bytes(32));
         $request->session()->put('idol_registration_request_key', $requestKey);
         $approvalRewardAmount = $heartRewards->enabledAmount('idol_registration_approved');
@@ -76,6 +79,11 @@ class IdolRegistrationRequestController extends Controller
                 'group_en.localized_name as localized_english_name', 'group_ko.localized_name as localized_korean_name',
             ]);
 
+        $names = app(IdolLocalizationResolver::class)->resolveMany($groups);
+        foreach ($groups as $group) {
+            $group->display_name = $names[$group->idx]['name'];
+        }
+
         return response()->json(['success' => true, 'groups' => $groups]);
     }
 
@@ -104,7 +112,7 @@ class IdolRegistrationRequestController extends Controller
                 ->whereIn('gm.individual_idx', $displayCandidates->where('type', 'individual')->pluck('idx')->all())
                 ->where('group_idol.status', 'active')
                 ->orderBy('group_idol.idx')
-                ->get(['gm.individual_idx', 'group_idol.name'])
+                ->select('gm.individual_idx')->selectRaw(app(IdolLocalizationResolver::class)->publicNameExpression('group_idol').' AS name')->get()
                 ->unique('individual_idx')->keyBy('individual_idx');
             $displayCandidates = $displayCandidates->map(function (object $idol) use ($groupNames): object {
                 $idol->group_name = $groupNames->get($idol->idx)?->name;
@@ -113,6 +121,10 @@ class IdolRegistrationRequestController extends Controller
             });
             $candidates = $displayCandidates->take($candidates->count())->values();
             $otherCandidates = $displayCandidates->skip($candidates->count())->values();
+        }
+        $names = app(IdolLocalizationResolver::class)->resolveMany($displayCandidates);
+        foreach ($displayCandidates as $idol) {
+            $idol->display_name = $names[$idol->idx]['name'];
         }
         $token = bin2hex(random_bytes(32));
 
@@ -454,7 +466,6 @@ class IdolRegistrationRequestController extends Controller
     private function candidateData(object $idol): array
     {
         $englishName = (string) ($idol->english_name ?? '');
-        $name = (string) $idol->name;
         $categoryKey = match ([$idol->type, $idol->gender]) {
             ['individual', 'male'] => 'boy',
             ['individual', 'female'] => 'girl',
@@ -463,7 +474,7 @@ class IdolRegistrationRequestController extends Controller
         };
 
         return [
-            'name' => $name,
+            'name' => $idol->display_name,
             'english_name' => $englishName,
             'category' => __('ui.idol_duplicate_category_'.$categoryKey),
             'group_name' => $idol->type === 'individual' ? ($idol->group_name ?: null) : null,

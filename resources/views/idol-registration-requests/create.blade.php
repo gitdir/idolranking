@@ -69,7 +69,7 @@
                         <select id="idol-request-group-name" class="fan-post-sort-select" name="group_idx" data-group-name disabled>
                             <option value="">{{ __('ui.select_idol_group') }}</option>
                             @if ($selectedGroup)
-                                <option value="{{ $selectedGroup->idx }}" selected>{{ $selectedGroup->english_name ?: $selectedGroup->name }}@if($selectedGroup->name && mb_strtolower($selectedGroup->name) !== mb_strtolower($selectedGroup->english_name ?: $selectedGroup->name)) · {{ $selectedGroup->name }}@endif</option>
+                                <option value="{{ $selectedGroup->idx }}" selected>{{ $selectedGroup->display_name }}</option>
                             @endif
                         </select>
                     </label>

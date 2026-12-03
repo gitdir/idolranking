@@ -256,7 +256,7 @@ if (form) {
             }
             if (type === 'image' || type === 'choice') {
                 const choices = [...panel.querySelectorAll('[data-question-choice]')];
-                if (choices.length !== 5 || choices.some((choice) => !choice.value.trim())) firstInvalid ??= choices.find((choice) => !choice.value.trim()) || choices[0];
+                if (choices.length !== 4 || choices.some((choice) => !choice.value.trim())) firstInvalid ??= choices.find((choice) => !choice.value.trim()) || choices[0];
                 if (!panel.querySelector('[data-correct-choice]:checked')) firstInvalid ??= panel.querySelector('[data-correct-choice]');
             }
             if (type === 'ox' && !panel.querySelector('[name$="[correct_answer]"]:checked')) firstInvalid ??= panel.querySelector('[name$="[correct_answer]"]');

@@ -202,7 +202,7 @@
                                         <small>{{ __('quiz.answer_help') }}</small>
                                     </div>
                                     <div class="quiz-choice-grid">
-                                        @for($choice = 1; $choice <= 5; $choice++)
+                                        @for($choice = 1; $choice <= 4; $choice++)
                                             @php $choiceId = 'quiz-'.$index.'-choice-'.$choice; @endphp
                                             <div class="quiz-choice-row {{ $correctChoiceOrder === (string) $choice ? 'is-correct' : '' }}">
                                                 <input type="radio" name="questions[{{ $index }}][correct_choice_order]" value="{{ $choice }}" aria-label="{{ __('quiz.mark_correct_choice', ['number' => $choice]) }}" data-correct-choice @checked($correctChoiceOrder === (string) $choice)>

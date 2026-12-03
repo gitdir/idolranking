@@ -73,7 +73,7 @@ class QuizFeatureTest extends TestCase
             ]);
         }
         $this->quizIdx = $this->createQuiz([
-            $this->question('choice', 'Choose blue', ['Red', 'Blue', 'Green', 'White', 'Black'], 2),
+            $this->question('choice', 'Choose blue', ['Red', 'Blue', 'Green', 'White'], 2),
         ]);
         DB::table('heart_reward_settings')->insert([
             'action_code' => 'quiz_create', 'heart_amount' => 100, 'min_heart_amount' => null,
@@ -167,12 +167,12 @@ class QuizFeatureTest extends TestCase
         $this->withSession(['member_idx' => 1])->put(route('quizzes.update', $this->quizIdx), [
             'title' => 'Edited without using quota', 'quiz_version' => 1,
             'idol_category' => 'boy', 'idol_idx' => 101,
-            'questions' => [$this->question('choice', 'Edited prompt', ['A', 'B', 'C', 'D', 'E'], 1)],
+            'questions' => [$this->question('choice', 'Edited prompt', ['A', 'B', 'C', 'D'], 1)],
         ])->assertRedirect(route('quizzes.show', $this->quizIdx));
         $this->assertSame(1, DB::table('quiz_creation_histories')->where('member_idx', 1)->count());
 
         for ($index = 2; $index <= 5; $index++) {
-            $this->createQuiz([$this->question('choice', 'Quiz '.$index, ['A', 'B', 'C', 'D', 'E'], 1)]);
+            $this->createQuiz([$this->question('choice', 'Quiz '.$index, ['A', 'B', 'C', 'D'], 1)]);
         }
 
         $this->withSession(['member_idx' => 1])->get(route('quizzes.create'))
@@ -180,7 +180,7 @@ class QuizFeatureTest extends TestCase
             ->assertSee('class="quiz-primary-button" type="submit" disabled', false);
         $this->withSession(['member_idx' => 1])->post(route('quizzes.store'), [
             'title' => 'Sixth quiz', 'idol_category' => 'boy', 'idol_idx' => 101,
-            'questions' => [$this->question('choice', 'Blocked prompt', ['A', 'B', 'C', 'D', 'E'], 1)],
+            'questions' => [$this->question('choice', 'Blocked prompt', ['A', 'B', 'C', 'D'], 1)],
         ])->assertRedirect()->assertSessionHas('quiz_alert', __('quiz.daily_creation_limit_reached', ['limit' => 5, 'remaining' => 0]));
         $this->assertSame(5, DB::table('quiz_creation_histories')->where('member_idx', 1)->count());
         $this->assertSame(5, DB::table('quizzes')->where('member_idx', 1)->count());
@@ -232,7 +232,7 @@ class QuizFeatureTest extends TestCase
         $payload = [
             'title' => 'Random dummy quiz', 'idol_category' => 'boy', 'idol_idx' => 101,
             'request_key' => str_repeat('a', 64),
-            'questions' => [$this->question('choice', 'Question for random dummy', ['A', 'B', 'C', 'D', 'E'], 1)],
+            'questions' => [$this->question('choice', 'Question for random dummy', ['A', 'B', 'C', 'D'], 1)],
         ];
         $session = ['member_idx' => 3];
         $this->withSession($session)->post(route('quizzes.store'), $payload)->assertRedirect();
@@ -268,7 +268,7 @@ class QuizFeatureTest extends TestCase
             ->post(route('quizzes.store'), [
                 'title' => 'No creator dummy available', 'idol_category' => 'boy', 'idol_idx' => 101,
                 'request_key' => str_repeat('b', 64),
-                'questions' => [$this->question('choice', 'No dummy question', ['A', 'B', 'C', 'D', 'E'], 1)],
+                'questions' => [$this->question('choice', 'No dummy question', ['A', 'B', 'C', 'D'], 1)],
             ]);
 
         $response->assertRedirect()->assertSessionHas('quiz_alert', __('quiz.random_dummy_no_eligible'));
@@ -288,7 +288,7 @@ class QuizFeatureTest extends TestCase
 
     public function test_quiz_creation_rejects_inactive_or_mismatched_idol_categories(): void
     {
-        $validQuestion = [$this->question('choice', 'Validated relationship', ['A', 'B', 'C', 'D', 'E'], 1)];
+        $validQuestion = [$this->question('choice', 'Validated relationship', ['A', 'B', 'C', 'D'], 1)];
         foreach ([['girl', 101], ['girl', 105]] as [$category, $idolIdx]) {
             $this->withSession(['member_idx' => 1])->from(route('quizzes.create'))
                 ->post(route('quizzes.store'), [
@@ -373,7 +373,7 @@ class QuizFeatureTest extends TestCase
     {
         $response = $this->withSession(['member_idx' => 1])->post(route('quizzes.store'), [
             'title' => 'Rewarded Quiz Title', 'idol_category' => 'boy', 'idol_idx' => 101, 'questions' => [
-                $this->question('choice', 'Rewarded quiz', ['A', 'B', 'C', 'D', 'E'], 1),
+                $this->question('choice', 'Rewarded quiz', ['A', 'B', 'C', 'D'], 1),
             ],
         ])->assertRedirect();
         $quizIdx = (int) basename(parse_url($response->headers->get('Location'), PHP_URL_PATH));
@@ -389,8 +389,8 @@ class QuizFeatureTest extends TestCase
         DB::table('members')->where('idx', 1)->update(['heart_balance' => 0]);
         DB::table('heart_reward_settings')->where('action_code', 'quiz_create')->update(['daily_limit' => 1]);
 
-        $firstQuizIdx = $this->createQuiz([$this->question('choice', 'First rewarded quiz', ['A', 'B', 'C', 'D', 'E'], 1)]);
-        $secondQuizIdx = $this->createQuiz([$this->question('choice', 'Second quiz', ['A', 'B', 'C', 'D', 'E'], 1)]);
+        $firstQuizIdx = $this->createQuiz([$this->question('choice', 'First rewarded quiz', ['A', 'B', 'C', 'D'], 1)]);
+        $secondQuizIdx = $this->createQuiz([$this->question('choice', 'Second quiz', ['A', 'B', 'C', 'D'], 1)]);
 
         $this->assertNotSame($firstQuizIdx, $secondQuizIdx);
         $this->assertSame(3, DB::table('quizzes')->count());
@@ -543,7 +543,7 @@ class QuizFeatureTest extends TestCase
         $this->assertCount(2, $createKeyMatch);
         $response = $this->withSession(['member_idx' => 3])->post(route('quizzes.store'), [
             'title' => 'Admin Quiz Title', 'idol_category' => 'boy_group', 'idol_idx' => 102, 'questions' => [
-                $this->question('choice', 'Admin-created quiz', ['A', 'B', 'C', 'D', 'E'], 1),
+                $this->question('choice', 'Admin-created quiz', ['A', 'B', 'C', 'D'], 1),
             ], 'request_key' => $createKeyMatch[1],
         ])->assertRedirect();
 
@@ -650,7 +650,7 @@ class QuizFeatureTest extends TestCase
     public function test_edit_creates_a_new_question_version_and_preserves_in_progress_and_reward_records(): void
     {
         $quizIdx = $this->createQuiz([
-            $this->question('choice', 'Old first question', ['A', 'B', 'C', 'D', 'E'], 1),
+            $this->question('choice', 'Old first question', ['A', 'B', 'C', 'D'], 1),
             $this->question('ox', 'Old second question', [], 2),
         ]);
         DB::table('members')->where('idx', 1)->update(['heart_balance' => 100]);
@@ -703,8 +703,8 @@ class QuizFeatureTest extends TestCase
             'idol_idx' => 104,
             'cover_image' => $coverImage,
             'questions' => [
-                $this->question('image', 'Updated image question', ['New A', 'New B', 'New C', 'New D', 'New E'], 2, $questionImage),
-                $this->question('choice', 'Updated choice question', ['One', 'Two', 'Three', 'Four', 'Five'], 3),
+                $this->question('image', 'Updated image question', ['New A', 'New B', 'New C', 'New D'], 2, $questionImage),
+                $this->question('choice', 'Updated choice question', ['One', 'Two', 'Three', 'Four'], 3),
                 $this->question('ox', 'Updated OX question', [], 1),
             ],
         ])->assertRedirect(route('quizzes.show', $quizIdx))->assertSessionHas('quiz_updated', true);
@@ -719,7 +719,7 @@ class QuizFeatureTest extends TestCase
         $this->assertSame(3, DB::table('quiz_questions')->where('quiz_idx', $quizIdx)->where('quiz_version', 2)->count());
         $newImageQuestion = DB::table('quiz_questions')->where('quiz_idx', $quizIdx)->where('quiz_version', 2)->where('question_order', 1)->first();
         $this->assertSame('Updated image question', $newImageQuestion->prompt);
-        $this->assertSame(5, DB::table('quiz_question_choices')->where('question_idx', $newImageQuestion->idx)->count());
+        $this->assertSame(4, DB::table('quiz_question_choices')->where('question_idx', $newImageQuestion->idx)->count());
         $this->assertTrue(Storage::disk('public')->exists(substr($newImageQuestion->image_path, strlen('storage/'))));
         $editResponse = $this->withSession(['member_idx' => 1])->get(route('quizzes.edit', $quizIdx))->assertOk();
         $editResponse->assertSee('data-existing-image="'.\App\Support\ManagedImageStorage::publicUrl($updatedQuiz->cover_image_path).'"', false)
@@ -773,7 +773,7 @@ class QuizFeatureTest extends TestCase
     {
         $payload = [
             'title' => 'Admin Edited Title', 'quiz_version' => 1, 'idol_category' => 'boy', 'idol_idx' => 101,
-            'questions' => [$this->question('choice', 'Changed prompt', ['A', 'B', 'C', 'D', 'E'], 1)],
+            'questions' => [$this->question('choice', 'Changed prompt', ['A', 'B', 'C', 'D'], 1)],
         ];
         $this->withSession(['member_idx' => 2])->put(route('quizzes.update', $this->quizIdx), $payload)->assertForbidden();
         $this->withSession(['member_idx' => 3])->put(route('quizzes.update', $this->quizIdx), $payload)
@@ -785,12 +785,12 @@ class QuizFeatureTest extends TestCase
     public function test_edit_keeps_existing_image_question_when_no_replacement_is_uploaded(): void
     {
         $image = $this->quizImageUpload('original-question.png');
-        $quizIdx = $this->createQuiz([$this->question('image', 'Keep this image', ['A', 'B', 'C', 'D', 'E'], 1, $image)]);
+        $quizIdx = $this->createQuiz([$this->question('image', 'Keep this image', ['A', 'B', 'C', 'D'], 1, $image)]);
         $originalQuestion = DB::table('quiz_questions')->where('quiz_idx', $quizIdx)->where('quiz_version', 1)->first();
         $this->withSession(['member_idx' => 1])->put(route('quizzes.update', $quizIdx), [
             'title' => 'Test Quiz', 'quiz_version' => 1, 'idol_category' => 'boy', 'idol_idx' => 101,
             'questions' => [[
-                'type' => 'image', 'prompt' => 'Updated prompt', 'choices' => ['A', 'B', 'C', 'D', 'E'],
+                'type' => 'image', 'prompt' => 'Updated prompt', 'choices' => ['A', 'B', 'C', 'D'],
                 'correct_choice_order' => 1, 'existing_question_idx' => $originalQuestion->idx,
             ]],
         ])->assertRedirect(route('quizzes.show', $quizIdx));
@@ -805,8 +805,8 @@ class QuizFeatureTest extends TestCase
         $cover = $this->quizImageUpload('cover.png');
         $quizLocation = $this->withSession(['member_idx' => 1])->post(route('quizzes.store'), [
             'title' => 'Mixed Question Types', 'idol_category' => 'girl_group', 'idol_idx' => 104, 'cover_image' => $cover, 'questions' => [
-                $this->question('image', 'Which one?', ['A', 'B', 'C', 'D', 'E'], 4, $image),
-                $this->question('choice', 'Select two', ['One', 'Two', 'Three', 'Four', 'Five'], 2),
+                $this->question('image', 'Which one?', ['A', 'B', 'C', 'D'], 4, $image),
+                $this->question('choice', 'Select two', ['One', 'Two', 'Three', 'Four'], 2),
                 $this->question('ox', 'The sky is blue.', [], 1),
             ],
         ])->assertRedirect()->headers->get('Location');
@@ -827,7 +827,7 @@ class QuizFeatureTest extends TestCase
             ->assertDontSee('quiz-detail-author');
         $questions = DB::table('quiz_questions')->where('quiz_idx', $createdIdx)->orderBy('question_order')->get();
         $this->assertSame(['image', 'choice', 'ox'], $questions->pluck('question_type')->all());
-        $this->assertSame(5, DB::table('quiz_question_choices')->where('question_idx', $questions[0]->idx)->count());
+        $this->assertSame(4, DB::table('quiz_question_choices')->where('question_idx', $questions[0]->idx)->count());
         $this->assertSame('O', DB::table('quiz_question_choices')->where('question_idx', $questions[2]->idx)->where('choice_order', 1)->value('choice_text'));
         $this->assertTrue(Storage::disk('public')->exists(substr($questions[0]->image_path, strlen('storage/'))));
         $this->withSession(['member_idx' => 1])->get(route('quizzes.show', $createdIdx))
@@ -859,7 +859,7 @@ class QuizFeatureTest extends TestCase
         $this->withSession(['member_idx' => 1])->from(route('quizzes.create'))
             ->post(route('quizzes.store'), [
                 'idol_category' => 'boy', 'idol_idx' => 101,
-                'questions' => [$this->question('choice', 'A valid question', ['A', 'B', 'C', 'D', 'E'], 1)],
+                'questions' => [$this->question('choice', 'A valid question', ['A', 'B', 'C', 'D'], 1)],
             ])->assertRedirect(route('quizzes.create'))->assertSessionHas('quiz_alert');
 
         $this->assertSame(1, DB::table('quizzes')->count());
@@ -914,7 +914,7 @@ class QuizFeatureTest extends TestCase
             ->assertSee(__('quiz.back_to_quiz_list'))->assertDontSee(__('quiz.random_dummy_retry'))
             ->assertSeeInOrder(['quiz-result-summary', 'quiz-result-reward', 'data-quiz-like', 'quiz-result-answers']);
 
-        $quizIdx = $this->createQuiz([$this->question('choice', 'Incorrect result', ['A', 'B', 'C', 'D', 'E'], 2)]);
+        $quizIdx = $this->createQuiz([$this->question('choice', 'Incorrect result', ['A', 'B', 'C', 'D'], 2)]);
         $this->withSession(['member_idx' => 2])->post(route('quizzes.answer', $quizIdx), [
             'question_order' => 1, 'selected_choice_order' => 1,
         ])->assertRedirect();
@@ -1145,7 +1145,7 @@ class QuizFeatureTest extends TestCase
     public function test_multi_question_refresh_starts_at_question_one_and_only_final_submission_persists_answers(): void
     {
         $quizIdx = $this->createQuiz([
-            $this->question('choice', 'First', ['A', 'B', 'C', 'D', 'E'], 1),
+            $this->question('choice', 'First', ['A', 'B', 'C', 'D'], 1),
             $this->question('ox', 'Second', [], 2),
         ]);
         $url = route('quizzes.answer', $quizIdx);
@@ -1192,8 +1192,8 @@ class QuizFeatureTest extends TestCase
     public function test_multi_question_navigation_keeps_answers_until_final_submission_and_grades_latest_choices(): void
     {
         $quizIdx = $this->createQuiz([
-            $this->question('choice', 'First navigation question', ['A', 'B', 'C', 'D', 'E'], 1),
-            $this->question('choice', 'Second navigation question', ['A', 'B', 'C', 'D', 'E'], 2),
+            $this->question('choice', 'First navigation question', ['A', 'B', 'C', 'D'], 1),
+            $this->question('choice', 'Second navigation question', ['A', 'B', 'C', 'D'], 2),
         ]);
         $answerUrl = route('quizzes.answer', $quizIdx);
 
@@ -1234,7 +1234,7 @@ class QuizFeatureTest extends TestCase
         foreach ([1 => 3, 2 => 5, 3 => 10] as $questionCount => $expectedAmount) {
             $questions = [];
             for ($order = 1; $order <= $questionCount; $order++) {
-                $questions[] = $this->question('choice', 'Question '.$order, ['A', 'B', 'C', 'D', 'E'], 1);
+                $questions[] = $this->question('choice', 'Question '.$order, ['A', 'B', 'C', 'D'], 1);
             }
             $quizIdx = $this->createQuiz($questions, 'Reward Count '.$questionCount);
             $answers = array_fill(1, $questionCount, 1);
@@ -1254,7 +1254,7 @@ class QuizFeatureTest extends TestCase
         $weekStart = Carbon::parse('2026-10-19 00:00:00', 'Asia/Seoul');
         $weekEnd = $weekStart->copy()->addWeek();
         $secondQuizIdx = $this->createQuiz([
-            $this->question('choice', 'Another quiz', ['A', 'B', 'C', 'D', 'E'], 1),
+            $this->question('choice', 'Another quiz', ['A', 'B', 'C', 'D'], 1),
         ], 'Another Quiz');
 
         $this->recordCompletedAttempt($this->quizIdx, 2, $weekStart->copy(), false, false);
@@ -1330,7 +1330,7 @@ class QuizFeatureTest extends TestCase
         DB::table('members')->insert($fourthMember);
         $weekStart = Carbon::parse('2026-10-19 00:00:00', 'Asia/Seoul');
         $secondQuizIdx = $this->createQuiz([
-            $this->question('choice', 'Another quiz', ['A', 'B', 'C', 'D', 'E'], 1),
+            $this->question('choice', 'Another quiz', ['A', 'B', 'C', 'D'], 1),
         ], 'Another Quiz');
 
         $this->recordCompletedAttempt($this->quizIdx, 2, $weekStart->copy()->setTime(8, 0));
@@ -1351,10 +1351,10 @@ class QuizFeatureTest extends TestCase
         DB::table('members')->where('idx', 3)->update(['member_level' => 1]);
         $weekStart = Carbon::parse('2026-10-19 00:00:00', 'Asia/Seoul');
         $secondQuizIdx = $this->createQuiz([
-            $this->question('choice', 'Second quiz question', ['A', 'B', 'C', 'D', 'E'], 1),
+            $this->question('choice', 'Second quiz question', ['A', 'B', 'C', 'D'], 1),
         ], 'Second Quiz');
         $thirdQuizIdx = $this->createQuiz([
-            $this->question('choice', 'Third quiz question', ['A', 'B', 'C', 'D', 'E'], 1),
+            $this->question('choice', 'Third quiz question', ['A', 'B', 'C', 'D'], 1),
         ], 'Third Quiz');
 
         foreach ([2, 3] as $memberIdx) {
@@ -1377,7 +1377,7 @@ class QuizFeatureTest extends TestCase
         $this->travelTo(Carbon::parse('2026-10-25 12:00:00', 'Asia/Seoul'));
         $weekStart = Carbon::parse('2026-10-12 00:00:00', 'Asia/Seoul');
         $secondQuizIdx = $this->createQuiz([
-            $this->question('choice', 'Another quiz', ['A', 'B', 'C', 'D', 'E'], 1),
+            $this->question('choice', 'Another quiz', ['A', 'B', 'C', 'D'], 1),
         ], 'Another Quiz');
         $this->recordCompletedAttempt($this->quizIdx, 2, $weekStart->copy()->setTime(8, 0));
         $this->recordCompletedAttempt($secondQuizIdx, 2, $weekStart->copy()->addDay()->setTime(8, 0));
@@ -1411,7 +1411,7 @@ class QuizFeatureTest extends TestCase
         $this->withSession(['member_idx' => 4])->post($url, ['question_order' => 1, 'selected_choice_order' => 2])->assertForbidden();
         $this->withSession(['member_idx' => 4])->get(route('quizzes.create'))->assertForbidden();
         $this->withSession(['member_idx' => 4])->post(route('quizzes.store'), ['questions' => [
-            $this->question('choice', 'Unauthorized create', ['A', 'B', 'C', 'D', 'E'], 1),
+            $this->question('choice', 'Unauthorized create', ['A', 'B', 'C', 'D'], 1),
         ]])->assertForbidden();
         $this->assertSame(0, DB::table('quiz_attempts')->count());
         $this->assertSame(0, DB::table('heart_histories')->count());

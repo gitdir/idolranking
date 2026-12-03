@@ -743,10 +743,10 @@ class RankingLinksTest extends TestCase
             && str_contains($seo['description'], '한국어 소개'));
 
         $this->withSession(['locale' => 'ko'])->get('/ranking/idol')->assertOk()->assertSee('별하');
-        $this->withSession(['locale' => 'en'])->get('/ranking/idol')->assertOk()->assertSee('Stella');
+        $this->withSession(['locale' => 'en'])->get('/ranking/idol')->assertOk()->assertSee('Canonical English');
         $this->withSession(['locale' => 'en'])->get(\App\Support\PublicUrl::idol(11))->assertOk()
-            ->assertSee('Stella')->assertSee('English bio')
-            ->assertSee('<meta property="og:title" content="Stella | IDOL RANKING">', false)
+            ->assertSee('Canonical English')->assertSee('English bio')
+            ->assertSee('<meta property="og:title" content="Canonical English | IDOL RANKING">', false)
             ->assertSee('<meta property="og:description" content="English bio">', false);
     }
 
@@ -780,6 +780,7 @@ class RankingLinksTest extends TestCase
         $this->addRealRecords();
         $unsafeName = '<script>alert(1)</script>';
         $unsafeDescription = '<img src=x onerror=alert(2)>';
+        DB::table('idols')->where('idx', 11)->update(['english_name' => $unsafeName]);
         DB::table('idol_localizations')->insert([
             ['idol_idx' => 11, 'language_code' => 'en', 'localized_name' => $unsafeName, 'description' => $unsafeDescription, 'created_at' => now(), 'updated_at' => now()],
         ]);
