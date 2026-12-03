@@ -92,6 +92,7 @@
             <button class="admin-action-button" type="button" data-add-localization>언어 추가</button>
         </header>
         <input type="hidden" name="multilingual_data_present" value="1">
+        @include('admin.idols.partials.translation-controls')
         <p class="admin-multilingual-feedback" data-language-feedback role="status" aria-live="polite"></p>
         <p class="admin-multilingual-empty" data-localization-empty @if(count($multilingualLocalizations) > 0) hidden @endif>등록된 다국어 정보가 없습니다. 오른쪽 위 언어 추가 버튼으로 첫 언어를 추가할 수 있습니다.</p>
         <div class="admin-multilingual-rows" data-localization-rows data-next-index="{{ $nextLocalizationIndex }}">

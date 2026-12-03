@@ -86,6 +86,10 @@ class IdolController extends Controller
                 ];
             })->all();
         }
+        $shownLanguages = array_column($multilingualLocalizations, 'language_code');
+        foreach (array_diff(array_keys(config('locales.public')), $shownLanguages) as $languageCode) {
+            $multilingualLocalizations[] = ['language_code' => $languageCode, 'aliases' => []];
+        }
         $groupIdx = $idol->type === 'individual'
             ? DB::table('idol_group_members')->where('individual_idx', $idx)->value('group_idx')
             : null;

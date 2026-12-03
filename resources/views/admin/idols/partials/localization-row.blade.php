@@ -1,32 +1,30 @@
 @php
     $languageCode = (string) ($localization['language_code'] ?? '');
     $isEnglish = $languageCode === 'en';
-    $isOtherLanguage = $languageCode !== '' && !in_array($languageCode, ['en', 'ko', 'ja', 'zh-CN', 'zh-TW', 'th', 'vi'], true);
+    $languageLabels = config('locales.admin_labels');
+    $choices = array_merge(array_keys(config('locales.public')), ['zh-TW']);
+    $predefined = in_array($languageCode, array_keys(config('locales.public')), true);
+    $isOtherLanguage = $languageCode !== '' && !in_array($languageCode, $choices, true);
     $isExistingLanguage = !empty($localization['is_existing']) && empty($template);
     $localizedName = $isEnglish ? $canonicalEnglishName : ($localization['localized_name'] ?? '');
     $aliases = array_values($localization['aliases'] ?? []);
-    $languageLabels = ['en' => '영어', 'ko' => '한국어', 'ja' => '일본어', 'zh-CN' => '중국어 간체', 'zh-TW' => '중국어 번체', 'th' => '태국어', 'vi' => '베트남어'];
     $languageLabel = $languageLabels[$languageCode] ?? ($languageCode !== '' ? '기타' : '새 언어');
 @endphp
-<article class="admin-multilingual-row" data-localization-row data-row-index="{{ $index }}" data-existing-language="{{ $isExistingLanguage ? 'true' : 'false' }}">
-    <header class="admin-multilingual-card-header">
+<details class="admin-multilingual-row" data-localization-row data-row-index="{{ $index }}" data-existing-language="{{ ($isExistingLanguage || $predefined) ? 'true' : 'false' }}" @if(!empty($template) || $errors->has('localizations.'.$index.'.*')) open @endif>
+    <summary class="admin-multilingual-card-header">
         <h3 data-language-label>{{ $languageLabel }}{{ $languageCode !== '' ? ' ('.$languageCode.')' : '' }}</h3>
         @if($isExistingLanguage)
             <span>기존 언어</span>
         @endif
-    </header>
+    </summary>
     <div class="admin-multilingual-fields">
         <label class="admin-multilingual-language-field">
             <span>언어</span>
-            <select data-language-choice @disabled($isExistingLanguage)>
+            <select data-language-choice @disabled($isExistingLanguage || $predefined)>
                 <option value="">언어 선택</option>
-                <option value="en" @selected($languageCode === 'en')>영어 (en)</option>
-                <option value="ko" @selected($languageCode === 'ko')>한국어 (ko)</option>
-                <option value="ja" @selected($languageCode === 'ja')>일본어 (ja)</option>
-                <option value="zh-CN" @selected($languageCode === 'zh-CN')>중국어 간체 (zh-CN)</option>
-                <option value="zh-TW" @selected($languageCode === 'zh-TW')>중국어 번체 (zh-TW)</option>
-                <option value="th" @selected($languageCode === 'th')>태국어 (th)</option>
-                <option value="vi" @selected($languageCode === 'vi')>베트남어 (vi)</option>
+                @foreach ($choices as $choice)
+                    <option value="{{ $choice }}" @selected($languageCode === $choice)>{{ $languageLabels[$choice] }} ({{ $choice }})</option>
+                @endforeach
                 <option value="other" @selected($isOtherLanguage)>기타</option>
             </select>
             <input type="text" value="{{ $isOtherLanguage ? $languageCode : '' }}" maxlength="10" pattern="[a-z]{2,3}(-[A-Za-z0-9]{2,8})*" placeholder="예: fr" aria-label="사용자 지정 언어 코드" data-custom-language-code @if(!$isOtherLanguage) hidden @endif @disabled($isExistingLanguage)>
@@ -72,9 +70,9 @@
             @endforeach
         </div>
     </section>
-    @if(!$isEnglish)
+    @if(!$predefined && !$isEnglish)
         <footer class="admin-multilingual-row-actions"><button class="admin-multilingual-delete" type="button" data-remove-localization>이 언어 삭제</button></footer>
-    @else
+    @elseif($isEnglish)
         <footer class="admin-multilingual-row-actions"><small>영어 이름은 기본 정보에서 관리합니다.</small></footer>
     @endif
-</article>
+</details>

@@ -488,7 +488,7 @@ class AdminIdolRegistrationRequestTest extends TestCase
         ]);
     }
 
-    public function test_multilingual_editor_has_one_add_button_and_an_empty_state_without_localizations(): void
+    public function test_multilingual_editor_predefines_all_public_locales_without_saved_localizations(): void
     {
         $this->database();
         DB::table('idols')->insert([
@@ -497,10 +497,65 @@ class AdminIdolRegistrationRequestTest extends TestCase
         ]);
 
         $response = $this->withSession(['member_idx' => 1])->get('/admin/idols/72/edit')->assertOk()
-            ->assertSee('data-localization-empty', false)
-            ->assertSee('오른쪽 위 언어 추가 버튼으로 첫 언어를 추가할 수 있습니다.');
+            ->assertSee('AI 자동 번역');
 
         $this->assertSame(1, substr_count($response->getContent(), 'data-add-localization'));
+        $editor = explode('<template data-localization-template>', $response->getContent(), 2)[0];
+        $this->assertSame(9, substr_count($editor, 'data-localization-row data-row-index'));
+    }
+
+    public function test_translation_preview_protects_names_and_reuses_a_translation_without_saving(): void
+    {
+        $this->database();
+        config(['cache.stores.idol-profile-translations.driver' => 'array', 'services.google_translate.api_key' => 'fixture']);
+        $http = \Illuminate\Support\Facades\Http::class;
+        $http::fake(function ($request) use ($http) {
+            $this->assertStringNotContainsString('하나', $request['q']);
+            $this->assertSame('ja', $request['target']);
+
+            return $http::response(['data' => ['translations' => [['translatedText' => $request['q']]]]]);
+        });
+        $data = ['source' => 'ko', 'target' => 'ja', 'field' => 'description',
+            'text' => '하나 소개입니다.', 'names' => ['하나', 'HANA'], 'official_name' => 'HANA'];
+
+        $this->withSession(['member_idx' => 1])->postJson('/admin/idol-profile-translations', $data)
+            ->assertOk()->assertJsonPath('text', 'HANA 소개입니다.');
+        $this->postJson('/admin/idol-profile-translations', $data)->assertOk();
+        $this->postJson('/admin/idol-profile-translations', array_replace($data, ['field' => 'localized_name']))
+            ->assertUnprocessable();
+        $http::assertSentCount(1);
+        $this->assertDatabaseCount('idol_localizations', 0);
+    }
+
+    public function test_backfill_estimates_retries_and_saves_only_missing_fields(): void
+    {
+        $this->database();
+        config(['cache.stores.idol-profile-translations.driver' => 'array', 'services.google_translate.api_key' => 'fixture']);
+        DB::table('idols')->insert([
+            'idx' => 74, 'type' => 'group', 'gender' => 'female', 'name' => '하나', 'english_name' => 'HANA',
+            'status' => 'active', 'content' => '한국어 원문 소개',
+        ]);
+        DB::table('idol_localizations')->insert(array_map(fn (array $row) => $row + ['created_at' => now(), 'updated_at' => now()], [
+            ['idol_idx' => 74, 'language_code' => 'ko', 'description' => '한국어 원문 소개', 'agency' => '원본 소속사'],
+            ['idol_idx' => 74, 'language_code' => 'ja', 'description' => null, 'agency' => '公式事務所'],
+        ]));
+        $http = \Illuminate\Support\Facades\Http::class;
+        $http::fakeSequence()->pushStatus(500)->push(['data' => ['translations' => [['translatedText' => '日本語で保存したグループ紹介']]]]);
+        $options = ['--source' => 'ko', '--target' => ['ja'], '--limit' => 1, '--after' => 73];
+
+        $this->artisan('idols:translate-profiles', $options + ['--dry-run' => true])
+            ->expectsOutputToContain('Estimated API characters: 9')->assertSuccessful();
+        $http::assertNothingSent();
+        $this->artisan('idols:translate-profiles', $options)->assertFailed();
+        $this->artisan('idols:translate-profiles', $options)->assertFailed();
+        $http::assertSentCount(1);
+        $this->artisan('idols:translate-profiles', $options + ['--retry-failed' => true])->assertSuccessful();
+        $this->artisan('idols:translate-profiles', $options)->assertSuccessful();
+        $http::assertSentCount(2);
+        $this->assertDatabaseHas('idol_localizations', [
+            'idol_idx' => 74, 'language_code' => 'ja', 'agency' => '公式事務所', 'description' => '日本語で保存したグループ紹介',
+        ]);
+        $this->assertDatabaseHas('idols', ['idx' => 74, 'name' => '하나', 'english_name' => 'HANA']);
     }
 
     public function test_admin_idol_edit_manages_country_specific_debut_dates(): void
@@ -880,6 +935,7 @@ class AdminIdolRegistrationRequestTest extends TestCase
                 'en' => ['localized_name' => 'Hana Reviewed', 'description' => "Reviewed EN\nintro"],
                 'ko' => ['localized_name' => '하나 검토', 'description' => ''],
                 'ja' => ['agency' => '検討事務所'],
+                'pt-BR' => ['description' => 'Uma apresentação revisada em português.'],
             ],
         ];
         $this->withSession(['member_idx' => 1])->post('/admin/idol-requests/12/save', $reviewPayload)
@@ -1105,7 +1161,7 @@ class AdminIdolRegistrationRequestTest extends TestCase
         $this->database();
         $payload = [
             'name' => 'HANA', 'english_name' => 'HANA', 'content' => 'Introduction',
-            'reviewed_localizations' => ['ja' => ['localized_name' => '花', 'description' => 'text']],
+            'reviewed_localizations' => ['fr' => ['localized_name' => '花', 'description' => 'text']],
         ];
 
         $this->withSession(['member_idx' => 1])->post('/admin/idol-requests/12/save', $payload)

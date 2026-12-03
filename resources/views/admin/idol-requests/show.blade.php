@@ -126,19 +126,26 @@
         <section class="admin-reviewed-localizations" aria-labelledby="reviewed-localizations-title">
             <h2 id="reviewed-localizations-title">관리자 검토 다국어 정보</h2>
             <p>제출 원문은 보존됩니다. 입력한 검토 값이 승인 정보에 반영되며, 비워 둔 값은 해당 언어의 제출 원문을 사용합니다.</p>
+            @if ($isPending)
+                @php
+                    $defaultSource = $requestLocalizations->flatten(1)
+                        ->first(fn ($row) => $row->text_role === 'submitted' && filled($row->description))?->language_code;
+                @endphp
+                @include('admin.idols.partials.translation-controls')
+            @endif
             <div class="admin-review-grid">
                 @foreach ($reviewLanguageCodes as $languageCode)
                     @php
-                        $languageLabels = ['en' => '영어', 'ko' => '한국어', 'ja' => '일본어', 'zh-CN' => '중국어 (간체)', 'zh-TW' => '중국어 (번체)', 'th' => '태국어', 'vi' => '베트남어', 'und' => '언어 미확인'];
-                        $languageLabel = $languageLabels[$languageCode] ?? $languageCode;
+                        $languageLabel = config('locales.admin_labels')[$languageCode] ?? $languageCode;
+                        $languageRows = $requestLocalizations->get($languageCode, collect());
+                        $reviewedRow = $languageRows->firstWhere('text_role', 'reviewed');
+                        $submittedRow = $languageRows->firstWhere('text_role', 'submitted');
                     @endphp
-                    @php $reviewedRow = $requestLocalizations->get($languageCode, collect())->firstWhere('text_role', 'reviewed'); @endphp
-                    <fieldset class="admin-reviewed-language">
-                        <legend>{{ $languageLabel }}</legend>
-                        @if (in_array($languageCode, ['en', 'ko'], true))
+                    <details class="admin-reviewed-language" data-review-locale="{{ $languageCode }}" data-submitted="{{ json_encode((array) $submittedRow) }}" @if($errors->has('reviewed_localizations.'.$languageCode.'.*')) open @endif>
+                        <summary>{{ $languageLabel }} ({{ $languageCode }})</summary>
+                        <div class="admin-reviewed-language-fields">
                             <label><span>이름</span><input name="reviewed_localizations[{{ $languageCode }}][localized_name]" value="{{ old('reviewed_localizations.'.$languageCode.'.localized_name', $reviewedRow->localized_name ?? '') }}" maxlength="200" @disabled(!$isPending)></label>
                             <label><span>소개</span><textarea name="reviewed_localizations[{{ $languageCode }}][description]" rows="4" maxlength="1000" @disabled(!$isPending)>{{ old('reviewed_localizations.'.$languageCode.'.description', $reviewedRow->description ?? '') }}</textarea></label>
-                        @endif
                         <label><span>소속사</span><input name="reviewed_localizations[{{ $languageCode }}][agency]" value="{{ old('reviewed_localizations.'.$languageCode.'.agency', $reviewedRow->agency ?? '') }}" maxlength="200" @disabled(!$isPending)></label>
                         @if ($isIndividual)
                             <label><span>포지션</span><input name="reviewed_localizations[{{ $languageCode }}][position]" value="{{ old('reviewed_localizations.'.$languageCode.'.position', $reviewedRow->position ?? '') }}" maxlength="200" @disabled(!$isPending)></label>
@@ -146,7 +153,8 @@
                             <label><span>장르</span><input name="reviewed_localizations[{{ $languageCode }}][genre]" value="{{ old('reviewed_localizations.'.$languageCode.'.genre', $reviewedRow->genre ?? '') }}" maxlength="200" @disabled(!$isPending)></label>
                             <label><span>리더</span><input name="reviewed_localizations[{{ $languageCode }}][leader]" value="{{ old('reviewed_localizations.'.$languageCode.'.leader', $reviewedRow->leader ?? '') }}" maxlength="200" @disabled(!$isPending)></label>
                         @endif
-                    </fieldset>
+                        </div>
+                    </details>
                 @endforeach
             </div>
         </section>

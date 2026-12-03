@@ -53,6 +53,12 @@ return [
             'lock_path' => storage_path('framework/cache/data'),
         ],
 
+        'idol-profile-translations' => [
+            'driver' => 'file',
+            'path' => storage_path('app/private/idol-profile-translations'),
+            'lock_path' => storage_path('app/private/idol-profile-translations'),
+        ],
+
         'memcached' => [
             'driver' => 'memcached',
             'persistent_id' => env('MEMCACHED_PERSISTENT_ID'),

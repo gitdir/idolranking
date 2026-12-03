@@ -48,7 +48,12 @@ final class IdolLocalizationResolver
                 'name' => ($locale === 'ko'
                     ? $this->firstNonEmpty($current->localized_name ?? null, $fallback['name'], $fallback['english_name'])
                     : $this->firstNonEmpty($fallback['english_name'], $fallback['name'])) ?? '—',
-                'description' => $this->firstNonEmpty($current->description ?? null, $english->description ?? null, $fallback['content']),
+                'description' => $this->firstNonEmpty(
+                    $current->description ?? null,
+                    $locale === 'ko' && $this->isKoreanOriginal($fallback['content']) ? $fallback['content'] : null,
+                    $english->description ?? null,
+                    $fallback['content'],
+                ),
                 'agency' => $this->firstNonEmpty($current->agency ?? null, $english->agency ?? null, $fallback['agency']),
                 'position' => $this->firstNonEmpty($current->position ?? null, $english->position ?? null, $fallback['position']),
                 'genre' => $this->firstNonEmpty($current->genre ?? null, $english->genre ?? null, $fallback['genre']),
@@ -82,25 +87,39 @@ final class IdolLocalizationResolver
 
     public function indexableLocales(object $idol, ?Collection $profiles): array
     {
-        $locales = ['en'];
-        $fallback = $this->firstNonEmpty($profiles?->get('en')?->description, $idol->content ?? null);
-        $excluded = array_map($this->normalizedContent(...), [$fallback, $idol->name ?? null, $idol->english_name ?? null]);
+        $supported = array_keys(config('locales.public'));
+        $profiles = ($profiles ?? collect())->only($supported);
+        $base = $this->normalizedContent($idol->content ?? null);
+        $english = $this->normalizedContent($profiles->get('en')?->description);
+        $matchesBase = $profiles->filter(fn (object $profile) => $base !== ''
+            && $this->normalizedContent($profile->description) === $base);
+        $source = match (true) {
+            $this->isKoreanOriginal($base) => 'ko',
+            $matchesBase->count() === 1 => $matchesBase->keys()->first(),
+            $matchesBase->has('en') => 'en',
+            default => null,
+        };
 
-        // 이름이나 영어 대체 본문만 반복한 번역 행은 색인 대상에서 제외한다.
-        foreach ($profiles ?? [] as $locale => $profile) {
-            if ($locale === 'en') {
+        $eligible = [];
+        foreach ($supported as $locale) {
+            $profile = $profiles->get($locale);
+            $description = $this->normalizedContent($profile?->description);
+            if (trim((string) $profile?->description) === '' && $locale === $source) {
+                $description = $base;
+            }
+            if (preg_match_all('/\p{L}/u', $description) < 8
+                || in_array($description, ['comingsoon', 'nodescription', 'notavailable', 'tobedetermined'], true)
+                || in_array($description, array_map($this->normalizedContent(...), [
+                    $idol->name ?? null, $idol->english_name ?? null, $profile?->localized_name,
+                ]), true)
+                || ($locale !== $source && $description === $base)
+                || ($locale !== $source && $locale !== 'en' && $description === $english)) {
                 continue;
             }
-            $description = $this->normalizedContent($profile->description);
-            if (preg_match_all('/\p{L}/u', $description) >= 8
-                && !in_array($description, $excluded, true)
-                && $description !== $this->normalizedContent($profile->localized_name)
-                && !in_array($description, ['comingsoon', 'nodescription', 'notavailable', 'tobedetermined'], true)) {
-                $locales[] = $locale;
-            }
+            $eligible[] = $locale;
         }
 
-        return $locales;
+        return $eligible;
     }
 
     private function normalizedContent(?string $value): string
@@ -108,6 +127,14 @@ final class IdolLocalizationResolver
         $text = html_entity_decode(strip_tags($value ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8');
 
         return preg_replace('/[^\p{L}\p{N}]+/u', '', mb_strtolower($text)) ?? '';
+    }
+
+    private function isKoreanOriginal(?string $text): bool
+    {
+        $text = $this->normalizedContent($text);
+        $hangul = preg_match_all('/\p{Hangul}/u', $text);
+
+        return $hangul >= 4 && $hangul * 2 >= preg_match_all('/\p{L}/u', $text);
     }
 
     public function addPublicNameSearch(Builder $query, string $keyword): void

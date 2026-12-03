@@ -85,7 +85,7 @@ class IdolRegistrationRequestController extends Controller
             ->groupBy('language_code');
         $requestDebuts = DB::table('idol_registration_request_debuts')->where('request_idx', $idx)
             ->orderBy('debut_date')->orderBy('country_code')->get();
-        $reviewLanguageCodes = $requestLocalizations->keys()->merge(['en', 'ko'])->unique()->sort()->values();
+        $reviewLanguageCodes = $requestLocalizations->keys()->merge(array_keys(config('locales.public')))->unique()->sort()->values();
         $duplicateSearchNames = collect([$registrationRequest->english_name, $registrationRequest->name])
             ->merge($requestLocalizations->flatten(1)->pluck('localized_name'))
             ->filter(fn ($name): bool => is_string($name) && trim($name) !== '')
@@ -427,7 +427,7 @@ class IdolRegistrationRequestController extends Controller
         $profileFields = $isIndividual ? ['agency', 'position'] : ['agency', 'genre', 'leader'];
         $allowedFields = array_merge(['localized_name', 'description'], $profileFields);
         $allowedLanguages = DB::table('idol_registration_request_localizations')->where('request_idx', $requestIdx)
-            ->pluck('language_code')->merge(['en', 'ko'])->unique()->all();
+            ->pluck('language_code')->merge(array_keys(config('locales.public')))->unique()->all();
         $validated = Validator::make(['reviewed_localizations' => $input], [
             'reviewed_localizations' => ['array'],
             'reviewed_localizations.*' => ['array:'.implode(',', $allowedFields)],
@@ -477,7 +477,7 @@ class IdolRegistrationRequestController extends Controller
             $existing = DB::table('idol_registration_request_localizations')->where($key)->first();
             if ($existing !== null) {
                 DB::table('idol_registration_request_localizations')->where($key)->update($fields + ['updated_at' => $now]);
-            } else {
+            } elseif (array_filter($fields, fn ($value) => $value !== null) !== []) {
                 DB::table('idol_registration_request_localizations')->insert($key + array_merge(array_fill_keys([
                     'localized_name', 'description', 'agency', 'position', 'genre', 'leader',
                 ], null), $fields) + [

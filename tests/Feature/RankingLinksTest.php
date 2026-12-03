@@ -483,20 +483,25 @@ class RankingLinksTest extends TestCase
         $this->database();
         $this->addRealRecords();
         DB::table('idols')->where('idx', 11)->update(['slug' => 'phase-idol']);
-        DB::table('idols')->where('idx', 12)->update(['slug' => 'phase-english-only']);
+        DB::table('idols')->where('idx', 12)->update(['slug' => 'phase-english-only', 'content' => 'An English introduction for this idol.']);
         DB::table('idols')->where('idx', 13)->update(['slug' => 'phase-group']);
         DB::table('idols')->where('idx', 14)->update(['slug' => 'phase-hidden', 'status' => 'inactive']);
         DB::table('idol_group_members')->insert(['individual_idx' => 11, 'group_idx' => 13]);
         DB::table('idol_localizations')->insert([
+            ['idol_idx' => 12, 'language_code' => 'en', 'localized_name' => null, 'description' => 'An English introduction for this idol.'],
             ['idol_idx' => 11, 'language_code' => 'en', 'localized_name' => 'Canonical English', 'description' => 'English introduction to this idol.'],
             ['idol_idx' => 11, 'language_code' => 'ko', 'localized_name' => '현지화 & 아이돌', 'description' => '이 아이돌은 무대와 음악을 통해 팬들과 소통합니다.'],
             ['idol_idx' => 11, 'language_code' => 'ja', 'localized_name' => 'アイドル名', 'description' => null],
             ['idol_idx' => 11, 'language_code' => 'pt-BR', 'localized_name' => 'Nome em português', 'description' => '<p>English introduction to this idol!</p>'],
             ['idol_idx' => 11, 'language_code' => 'id', 'localized_name' => 'Idol Aktif', 'description' => 'Idol Aktif'],
+            ['idol_idx' => 13, 'language_code' => 'en', 'localized_name' => null, 'description' => 'The group performs at festivals and releases original music.'],
             ['idol_idx' => 13, 'language_code' => 'es', 'localized_name' => null, 'description' => 'El grupo actúa en festivales y publica música original.'],
             ['idol_idx' => 11, 'language_code' => 'th', 'localized_name' => 'ไอดอลตัวอย่าง', 'description' => 'ไอดอลคนนี้สื่อสารกับแฟนคลับผ่านดนตรีและการแสดงบนเวที'],
             ['idol_idx' => 13, 'language_code' => 'vi', 'localized_name' => 'Nhóm nhạc mẫu', 'description' => 'Nhóm biểu diễn tại các lễ hội âm nhạc và phát hành ca khúc tự sáng tác.'],
             ['idol_idx' => 14, 'language_code' => 'ko', 'localized_name' => '숨김 그룹', 'description' => '이 그룹의 다국어 소개는 공개 상태에서만 표시됩니다.'],
+        ]);
+        DB::table('idols')->where('idx', 11)->update([
+            'content' => DB::table('idol_localizations')->where('idol_idx', 11)->where('language_code', 'ko')->value('description'),
         ]);
         foreach (range(100, 130) as $idx) {
             DB::table('fan_posts')->insert([
@@ -585,6 +590,25 @@ class RankingLinksTest extends TestCase
             '/ko/idol/phase-idol', '/group/phase-hidden', '/vi/idol/phase-idol', '/th/group/phase-group'] as $path) {
             $this->assertStringNotContainsString($path, $sitemap);
         }
+    }
+
+    public function test_korean_original_is_indexable_but_its_english_fallback_is_not(): void
+    {
+        $this->enablePrefixedPublicUrls();
+        $this->database();
+        $this->addRealRecords();
+        $original = '한국어로 작성한 그룹의 공식 소개입니다.';
+        DB::table('idols')->where('idx', 13)->update(['slug' => 'korean-original', 'content' => $original]);
+        DB::table('idol_localizations')->insert([
+            'idol_idx' => 13, 'language_code' => 'ko', 'description' => $original,
+        ]);
+
+        $this->get('/group/korean-original')->assertOk()->assertSee($original)->assertDontSee('noindex, follow', false);
+        $this->get('/en/group/korean-original')->assertOk()->assertSee($original)->assertSee('noindex, follow', false)
+            ->assertDontSee('hreflang=', false);
+        $sitemap = $this->get('/sitemap.xml')->assertOk()->streamedContent();
+        $this->assertStringContainsString('<loc>'.url('/group/korean-original').'</loc>', $sitemap);
+        $this->assertStringNotContainsString('/en/group/korean-original', $sitemap);
     }
 
     public function test_ranking_share_keeps_the_selected_month_and_category_without_changing_canonical_urls(): void
