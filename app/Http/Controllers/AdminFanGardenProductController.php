@@ -80,6 +80,38 @@ final class AdminFanGardenProductController extends Controller
         return response()->json(['idx' => $copyIdx, 'products' => $this->products()], 201);
     }
 
+    public function destroy(Request $request, int $idx)
+    {
+        $admin = $request->attributes->get('currentMember');
+        abort_unless(FanGarden::isAdmin($admin), 403);
+        $permanent = DB::transaction(function () use ($idx): bool {
+            $item = $this->lockProduct($idx);
+            abort_unless(str_starts_with($item->item_code, 'product-'), 403);
+
+            $dependent = DB::table('fan_garden_inventory')->where('item_idx', $idx)->exists()
+                || DB::table('fan_garden_item_transactions')->where('item_idx', $idx)->exists()
+                || DB::table('fan_garden_gifts')->where('item_idx', $idx)->exists()
+                || DB::table('fan_garden_flowers')->where('item_idx', $idx)->orWhere('seed_item_idx', $idx)->exists()
+                || DB::table('fan_garden_growth_images')->where('item_idx', $idx)->exists()
+                || DB::table('fan_garden_seed_flower_weights')->where('seed_item_idx', $idx)->orWhere('flower_item_idx', $idx)->exists();
+
+            if ($dependent) {
+                DB::table('fan_garden_items')->where('idx', $idx)->update([
+                    'deleted_at' => now('UTC'), 'is_active' => 0, 'is_on_sale' => 0,
+                    'welcome_enabled' => 0, 'welcome_auto_place' => 0, 'updated_at' => now('UTC'),
+                ]);
+                return false;
+            }
+
+            DB::table('fan_garden_item_translations')->where('item_idx', $idx)->delete();
+            DB::table('fan_garden_items')->where('idx', $idx)->delete();
+            DB::afterCommit(fn () => $this->removeUnusedImage($item->image_path));
+            return true;
+        });
+
+        return response()->json(['products' => $this->products(), 'permanent' => $permanent]);
+    }
+
     public function update(Request $request, int $idx)
     {
         $data = $this->details($request);
@@ -256,7 +288,7 @@ final class AdminFanGardenProductController extends Controller
     private function lockProduct(int $idx): object
     {
         $item = DB::table('fan_garden_items')->where('idx', $idx)
-            ->whereIn('item_type', ['placeable', 'background'])->lockForUpdate()->first();
+            ->whereIn('item_type', ['placeable', 'background'])->whereNull('deleted_at')->lockForUpdate()->first();
         abort_unless($item, 404);
         abort_unless(str_starts_with($item->item_code, 'welcome-') === request()->routeIs('admin.welcome-items.*'), 404);
         return $item;
@@ -282,14 +314,29 @@ final class AdminFanGardenProductController extends Controller
         $categories = config('fan_garden.product_categories');
 
         $items = DB::table('fan_garden_items as item')
-            ->whereIn('item.item_type', ['placeable', 'background'])->orderBy('item.sort_order')->orderBy('item.idx')
+            ->whereIn('item.item_type', ['placeable', 'background'])->whereNull('item.deleted_at')
+            ->orderBy('item.sort_order')->orderBy('item.idx')
             ->where('item.item_code', $welcome ? 'like' : 'not like', 'welcome-%')
             ->select('item.*')
             ->selectSub(FanGarden::successfulSales()->selectRaw('COUNT(*)')->whereColumn('item_idx', 'item.idx'), 'sold_quantity')
             ->get();
         $names = Names::forItems($items->pluck('idx'));
+        $ownedMembers = collect();
+        $usingMembers = collect();
+        if (!$welcome && $items->isNotEmpty()) {
+            $inventory = fn () => FanGarden::availableInventory(DB::table('fan_garden_inventory as inv'), now('UTC'))
+                ->whereIn('inv.item_idx', $items->pluck('idx'));
+            $ownedMembers = $inventory()->groupBy('inv.item_idx')
+                ->selectRaw('inv.item_idx, COUNT(DISTINCT inv.member_idx) AS member_count')->pluck('member_count', 'item_idx');
+            $usingMembers = $inventory()->join('fan_gardens as garden', 'garden.member_idx', '=', 'inv.member_idx')
+                ->where(fn ($query) => $query->whereColumn('garden.background_inventory_idx', 'inv.idx')
+                    ->orWhereExists(fn ($query) => $query->selectRaw('1')->from('fan_garden_placements as placement')
+                        ->whereColumn('placement.garden_idx', 'garden.idx')->whereColumn('placement.inventory_idx', 'inv.idx')))
+                ->groupBy('inv.item_idx')
+                ->selectRaw('inv.item_idx, COUNT(DISTINCT inv.member_idx) AS member_count')->pluck('member_count', 'item_idx');
+        }
 
-        return $items->map(function ($item) use ($categories, $names): array {
+        return $items->map(function ($item) use ($categories, $names, $ownedMembers, $usingMembers): array {
                 $translations = $names->get($item->idx, []);
                 $source = ($translations['ko'] ?? '') ?: $item->product_name;
                 $path = (string) $item->image_path;
@@ -312,6 +359,8 @@ final class AdminFanGardenProductController extends Controller
                     'is_on_sale' => (int) $item->is_on_sale, 'is_active' => (int) $item->is_active,
                     'welcome_enabled' => (int) $item->welcome_enabled,
                     'welcome_auto_place' => (int) $item->welcome_auto_place,
+                    'owning_members' => (int) $ownedMembers->get($item->idx, 0),
+                    'using_members' => (int) $usingMembers->get($item->idx, 0),
                 ];
             })->all();
     }
@@ -321,7 +370,14 @@ final class AdminFanGardenProductController extends Controller
         if (!preg_match('~\Afan-garden/products/[1-9][0-9]*/[0-9a-f-]{36}\.webp\z~D', $path)) return;
         try {
             if (DB::table('fan_garden_items')->useWritePdo()->where('image_path', $path)->exists()
-                || DB::table('fan_garden_growth_images')->useWritePdo()->where('image_path', $path)->exists()) return;
+                || DB::table('fan_garden_growth_images')->useWritePdo()->where('image_path', $path)->exists()
+                || DB::table('fan_garden_inventory as inventory')->useWritePdo()
+                    ->join('fan_garden_items as item', 'item.idx', '=', 'inventory.item_idx')->where('item.image_path', $path)->exists()
+                || DB::table('fan_garden_placements as placement')->useWritePdo()
+                    ->join('fan_garden_inventory as inventory', 'inventory.idx', '=', 'placement.inventory_idx')
+                    ->join('fan_garden_items as item', 'item.idx', '=', 'inventory.item_idx')->where('item.image_path', $path)->exists()
+                || DB::table('fan_garden_item_transactions as transaction')->useWritePdo()
+                    ->join('fan_garden_items as item', 'item.idx', '=', 'transaction.item_idx')->where('item.image_path', $path)->exists()) return;
             if (!Storage::disk('public')->delete($path)) report(new \RuntimeException('Could not remove a replaced Fan Garden product image.'));
         } catch (\Throwable $exception) {
             report($exception);

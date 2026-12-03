@@ -34,6 +34,7 @@ final class FanGarden
     public static function pendingWelcomeItems(string $memberColumn): Builder
     {
         return DB::table('fan_garden_items as item')->where('item.item_type', 'placeable')
+            ->whereNull('item.deleted_at')
             ->where('item.item_code', 'like', 'welcome-%')->where('item.is_active', 1)
             ->where('item.welcome_enabled', 1)->where('item.is_on_sale', 0)->whereNull('item.duration_days')
             ->where('item.image_path', '<>', '')->whereBetween('item.display_width', [1, self::WIDTH])
@@ -482,6 +483,7 @@ final class FanGarden
     private function saleProducts(Builder $query, bool $includeAdminOnly): Builder
     {
         return $query->whereIn('item.item_type', ['placeable', 'background'])
+            ->whereNull('item.deleted_at')
             ->where('item.item_code', 'not like', 'welcome-%')
             ->where('item.is_active', 1)->where('item.is_on_sale', 1)
             ->when(!$includeAdminOnly, fn ($query) => $query->where('item.is_admin_only', 0));
@@ -852,17 +854,19 @@ final class FanGarden
             ->where('inv.member_idx', $ownerIdx)
             ->when($ids !== null, fn ($query) => $query->whereIn('inv.idx', $ids));
 
-        return $this->availableInventory($query, $now ?? now('UTC'))
+        return self::availableInventory($query, $now ?? now('UTC'))
             ->orderBy('item.sort_order')->orderBy('inv.idx')
             ->get(['inv.*', 'item.item_type', 'item.category_code', 'item.image_path', 'item.display_width', 'item.display_height',
                 'item.is_flippable', 'item.is_rotatable', 'item.is_removable', 'item.is_deletable',
                 DB::raw('COALESCE('.FanGardenProductNames::expression().', item.item_code) AS name')])->keyBy('idx');
     }
 
-    private function availableInventory(Builder $query, \DateTimeInterface $now): Builder
+    public static function availableInventory(Builder $query, \DateTimeInterface $now): Builder
     {
         return $query->whereNull('inv.deleted_at')->whereNull('inv.expired_at')
-            ->where(fn ($query) => $query->whereNull('inv.expires_at')->orWhere('inv.expires_at', '>', $now));
+            ->where(fn ($query) => $query->whereNull('inv.expires_at')->orWhere('inv.expires_at', '>', $now))
+            ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('fan_garden_item_refunds as refund')
+                ->whereColumn('refund.inventory_idx', 'inv.idx'));
     }
 
     private function localizedItems(): \Illuminate\Database\Query\Builder

@@ -844,6 +844,7 @@ CREATE TABLE fan_garden_items (
     sort_order INT UNSIGNED NOT NULL DEFAULT 0 COMMENT '표시 순서',
     created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '생성 시각',
     updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '수정 시각',
+    deleted_at DATETIME(6) NULL COMMENT '관리자 상품 삭제 시각',
     PRIMARY KEY (idx),
     UNIQUE KEY uq_fg_item_code (item_code),
     KEY ix_fg_catalog (category_code, is_active, is_on_sale, sort_order)

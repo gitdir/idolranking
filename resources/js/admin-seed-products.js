@@ -144,12 +144,24 @@ if (section) {
 
     translations.bind(action => run(form, action));
     section.querySelector('[data-register-seed]').addEventListener('click', () => open());
-    rows.addEventListener('click', event => {
+    rows.addEventListener('click', async event => {
         const button = event.target.closest('[data-seed-action]');
         if (!button) return;
         const seed = products.find(product => String(product.idx) === button.closest('tr').dataset.seed);
         if (button.dataset.seedAction === 'edit') open(seed);
-        else openWeights(seed);
+        else {
+            if (busy || weightsDialog.open) return;
+            busy = true;
+            try {
+                await request('', 'GET');
+                busy = false;
+                openWeights(products.find(product => product.idx === seed.idx));
+            } catch (failure) {
+                window.alert(failure instanceof TypeError ? '연결에 실패했습니다. 다시 시도해 주세요.' : failure.message);
+            } finally {
+                busy = false;
+            }
+        }
     });
     form.addEventListener('submit', event => {
         event.preventDefault();
@@ -202,7 +214,9 @@ if (section) {
             const row = weightRows.insertRow();
             row.dataset.flower = flower.idx;
             cell(row, flower.name);
-            preview(row.insertCell(), flower.image, flower.name);
+            const imageCell = row.insertCell();
+            if (flower.image) preview(imageCell, flower.image, flower.name);
+            else imageCell.textContent = '미등록';
             cell(row, flower.base_weight);
             const input = document.createElement('input');
             input.type = 'number';

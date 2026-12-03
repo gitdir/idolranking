@@ -2135,6 +2135,13 @@ class FanGardenPreviewTest extends TestCase
         ])->assertCreated()->json('idx');
         $this->assertSame('1.000', \App\Support\FanGardenSeedProducts::catalog()['seeds']
             ->firstWhere('idx', $seed)->flowers->firstWhere('idx', $newFlower)->multiplier);
+        $modalFlowers = collect($this->getJson(route('admin.seed-products.index'))->assertOk()->json('products'))
+            ->firstWhere('idx', $seed)['flowers'];
+        $this->assertSame('새 꽃', collect($modalFlowers)->firstWhere('idx', $newFlower)['name']);
+        $this->assertNull(collect($modalFlowers)->firstWhere('idx', $newFlower)['image']);
+        $this->assertSame('벚꽃', collect($modalFlowers)->firstWhere('idx', $first)['name']);
+        $this->assertStringContainsString("test-{$first}-stage-7.webp", collect($modalFlowers)->firstWhere('idx', $first)['image']);
+        $this->assertEquals(0.5, collect($modalFlowers)->firstWhere('idx', $first)['multiplier']);
         $this->assertDatabaseMissing('fan_garden_seed_flower_weights', ['seed_item_idx' => $seed, 'flower_item_idx' => $newFlower]);
         $this->putJson($url, ['multipliers' => [$first => '1', $second => '10']])->assertOk();
         $this->assertDatabaseCount('fan_garden_seed_flower_weights', 1);
@@ -2396,6 +2403,89 @@ class FanGardenPreviewTest extends TestCase
             $this->assertSame($pixels, array_slice(getimagesize($disk->path($product->image_path)), 0, 2));
             $this->assertSame($display, [$product->display_width, $product->display_height]);
         }
+    }
+
+    public function test_general_product_member_counts_use_valid_distinct_inventory_and_active_placements(): void
+    {
+        $this->database();
+        DB::table('members')->insert([
+            ['idx' => 1, 'member_code' => 'countAdmin01', 'nickname' => 'Admin', 'member_level' => 10],
+            ['idx' => 2, 'member_code' => 'countMember02', 'nickname' => 'Member', 'member_level' => 1],
+        ]);
+        DB::table('fan_garden_items')->insert([
+            ['idx' => 100, 'item_code' => 'product-count-a', 'product_name' => '소품', 'category_code' => 'decorations',
+                'item_type' => 'placeable', 'image_path' => '', 'display_width' => 68, 'display_height' => 68],
+            ['idx' => 101, 'item_code' => 'product-count-b', 'product_name' => '배경', 'category_code' => 'backgrounds',
+                'item_type' => 'background', 'image_path' => '', 'display_width' => 900, 'display_height' => 440],
+        ]);
+        foreach ([
+            ['idx' => 1, 'member_idx' => 1, 'item_idx' => 100, 'acquisition_type' => 'purchase'],
+            ['idx' => 2, 'member_idx' => 1, 'item_idx' => 100, 'acquisition_type' => 'grant'],
+            ['idx' => 3, 'member_idx' => 2, 'item_idx' => 100, 'acquisition_type' => 'purchase', 'expired_at' => now()],
+            ['idx' => 4, 'member_idx' => 2, 'item_idx' => 100, 'acquisition_type' => 'grant', 'deleted_at' => now()],
+            ['idx' => 5, 'member_idx' => 2, 'item_idx' => 100, 'acquisition_type' => 'purchase'],
+            ['idx' => 6, 'member_idx' => 2, 'item_idx' => 101, 'acquisition_type' => 'grant'],
+        ] as $inventory) {
+            DB::table('fan_garden_inventory')->insert($inventory);
+        }
+        DB::table('fan_garden_item_transactions')->insert([
+            'idx' => 1, 'member_idx' => 2, 'item_idx' => 100, 'inventory_idx' => 5,
+            'transaction_type' => 'acquire', 'acquisition_reason' => 'purchase',
+            'heart_amount' => 0, 'operation_key' => 'count-refund',
+        ]);
+        DB::table('fan_garden_item_refunds')->insert([
+            'purchase_transaction_idx' => 1, 'inventory_idx' => 5, 'member_idx' => 2,
+            'administrator_idx' => 1, 'heart_amount' => 0, 'reason' => '검증',
+        ]);
+        foreach ([
+            ['idx' => 1, 'member_idx' => 1],
+            ['idx' => 2, 'member_idx' => 2, 'background_inventory_idx' => 6],
+        ] as $garden) {
+            DB::table('fan_gardens')->insert($garden);
+        }
+        DB::table('fan_garden_placements')->insert([
+            ['garden_idx' => 1, 'inventory_idx' => 1, 'position_x' => 100, 'position_y' => 200, 'z_index' => 1],
+            ['garden_idx' => 1, 'inventory_idx' => 2, 'position_x' => 200, 'position_y' => 200, 'z_index' => 2],
+        ]);
+
+        $products = $this->withSession(['member_idx' => 1])->get(route('admin.products.index'))->assertOk()->viewData('products');
+        $byId = collect($products)->keyBy('idx');
+        $this->assertSame([1, 1], [$byId[100]['owning_members'], $byId[100]['using_members']]);
+        $this->assertSame([1, 1], [$byId[101]['owning_members'], $byId[101]['using_members']]);
+    }
+
+    public function test_general_product_deletion_preserves_references_and_shared_images(): void
+    {
+        $this->database();
+        $disk = Storage::fake('public');
+        $path = 'fan-garden/products/100/123e4567-e89b-12d3-a456-426614174000.webp';
+        $disk->put($path, 'shared image');
+        DB::table('members')->insert(['idx' => 1, 'member_code' => 'deleteAdmin01', 'nickname' => 'Admin', 'member_level' => 10]);
+        $base = ['category_code' => 'decorations', 'item_type' => 'placeable', 'image_path' => $path,
+            'display_width' => 68, 'display_height' => 68];
+        DB::table('fan_garden_items')->insert(['idx' => 100, 'item_code' => 'product-original', 'product_name' => '원본 상품'] + $base);
+        DB::table('fan_garden_items')->insert(['idx' => 101, 'item_code' => 'product-copy', 'product_name' => '복사 상품'] + $base);
+        $url = route('admin.products.destroy', 100);
+        $this->deleteJson($url)->assertRedirect();
+        $this->withSession(['member_idx' => 1])->deleteJson($url)->assertOk()->assertJsonPath('permanent', true);
+        $this->assertDatabaseMissing('fan_garden_items', ['idx' => 100]);
+        $disk->assertExists($path);
+
+        DB::table('fan_garden_inventory')->insert(['idx' => 1, 'member_idx' => 1, 'item_idx' => 101,
+            'acquisition_type' => 'purchase', 'acquired_at' => now()]);
+        $this->deleteJson(route('admin.products.destroy', 101))->assertOk()->assertJsonPath('permanent', false);
+        $this->assertDatabaseHas('fan_garden_items', ['idx' => 101, 'is_active' => 0, 'is_on_sale' => 0]);
+        $this->assertNotNull(DB::table('fan_garden_items')->where('idx', 101)->value('deleted_at'));
+        $disk->assertExists($path);
+        $this->get(route('admin.products.index'))->assertOk()->assertDontSee('복사 상품');
+
+        $privatePath = 'fan-garden/products/102/123e4567-e89b-12d3-a456-426614174001.webp';
+        $disk->put($privatePath, 'unshared image');
+        DB::table('fan_garden_items')->insert(['idx' => 102, 'item_code' => 'product-unshared',
+            'product_name' => '독립 상품', 'image_path' => $privatePath] + array_diff_key($base, ['image_path' => true]));
+        $this->deleteJson(route('admin.products.destroy', 102))->assertOk()->assertJsonPath('permanent', true);
+        $disk->assertMissing($privatePath);
+        $this->deleteJson(route('admin.products.destroy', 102))->assertNotFound();
     }
 
     protected function database(): void

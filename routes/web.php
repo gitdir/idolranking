@@ -339,6 +339,7 @@ Route::prefix('admin')->name('admin.')->middleware(RequireAdmin::class)->group(f
         Route::post('/{idx}/copy', 'copy')->whereNumber('idx')->name('copy');
         Route::patch('/{idx}', 'update')->whereNumber('idx')->name('update');
         Route::post('/{idx}/image', 'updateImage')->whereNumber('idx')->name('image.update');
+        Route::delete('/{idx}', 'destroy')->whereNumber('idx')->name('destroy');
     });
     Route::get('/growth-settings', [\App\Http\Controllers\AdminFanGardenGrowthSettingsController::class, 'edit'])->name('growth-settings.edit');
     Route::put('/growth-settings', [\App\Http\Controllers\AdminFanGardenGrowthSettingsController::class, 'update'])->name('growth-settings.update');

@@ -16,7 +16,11 @@ final class AdminFanGardenSeedProductController extends Controller
 {
     public function index()
     {
-        return view('admin.seed-products.index', ['products' => $this->products()]);
+        $products = $this->products();
+        if (request()->expectsJson()) {
+            return response()->json(['products' => $products]);
+        }
+        return view('admin.seed-products.index', ['products' => $products]);
     }
 
     public function store(Request $request)
@@ -189,10 +193,10 @@ final class AdminFanGardenSeedProductController extends Controller
             'is_admin_only' => (bool) $seed->is_admin_only,
             'flowers' => $seed->flowers->map(fn ($flower) => [
                 'idx' => $flower->idx,
-                'name' => ($names->get($flower->idx)['ko'] ?? null) ?: $flower->product_name ?: '꽃 상품 '.$flower->idx,
-                'image' => $flower->stages->has(2)
-                    ? Storage::disk('public')->url($flower->stages[2]->image_path)
-                    : Storage::disk('public')->url($flower->image_path),
+                'name' => ($names->get($flower->idx)['ko'] ?? null) ?: $flower->product_name
+                    ?: __('fan_garden.flower_'.$flower->flower_species_code, [], 'ko'),
+                'image' => $flower->stages->has(7) && Storage::disk('public')->exists($flower->stages[7]->image_path)
+                    ? Storage::disk('public')->url($flower->stages[7]->image_path) : null,
                 'base_weight' => (int) $flower->appearance_weight,
                 'eligible_base_weight' => (int) $flower->eligible_weight,
                 'multiplier' => $flower->multiplier,

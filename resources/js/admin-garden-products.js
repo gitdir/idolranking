@@ -52,7 +52,7 @@ if (section) {
         rows.replaceChildren();
         if (!products.length) {
             const cell = rows.insertRow().insertCell();
-            cell.colSpan = welcome ? 8 : 9;
+            cell.colSpan = welcome ? 8 : 11;
             cell.textContent = welcome ? '등록된 웰컴 아이템이 없습니다. 상품을 등록해 주세요.' : '등록된 일반 상품이 없습니다.';
             return;
         }
@@ -78,6 +78,10 @@ if (section) {
             }
             cell(welcome ? (item.is_active ? '사용' : '미사용')
                 : `${item.is_active ? '사용' : '미사용'}${item.is_admin_only ? ' · 관리자 전용' : ''}`);
+            if (!welcome) {
+                cell(`${item.owning_members.toLocaleString('ko-KR')}명`);
+                cell(`${item.using_members.toLocaleString('ko-KR')}명`);
+            }
             if (welcome) {
                 for (const [field, { column, label }] of Object.entries(welcomeOptions)) {
                     const toggle = document.createElement('input');
@@ -103,6 +107,12 @@ if (section) {
                 copy.dataset.copyProduct = '';
                 copy.textContent = '복사';
                 actions.append(copy);
+                const remove = document.createElement('button');
+                remove.type = 'button';
+                remove.className = 'admin-danger-button';
+                remove.dataset.deleteProduct = '';
+                remove.textContent = '삭제';
+                actions.append(remove);
             }
             if (welcome) {
                 const test = document.createElement('button');
@@ -287,6 +297,16 @@ if (section) {
             runWelcomeAction(button, async () => {
                 await request(`/${item.idx}/test-grant`, 'POST');
                 welcomeStatus.textContent = `${item.name} 1개를 내 인벤토리에 지급했습니다.`;
+            });
+        } else if ('deleteProduct' in button.dataset) {
+            if (busy || dialog.open || !window.confirm(`${item.name} 상품을 삭제하시겠습니까?`)) return;
+            busy = true;
+            button.disabled = true;
+            request(`/${item.idx}`, 'DELETE').catch(exception => {
+                window.alert(exception.message);
+            }).finally(() => {
+                busy = false;
+                button.disabled = false;
             });
         } else if ('copyProduct' in button.dataset) {
             if (busy || dialog.open || !window.confirm(`${item.name} 상품을 복사하시겠습니까?`)) return;

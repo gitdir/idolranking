@@ -215,3 +215,5 @@ Apply `20261203_001_enable_per_item_welcome_grants.sql` to existing databases. I
 Apply `20261203_002_add_welcome_item_auto_placement.sql` after `20261203_001`. It preserves automatic placement for currently enabled Welcome Items. New items default to inventory-only delivery until placement is enabled.
 
 `20261204_001_add_fan_garden_growth_stage_seven.sql`ì€ ê½ƒ ì´ë¯¸ì§€ ì œì•½ì„ 2~7ë‹¨ê³„ë¡œ í™•ì¥í•˜ê³  7ë‹¨ê³„ ê¸°ë³¸ ê¸°ì¤€ 1,500Â°ë¥¼ ì¶”ê°€í•œë‹¤. ê¸°ì¡´ ê¸°ì¤€ê³¼ ê½ƒÂ·ì´ë¯¸ì§€Â·ë°°ì¹˜ ë°ì´í„°ëŠ” ìœ ì§€í•œë‹¤. ì ìš© í›„ ì„¤ì • ìºì‹œë¥¼ ë¹„ìš´ë‹¤. ì‹ ê·œ DBëŠ” ê¸°ì¤€ ìŠ¤í‚¤ë§ˆì™€ ì‹œë“œì— í¬í•¨í•œë‹¤.
+
+20261204_002_add_fan_garden_product_soft_deletion.sqlÀº ÀÏ¹İ »óÇ°ÀÇ °ü¸®ÀÚ »èÁ¦ ½Ã°¢À» nullable·Î Ãß°¡ÇÑ´Ù. ±âÁ¸ »óÇ°¡¤¼ÒÀ¯Ç°¡¤¹èÄ¡¡¤°Å·¡¡¤È¯ºÒ ÀÌ·ÂÀº º¯°æÇÏÁö ¾Ê´Â´Ù. ÂüÁ¶°¡ ³²Àº »óÇ°Àº ºñÈ°¼ºÈ­ÇÏ°í ¸ñ·Ï¡¤»óÁ¡¡¤½Å±Ô À£ÄÄ Áö±Ş¿¡¼­ Á¦¿ÜÇÏ¸ç, ÂüÁ¶°¡ ¾ø´Â »óÇ°¸¸ ¿µ±¸ »èÁ¦ÇÑ´Ù.

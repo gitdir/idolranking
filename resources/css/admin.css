@@ -401,8 +401,10 @@ td.admin-table-empty, .admin-management-table td.admin-table-empty, .admin-distr
 .admin-seed-image-fields input[type="number"], .admin-seed-weights-dialog input[type="number"] { width: 100%; min-width: 0; padding: 6px; border: 1px solid #d5deed; border-radius: 6px; font: inherit; }
 .admin-seed-weights-dialog { width: min(960px, calc(100% - 28px)); }
 .admin-seed-weights-dialog .admin-table-scroll { max-height: 55vh; overflow: auto; }
+.admin-seed-weights-dialog .admin-table-scroll:focus:not(:focus-visible) { outline: none; }
 .admin-seed-weights-dialog td:nth-child(4) { min-width: 100px; }
 .admin-garden-product-table td:last-child { white-space: nowrap; }
+.admin-garden-product-table:not(.admin-welcome-table) td:last-child button + button { margin-inline-start: 6px; }
 .admin-garden-product-dialog { width: min(800px, calc(100% - 28px)); margin: auto; }
 .admin-garden-product-dialog form { padding: clamp(14px, 3vw, 22px); }
 .admin-garden-product-dialog fieldset { min-width: 0; margin: 12px 0 0; padding: 8px 12px 10px; border: 1px solid #dfe6f1; border-radius: 8px; }
@@ -517,6 +519,7 @@ td.admin-table-empty, .admin-management-table td.admin-table-empty, .admin-distr
 .admin-garden-catalog-table td:first-child:not([colspan]) { min-width: 105px; font-weight: 700; overflow-wrap: anywhere; }
 .admin-garden-catalog-table td:last-child { white-space: nowrap; }
 .admin-garden-catalog-table .admin-action-button { white-space: nowrap; }
+.admin-garden-product-table .admin-danger-button { white-space: nowrap; }
 .admin-garden-catalog-table.admin-seed-table { min-width: 540px; }
 .admin-garden-catalog-table.admin-garden-flower-table { min-width: 770px; }
 .admin-garden-catalog-table.admin-garden-product-table { min-width: 700px; }

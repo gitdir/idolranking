@@ -9,7 +9,7 @@
         <p role="status" data-welcome-status></p>
     @endif
     <div class="admin-garden-catalog-card admin-table-scroll" tabindex="0" role="region" aria-label="{{ $welcome ? '웰컴 아이템 목록' : '일반 상품 목록' }}"><table class="admin-garden-catalog-table admin-garden-product-table @if ($welcome) admin-welcome-table @endif">
-        <thead><tr><th scope="col">상품명</th><th scope="col">카테고리</th><th scope="col">이미지</th><th scope="col">표시 크기</th>@unless ($welcome)<th scope="col">가격</th><th scope="col">사용기간</th><th scope="col">판매 여부</th>@endunless<th scope="col">사용 여부</th>@if ($welcome)<th scope="col">신규 지급</th><th scope="col">배치</th>@endif<th scope="col">관리</th></tr></thead>
+        <thead><tr><th scope="col">상품명</th><th scope="col">카테고리</th><th scope="col">이미지</th><th scope="col">표시 크기</th>@unless ($welcome)<th scope="col">가격</th><th scope="col">사용기간</th><th scope="col">판매 여부</th>@endunless<th scope="col">사용 여부</th>@if ($welcome)<th scope="col">신규 지급</th><th scope="col">배치</th>@else<th scope="col">보유 회원</th><th scope="col">사용 회원</th>@endif<th scope="col">관리</th></tr></thead>
         <tbody data-product-rows></tbody>
     </table></div>
     <dialog class="admin-dialog admin-flower-dialog admin-garden-product-dialog" aria-labelledby="garden-product-title"><form>
