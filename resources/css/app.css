@@ -1114,9 +1114,9 @@ html:lang(vi) .ranking-banner .ranking-hero-copy :is(h1, h2) {
 .ranking-featured-title .idol-ranking-badge--2 + span { background: #e4e8ed; color: #465568; }
 .ranking-featured-title .idol-ranking-badge--3 + span { background: #f2e2d5; color: #714623; }
 .ranking-featured-info h2 { margin: 8px 0 10px; font-size: clamp(22px, 2.5vw, 32px); font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
-.ranking-featured-lead { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 0; padding: 4px 14px; border: 1px solid #ffe0e9; border-radius: 999px; background: #fff0f4; font-size: 12px; font-weight: 700; }
-.ranking-featured-lead strong { color: #ff2d91; font-size: 18px; }
-.ranking-featured-lead svg { width: 17px; height: 17px; color: #ff2d91; }
+.ranking-featured-lead { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 0; padding: 3px 14px; border: 1px solid #ffe0e9; border-radius: 999px; background: #fff0f4; font-size: 12px; font-weight: 700; line-height: 1.25; }
+.ranking-featured-lead strong { color: #ff2d91; }
+.ranking-featured-lead svg { width: 14px; height: 14px; color: #ff2d91; }
 .ranking-featured-support { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 18px; padding-top: 12px; border-top: 1px solid #eee8dd; font-size: 11px; }
 .ranking-featured-support h3 { margin: 0; font-size: 12px; font-weight: 800; }
 .ranking-featured-support ul { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 0; padding: 0; list-style: none; }
@@ -1139,7 +1139,7 @@ html:lang(vi) .ranking-banner .ranking-hero-copy :is(h1, h2) {
 .ranking-featured-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 20px 0; }
 .ranking-featured-stats > div { display: flex; flex-direction: column-reverse; justify-content: center; align-items: center; min-width: 0; padding: 0 6px; text-align: center; }
 .ranking-featured-stats > div + div { border-left: 1px solid #e7edf5; }
-.ranking-featured-stats dt { margin-top: 6px; font-size: 13px; line-height: 1.4; color: var(--muted); }
+.ranking-featured-stats dt { margin-top: 3px; font-size: 13px; line-height: 1.4; color: var(--muted); }
 .ranking-featured-stats dd { display: flex; align-items: center; justify-content: center; gap: 7px; margin: 0; font-size: clamp(17px, 1.6vw, 23px); font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .ranking-featured-stats dd a { display: inline-flex; align-items: center; gap: inherit; }
 .ranking-featured-stats svg { width: 20px; height: 20px; flex-shrink: 0; }
@@ -1147,7 +1147,7 @@ html:lang(vi) .ranking-banner .ranking-hero-copy :is(h1, h2) {
 .ranking-featured-heart { color: var(--pink); }
 .ranking-featured .ranking-featured-vote { min-height: 46px; font-size: 18px; }
 .ranking-featured .ranking-featured-vote > svg { flex: 0 0 26px; width: 26px; height: 26px; transform: translateY(-1px); }
-.ranking-featured .ranking-featured-stats { margin: 16px 0; padding-top: 12px; border-top: 1px solid #eee8dd; }
+.ranking-featured .ranking-featured-stats { margin: 16px 0 12px; padding-top: 9px; border-top: 1px solid #eee8dd; }
 .ranking-featured--neutral .ranking-featured-support,
 .ranking-featured--neutral .ranking-featured-stats { border-top-color: #e5e7eb; }
 .ranking-featured .ranking-featured-stats > div + div { border-color: #eee8dd; }
@@ -1161,8 +1161,7 @@ html:lang(vi) .ranking-banner .ranking-hero-copy :is(h1, h2) {
     .ranking-featured-title span { padding: 4px 7px; }
     .ranking-featured-title img.idol-ranking-badge { width: 18px; }
     .ranking-featured-info h2 { font-size: 22px; }
-    .ranking-featured-lead { padding: 3px 8px; font-size: 10px; }
-    .ranking-featured-lead strong { font-size: 15px; }
+    .ranking-featured-lead { padding: 2px 8px; font-size: 10px; }
     .ranking-featured-support { margin-top: 12px; padding-top: 9px; }
 }
 .ranking-top-voters { align-self: start; min-width: 0; padding: 16px; border: 1px solid #e0e8f3; border-radius: 12px; background: #fff; }
