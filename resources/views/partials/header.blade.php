@@ -100,19 +100,23 @@
                     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>
                     <span class="header-search-label" translate="no">{{ __('ui.search') }}</span>
                 </button>
-                @if ($headerMember)
-                    <a class="drawer-category-link header-register-idol drawer-register-idol-cta" href="{{ route('idol-registration.create') }}" @if (request()->routeIs('idol-registration.*')) aria-current="page" @endif>
-                        <svg class="drawer-category-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c.7-4.2 3.4-6.3 8-6.3s7.3 2.1 8 6.3M19 3v6m-3-3h6"/></svg>
-                        <span translate="no">{{ __('ui.register_idol') }}</span>
-                        <svg class="drawer-category-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>
-                    </a>
-                @else
-                    <button class="drawer-category-link header-register-idol drawer-register-idol-cta" type="button" data-sign-in-open aria-haspopup="dialog" aria-controls="sign-in-modal">
-                        <svg class="drawer-category-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c.7-4.2 3.4-6.3 8-6.3s7.3 2.1 8 6.3M19 3v6m-3-3h6"/></svg>
-                        <span translate="no">{{ __('ui.register_idol') }}</span>
-                        <svg class="drawer-category-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>
+                <div class="drawer-actions">
+                    <button class="header-search-trigger" type="button" data-search-open aria-haspopup="dialog" aria-controls="site-search-dialog">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>
+                        <span translate="no">{{ __('ui.search') }}</span>
                     </button>
-                @endif
+                    @if ($headerMember)
+                        <a class="drawer-category-link header-register-idol drawer-register-idol-cta" href="{{ route('idol-registration.create') }}" @if (request()->routeIs('idol-registration.*')) aria-current="page" @endif>
+                            <svg class="drawer-category-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c.7-4.2 3.4-6.3 8-6.3s7.3 2.1 8 6.3M19 3v6m-3-3h6"/></svg>
+                            <span translate="no">{{ __('ui.register_idol') }}</span>
+                        </a>
+                    @else
+                        <button class="drawer-category-link header-register-idol drawer-register-idol-cta" type="button" data-sign-in-open aria-haspopup="dialog" aria-controls="sign-in-modal">
+                            <svg class="drawer-category-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c.7-4.2 3.4-6.3 8-6.3s7.3 2.1 8 6.3M19 3v6m-3-3h6"/></svg>
+                            <span translate="no">{{ __('ui.register_idol') }}</span>
+                        </button>
+                    @endif
+                </div>
                 <button class="drawer-invite-card" type="button" data-invite-friends-open data-signed-in="{{ $headerMember ? 'true' : 'false' }}" @unless($headerMember) data-sign-in-open aria-controls="sign-in-modal" @else aria-controls="invite-friends-dialog" @endunless aria-haspopup="dialog">
                     <svg class="drawer-invite-gift" viewBox="0 0 48 48" aria-hidden="true"><path d="M7 20h34v23H7Zm-3-8h40v10H4Z"/><path d="M24 12v31M9 20h30"/><path d="M24 12c-8 0-12-2-12-6 0-3 3-4 5-3 4 1 7 9 7 9Zm0 0c8 0 12-2 12-6 0-3-3-4-5-3-4 1-7 9-7 9Z"/></svg>
                     <span class="drawer-invite-content"><strong translate="no">{{ __('ui.invite_friends') }}</strong><small>{{ __('ui.invite_cta_before') }} <span class="invite-reward-inline"><svg class="heart-icon--small" aria-hidden="true"><use href="#icon-heart"/></svg>+{{ $inviteRewardAmount }}</span>{{ __('ui.invite_cta_after') }}</small></span>
