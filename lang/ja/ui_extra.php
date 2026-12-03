@@ -231,6 +231,7 @@ return array (
   'recommendations_aria' => ':amount がいいねしました',
   'comments_aria' => ':amountのコメント',
   'member_fan_posts_label' => ':nameのファン投稿を見る',
+  'top_voter_no_one' => '投票者ランキング1位',
   'top_voters' => 'トップ投票者',
   'no_month_votes' => '今月は投票が記録されていません。',
   'search_result_type' => '検索結果の種類',

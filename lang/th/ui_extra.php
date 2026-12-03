@@ -231,6 +231,7 @@ return [
     'recommendations_aria' => ':amount ถูกใจ',
     'comments_aria' => 'ความคิดเห็น :amount',
     'member_fan_posts_label' => 'ดู โพสต์แฟนคลับ ของ :name',
+    'top_voter_no_one' => 'ผู้โหวตอันดับ 1',
     'top_voters' => 'ผู้มีสิทธิเลือกตั้งสูงสุด',
     'no_month_votes' => 'ไม่มีการบันทึกการลงคะแนนเสียงสำหรับเดือนนี้',
     'search_result_type' => 'ประเภทผลการค้นหา',

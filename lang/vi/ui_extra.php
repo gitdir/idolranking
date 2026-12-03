@@ -231,6 +231,7 @@ return [
     'recommendations_aria' => ':amount lượt thích',
     'comments_aria' => 'Nhận xét :amount',
     'member_fan_posts_label' => 'Xem Bài đăng của fan của :name',
+    'top_voter_no_one' => 'NGƯỜI BÌNH CHỌN SỐ 1',
     'top_voters' => 'Người bỏ phiếu hàng đầu',
     'no_month_votes' => 'Không có phiếu bầu nào được ghi nhận trong tháng này.',
     'search_result_type' => 'Loại kết quả tìm kiếm',

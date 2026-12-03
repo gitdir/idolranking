@@ -118,6 +118,7 @@ return [
     'view_all' => '모두 보기', 'no_fan_post_images' => '아직 팬 포스트 이미지가 없습니다.', 'fan_post_image_for' => ':name 팬 포스트 이미지',
     'fan_post_thumbnail' => '팬 포스트 이미지', 'youtube_thumbnail' => 'YouTube 동영상 미리보기', 'fan_post_placeholder_image' => '팬 포스트 기본 이미지',
     'hearts_aria' => '하트: ', 'views_aria' => '조회수 :amount', 'recommendations_aria' => '좋아요 :amount개', 'comments_aria' => '댓글 :amount개',
+    'top_voter_no_one' => '투표자 1위',
     'member_fan_posts_label' => ':name님의 팬 포스트 보기', 'top_voters' => '상위 투표자', 'no_month_votes' => '이번 달 투표 기록이 없습니다.',
     'no_monthly_votes' => '이번 달 투표 기록이 없습니다.',
     'search_result_type' => '검색 결과 유형', 'search_results' => '검색 결과', 'search_results_for' => '“:query” 검색 결과',

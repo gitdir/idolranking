@@ -231,6 +231,7 @@ return array (
   'recommendations_aria' => ':amount menyukai',
   'comments_aria' => 'Komentar :amount',
   'member_fan_posts_label' => 'Lihat unggahan penggemar :name',
+  'top_voter_no_one' => 'PEMILIH NO. 1',
   'top_voters' => 'Pemilih Teratas',
   'no_month_votes' => 'Tidak ada suara yang tercatat untuk bulan ini.',
   'search_result_type' => 'Jenis hasil pencarian',

@@ -103,6 +103,7 @@ return [
     'view_all' => 'View All', 'no_fan_post_images' => 'No Fan Post images yet.', 'fan_post_image_for' => 'Fan Post image for :name',
     'fan_post_thumbnail' => 'Fan post image', 'youtube_thumbnail' => 'YouTube video thumbnail', 'fan_post_placeholder_image' => 'Fan post illustration placeholder',
     'hearts_aria' => 'Hearts: ', 'views_aria' => ':amount views', 'recommendations_aria' => ':amount likes', 'comments_aria' => ':amount comments',
+    'top_voter_no_one' => 'TOP VOTER NO.1',
     'member_fan_posts_label' => "View :name's Fan Posts", 'top_voters' => 'Top Voters', 'no_month_votes' => 'No votes have been recorded for this month.',
     'search_result_type' => 'Search result type', 'search_results' => 'Search Results', 'search_results_for' => 'Search results for “:query”',
     'results_found' => ':amount results found', 'enter_keyword' => 'Enter a keyword to search.', 'search_help' => 'Use the search field in the header to find an Idol, Group, or Fan Post.',

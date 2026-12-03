@@ -5,14 +5,23 @@
 <h2 id="ranking-top-voters-title" translate="no">Top Voters <span>({{ $monthLabel }})</span></h2>
     <ol aria-label="{{ __('ui.top_voters_for', ['name' => $idolName, 'month' => $monthLabel]) }}">
         @foreach ($voters as $voter)
-            <li class="ranking-voter">
+            <li @class(['ranking-voter', 'ranking-voter--first' => $loop->first])>
+                @if ($loop->first)
+                    <x-top-voter-label />
+                @endif
                 <x-voter-rank :rank="$loop->iteration" />
+                @if ($loop->first)
+                    <div class="top-voter-first-avatar">
+                @endif
                 @if (! empty($voter['member_code']))
                     <x-member-link :member-code="$voter['member_code']" :label="__('ui.member_fan_posts_label', ['name' => $voter['nickname']])" class="ranking-voter-avatar-link">
                         <img class="ranking-voter-avatar" src="{{ \App\Support\ManagedImageStorage::publicUrl($voter['image_url'] ?? null) }}" width="40" height="40" alt="" loading="lazy">
                     </x-member-link>
                 @else
                     <img class="ranking-voter-avatar" src="{{ \App\Support\ManagedImageStorage::publicUrl($voter['image_url'] ?? null) }}" width="40" height="40" alt="" loading="lazy">
+                @endif
+                @if ($loop->first)
+                    </div>
                 @endif
                 <div class="ranking-voter-info">
                     <div class="ranking-voter-heading">

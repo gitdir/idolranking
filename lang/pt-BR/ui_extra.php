@@ -231,6 +231,7 @@ return array (
   'recommendations_aria' => ':amount curtiu',
   'comments_aria' => 'Comentários :amount',
   'member_fan_posts_label' => 'Veja as publicações de fãs de :name',
+  'top_voter_no_one' => 'VOTANTE Nº 1',
   'top_voters' => 'Principais eleitores',
   'no_month_votes' => 'Não foram registados votos neste mês.',
   'search_result_type' => 'Tipo de resultado da pesquisa',

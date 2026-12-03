@@ -780,7 +780,7 @@ html.drawer-open { overflow: hidden; }
 .ranking-panel .ranking-entry--first { padding-top: 0; padding-bottom: 12px; grid-template-rows: auto auto; }
 .ranking-panel .top-post-images { width: calc(100% * var(--image-count) / 3); height: auto; aspect-ratio: var(--image-count) / 1; grid-template-columns: repeat(var(--image-count), minmax(0, 1fr)); border-radius: 9px; box-shadow: 0 0 9px rgba(212, 175, 55, .5); }
 .ranking-featured-portrait.top-post-images::after, .ranking-panel .top-post-images::after { position: absolute; inset: 0; z-index: 1; border: 3px solid #D4AF37; border-radius: inherit; pointer-events: none; content: ''; }
-.ranking-featured-portrait.top-post-images::before, .ranking-panel .top-post-images::before { position: absolute; inset: 0; z-index: 2; padding: 2px; border-radius: inherit; background: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, .95) 50%, transparent 65%) 120% 0 / 240% 100% no-repeat; -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite: exclude; animation: ranking-gold-shine 5s ease-in-out infinite; pointer-events: none; content: ''; }
+.ranking-featured-portrait.top-post-images::before, .ranking-panel .top-post-images::before, .top-voter-first-avatar::before { position: absolute; inset: 0; z-index: 2; padding: 2px; border-radius: inherit; background: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, .95) 50%, transparent 65%) 120% 0 / 240% 100% no-repeat; -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite: exclude; animation: ranking-gold-shine 5s ease-in-out infinite; pointer-events: none; content: ''; }
 @keyframes ranking-gold-shine { from { background-position: 120% 0; } to { background-position: -120% 0; } }
 @media (prefers-reduced-motion: reduce) { .ranking-featured-portrait.top-post-images::before, .ranking-panel .top-post-images::before { animation: none; } }
 .ranking-panel .top-post-images > img:not(.idol-ranking-badge) { width: 100%; height: 100%; min-width: 0; }
@@ -1444,6 +1444,23 @@ img.idol-ranking-badge { display: block; height: auto; aspect-ratio: 536 / 686; 
 .voter-name h3 { display: inline-flex; flex: 1 1 auto; min-width: 0; align-items: center; gap: 3px; margin: 0; overflow: hidden; font-size: 14px; font-weight: 700; white-space: nowrap; }
 .voter-name-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .voter-name > .voter-heart-count { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 4px; white-space: nowrap; font-size: 14px; font-weight: 700; color: var(--pink); font-variant-numeric: tabular-nums; }
+.ranking-voter.ranking-voter--first, .top-voters-list > li.ranking-voter--first {
+    grid-template-columns: 26px 48px minmax(0, 1fr);
+    gap: 5px 8px;
+    padding: 7px 8px;
+    border: 1px solid #efca7b;
+    border-radius: 8px;
+    background: #fffcf6 url('/images/rankings/ranking-first-bg.png') center / cover no-repeat;
+}
+.top-voter-label { grid-column: 1 / -1; display: flex; align-items: center; gap: 5px; color: #79500e; font-size: 12px; font-weight: 800; line-height: 1.3; }
+.top-voter-label svg { flex: none; transform: translateY(-1px); }
+.top-voter-first-avatar { position: relative; border-radius: 50%; box-shadow: 0 0 0 1px #efca7b; }
+.ranking-voter--first .top-voter-first-avatar img { display: block; width: 48px; height: 48px; }
+.ranking-voter--first :is(.ranking-voter-heart-count, .voter-heart-count) { font-size: 15px; font-weight: 800; }
+.ranking-voter--first :is(.ranking-voter-info, .voter-info) progress { --voter-progress-track: #f8e9c7; --voter-progress-fill: #d79723; }
+@media (prefers-reduced-motion: reduce) {
+    .top-voter-first-avatar::before { animation: none; }
+}
 .voting-trend h2 { margin-bottom: 6px; }
 .trend-period { margin: 0 0 14px; color: var(--muted); font-size: 12px; }
 .voting-trend-chart { display: block; width: 100%; height: auto; overflow: visible; }
