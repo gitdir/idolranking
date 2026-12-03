@@ -104,15 +104,8 @@ $home = function (Request $request, PublicFanPostList $fanPosts) {
     $rankings = app(PublicRanking::class);
     $publicRankings = collect(['boy', 'girl', 'boy-group', 'girl-group'])
         ->mapWithKeys(fn ($category) => [$category => $rankings->category($category)])->all();
-    $rankingImages = collect($publicRankings)->mapWithKeys(fn (array $rows, string $category) => [
-        $category => isset($rows[0])
-            ? $rankings->representativeImages((int) $rows[0]['idx'], $rows[0]['image_url'] ?? null)
-            : [],
-    ])->all();
-
     return view('home', [
         'publicRankings' => $publicRankings,
-        'rankingImages' => $rankingImages,
         'posts' => $posts,
         'nextFanPostPage' => $nextFanPostPage,
         'fanPostWindow' => $fanPostWindow,

@@ -29,8 +29,11 @@
                 'slug' => $idol['slug'], 'type' => $idol['type'],
                 'group' => $idol['group'], 'image_url' => $idol['image_url'] ?? null,
             ], array_slice($visible, 0, 5));
-            $panels[$panelIndex]['images'] = $rankingImages[$panel['key']] ?? [];
+            $panels[$panelIndex]['images'] = isset($visible[0])
+                ? [$visible[0]['representative_image_url'] ?? \App\Support\ManagedImageStorage::defaultUrl()]
+                : [];
         }
+        $rankMonth = \App\Support\BusinessTime::now()->locale(app()->getLocale())->translatedFormat('F');
     @endphp
 
     <h1 class="sr-only">{{ __('ui.ranking') }} / {{ __('ui.fan_posts') }}</h1>
@@ -53,7 +56,7 @@
     </div>
     <section class="rankings" aria-label="{{ __('ui.ranking') }}">
         @foreach ($panels as $panel)
-            <x-ranking-panel :panel="$panel" />
+            <x-ranking-panel :panel="$panel" :month-label="$rankMonth" />
         @endforeach
     </section>
 

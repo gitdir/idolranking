@@ -1,4 +1,4 @@
-@props(['panel'])
+@props(['panel', 'monthLabel'])
 
 <section id="ranking-{{ $panel['key'] }}" class="ranking-panel ranking-panel--{{ $panel['theme'] }}" aria-labelledby="title-{{ $panel['key'] }}">
     <header class="ranking-heading">
@@ -9,7 +9,8 @@
         @foreach ($panel['members'] as $member)
             @php($detailUrl = \App\Support\PublicUrl::idol($member, localized: true))
             @php($voteImage = $member['image_url'] ?? \App\Support\ManagedImageStorage::defaultUrl())
-            <li class="ranking-entry {{ $loop->first ? 'ranking-entry--first' : '' }}">
+            @php($singleImageLeader = $loop->first && count($panel['images']) === 1)
+            <li @class(['ranking-entry', 'ranking-entry--first' => $loop->first, 'ranking-entry--single-leader' => $singleImageLeader])>
                 @if ($loop->first)
                     {{-- Only real public Fan Post media is shown in this image strip. --}}
                     <a class="top-post-images" style="--image-count: {{ max(1, min(3, count($panel['images']))) }}" href="{{ $detailUrl }}" aria-label="{{ __('ui.popular_rank_details', ['name' => $member[0]]) }}">
@@ -25,9 +26,18 @@
                     </a>
                 @endif
                 <div class="ranking-member">
+                    @if ($singleImageLeader)
+                        <p class="ranking-leader-month">{{ __('ranking_featured.monthly_rank', ['month' => $monthLabel, 'rank' => 1]) }}</p>
+                    @endif
                     <h3><a translate="no" href="{{ $detailUrl }}">{{ $member[0] }}</a></h3>
                         <div class="ranking-row-stats">
                             <p class="ranking-stat heart-total"><svg aria-hidden="true"><use href="#icon-heart"/></svg><span class="sr-only">{{ __('ui.hearts_aria') }}</span><span data-vote-total-display="{{ $member['idx'] }}">{{ number_format($member[1]) }}</span></p>
+                            @if ($singleImageLeader && isset($panel['members'][1]))
+                                <p class="ranking-stat ranking-leader-lead" title="{{ __('ranking_featured.lead') }}">
+                                    <span class="sr-only">{{ __('ranking_featured.lead') }}</span>
+                                    +{{ number_format($member[1] - $panel['members'][1][1]) }}
+                                </p>
+                            @endif
                             @if (($member[2] ?? 0) > 0)
                                 <a class="ranking-stat ranking-row-posts" href="{{ $detailUrl }}#fan-posts-title" aria-label="{{ __('ui.fan_posts_count_aria', ['amount' => number_format($member[2])]) }}">
                                     <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.5"/><path d="m4 17 5-5 4 4 3-3 5 5"/></svg><span>{{ number_format($member[2]) }}</span>

@@ -86,6 +86,13 @@ class RankingLinksTest extends TestCase
             ->assertViewHas('featuredLead', 700)
             ->assertViewHas('featuredCountries', fn ($rows) => array_column($rows, 'percentage') === [45.0, 30.0, 20.0]);
 
+        $home = $this->withSession(['locale' => 'en'])->page('/');
+        $this->assertSame(4, $home->query('//li[contains(@class,"ranking-entry--single-leader")]')->length);
+        $leader = '//section[@id="ranking-boy"]//li[contains(@class,"ranking-entry--first")]';
+        $this->assertSame('December NO.1', $home->evaluate('normalize-space('.$leader.'//p[@class="ranking-leader-month"])'));
+        $this->assertSame('1,000', $home->evaluate('normalize-space('.$leader.'//*[@data-vote-total-display])'));
+        $this->assertStringEndsWith('+700', $home->evaluate('normalize-space('.$leader.'//p[contains(@class,"ranking-leader-lead")])'));
+        $this->assertSame(1, $home->query($leader.'//a[contains(@class,"top-post-images")]/img[not(contains(@class,"idol-ranking-badge"))]')->length);
     }
 
     private function addRealRecords(): void
