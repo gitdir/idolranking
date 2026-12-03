@@ -332,13 +332,30 @@ class IdolDetailTest extends TestCase
 
             $rankTwo = $this->get(\App\Support\PublicUrl::idol(103))->assertOk()
                 ->assertSee('class="ranking-featured ranking-featured--neutral"', false)
-                ->assertDontSee('class="ranking-featured-title"', false)->viewData('idol')['popular_images'];
+                ->assertSee('class="ranking-featured-title"', false)
+                ->assertSee('idol-ranking-badge--2', false)
+                ->assertSee('NO.2')->viewData('idol')['popular_images'];
             $this->assertCount(1, $rankTwo);
             $this->assertStringEndsWith('rank-two-first.jpg', $rankTwo[0]['original_url']);
 
             $this->get(\App\Support\PublicUrl::idol(102))->assertOk()
                 ->assertSee('class="ranking-featured"', false)
                 ->assertSee('class="ranking-featured-title"', false);
+
+            foreach ([104 => 3, 105 => 2, 106 => 1] as $groupIdx => $hearts) {
+                DB::table('idols')->insert([
+                    'idx' => $groupIdx, 'type' => 'group', 'gender' => 'female',
+                    'name' => 'Ranked group '.$groupIdx, 'status' => 'active',
+                ]);
+                DB::table('idol_votes')->insert([
+                    'idx' => $groupIdx, 'member_idx' => 1, 'idol_idx' => $groupIdx,
+                    'heart_amount' => $hearts, 'created_at' => '2026-10-01 00:00:00',
+                ]);
+            }
+            $this->get(\App\Support\PublicUrl::idol(106))->assertOk()
+                ->assertSee('idol-ranking-badge--3', false)->assertSee('NO.3');
+            $this->get(\App\Support\PublicUrl::idol(102))->assertOk()
+                ->assertDontSee('class="ranking-featured-title"', false);
 
             DB::table('fan_post_likes')->whereIn('fan_post_idx', [1005, 1006])->delete();
             $lifetimeFallback = $this->get(\App\Support\PublicUrl::idol(101))->assertOk()->viewData('idol')['popular_images'];

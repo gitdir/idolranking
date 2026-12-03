@@ -1109,9 +1109,11 @@ html:lang(vi) .ranking-banner .ranking-hero-copy :is(h1, h2) {
 .ranking-featured--neutral .ranking-featured-portrait.top-post-images::after { border-color: #e5e7eb; }
 .ranking-featured-info { min-width: 0; }
 .ranking-featured-title { display: flex; align-items: center; gap: 6px; color: #8a5c13; font-size: 13px; font-weight: 800; text-transform: uppercase; }
-.ranking-featured-title svg { width: 28px; height: 28px; flex: none; color: #e9a72b; }
+.ranking-featured-title img.idol-ranking-badge { position: static; width: 24px; flex: none; }
 .ranking-featured-title span { padding: 4px 12px; border-radius: 7px 7px 18px 7px; background: #f8dfa5; }
-.ranking-featured-info h2 { margin: 8px 0 10px; font-size: clamp(23px, 2.7vw, 36px); font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
+.ranking-featured-title .idol-ranking-badge--2 + span { background: #e4e8ed; color: #465568; }
+.ranking-featured-title .idol-ranking-badge--3 + span { background: #f2e2d5; color: #714623; }
+.ranking-featured-info h2 { margin: 8px 0 10px; font-size: clamp(22px, 2.5vw, 32px); font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
 .ranking-featured-lead { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 0; padding: 4px 14px; border: 1px solid #ffe0e9; border-radius: 999px; background: #fff0f4; font-size: 12px; font-weight: 700; }
 .ranking-featured-lead strong { color: #ff2d91; font-size: 18px; }
 .ranking-featured-lead svg { width: 17px; height: 17px; color: #ff2d91; }
@@ -1157,8 +1159,8 @@ html:lang(vi) .ranking-banner .ranking-hero-copy :is(h1, h2) {
     .ranking-featured-main { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 12px; }
     .ranking-featured-title { font-size: 10px; gap: 4px; }
     .ranking-featured-title span { padding: 4px 7px; }
-    .ranking-featured-title svg { width: 22px; height: 22px; }
-    .ranking-featured-info h2 { font-size: 24px; }
+    .ranking-featured-title img.idol-ranking-badge { width: 18px; }
+    .ranking-featured-info h2 { font-size: 22px; }
     .ranking-featured-lead { padding: 3px 8px; font-size: 10px; }
     .ranking-featured-lead strong { font-size: 15px; }
     .ranking-featured-support { margin-top: 12px; padding-top: 9px; }
@@ -1356,6 +1358,10 @@ img.idol-ranking-badge { display: block; height: auto; aspect-ratio: 536 / 686; 
 }
 .idol-detail-fan-post-heading { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-bottom: 14px; }
 .idol-detail #fan-posts-title { scroll-margin-top: 84px; }
+.idol-detail #profile-title { scroll-margin-top: 84px; }
+@media (min-width: 640px) and (max-width: 1199px) {
+    .idol-detail #profile-title { scroll-margin-top: 140px; }
+}
 .idol-detail-fan-post-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
 .idol-detail-fan-post-actions select { width: 166px; height: 40px; padding: 7px 34px 7px 12px; border: 1px solid #dce4f4; border-radius: 7px; background: #fff; color: #17346f; font: inherit; font-size: 14px; }
 .idol-detail-create-post { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 7px 15px; border: 1px solid var(--pink); border-radius: 7px; background: var(--pink); color: #fff; font: inherit; font-size: 13px; font-weight: 700; white-space: nowrap; cursor: pointer; }
