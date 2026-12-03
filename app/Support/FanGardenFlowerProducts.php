@@ -58,10 +58,10 @@ final class FanGardenFlowerProducts
         $stages = self::stages($products->pluck('idx')->all());
         $images = ($forPlanting ? $stages->lockForUpdate() : $stages)->get()->groupBy('item_idx');
 
-        return $products->each(function ($product) use ($images): void {
+        return $products->each(function ($product) use ($images, $forPlanting): void {
             $product->stages = $images->get($product->idx, collect())->keyBy('growth_stage');
             $product->eligible_weight = $product->is_active && $product->appearance_weight > 0
-                && self::hasPlantableImages($product, $product->stages)
+                && ($forPlanting ? self::complete($product->stages) : self::hasPlantableImages($product, $product->stages))
                 ? (int) $product->appearance_weight : 0;
         });
     }
