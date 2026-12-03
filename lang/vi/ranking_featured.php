@@ -8,4 +8,8 @@ return [
     'profile' => 'Xem hồ sơ',
     'loading' => 'Đang tải thêm thứ hạng…',
     'retry' => 'Không thể tải thêm thứ hạng. Thử lại',
+    'exclude_image' => 'Loại bỏ',
+    'exclude_confirmation' => 'Loại ảnh này khỏi danh sách ảnh đại diện? Bài đăng của người hâm mộ vẫn được giữ nguyên.',
+    'exclude_stale' => 'Ảnh đại diện đã thay đổi. Hãy tải lại trang.',
+    'exclude_failed' => 'Không thể loại ảnh này. Vui lòng thử lại.',
 ];

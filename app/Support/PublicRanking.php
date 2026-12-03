@@ -192,7 +192,7 @@ final class PublicRanking
             ->orderByDesc('recommendations')->orderByRaw('COALESCE(p.published_at, p.created_at) DESC')->orderByDesc('p.idx')
             ->limit(max(0, $limit))->get();
 
-        // Prefer this month's liked posts; only use lifetime popularity if the idol received no likes this month.
+        // Use lifetime popularity when no eligible image received a like this month.
         $posts = $monthly->isNotEmpty() ? $monthly : $this->eligibleImagePosts($idolIdx)
             ->selectSub(DB::table('fan_post_likes as l')->selectRaw('COUNT(*)')
                 ->whereColumn('l.fan_post_idx', 'p.idx'), 'recommendations')
@@ -200,6 +200,7 @@ final class PublicRanking
             ->limit(max(0, $limit))->get();
 
         return $posts->map(fn (object $post): array => [
+            'fan_post_idx' => (int) $post->idx,
             'url' => $this->imageUrl($post),
             'original_url' => $post->media_type === 'youtube'
                 ? $this->imageUrl($post) : ManagedImageStorage::publicUrl($post->image_path),
@@ -218,6 +219,7 @@ final class PublicRanking
             ->join('members as m', 'm.idx', '=', 'p.member_idx')
             ->join('idols as i', 'i.idx', '=', 'p.idol_idx')
             ->whereIn('p.idol_idx', $idolIds)->where('p.status', 'published')->whereNull('p.deleted_at')
+            ->where('p.is_cover_excluded', 0)
             ->where('i.status', 'active')->where('m.member_level', '>', 0)
             ->where('m.status', 'active')->whereNull('m.deleted_at')
             ->whereIn('p.media_type', ['image', 'youtube'])
@@ -225,7 +227,7 @@ final class PublicRanking
                 $query->where(fn ($images) => $images->where('p.media_type', 'image')->whereNotNull('p.image_path')->where('p.image_path', '<>', ''))
                     ->orWhere(fn ($videos) => $videos->where('p.media_type', 'youtube')->whereNotNull('p.youtube_video_id')->where('p.youtube_video_id', '<>', ''));
             })
-            ->select(['p.media_type', 'p.image_path', 'p.youtube_video_id']);
+            ->select(['p.idx', 'p.media_type', 'p.image_path', 'p.youtube_video_id']);
         if (\Illuminate\Support\Facades\Schema::hasTable('youtube_imports')) {
             $query->whereNotExists(fn ($subquery) => $subquery->selectRaw('1')
                 ->from('youtube_imports as imported_youtube')

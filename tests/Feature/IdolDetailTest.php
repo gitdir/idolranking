@@ -24,7 +24,7 @@ class IdolDetailTest extends TestCase
         DB::statement("CREATE TABLE members (idx INTEGER PRIMARY KEY, member_code TEXT, email TEXT, nickname TEXT, country_code TEXT, profile_image_path TEXT, heart_balance INTEGER DEFAULT 0, member_level INTEGER DEFAULT 1, is_dummy INTEGER DEFAULT 0, status TEXT DEFAULT 'active', deleted_at TEXT)");
         DB::statement("CREATE TABLE idol_group_members (individual_idx INTEGER, group_idx INTEGER, PRIMARY KEY (individual_idx, group_idx))");
         DB::statement("CREATE TABLE idol_votes (idx INTEGER PRIMARY KEY, member_idx INTEGER, idol_idx INTEGER, heart_amount INTEGER, country_code_at_vote TEXT, created_at TEXT)");
-        DB::statement("CREATE TABLE fan_posts (idx INTEGER PRIMARY KEY, fan_post_code TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT ('Fp' || hex(randomblob(5))), idol_idx INTEGER, member_idx INTEGER, title TEXT, media_type TEXT, language_code TEXT, image_path TEXT, youtube_video_id TEXT, content TEXT, view_count INTEGER DEFAULT 0, status TEXT, queued_at TEXT, published_at TEXT, deleted_at TEXT, created_at TEXT)");
+        DB::statement("CREATE TABLE fan_posts (idx INTEGER PRIMARY KEY, fan_post_code TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT ('Fp' || hex(randomblob(5))), idol_idx INTEGER, member_idx INTEGER, title TEXT, media_type TEXT, language_code TEXT, image_path TEXT, is_cover_excluded INTEGER NOT NULL DEFAULT 0, youtube_video_id TEXT, content TEXT, view_count INTEGER DEFAULT 0, status TEXT, queued_at TEXT, published_at TEXT, deleted_at TEXT, created_at TEXT)");
         DB::statement("CREATE TABLE fan_post_likes (fan_post_idx INTEGER, member_idx INTEGER, created_at TEXT)");
         DB::statement("CREATE TABLE fan_post_comments (idx INTEGER PRIMARY KEY, fan_post_idx INTEGER, status TEXT, deleted_at TEXT)");
         DB::statement("CREATE TABLE idol_profile_image_reports (idx INTEGER PRIMARY KEY AUTOINCREMENT, idol_idx INTEGER, member_idx INTEGER, actor_member_idx INTEGER, reported_image_path TEXT, image_path_hash TEXT, evidence_path TEXT, reason TEXT, details TEXT, status TEXT, moderated_by_member_idx INTEGER, moderated_at TEXT, created_at TEXT, updated_at TEXT, UNIQUE(idol_idx, actor_member_idx, image_path_hash))");
@@ -283,7 +283,7 @@ class IdolDetailTest extends TestCase
 
         $response = $this->get(\App\Support\PublicUrl::idol(101))->assertOk()->assertSee('src="'.$fanPostImage.'"', false);
         $images = $response->viewData('idol')['popular_images'];
-        $this->assertSame([['url' => $fanPostImage, 'original_url' => $fanPostImage]], $images);
+        $this->assertSame([['fan_post_idx' => 1005, 'url' => $fanPostImage, 'original_url' => $fanPostImage]], $images);
         $this->assertNotContains($profileImage, array_column($images, 'original_url'));
     }
 
@@ -364,6 +364,64 @@ class IdolDetailTest extends TestCase
         } finally {
             Carbon::setTestNow();
         }
+    }
+
+    public function test_actual_admin_in_dummy_mode_can_exclude_consecutive_group_covers_and_restore_them(): void
+    {
+        $this->database();
+        DB::statement('CREATE TABLE admin_activity_logs (idx INTEGER PRIMARY KEY, actor_member_idx INTEGER, action TEXT, target_type TEXT, target_idx INTEGER, reason TEXT, summary TEXT, created_at TEXT)');
+        DB::table('members')->insert([
+            ['idx' => 3, 'member_level' => 10, 'is_dummy' => 0],
+            ['idx' => 4, 'member_level' => 1, 'is_dummy' => 1],
+            ['idx' => 5, 'member_level' => 10, 'is_dummy' => 1],
+        ]);
+        $profileImage = 'https://example.test/profile.jpg';
+        DB::table('idols')->where('idx', 102)->update(['image_path' => $profileImage]);
+        DB::table('fan_posts')->where('idx', 2001)->update(['media_type' => 'image', 'image_path' => 'https://example.test/monthly.jpg']);
+        DB::table('fan_posts')->insert(['idx' => 2002, 'idol_idx' => 102, 'member_idx' => 1,
+            'media_type' => 'image', 'image_path' => 'https://example.test/lifetime.jpg', 'status' => 'published']);
+        [$start, $end] = \App\Support\BusinessTime::month();
+        DB::table('fan_post_likes')->insert([
+            ['fan_post_idx' => 2001, 'member_idx' => 1, 'created_at' => $start],
+            ['fan_post_idx' => 2002, 'member_idx' => 1, 'created_at' => $start->copy()->subDay()],
+        ]);
+        $url = route('idol.representative-image.exclude', 102);
+        $detail = PublicUrl::idol(102);
+        $ranking = app(\App\Support\PublicRanking::class);
+        $this->get($detail)->assertOk()->assertDontSee('data-cover-exclude');
+        $this->patchJson($url, ['fan_post_idx' => 2001])->assertForbidden();
+        foreach ([1, 5] as $memberIdx) {
+            $this->withSession(['member_idx' => $memberIdx])->patchJson($url, ['fan_post_idx' => 2001])->assertForbidden();
+        }
+
+        $this->withSession(['member_idx' => 3, 'acting_dummy_member_actor_idx' => 3,
+            'acting_dummy_member_enabled' => true, 'acting_dummy_member_idx' => 4]);
+        $this->get($detail)->assertOk()->assertSee('data-fan-post-idx="2001"', false);
+        $this->patchJson(route('idol.representative-image.exclude', 101), ['fan_post_idx' => 2001])->assertConflict();
+        $this->patchJson($url, ['fan_post_idx' => 2002])->assertConflict();
+        $this->assertSame([102 => 'https://example.test/monthly.jpg'], $ranking->representativeImageUrls([102], $start, $end));
+        $this->patchJson($url, ['fan_post_idx' => '2001'])->assertOk()->assertJsonPath('fan_post_idx', '2002');
+        $this->patchJson($url, ['fan_post_idx' => 2001])->assertConflict();
+        $this->assertSame([102 => 'https://example.test/lifetime.jpg'], $ranking->representativeImageUrls([102], $start, $end));
+        $this->assertSame(['https://example.test/lifetime.jpg'], $ranking->popularImages(102, 3));
+        $this->patchJson($url, ['fan_post_idx' => 2002])->assertOk()
+            ->assertExactJson(['url' => $profileImage, 'original_url' => $profileImage]);
+        $this->get($detail)->assertOk()->assertDontSee('data-cover-exclude')->assertSee('src="'.$profileImage.'"', false);
+        $this->assertSame([], $ranking->representativeImageUrls([102], $start, $end));
+        DB::table('idols')->where('idx', 102)->update(['image_path' => 'storage/idols/missing-cover-test.jpg']);
+        $crown = \App\Support\ManagedImageStorage::defaultUrl();
+        $this->get($detail)->assertOk()->assertDontSee('data-cover-exclude')->assertSee('src="'.$crown.'"', false);
+
+        $this->get(route('admin.fan-posts.index'))->assertOk()->assertSee('제외됨');
+        $this->patch(route('admin.fan-posts.cover-eligibility', 2001), ['excluded' => '0'])->assertRedirect();
+        $this->get($detail)->assertOk()->assertSee('data-fan-post-idx="2001"', false);
+        $this->assertSame([102 => 'https://example.test/monthly.jpg'], $ranking->representativeImageUrls([102], $start, $end));
+        $this->assertDatabaseHas('fan_posts', ['idx' => 2001, 'status' => 'published', 'view_count' => 30, 'deleted_at' => null]);
+        $this->assertSame(2, DB::table('fan_post_likes')->whereIn('fan_post_idx', [2001, 2002])->count());
+        $this->assertSame(['fan_post_cover_excluded', 'fan_post_cover_excluded', 'fan_post_cover_restored'],
+            DB::table('admin_activity_logs')->where('actor_member_idx', 3)->orderBy('idx')->pluck('action')->all());
+        $this->assertDatabaseHas('admin_activity_logs', ['actor_member_idx' => 3, 'target_type' => 'fan_post',
+            'target_idx' => 2001, 'action' => 'fan_post_cover_restored']);
     }
 
     public function test_detail_keeps_legacy_single_sns_urls_visible(): void

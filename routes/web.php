@@ -143,6 +143,8 @@ foreach (PublicNavigation::DETAIL_PATHS as $name => $path) {
 }
 Route::post('/idol/{idx}/profile-image/report', [IdolProfileImageReportController::class, 'store'])
     ->middleware(RequireMember::class)->whereNumber('idx')->name('idol.profile-image.report');
+Route::patch('/idol/{idx}/representative-image', [AdminFanPostController::class, 'excludeCurrentCover'])
+    ->whereNumber('idx')->name('idol.representative-image.exclude');
 Route::get('/fan-posts', PublicFanPostController::class)->name('fan-posts.index');
 Route::get('/search', SearchController::class)->name('search');
 Route::get('/get-hearts', GetHeartsController::class)->name('get-hearts');
@@ -385,6 +387,8 @@ Route::prefix('admin')->name('admin.')->middleware(RequireAdmin::class)->group(f
     Route::get('/activity-logs', AdminActivityLogController::class)->name('activity-logs.index');
     Route::get('/fan-posts', AdminFanPostController::class)->name('fan-posts.index');
     Route::delete('/fan-posts/{idx}', [AdminFanPostController::class, 'destroy'])->whereNumber('idx')->name('fan-posts.destroy');
+    Route::patch('/fan-posts/{idx}/cover-eligibility', [AdminFanPostController::class, 'updateCoverEligibility'])
+        ->whereNumber('idx')->name('fan-posts.cover-eligibility');
     Route::get('/fan-post-distribution', [AdminFanPostDistributionController::class, 'index'])->name('fan-post-distribution.index');
     Route::put('/fan-post-distribution/settings', [AdminFanPostDistributionController::class, 'updateSettings'])->name('fan-post-distribution.settings');
     Route::get('/fan-post-distribution/{idx}/preview', [AdminFanPostDistributionController::class, 'preview'])->whereNumber('idx')->name('fan-post-distribution.preview');

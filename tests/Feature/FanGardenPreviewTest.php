@@ -2165,7 +2165,7 @@ class FanGardenPreviewTest extends TestCase
         DB::statement('CREATE TABLE idol_votes (idol_idx INTEGER, member_idx INTEGER, heart_amount INTEGER)');
         DB::statement('CREATE TABLE idol_group_members (individual_idx INTEGER, group_idx INTEGER)');
         DB::statement('CREATE TABLE idol_localizations (idol_idx INTEGER, language_code TEXT, localized_name TEXT, description TEXT, agency TEXT, position TEXT, genre TEXT, leader TEXT)');
-        DB::statement('CREATE TABLE fan_posts (idx INTEGER PRIMARY KEY, fan_post_code TEXT, idol_idx INTEGER, member_idx INTEGER, status TEXT, deleted_at TEXT, media_type TEXT, image_path TEXT, youtube_video_id TEXT, created_at TEXT, published_at TEXT)');
+        DB::statement('CREATE TABLE fan_posts (idx INTEGER PRIMARY KEY, fan_post_code TEXT, idol_idx INTEGER, member_idx INTEGER, status TEXT, deleted_at TEXT, media_type TEXT, image_path TEXT, is_cover_excluded INTEGER NOT NULL DEFAULT 0, youtube_video_id TEXT, created_at TEXT, published_at TEXT)');
         DB::statement('CREATE TABLE fan_post_likes (fan_post_idx INTEGER, member_idx INTEGER, created_at TEXT)');
         DB::statement('CREATE TABLE daily_check_ins (member_idx INTEGER, check_in_date TEXT, deleted_at TEXT)');
         DB::statement('CREATE TABLE heart_histories (idx INTEGER PRIMARY KEY, member_idx INTEGER, amount INTEGER, balance_after INTEGER, reason TEXT, operation_key TEXT, actor_member_idx INTEGER, created_at TEXT, UNIQUE (member_idx, operation_key))');

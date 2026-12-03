@@ -10,6 +10,16 @@
                 <img src="{{ $representativeImage }}" width="320" height="320" alt="{{ $representativeAlt }}"
                     aria-label="{{ __('ui.open_original_image') }}: {{ $idol['name'] }}"
                     role="button" tabindex="0" data-idol-image-popup data-original-src="{{ $detailImage['original_url'] }}">
+                @php($actor = request()->attributes->get('currentMember'))
+                @if ((int) ($actor->member_level ?? 0) === 10 && ! $actor->is_dummy && isset($detailImage['fan_post_idx']))
+                    <button type="button" class="ranking-cover-exclude" data-cover-exclude
+                        data-url="{{ route('idol.representative-image.exclude', $idol['idx']) }}"
+                        data-fan-post-idx="{{ $detailImage['fan_post_idx'] }}" data-csrf="{{ csrf_token() }}"
+                        data-confirm="{{ __('ranking_featured.exclude_confirmation') }}"
+                        data-stale="{{ __('ranking_featured.exclude_stale') }}" data-error="{{ __('ranking_featured.exclude_failed') }}">
+                        {{ __('ranking_featured.exclude_image') }}
+                    </button>
+                @endif
             </div>
         @else
         <a class="ranking-featured-portrait top-post-images" href="{{ $detailUrl }}" aria-label="{{ __('ui.popular_rank_details', ['name' => $idol['name']]) }}">

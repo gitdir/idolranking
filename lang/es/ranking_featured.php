@@ -8,4 +8,8 @@ return [
     'profile' => 'Ver perfil',
     'loading' => 'Cargando más posiciones…',
     'retry' => 'No se pudo cargar la clasificación. Reintentar',
+    'exclude_image' => 'Excluir',
+    'exclude_confirmation' => '¿Quitar esta imagen de la selección de imágenes representativas? La publicación seguirá disponible.',
+    'exclude_stale' => 'La imagen representativa ha cambiado. Actualiza la página.',
+    'exclude_failed' => 'No se pudo excluir la imagen. Inténtalo de nuevo.',
 ];

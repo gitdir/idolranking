@@ -249,6 +249,7 @@ CREATE TABLE fan_posts (
     language_is_auto TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '1 when the post language is automatically detected from content',
     title VARCHAR(100) NOT NULL COMMENT 'Fan Post title',
     image_path VARCHAR(1024) NULL COMMENT '이미지 1장 저장 경로',
+    is_cover_excluded TINYINT(1) NOT NULL DEFAULT 0 COMMENT '대표 이미지 후보 제외 여부 (0: 포함, 1: 제외)',
     youtube_video_id CHAR(11) CHARACTER SET ascii COLLATE ascii_bin NULL COMMENT 'Normalized YouTube video ID',
     content TEXT NULL COMMENT '공개 본문',
     status VARCHAR(16) NOT NULL DEFAULT 'published' COMMENT 'published, hidden, queued, or cancelled',

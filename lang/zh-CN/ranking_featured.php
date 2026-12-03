@@ -8,4 +8,8 @@ return [
     'profile' => '查看资料',
     'loading' => '正在加载更多排名…',
     'retry' => '无法加载更多排名。重试',
+    'exclude_image' => '排除',
+    'exclude_confirmation' => '要将此图片从代表图片候选中排除吗？粉丝帖子将保留。',
+    'exclude_stale' => '代表图片已更换，请刷新页面。',
+    'exclude_failed' => '无法排除此图片，请重试。',
 ];
