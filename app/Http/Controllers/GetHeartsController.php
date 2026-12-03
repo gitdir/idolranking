@@ -42,6 +42,10 @@ class GetHeartsController extends Controller
             'idol_registration_approved' => ['name' => __('ui.activity_idol_registration'), 'description' => __('ui.activity_idol_registration_desc'), 'icon' => 'crown'],
         ];
 
+        if (!config('features.quizzes')) {
+            $definitions = array_filter($definitions, fn (string $code): bool => !str_starts_with($code, 'quiz_'), ARRAY_FILTER_USE_KEY);
+        }
+
         $settings = DB::table('heart_reward_settings')->whereIn('action_code', array_keys($definitions))
             ->get(['action_code', 'heart_amount', 'min_heart_amount', 'max_heart_amount', 'daily_limit', 'is_enabled'])->keyBy('action_code');
 

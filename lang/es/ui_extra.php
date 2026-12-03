@@ -232,7 +232,7 @@ return array (
   'comments_aria' => 'Comentarios de :amount',
   'member_fan_posts_label' => 'Ver las publicaciones de los fans de :name',
   'top_voter_no_one' => 'VOTANTE N.º 1',
-  'top_voters' => 'Principales votantes',
+  'top_voters' => 'Clasificación de votantes',
   'no_month_votes' => 'No se han registrado votos este mes.',
   'search_result_type' => 'Tipo de resultado de búsqueda',
   'search_results' => 'Resultados de la búsqueda',

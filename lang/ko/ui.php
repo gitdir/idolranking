@@ -49,7 +49,7 @@ $translations = [
     'change_password' => '비밀번호 변경', 'comments_count' => '댓글', 'all_rights_reserved' => '모든 권리 보유.',
     'footer_visitor_statistics' => '방문 통계', 'footer_yesterday_uv' => '어제 UV : :count', 'footer_yesterday_pv' => '어제 PV : :count',
     'footer_today_uv' => '오늘 UV : :count', 'footer_today_pv' => '오늘 PV : :count',
-    'today' => '오늘', 'rank' => '순위', 'votes' => '투표', 'vote' => '투표', 'top_voters' => '상위 투표자',
+    'today' => '오늘', 'rank' => '순위', 'votes' => '투표', 'vote' => '투표', 'top_voters' => '투표자 랭킹',
     'current_month_rank' => '월 순위', 'monthly_votes' => '월 누적 투표', 'total_fan_posts' => '팬 포스트',
     'popular_fan_post' => ':name 인기 팬 포스트', 'no_fan_post_images' => '공개된 팬 포스트 이미지가 없습니다.', 'this_month' => '이번 달',
     'recommend' => '추천하기', 'recommendation' => '추천', 'comment' => '댓글', 'write_comment' => '댓글을 입력하세요...',

@@ -11,6 +11,7 @@ class RssFeedTest extends TestCase
 {
     private function database(): void
     {
+        config(['features.quizzes' => true]);
         if (!in_array('sqlite', \PDO::getAvailableDrivers(), true)) {
             $this->markTestSkipped('RSS fixtures require pdo_sqlite.');
         }
@@ -128,6 +129,18 @@ class RssFeedTest extends TestCase
         $this->assertSame([], $this->recordedFeedQueries());
         $this->travel(1)->minute();
         $this->get('/rss.xml')->assertOk()->assertSee('RssPost00002')->assertSee('RssPost00001');
+    }
+
+    public function test_quiz_toggle_removes_feed_entries_and_restores_them_without_stale_cache(): void
+    {
+        $this->database();
+        DB::table('quizzes')->insert(['idx' => 20, 'member_idx' => 2, 'title' => 'Toggle quiz', 'created_at' => '2026-12-03 11:00:00']);
+
+        $this->get('/rss.xml')->assertOk()->assertSee('Toggle quiz');
+        config(['features.quizzes' => false]);
+        $this->get('/rss.xml')->assertOk()->assertDontSee('Toggle quiz')->assertDontSee('/quizzes/');
+        config(['features.quizzes' => true]);
+        $this->get('/rss.xml')->assertOk()->assertSee('Toggle quiz');
     }
 
     public function test_moderation_and_owner_deletion_invalidate_the_cached_feed(): void

@@ -42,7 +42,7 @@ Schedule::command('dummy-members:create-weekly')->mondays()->at('04:00')
 // 각 퀴즈 제작자에게 보상 설정에 따른 하트를 지급하고 결과를 기록합니다.
 // 실제 처리 로직은 app/Console/Commands/SettleQuizWeeklyRanking.php에 있습니다.
 Schedule::command('quizzes:settle-weekly-ranking')->mondays()->at('00:05')
-    ->timezone(\App\Support\BusinessTime::ZONE)->name('quiz-weekly-ranking-settlement')->withoutOverlapping();
+    ->timezone(\App\Support\BusinessTime::ZONE)->name('quiz-weekly-ranking-settlement')->when(fn (): bool => (bool) config('features.quizzes'))->withoutOverlapping();
 
 // One scheduler process runs all minute tasks in order, sharing its Laravel DB connection.
 // Run quick local work first so bounded external collection cannot delay voting or publishing.

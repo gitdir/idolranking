@@ -27,6 +27,7 @@ use App\Http\Controllers\SearchController;
 use App\Http\Controllers\GetHeartsController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\QuizController;
+use App\Http\Middleware\EnsureQuizzesEnabled;
 use App\Http\Controllers\IdolProfileImageReportController;
 use App\Http\Middleware\RequireMember;
 use App\Http\Middleware\RequireAdmin;
@@ -162,16 +163,18 @@ Route::delete('/fan-garden/{member_code}/guestbook/{entry}', [\App\Http\Controll
 Route::delete('/fan-garden/{member_code}/guestbook/{entry}/suspend', [\App\Http\Controllers\FanGardenController::class, 'suspendGuestbookAuthor'])->middleware(RequireAdmin::class)->whereAlphaNumeric('member_code')->whereNumber('entry')->name('fan-garden.guestbook.suspend');
 Route::post('/fan-garden/{member_code}/guestbook/{entry}/report', [\App\Http\Controllers\FanGardenController::class, 'reportGuestbook'])->whereAlphaNumeric('member_code')->whereNumber('entry')->name('fan-garden.guestbook.report');
 Route::get('/attendance', [AttendanceController::class, 'index'])->name('attendance');
-Route::get('/quizzes', [QuizController::class, 'index'])->name('quizzes.index');
-Route::get('/quizzes/create', [QuizController::class, 'create'])->middleware(RequireMember::class)->name('quizzes.create');
-Route::post('/quizzes', [QuizController::class, 'store'])->middleware(RequireMember::class)->name('quizzes.store');
-Route::get('/quizzes/{idx}/edit', [QuizController::class, 'edit'])->middleware(RequireMember::class)->whereNumber('idx')->name('quizzes.edit');
-Route::put('/quizzes/{idx}', [QuizController::class, 'update'])->middleware(RequireMember::class)->whereNumber('idx')->name('quizzes.update');
-Route::delete('/quizzes/{idx}', [QuizController::class, 'destroy'])->middleware(RequireMember::class)->whereNumber('idx')->name('quizzes.destroy');
-Route::post('/quizzes/{idx}/like', [QuizController::class, 'toggleLike'])->middleware(RequireMember::class)->whereNumber('idx')->name('quizzes.like');
-Route::get('/quizzes/{idx}', [QuizController::class, 'show'])->whereNumber('idx')->name('quizzes.show');
-Route::post('/quizzes/{idx}/answer', [QuizController::class, 'answer'])->middleware(RequireMember::class)
-    ->whereNumber('idx')->name('quizzes.answer');
+Route::middleware(EnsureQuizzesEnabled::class)->group(function (): void {
+    Route::get('/quizzes', [QuizController::class, 'index'])->name('quizzes.index');
+    Route::get('/quizzes/create', [QuizController::class, 'create'])->middleware(RequireMember::class)->name('quizzes.create');
+    Route::post('/quizzes', [QuizController::class, 'store'])->middleware(RequireMember::class)->name('quizzes.store');
+    Route::get('/quizzes/{idx}/edit', [QuizController::class, 'edit'])->middleware(RequireMember::class)->whereNumber('idx')->name('quizzes.edit');
+    Route::put('/quizzes/{idx}', [QuizController::class, 'update'])->middleware(RequireMember::class)->whereNumber('idx')->name('quizzes.update');
+    Route::delete('/quizzes/{idx}', [QuizController::class, 'destroy'])->middleware(RequireMember::class)->whereNumber('idx')->name('quizzes.destroy');
+    Route::post('/quizzes/{idx}/like', [QuizController::class, 'toggleLike'])->middleware(RequireMember::class)->whereNumber('idx')->name('quizzes.like');
+    Route::get('/quizzes/{idx}', [QuizController::class, 'show'])->whereNumber('idx')->name('quizzes.show');
+    Route::post('/quizzes/{idx}/answer', [QuizController::class, 'answer'])->middleware(RequireMember::class)
+        ->whereNumber('idx')->name('quizzes.answer');
+});
 Route::get('/attendance/{idx}/translation', [AttendanceController::class, 'translation'])
     ->whereNumber('idx')->middleware('throttle:public-translations')->name('attendance.translation');
 Route::get('/partner-banners/{idx}/click', [GetHeartsController::class, 'clickPartnerBanner'])

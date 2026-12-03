@@ -22,10 +22,11 @@ final class PublicRssFeed
 
     public function xml(): string
     {
+        $cacheKey = self::CACHE_KEY.'.quizzes-'.(int) (bool) config('features.quizzes');
         // A feed being built when moderation commits must not refill the cache with that older snapshot.
         do {
             $generation = Cache::get(self::GENERATION_KEY);
-            $cached = Cache::get(self::CACHE_KEY);
+            $cached = Cache::get($cacheKey);
             if ($cached !== null && $cached['generation'] === $generation) {
                 return $cached['xml'];
             }
@@ -33,7 +34,7 @@ final class PublicRssFeed
             $xml = $this->generate();
         } while ($generation !== Cache::get(self::GENERATION_KEY));
 
-        Cache::put(self::CACHE_KEY, ['generation' => $generation, 'xml' => $xml], now()->addMinutes(30));
+        Cache::put($cacheKey, ['generation' => $generation, 'xml' => $xml], now()->addMinutes(30));
 
         return $xml;
     }
@@ -42,6 +43,8 @@ final class PublicRssFeed
     {
         Cache::forever(self::GENERATION_KEY, (string) Str::uuid());
         Cache::forget(self::CACHE_KEY);
+        Cache::forget(self::CACHE_KEY.'.quizzes-0');
+        Cache::forget(self::CACHE_KEY.'.quizzes-1');
     }
 
     private function generate(): string
@@ -51,7 +54,7 @@ final class PublicRssFeed
         $entries = collect([
             ...$this->postEntries($now),
             ...$this->profileEntries($now),
-            ...$this->quizEntries($now),
+            ...(config('features.quizzes') ? $this->quizEntries($now) : []),
         ])->sortBy([['publishedAt', 'desc'], ['idx', 'desc'], ['guid', 'asc']])->take(self::LIMIT);
 
         $document = new DOMDocument('1.0', 'UTF-8');
@@ -60,7 +63,9 @@ final class PublicRssFeed
         $channel = $rss->appendChild($document->createElement('channel'));
         $this->text($channel, 'title', 'IdolRanking');
         $this->text($channel, 'link', $base.'/');
-        $this->text($channel, 'description', 'Latest Fan Posts, idol and group profiles, and quizzes from IdolRanking.');
+        $this->text($channel, 'description', config('features.quizzes')
+            ? 'Latest Fan Posts, idol and group profiles, and quizzes from IdolRanking.'
+            : 'Latest Fan Posts and idol and group profiles from IdolRanking.');
         $atomLink = $channel->appendChild($document->createElementNS('http://www.w3.org/2005/Atom', 'atom:link'));
         $atomLink->setAttribute('rel', 'self');
         $atomLink->setAttribute('type', 'application/rss+xml');

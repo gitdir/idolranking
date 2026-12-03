@@ -17,6 +17,11 @@ class SettleQuizWeeklyRanking extends Command
 
     public function handle(QuizWeeklyParticipationRanking $ranking, HeartRewardManager $rewards): int
     {
+        if (!config('features.quizzes')) {
+            $this->info('Quiz is disabled; weekly settlement skipped.');
+            return self::SUCCESS;
+        }
+
         $weekOption = $this->option('week');
         $weekStart = is_string($weekOption) && $weekOption !== ''
             ? Carbon::parse($weekOption, QuizWeeklyParticipationRanking::TIMEZONE)->startOfDay()

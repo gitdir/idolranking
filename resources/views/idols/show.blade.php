@@ -84,7 +84,7 @@
             </div>
             <div class="idol-detail-sidebar">
                 <section class="idol-detail-box top-voters" aria-labelledby="voters-title">
-                    <h2 id="voters-title" translate="no">Top Voters <span>(This Month)</span></h2>
+                    <h2 id="voters-title" translate="no">{{ __('ui.top_voters') }} <span>({{ __('ui.this_month') }})</span></h2>
                     <ol class="top-voters-list">
                         @foreach (array_slice($voters, 0, 5) as $voter)
                             <li @if ($loop->first) class="ranking-voter--first" @endif>

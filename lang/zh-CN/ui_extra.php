@@ -232,7 +232,7 @@ return array (
   'comments_aria' => ':amount 评论',
   'member_fan_posts_label' => '查看 :name 的粉丝帖子',
   'top_voter_no_one' => '投票者第1名',
-  'top_voters' => '顶级投票者',
+  'top_voters' => '投票者排名',
   'no_month_votes' => '本月尚未记录任何投票结果。',
   'search_result_type' => '搜索结果类型',
   'search_results' => '搜索结果',

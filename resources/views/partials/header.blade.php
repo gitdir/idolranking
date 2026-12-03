@@ -81,11 +81,13 @@
                     <span translate="no">{{ __('ui.fan_posts') }}</span>
                     <svg class="drawer-category-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>
                 </a>
+                @if(config('features.quizzes'))
                 <a class="drawer-category-link header-quizzes" href="{{ route('quizzes.index') }}" @if ($activeMainMenu === 'quizzes') aria-current="page" @endif>
                     <svg class="drawer-category-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5A2.5 2.5 0 0 1 7.5 2H20v17H7.5A2.5 2.5 0 0 0 5 21.5Z"/><path d="M5 4.5v17M9 7h7m-7 4h7"/></svg>
                     <span translate="no">{{ __('quiz.nav_label') }}</span>
                     <svg class="drawer-category-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>
                 </a>
+                @endif
                 <a class="drawer-category-link header-get-hearts" href="{{ route('get-hearts') }}" @if ($activeMainMenu === 'get-hearts') aria-current="page" @endif>
                     <svg class="drawer-category-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21S3 15.5 3 9.5A5 5 0 0 1 12 6a5 5 0 0 1 9 3.5C21 15.5 12 21 12 21Z"/></svg>
                     <span translate="no">{{ __('ui.get_hearts') }}</span>

@@ -24,6 +24,10 @@ class RedirectMissingPublicPages
 
     private function redirect(Request $request): ?Response
     {
+        if (!config('features.quizzes') && $request->is('quizzes', 'quizzes/*')) {
+            return null;
+        }
+
         if (! $this->isPublicPageRequest($request)) {
             return null;
         }

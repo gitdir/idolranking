@@ -255,6 +255,7 @@ class RankingLinksTest extends TestCase
     public function test_public_url_language_persists_in_functional_navigation_and_preserves_endpoints(): void
     {
         $this->enablePrefixedPublicUrls();
+        config(['features.quizzes' => true]);
         $this->database();
         $this->addRealRecords();
         foreach (range(100, 135) as $idx) {

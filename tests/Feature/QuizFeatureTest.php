@@ -16,6 +16,7 @@ class QuizFeatureTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        config(['features.quizzes' => true]);
         config(['app.timezone' => 'Asia/Seoul']);
         Storage::fake('public');
 
@@ -121,6 +122,30 @@ class QuizFeatureTest extends TestCase
             'is_perfect' => $isPerfect ? 1 : 0, 'awarded_hearts' => 0,
             'started_at' => $now, 'completed_at' => $now, 'created_at' => $now, 'updated_at' => $now,
         ]);
+    }
+
+    public function test_disabled_quiz_blocks_all_public_routes_without_changing_data_and_can_be_restored(): void
+    {
+        $quizCount = DB::table('quizzes')->count();
+        $historyCount = DB::table('heart_histories')->count();
+        config(['features.quizzes' => false]);
+
+        $this->get('/quizzes')->assertNotFound();
+        $this->get('/quizzes/create')->assertNotFound();
+        $this->get('/quizzes/'.$this->quizIdx)->assertNotFound();
+        $this->withSession(['member_idx' => 1])->get('/quizzes/'.$this->quizIdx.'/edit')->assertNotFound();
+        $this->post('/quizzes', [])->assertNotFound();
+        $this->put('/quizzes/'.$this->quizIdx, [])->assertNotFound();
+        $this->delete('/quizzes/'.$this->quizIdx)->assertNotFound();
+        $this->postJson('/quizzes/'.$this->quizIdx.'/like', [])->assertNotFound();
+        $this->postJson('/quizzes/'.$this->quizIdx.'/answer', [])->assertNotFound();
+        $this->artisan('quizzes:settle-weekly-ranking', ['--week' => '2026-10-12'])->assertExitCode(0);
+        $this->assertSame($quizCount, DB::table('quizzes')->count());
+        $this->assertSame($historyCount, DB::table('heart_histories')->count());
+        $this->withSession(['member_idx' => 3])->get(route('admin.hearts.settings'))->assertOk();
+
+        config(['features.quizzes' => true]);
+        $this->get('/quizzes')->assertOk();
     }
 
     public function test_creation_screen_renders_localized_staged_question_controls(): void

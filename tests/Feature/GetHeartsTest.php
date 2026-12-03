@@ -10,6 +10,7 @@ class GetHeartsTest extends TestCase
 {
     private function database(): void
     {
+        config(['features.quizzes' => true]);
         config(['services.google_ad_manager.rewarded_preview' => false]);
 
         DB::statement('CREATE TABLE members (idx INTEGER PRIMARY KEY, member_code TEXT, email TEXT, nickname TEXT, country_code TEXT, profile_image_path TEXT, heart_balance INTEGER DEFAULT 0, member_level INTEGER DEFAULT 1, is_dummy INTEGER DEFAULT 0, status TEXT DEFAULT \'active\', deleted_at TEXT, updated_at TEXT)');
@@ -167,6 +168,20 @@ class GetHeartsTest extends TestCase
             ->assertSee('href="'.route('quizzes.create').'"', false)
             ->assertSee('href="'.route('quizzes.index').'"', false)
             ->assertSee('Unavailable');
+    }
+
+    public function test_feature_flag_hides_only_quiz_heart_mining_entries(): void
+    {
+        $this->database();
+        config(['features.quizzes' => false]);
+
+        $this->get('/get-hearts')->assertOk()
+            ->assertDontSee('href="'.route('quizzes.index').'"', false)
+            ->assertDontSee('href="'.route('quizzes.create').'"', false)
+            ->assertDontSee('Quiz Creator Reward')
+            ->assertDontSee('Solve Quizzes')
+            ->assertSee(__('ui.activity_daily_attendance'))
+            ->assertSee(__('ui.activity_fan_post'));
     }
 
     public function test_missing_quiz_creator_reward_setting_is_unavailable_but_navigation_stays_available(): void

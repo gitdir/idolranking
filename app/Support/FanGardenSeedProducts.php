@@ -72,6 +72,18 @@ final class FanGardenSeedProducts
         return $flower ? [$seed, $flower] : null;
     }
 
+    public static function chooseFlowerForSeed(int $seedItemIdx, bool $includeAdminOnly = false): ?object
+    {
+        $seeds = self::catalog(forPlanting: true, includeAdminOnly: $includeAdminOnly)['seeds'];
+        $seed = $seeds->firstWhere('idx', $seedItemIdx);
+        if (!$seed || !$seed->eligible_weight) return null;
+
+        $flowers = $seed->flowers->filter(fn ($flower) =>
+            FanGardenFlowerProducts::complete($flower->stages));
+
+        return self::weighted($flowers, 'effective_units');
+    }
+
     private static function weighted(Collection $items, string $field): ?object
     {
         $total = 0;

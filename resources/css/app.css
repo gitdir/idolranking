@@ -1372,7 +1372,7 @@ img.idol-ranking-badge { display: block; height: auto; aspect-ratio: 536 / 686; 
 
 /* Idol detail: scoped additions leave existing home and ranking styles unchanged. */
 .idol-detail { padding-top: 8px; }
-.idol-detail-heading > a { display: block; cursor: pointer; }
+.idol-detail-heading > a { display: block; width: fit-content; cursor: pointer; }
 .idol-detail-name-row { display: flex; align-items: flex-end; gap: 12px; min-width: 0; margin: 8px 0 10px; }
 .ranking-featured-info .idol-detail-name { min-width: 0; margin: 0; }
 .idol-detail-name-row > span { min-width: 0; color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
@@ -1460,6 +1460,14 @@ img.idol-ranking-badge { display: block; height: auto; aspect-ratio: 536 / 686; 
 .ranking-voter--first :is(.ranking-voter-info, .voter-info) progress { --voter-progress-track: #f8e9c7; --voter-progress-fill: #d79723; }
 .ranking-top-voters .ranking-voter:not(.ranking-voter--first),
 .top-voters-list > li:not(.ranking-voter--first) { padding-inline: 9px; }
+.ranking-top-voters .ranking-voter:not(.ranking-voter--first) .ranking-voter-avatar,
+.top-voters-list > li:not(.ranking-voter--first) .top-voter-avatar { transform: translateX(6px); }
+@media (min-width: 480px) and (max-width: 767px) {
+    .ranking-top-voters .ranking-voter:not(.ranking-voter--first) .ranking-voter-avatar { transform: translateX(4px); }
+}
+@media (min-width: 640px) and (max-width: 767px) {
+    .top-voters-list > li:not(.ranking-voter--first) .top-voter-avatar { transform: translateX(4px); }
+}
 @media (min-width: 768px) {
     .ranking-top-voters .ranking-voter:not(.ranking-voter--first),
     .top-voters-list > li:not(.ranking-voter--first) {
