@@ -1,21 +1,23 @@
 @extends('layouts.app')
 
 @section('content')
-    <div class="idol-detail">
+    @php
+        $rankingType = $idol['type'] === 'group' ? 'group' : 'idol';
+        $rankingTitle = \App\Support\PublicNavigation::pageLocale(request()) !== null
+            ? __('seo.ranking_'.$rankingType)
+            : __('ui.'.$rankingType).' '.__('ui.ranking');
+    @endphp
+    <div @class(['idol-detail', 'idol-detail--individual' => $rankingType === 'idol'])>
         <header class="idol-detail-heading">
-            <h1><a translate="no" href="{{ \App\Support\PublicUrl::idol($idol, localized: true) }}">{{ $idol['name'] }}</a></h1>
-            @if (!empty($idol['group_idx']))
-                <span translate="no"><a href="{{ \App\Support\PublicUrl::idol(['slug' => $idol['group_slug'], 'type' => 'group'], localized: true) }}">{{ $idol['group'] }}</a></span>
-            @else
-                <span>{{ __('ui.'.str_replace(' ', '_', strtolower($idol['group']))) }}</span>
-            @endif
+            <a class="ranking-page-title" href="{{ \App\Support\PublicNavigation::url('ranking.'.$rankingType) }}">{{ $rankingTitle }}</a>
         </header>
         <div class="idol-detail-columns">
             <div @class(['idol-detail-main', 'idol-detail-main--stacked' => $idol['type'] === 'individual' && $idol['monthly_rank'] === 1])>
                 <x-ranking-featured :idol="$idol + ['hearts' => $idol['monthly_votes'], 'posts' => $idol['fan_posts']]"
                     :rank="$idol['monthly_rank']" :countries="$rankingSummary['countries']"
                     :lead="$rankingSummary['lead']" :month-label="$rankingSummary['monthLabel']"
-                    :vote-month="$rankingSummary['voteMonth']" :detail-image="$idol['popular_images'][0]" />
+                    :vote-month="$rankingSummary['voteMonth']" :detail-image="$idol['popular_images'][0]"
+                    :detail-category="__('ui.idol_duplicate_category_'.str_replace('-', '_', $activeMenu))" />
                 <section class="idol-detail-box idol-profile" aria-labelledby="profile-title">
                     <div class="idol-profile-heading"><h2 id="profile-title">{{ __('ui.profile') }}</h2>
                         @if ($idol['profile_image_reportable'])

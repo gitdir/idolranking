@@ -509,7 +509,7 @@ class RankingLinksTest extends TestCase
                     $this->get($entry)->assertOk()
                         ->assertViewHas('monthValue', $selected)
                         ->assertViewHas('gender', $gender)
-                        ->assertSeeInOrder(['data-social-share-open', 'ranking-month-selector'], false)
+                        ->assertSeeInOrder(['ranking-month-selector', 'data-social-share-open'], false)
                         ->assertSee('value="'.e($url).'" data-social-share-url', false)
                         ->assertSee('<link rel="canonical" href="'.e($canonical).'">', false);
                 }

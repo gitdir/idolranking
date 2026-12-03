@@ -126,16 +126,17 @@ class IdolDetailTest extends TestCase
         }
     }
 
-    public function test_idol_and_group_details_start_with_the_profile_heading(): void
+    public function test_idol_and_group_details_link_to_rankings_and_keep_the_profile_name_as_h1(): void
     {
         $this->database();
 
-        foreach ([101 => 'Test Idol', 102 => 'Test Group'] as $idx => $name) {
+        foreach ([101 => ['Test Idol', 'idol'], 102 => ['Test Group', 'group']] as $idx => [$name, $type]) {
             $page = $this->withSession(['locale' => 'en'])
                 ->get(\App\Support\PublicUrl::idol($idx))->assertOk()
-                ->assertDontSee('ranking-hero-title', false);
+                ->assertDontSee('ranking-hero-title', false)
+                ->assertSee('<a class="ranking-page-title" href="'.route('ranking.'.$type).'">'.ucfirst($type).' Ranking</a>', false);
             $this->assertMatchesRegularExpression(
-                '/<div class="idol-detail">\s*<header class="idol-detail-heading">\s*<h1><a[^>]*>'.preg_quote($name, '/').'<\/a><\/h1>/',
+                '/<div class="idol-detail-name-row">\s*<h1[^>]*>'.preg_quote($name, '/').'<\/h1>\s*<span>[^<]+<\/span>/',
                 $page->getContent(),
             );
         }

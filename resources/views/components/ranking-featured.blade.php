@@ -1,4 +1,4 @@
-@props(['idol', 'voteMonth' => null, 'monthLabel' => '', 'countries' => [], 'lead' => null, 'detailImage' => null, 'rank' => 1])
+@props(['idol', 'voteMonth' => null, 'monthLabel' => '', 'countries' => [], 'lead' => null, 'detailImage' => null, 'detailCategory' => null, 'rank' => 1])
 @php($detailUrl = \App\Support\PublicUrl::idol($idol, localized: true))
 
 <section @class(['ranking-featured', 'ranking-featured--neutral' => $rank !== 1]) aria-labelledby="ranking-featured-name">
@@ -21,9 +21,16 @@
                 <span>{{ __('ranking_featured.monthly_rank', ['month' => $monthLabel, 'rank' => $rank]) }}</span>
             </div>
             @endif
-            <h2 id="ranking-featured-name" translate="no">@if ($detailImage){{ $idol['name'] }}@else<a href="{{ $detailUrl }}">{{ $idol['name'] }}</a>@endif</h2>
+            @if ($detailCategory !== null)
+                <div class="idol-detail-name-row">
+                    <h1 class="idol-detail-name" id="ranking-featured-name" translate="no">{{ $idol['name'] }}</h1>
+                    <span>{{ $detailCategory }}</span>
+                </div>
+            @else
+                <h2 id="ranking-featured-name" translate="no">@if ($detailImage){{ $idol['name'] }}@else<a href="{{ $detailUrl }}">{{ $idol['name'] }}</a>@endif</h2>
+            @endif
             @if ($lead !== null)
-                <p class="ranking-featured-lead"><span>{{ __('ranking_featured.lead') }}</span><strong>+{{ number_format($lead) }}</strong><svg aria-hidden="true"><use href="#icon-heart"/></svg></p>
+                <p class="ranking-featured-lead"><span>{{ __('ranking_featured.lead') }}</span><strong>+{{ number_format($lead) }}</strong><svg viewBox="0 0.5 24 24" aria-hidden="true"><use href="#icon-heart"/></svg></p>
             @endif
             <div class="ranking-featured-support">
                 <h3>{{ __('ranking_featured.countries') }}</h3>
