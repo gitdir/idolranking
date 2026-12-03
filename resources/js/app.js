@@ -20,6 +20,7 @@ import './fan-post-comment-translation';
 import './fan-post-create';
 import './fan-post-masonry';
 import './home-fan-post-scroll';
+import './ranking-scroll';
 import './back-to-top';
 import './idol-registration-request';
 import './social-links';

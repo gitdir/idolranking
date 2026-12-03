@@ -4,10 +4,14 @@ namespace App\Support;
 
 use Carbon\CarbonInterface;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 final class PublicRanking
 {
+    public const PAGE_SIZE = 20;
+
     public function __construct(private readonly IdolLocalizationResolver $localizations)
     {
     }
@@ -62,22 +66,7 @@ final class PublicRanking
 
     public function ranking(string $type, ?string $gender, CarbonInterface $month): array
     {
-        [$monthStart, $nextMonthStart] = BusinessTime::month($month);
-        $votes = DB::table('idol_votes as iv')->join('members as vm', 'vm.idx', '=', 'iv.member_idx')
-            ->selectRaw('iv.idol_idx, SUM(iv.heart_amount) hearts')
-            ->where('iv.created_at', '>=', $monthStart)->where('iv.created_at', '<', $nextMonthStart)
-            ->where('vm.member_level', '>', 0)->where('vm.status', 'active')->whereNull('vm.deleted_at')
-            ->groupBy('iv.idol_idx');
-        $posts = DB::table('fan_posts as fp')->join('members as pm', 'pm.idx', '=', 'fp.member_idx')
-            ->selectRaw('fp.idol_idx, COUNT(*) posts')->where('fp.status', 'published')->whereNull('fp.deleted_at')
-            ->where('pm.member_level', '>', 0)->where('pm.status', 'active')->whereNull('pm.deleted_at')
-            ->groupBy('fp.idol_idx');
-        $rows = DB::table('idols as i')->leftJoinSub($votes, 'v', 'v.idol_idx', '=', 'i.idx')
-            ->leftJoinSub($posts, 'p', 'p.idol_idx', '=', 'i.idx')
-            ->where('i.status', 'active')->where('i.type', $type)
-            ->when($gender, fn ($query) => $query->where('i.gender', $gender))
-            ->orderByDesc(DB::raw('COALESCE(v.hearts, 0)'))->orderBy('i.idx')
-            ->get(['i.idx','i.slug','i.type','i.name','i.english_name','i.content','i.gender','i.image_path', DB::raw('COALESCE(v.hearts,0) hearts'), DB::raw('COALESCE(p.posts,0) posts')]);
+        $rows = $this->rankingQuery($type, $gender, $month)->orderBy('i.idx')->get();
 
         // Keep unranked zero-vote items stable during the KST day.
         $dailySeed = BusinessTime::today();
@@ -93,11 +82,75 @@ final class PublicRanking
 
             return (int) $left->idx <=> (int) $right->idx;
         })->values();
-        $representativeImages = $this->representativeImageUrls($rows->pluck('idx')->map(fn ($idx) => (int) $idx)->all(), $monthStart, $nextMonthStart);
+        return $this->rankingDetails($rows, $type, $month);
+    }
 
-        $groups = $type === 'individual' && $rows->isNotEmpty()
+    /** @return array{LengthAwarePaginator, int} Ranked page and its overall leader's Heart total. */
+    public function rankingPage(string $type, ?string $gender, CarbonInterface $month, int $page, CarbonInterface $asOf): array
+    {
+        $total = $this->eligibleIdols($type, $gender)->count();
+        if ($page > max(1, (int) ceil($total / self::PAGE_SIZE))) {
+            return [new LengthAwarePaginator([], $total, self::PAGE_SIZE, $page), 0];
+        }
+
+        $query = $this->rankingQuery($type, $gender, $month, $asOf);
+        // Match the existing daily SHA-256 order for zero-vote ties, before applying the page limit.
+        $hash = "SHA2(CONCAT(?, ':', i.idx), 256)";
+        if ($query->getConnection()->getDriverName() === 'sqlite') {
+            $query->getConnection()->getPdo()->sqliteCreateFunction(
+                'ranking_seed_hash', fn (string $seed, int $idx): string => hash('sha256', $seed.':'.$idx), 2, \PDO::SQLITE_DETERMINISTIC,
+            );
+            $hash = 'ranking_seed_hash(?, i.idx)';
+        }
+        $query->selectRaw('MAX(COALESCE(v.hearts, 0)) OVER () AS leader_hearts')
+            ->orderByRaw("CASE WHEN COALESCE(v.hearts, 0) = 0 THEN $hash END", [$asOf->avoidMutation()->setTimezone(BusinessTime::ZONE)->toDateString()])
+            ->orderBy('i.idx');
+
+        $paginator = $query->paginate(self::PAGE_SIZE, page: $page, total: $total);
+        $leaderHearts = (int) ($paginator->getCollection()->first()?->leader_hearts ?? 0);
+        $paginator->setCollection(collect($this->rankingDetails($paginator->getCollection(), $type, $month)));
+
+        return [$paginator, $leaderHearts];
+    }
+
+    private function eligibleIdols(string $type, ?string $gender): Builder
+    {
+        return DB::table('idols as i')->where('i.status', 'active')->where('i.type', $type)
+            ->when($gender, fn (Builder $query) => $query->where('i.gender', $gender));
+    }
+
+    private function rankingQuery(string $type, ?string $gender, CarbonInterface $month, ?CarbonInterface $asOf = null): Builder
+    {
+        [$monthStart, $nextMonthStart] = BusinessTime::month($month);
+        $votes = DB::table('idol_votes as iv')->join('members as vm', 'vm.idx', '=', 'iv.member_idx')
+            ->selectRaw('iv.idol_idx, SUM(iv.heart_amount) hearts')
+            ->where('iv.created_at', '>=', $monthStart)->where('iv.created_at', '<', $nextMonthStart)
+            ->when($asOf, fn (Builder $query) => $query->where('iv.created_at', '<=', $asOf->avoidMutation()->utc()->format('Y-m-d H:i:s.u')))
+            ->where('vm.member_level', '>', 0)->where('vm.status', 'active')->whereNull('vm.deleted_at')
+            ->groupBy('iv.idol_idx');
+
+        return $this->eligibleIdols($type, $gender)->leftJoinSub($votes, 'v', 'v.idol_idx', '=', 'i.idx')
+            ->select('i.idx', 'i.slug', 'i.type', 'i.name', 'i.english_name', 'i.content', 'i.gender', 'i.image_path')
+            ->selectRaw('COALESCE(v.hearts, 0) hearts')->orderByDesc('hearts');
+    }
+
+    private function rankingDetails(Collection $rows, string $type, CarbonInterface $month): array
+    {
+        if ($rows->isEmpty()) {
+            return [];
+        }
+
+        $ids = $rows->pluck('idx')->map(fn ($idx) => (int) $idx)->all();
+        [$monthStart, $nextMonthStart] = BusinessTime::month($month);
+        $representativeImages = $this->representativeImageUrls($ids, $monthStart, $nextMonthStart);
+        $postCounts = DB::table('fan_posts as fp')->join('members as pm', 'pm.idx', '=', 'fp.member_idx')
+            ->whereIn('fp.idol_idx', $ids)->where('fp.status', 'published')->whereNull('fp.deleted_at')
+            ->where('pm.member_level', '>', 0)->where('pm.status', 'active')->whereNull('pm.deleted_at')
+            ->groupBy('fp.idol_idx')->select('fp.idol_idx')->selectRaw('COUNT(*) posts')->pluck('posts', 'idol_idx');
+
+        $groups = $type === 'individual'
             ? DB::table('idol_group_members as gm')->join('idols as g', 'g.idx', '=', 'gm.group_idx')
-                ->where('g.status', 'active')->whereIn('gm.individual_idx', $rows->pluck('idx'))
+                ->where('g.status', 'active')->whereIn('gm.individual_idx', $ids)
                 ->orderBy('gm.individual_idx')->orderBy('gm.group_idx')
                 ->get(['gm.individual_idx', 'g.idx', 'g.slug', 'g.name', 'g.english_name', 'g.content'])
             : collect();
@@ -115,7 +168,7 @@ final class PublicRanking
             'group'=>$type === 'group' ? ($idol->gender === 'male' ? 'Boy Group' : 'Girl Group') : ($groupNames[$idol->idx] ?? 'Solo'),
             'group_idx' => $type === 'individual' ? ($groups->firstWhere('individual_idx', $idol->idx)?->idx) : null,
             'group_slug' => $groupSlugs[$idol->idx] ?? null,
-            'hearts'=>(int)$idol->hearts, 'posts'=>(int)$idol->posts,
+            'hearts'=>(int)$idol->hearts, 'posts'=>(int) ($postCounts[$idol->idx] ?? 0),
             'image_url'=>ManagedImageStorage::publicUrl($idol->image_path),
             'representative_image_url' => $representativeImages[(int) $idol->idx] ?? ManagedImageStorage::publicUrl($idol->image_path),
         ])->all();

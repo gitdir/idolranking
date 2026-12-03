@@ -6,4 +6,6 @@ return [
     'countries' => 'Apoyo por país',
     'no_countries' => 'Aún no hay votos por país.',
     'profile' => 'Ver perfil',
+    'loading' => 'Cargando más posiciones…',
+    'retry' => 'No se pudo cargar la clasificación. Reintentar',
 ];

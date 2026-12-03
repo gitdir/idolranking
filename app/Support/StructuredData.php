@@ -44,13 +44,13 @@ final class StructuredData
         ], fn ($value) => $value !== null && $value !== '');
     }
 
-    public static function ranking(string $name, string $url, array $rows, string $type): array
+    public static function ranking(string $name, string $url, array $rows, string $type, int $firstRank = 1): array
     {
         return [
             '@context' => 'https://schema.org', '@type' => 'ItemList', '@id' => $url.'#ranking',
             'name' => $name, 'url' => $url, 'numberOfItems' => count($rows),
             'itemListElement' => array_map(fn ($row, $index) => [
-                '@type' => 'ListItem', 'position' => $index + 1,
+                '@type' => 'ListItem', 'position' => $index + $firstRank,
                 'item' => ['@type' => $type === 'group' ? 'MusicGroup' : 'Person', 'name' => $row['name'],
                     'url' => PublicUrl::idol($row, localized: true)],
             ], $rows, array_keys($rows)),

@@ -33,19 +33,30 @@
                 <x-ranking-featured :idol="$featured" :vote-month="$monthValue" :month-label="$featuredMonth" :countries="$featuredCountries" :lead="$featuredLead" />
                 <x-ranking-top-voters :voters="$topVoters" :idol-name="$featured['name']" :month-label="$monthLabel" />
             </div>
-        @else
+        @elseif ($idols === [])
             <p class="fan-post-empty" role="status">{{ __('ui.no_active_rankings', ['type' => $rankingType === 'idol' ? __('ui.idols') : __('ui.groups')]) }}</p>
         @endif
 
-        @if (count($idols) > 1)
-            <ol class="idol-ranking-grid" start="2" aria-label="{{ $title }}: rank 2 onward">
-                @foreach (array_slice($idols, 1) as $idol)
-                    <li>
-                        <x-idol-ranking-card :idol="$idol" :rank="$loop->iteration + 1" :vote-month="$monthValue"
-                            :leader-hearts="$featured['hearts']" />
-                    </li>
-                @endforeach
+        @if ($rankedRows !== [])
+            <ol class="idol-ranking-grid" start="{{ $firstRank }}" aria-label="{{ $title }}" data-ranking-rows data-leader-hearts="{{ $leaderHearts }}">
+                @include('rankings.rows')
             </ol>
+        @endif
+
+        @if ($paginator->hasPages())
+            <div @if ($nextBatchUrl) data-ranking-scroll data-next-url="{{ $nextBatchUrl }}" @endif>
+                @if ($nextBatchUrl)
+                    <div class="home-fan-post-loader" data-ranking-loader aria-live="polite" hidden>
+                        <span class="home-fan-post-spinner" role="status" aria-label="{{ __('ranking_featured.loading') }}"></span>
+                    </div>
+                    <div class="home-fan-post-more" data-ranking-retry aria-live="polite" hidden>
+                        <button class="social-share-trigger social-share-trigger--outlined" type="button">{{ __('ranking_featured.retry') }}</button>
+                    </div>
+                @endif
+                <div data-ranking-pagination>
+                    <x-number-pagination :$paginator :label="$title" />
+                </div>
+            </div>
         @endif
     </div>
 @endsection

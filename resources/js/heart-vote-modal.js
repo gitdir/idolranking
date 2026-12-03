@@ -176,10 +176,11 @@ if (modal) {
                         element.textContent = formatter.format(monthlyTotal);
                     }
                 });
-                const leaderVote = document.querySelector('.ranking-page .ranking-featured [data-heart-vote-open]');
-                if (leaderVote) {
-                    const leaderTotal = number(leaderVote.dataset.voteTotal);
-                    document.querySelectorAll('.idol-ranking-grid .idol-ranking-progress').forEach((progress) => {
+                const rankingRows = document.querySelector('[data-ranking-rows]');
+                if (rankingRows) {
+                    const leaderVote = document.querySelector('.ranking-page .ranking-featured [data-heart-vote-open]');
+                    const leaderTotal = number(leaderVote?.dataset.voteTotal ?? rankingRows.dataset.leaderHearts);
+                    rankingRows.querySelectorAll('.idol-ranking-progress').forEach((progress) => {
                         const vote = progress.closest('.idol-ranking-card').querySelector('[data-heart-vote-open]');
                         progress.value = leaderTotal > 0 ? Math.min(1, number(vote.dataset.voteTotal) / leaderTotal) : 0;
                     });

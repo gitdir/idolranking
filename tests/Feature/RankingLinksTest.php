@@ -50,6 +50,76 @@ class RankingLinksTest extends TestCase
         }
     }
 
+    public function test_ranking_pages_batch_twenty_entries_and_keep_the_order_when_votes_change(): void
+    {
+        $this->enablePrefixedPublicUrls();
+        $this->database();
+        $this->travelTo(Carbon::parse('2026-12-15 00:00:00', 'UTC'));
+        $this->withSession(['locale' => 'ja']);
+        DB::table('members')->insert(['idx' => 1, 'nickname' => 'voter']);
+
+        foreach (['idol' => 'individual', 'group' => 'group'] as $routeType => $type) {
+            $baseId = $type === 'individual' ? 100 : 200;
+            $category = '/ja/ranking/'.$routeType.'?gender=boy&month=2026-12';
+            DB::table('idols')->insert(array_map(
+                fn ($idx) => ['idx' => $idx, 'slug' => 'ranked-'.$idx, 'type' => $type, 'name' => 'Ranked '.$idx, 'gender' => 'male'],
+                range($baseId, $baseId + 44),
+            ));
+            DB::table('idols')->insert([
+                'idx' => $baseId + 45, 'slug' => 'filtered-'.$baseId, 'type' => $type, 'name' => 'Filtered entry', 'gender' => 'female',
+            ]);
+            DB::table('idol_votes')->insert([
+                ['member_idx' => 1, 'idol_idx' => $baseId, 'heart_amount' => 100, 'created_at' => '2026-12-10 00:00:00'],
+                ['member_idx' => 1, 'idol_idx' => $baseId + 1, 'heart_amount' => 90, 'created_at' => '2026-12-11 00:00:00'],
+                ['member_idx' => 1, 'idol_idx' => $baseId + 2, 'heart_amount' => 90, 'created_at' => '2026-12-12 00:00:00'],
+                ['member_idx' => 1, 'idol_idx' => $baseId + 45, 'heart_amount' => 1000, 'created_at' => '2026-12-13 00:00:00'],
+                ['member_idx' => 1, 'idol_idx' => $baseId + 3, 'heart_amount' => 1000, 'created_at' => '2026-11-13 00:00:00'],
+            ]);
+            $ordered = array_column(app(\App\Support\PublicRanking::class)->ranking($type, 'male', Carbon::parse('2026-12-01', 'Asia/Seoul')), 'idx');
+            $this->assertSame([$baseId, $baseId + 1, $baseId + 2], array_slice($ordered, 0, 3));
+
+            $first = $this->get($category)->assertOk()
+                ->assertViewHas('idols', fn ($rows) => array_column($rows, 'idx') === array_slice($ordered, 0, 20))
+                ->assertViewHas('firstRank', 2)
+                ->assertViewHas('featured', fn ($row) => $row['idx'] === $baseId)
+                ->assertSee('class="home-fan-post-spinner"', false)
+                ->assertSee('class="number-pagination"', false)
+                ->assertSee('rel="next"', false);
+
+            $fallback = $this->get($category.'&page=2')->assertOk()
+                ->assertViewHas('firstRank', 21)
+                ->assertViewHas('featured', null)
+                ->assertViewHas('idols', fn ($rows) => array_column($rows, 'idx') === array_slice($ordered, 20, 20))
+                ->assertViewHas('structuredData', fn ($data) => $data['itemListElement'][0]['position'] === 21)
+                ->assertSee('rel="prev"', false);
+            $this->assertStringContainsString('page=2', $fallback->viewData('seo')['url']);
+            $this->assertStringNotContainsString('ranking_snapshot', $fallback->viewData('seo')['url']);
+
+            $secondUrl = $first->viewData('nextBatchUrl');
+            $this->assertStringContainsString('/ja/ranking/'.$routeType.'?', $secondUrl);
+            $this->assertStringContainsString('gender=boy&month=2026-12&page=2', $secondUrl);
+            $this->travel(1)->day();
+            DB::table('idol_votes')->insert([
+                'member_idx' => 1, 'idol_idx' => $ordered[40], 'heart_amount' => 500, 'created_at' => now(),
+            ]);
+            $second = $this->getJson($secondUrl)->assertOk();
+            $this->assertSame(array_slice($ordered, 20, 20), $this->rankingRowIds($second->json('html')));
+            $this->assertStringContainsString('data-vote-month="2026-12"', $second->json('html'));
+            $this->assertStringContainsString('class="idol-ranking-progress"', $second->json('html'));
+
+            $last = $this->getJson($second->json('nextUrl'))->assertOk()->assertJsonPath('nextUrl', null);
+            $this->assertSame(array_slice($ordered, 40), $this->rankingRowIds($last->json('html')));
+            $this->getJson($category.'&page=4')->assertOk()->assertJsonPath('nextUrl', null);
+        }
+    }
+
+    private function rankingRowIds(string $html): array
+    {
+        preg_match_all('/data-ranking-id="(\d+)"/', $html, $matches);
+
+        return array_map('intval', $matches[1]);
+    }
+
     public function test_featured_support_uses_monthly_heart_snapshots_and_all_votes_as_denominator(): void
     {
         $this->database();
@@ -356,7 +426,7 @@ class RankingLinksTest extends TestCase
         $this->assertStringNotContainsString(url('/ko'), implode(' ', $listed));
         $this->assertStringNotContainsString('hreflang=', $this->get('/fan-posts')->assertOk()->getContent());
 
-        $filtered = $this->page('/pt-br/ranking/group?gender=girl&month=2025-01&page=4');
+        $filtered = $this->page('/pt-br/ranking/group?gender=girl&month=2025-01');
         $this->assertSame(url('/pt-br/ranking/group?gender=girl&month=2025-01'), $filtered->evaluate('string(//link[@rel="canonical"]/@href)'));
         $this->assertSame(url('/ranking/group?gender=girl&month=2025-01'), $filtered->evaluate('string(//link[@hreflang="x-default"]/@href)'));
         $default = $this->page('/pt-br/ranking/group?gender=all&month='.now(\App\Support\BusinessTime::ZONE)->format('Y-m'));

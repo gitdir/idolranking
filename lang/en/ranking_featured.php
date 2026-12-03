@@ -6,4 +6,6 @@ return [
     'countries' => 'Support by country',
     'no_countries' => 'No country vote data yet.',
     'profile' => 'View profile',
+    'loading' => 'Loading more rankings…',
+    'retry' => 'Could not load more rankings. Retry',
 ];

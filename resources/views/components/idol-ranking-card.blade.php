@@ -14,8 +14,9 @@
             <span translate="no">@if (!empty($idol['group_idx']))<a href="{{ \App\Support\PublicUrl::idol(['slug' => $idol['group_slug'], 'type' => 'group'], localized: true) }}">{{ $idol['group'] }}</a>@elseif ($rank !== null && in_array($idol['group'], ['Solo', 'Boy Group', 'Girl Group'], true)){{ __('ui.'.str_replace(' ', '_', strtolower($idol['group']))) }}@else{{ $idol['group'] }}@endif</span>
         </div>
         <div class="idol-ranking-stats">
-            <span class="idol-ranking-hearts" data-vote-total-display="{{ $idol['idx'] }}" aria-label="{{ __('ui.voter_hearts_aria', ['amount' => number_format($idol['hearts'])]) }}">
-                <svg @if ($rank !== null) viewBox="0 0.5 24 24" @endif aria-hidden="true"><use href="#icon-heart"/></svg>{{ number_format($idol['hearts']) }}
+            <span class="idol-ranking-hearts" aria-label="{{ __('ui.voter_hearts_aria', ['amount' => number_format($idol['hearts'])]) }}">
+                <svg @if ($rank !== null) viewBox="0 0.5 24 24" @endif aria-hidden="true"><use href="#icon-heart"/></svg>
+                <span data-vote-total-display="{{ $idol['idx'] }}">{{ number_format($idol['hearts']) }}</span>
             </span>
             @if ($idol['posts'] > 0 || $rank !== null)
                 <a class="idol-ranking-posts" href="{{ $detailUrl }}#fan-posts-title" aria-label="{{ __('ui.fan_posts_count_aria', ['amount' => number_format($idol['posts'])]) }}">

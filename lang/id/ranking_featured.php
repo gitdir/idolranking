@@ -6,4 +6,6 @@ return [
     'countries' => 'Dukungan per negara',
     'no_countries' => 'Belum ada data suara negara.',
     'profile' => 'Lihat profil',
+    'loading' => 'Memuat peringkat berikutnya…',
+    'retry' => 'Peringkat gagal dimuat. Coba lagi',
 ];
