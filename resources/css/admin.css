@@ -463,6 +463,20 @@ td.admin-table-empty, .admin-management-table td.admin-table-empty, .admin-distr
 .admin-settings-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .admin-secondary-button { display: inline-flex; min-height: 36px; align-items: center; justify-content: center; padding: 7px 18px; border: 1px solid #d5deed; border-radius: 6px; background: #fff; color: #385487; font-weight: 700; text-decoration: none; }
 .admin-garden-catalog { min-width: 0; }
+.admin-garden-sales-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin-bottom: 16px; padding: 16px; border: 1px solid #e2e8f2; border-radius: 9px; background: #fff; }
+.admin-garden-sales-filters label { display: grid; gap: 5px; color: #536c9e; font-size: 12px; font-weight: 700; }
+.admin-garden-sales-filters :is(input, select, button) { min-height: 38px; padding: 7px 10px; border: 1px solid #d5deed; border-radius: 6px; background: #fff; color: #17346f; font: inherit; }
+.admin-garden-sales-filters button { border-color: #7045ec; background: #7045ec; color: #fff; cursor: pointer; }
+.admin-garden-sales-quick { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
+.admin-garden-sales-quick a { padding: 7px 11px; border: 1px solid #dfe6f1; border-radius: 6px; color: #385487; font-size: 13px; text-decoration: none; }
+.admin-garden-sales-quick a[aria-current] { border-color: #cbbbf8; background: #f3eeff; color: #5430b8; }
+.admin-garden-sales-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.admin-garden-sales-summary div { display: grid; gap: 8px; padding: 18px; border: 1px solid #e2e8f2; border-radius: 9px; background: #fff; }
+.admin-garden-sales-summary span { color: #536c9e; font-size: 13px; }
+.admin-garden-sales-summary strong { color: #102b63; font-size: 22px; }
+.admin-garden-sales-table { min-width: 650px; }
+.admin-garden-sales-table a:focus-visible, .admin-garden-sales-quick a:focus-visible, .admin-garden-sales-filters :is(input, select, button):focus-visible { outline: 2px solid #7045ec; outline-offset: 2px; }
+@media (max-width: 640px) { .admin-garden-sales-summary { grid-template-columns: 1fr; } }
 .admin-garden-catalog-nav { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
 .admin-garden-catalog-nav a { display: inline-flex; align-items: center; min-height: 34px; padding: 5px 12px; border: 1px solid #dfe6f1; border-radius: 6px; background: #fff; color: #385487; font-size: 13px; font-weight: 700; text-decoration: none; }
 .admin-garden-catalog-nav a:hover, .admin-garden-catalog-nav a[aria-current="page"] { border-color: #cbbbf8; background: #f3eeff; color: #5430b8; }

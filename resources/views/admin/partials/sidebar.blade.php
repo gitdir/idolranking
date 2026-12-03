@@ -29,6 +29,7 @@
             ['admin.growth-settings.edit', '성장단계 관리'],
             ['admin.products.index', '일반 상품 관리'],
             ['admin.welcome-items.index', '웰컴 아이템 관리'],
+            ['admin.fan-garden-sales.index', '판매 내역'],
         ]],
         ['admin.settings.edit', '환경설정', 'settings', ['section' => 'general']],
     ];
@@ -52,7 +53,7 @@
         'admin.activity-logs.index' => ['admin.activity-logs.*'],
         'admin.settings.edit' => ['admin.settings.*'],
         'admin.flower-products.index' => ['admin.flower-products.*'],
-        'admin.seed-products.index' => ['admin.seed-products.*', 'admin.flower-products.*', 'admin.growth-settings.*', 'admin.products.*', 'admin.welcome-items.*'],
+        'admin.seed-products.index' => ['admin.seed-products.*', 'admin.flower-products.*', 'admin.growth-settings.*', 'admin.products.*', 'admin.welcome-items.*', 'admin.fan-garden-sales.*'],
         'admin.products.index' => ['admin.products.*'],
         'admin.welcome-items.index' => ['admin.welcome-items.*'],
     ];
