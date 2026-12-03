@@ -13,7 +13,7 @@ if (modal) {
     const setPasswordVisible = (visible) => {
         password.type = visible ? 'text' : 'password';
         visibility.setAttribute('aria-pressed', String(visible));
-        visibility.setAttribute('aria-label', visible ? 'Hide password' : 'Show password');
+        visibility.setAttribute('aria-label', window.idolRankingT(visible ? 'password_hide' : 'password_show'));
     };
     visibility.addEventListener('click', () => setPasswordVisible(password.type === 'password'));
     let returnFocus;

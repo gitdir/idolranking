@@ -212,7 +212,7 @@
                                 <div class="fan-garden-owner-copy">
                                     <strong><x-member-link :member-code="$member->member_code">{{ $member->nickname }}</x-member-link></strong>
                                     @if ($member->country_code)
-                                        <span class="fan-garden-country"><x-country-flag :code="$member->country_code" />
+                                        <span class="fan-garden-country"><x-country-flag :code="$member->country_code" decorative />
                                             {{ \App\Support\Countries::localizedName($member->country_code, app()->getLocale()) }}</span>
                                     @endif
                                     @if ($ownerHeartBalance !== null)

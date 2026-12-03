@@ -429,4 +429,10 @@ return array (
   'idol_ranking_hero_subtitle' => 'Celebre seus favoritos. Cada Heart conta.',
     'fan_posts_hero_subtitle' => 'Confira posts criados por fãs!',
   'fan_post_automated_engagement_notice' => 'As curtidas e os rankings de publicações de fãs podem incluir atividades de contas automatizadas.',
+    'fan_post_image_alt' => 'Imagem de “:title”',
+    'fan_post_video_alt' => 'Miniatura do vídeo “:title”',
+    'open_original_image' => 'Abrir imagem original',
+    'quiz_cover_alt' => 'Imagem de capa de “:title”',
+    'quiz_question_image_alt' => 'Imagem da pergunta :number',
+    'back_to_top' => 'Voltar ao topo da página',
 );

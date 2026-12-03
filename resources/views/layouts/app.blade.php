@@ -148,7 +148,7 @@
         @endunless
     @endproduction
     @include('partials.footer')
-    <button class="back-to-top" type="button" aria-label="Scroll to top" data-back-to-top hidden>
+    <button class="back-to-top" type="button" aria-label="{{ __('ui.back_to_top') }}" data-back-to-top hidden>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 14 7-7 7 7"/></svg>
     </button>
     @php

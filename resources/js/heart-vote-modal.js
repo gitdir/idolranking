@@ -61,7 +61,6 @@ if (modal) {
         const maximum = number(modal.dataset.myHearts);
         requestKey = newRequestKey();
         voteImage.src = trigger.dataset.voteImage || defaultVoteImage;
-        voteImage.alt = `${target.name} placeholder`;
         modal.querySelector('[data-heart-vote-name]').textContent = target.name;
         modal.querySelector('[data-heart-vote-meta]').textContent = target.meta;
         modal.querySelector('[data-heart-vote-total]').textContent = formatter.format(number(trigger.dataset.voteTotal));

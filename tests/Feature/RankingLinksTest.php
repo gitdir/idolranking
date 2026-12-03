@@ -120,6 +120,34 @@ class RankingLinksTest extends TestCase
         return array_map('intval', $matches[1]);
     }
 
+    public function test_public_fan_post_cards_use_localized_image_alts_and_name_text_only_links(): void
+    {
+        $this->database();
+        $this->addRealRecords();
+        DB::table('fan_posts')->where('idx', 21)->update([
+            'title' => 'Concert encore',
+            'image_path' => 'https://example.test/encore.webp',
+        ]);
+        DB::table('fan_posts')->insert([
+            'idx' => 22, 'idol_idx' => 11, 'member_idx' => 1, 'title' => 'Concert notes',
+            'media_type' => 'text', 'content' => 'A text-only post.', 'status' => 'published', 'created_at' => now(),
+        ]);
+
+        foreach (array_keys(config('locales.public')) as $locale) {
+            $this->withSession(['locale' => $locale]);
+            $listing = $this->page('/fan-posts');
+            $this->assertSame(
+                __('ui.fan_post_image_alt', ['title' => 'Concert encore'], $locale),
+                $listing->evaluate('string(//a[@aria-label="Concert encore"]/img/@alt)'),
+            );
+            $this->assertSame(1, $listing->query('//a[@aria-label="Concert notes" and not(img)]')->length);
+            $this->assertSame(
+                \App\Support\Countries::localizedName('KR', $locale),
+                $listing->evaluate('string(//img[@class="country-flag"]/@alt)'),
+            );
+        }
+    }
+
     public function test_featured_support_uses_monthly_heart_snapshots_and_all_votes_as_denominator(): void
     {
         $this->database();

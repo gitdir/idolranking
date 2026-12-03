@@ -5,6 +5,7 @@ if (control) {
     const status = control.querySelector('[data-translation-status]');
     const title = document.querySelector('[data-fan-post-title]');
     const content = document.querySelector('[data-fan-post-content]');
+    const image = document.querySelector('[data-fan-post-image-alt]');
     const originalTitle = title.textContent;
     const originalContent = content.textContent;
     let cachedTranslation = null;
@@ -18,6 +19,7 @@ if (control) {
 
     const showOriginal = () => {
         title.textContent = originalTitle;
+        if (image) image.alt = image.dataset.fanPostImageAlt.replace(':title', () => originalTitle);
         content.textContent = originalContent;
         showingTranslation = false;
         button.textContent = window.idolRankingT('translate');
@@ -27,6 +29,7 @@ if (control) {
 
     const showTranslation = () => {
         title.textContent = cachedTranslation.title;
+        if (image) image.alt = image.dataset.fanPostImageAlt.replace(':title', () => cachedTranslation.title);
         content.textContent = cachedTranslation.content ?? '';
         showingTranslation = true;
         button.textContent = window.idolRankingT('show_original');

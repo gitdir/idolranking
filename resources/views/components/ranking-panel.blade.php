@@ -17,12 +17,13 @@
                         @foreach ($panel['images'] as $image)
                             <img src="{{ $image }}" width="320" height="320" alt="{{ __('ui.fan_post_image_for', ['name' => $member[0]]) }}" loading="lazy">
                         @endforeach
-                        <x-ranking-badge :rank="$loop->iteration" />
+                        <x-ranking-badge :rank="$loop->iteration" decorative />
                     </a>
                 @else
+                    @php($representativeImage = $member['representative_image_url'] ?? $voteImage)
                     <a class="ranking-thumbnail-wrap" href="{{ $detailUrl }}" aria-label="{{ __('ui.popular_rank_details', ['name' => $member[0]]) }}">
-                        <img class="ranking-thumbnail" src="{{ $member['representative_image_url'] ?? $member['image_url'] ?? \App\Support\ManagedImageStorage::defaultUrl() }}" width="72" height="72" alt="{{ __('ui.profile_image_alt', ['name' => $member[0]]) }}">
-                        <x-ranking-badge :rank="$loop->iteration" />
+                        <img class="ranking-thumbnail" src="{{ $representativeImage }}" width="72" height="72" alt="{{ $representativeImage !== \App\Support\ManagedImageStorage::defaultUrl() ? __('ui.profile_image_alt', ['name' => $member[0]]) : '' }}">
+                        <x-ranking-badge :rank="$loop->iteration" decorative />
                     </a>
                 @endif
                 <div class="ranking-member">

@@ -429,4 +429,10 @@ return array (
   'idol_ranking_hero_subtitle' => 'あなたの推しを応援しましょう。ひとつひとつのハートがランキングに反映されます。',
     'fan_posts_hero_subtitle' => 'ファンが作成した投稿をご覧ください！',
   'fan_post_automated_engagement_notice' => 'ファン投稿のいいね数と人気順には、自動化アカウントの活動が含まれる場合があります。',
+    'fan_post_image_alt' => '「:title」の画像',
+    'fan_post_video_alt' => '「:title」の動画サムネイル',
+    'open_original_image' => '元の画像を開く',
+    'quiz_cover_alt' => '「:title」の表紙画像',
+    'quiz_question_image_alt' => '第:number問の画像',
+    'back_to_top' => 'ページの先頭へ移動',
 );

@@ -125,8 +125,8 @@
                 </button>
                 @if ($headerMember)
                     <section class="drawer-member" aria-label="{{ __('ui.account') }}">
-                        <x-member-link :member-code="$headerMember->member_code" :label="'View '.$headerMember->nickname.' Fan Posts'" class="drawer-member-avatar-link">
-                            <img class="drawer-member-avatar" src="{{ $headerAvatar }}" width="54" height="54" alt="{{ $headerMember->nickname }} profile image">
+                        <x-member-link :member-code="$headerMember->member_code" :label="__('ui.member_view_posts_label', ['name' => $headerMember->nickname])" class="drawer-member-avatar-link">
+                            <img class="drawer-member-avatar" src="{{ $headerAvatar }}" width="54" height="54" alt="">
                         </x-member-link>
                         <div class="drawer-member-details">
                             <strong class="drawer-member-nickname" translate="no" title="{{ $headerMember->nickname }}">
@@ -177,14 +177,14 @@
                         </div>
                     </section>
                     <div class="header-account" data-header-account>
-                        <button class="header-account-trigger" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="header-account-menu">
-                            <img class="header-account-trigger-avatar" src="{{ $headerAvatar }}" width="40" height="40" alt="{{ $headerMember->nickname }} profile image">
+                        <button class="header-account-trigger" type="button" aria-label="{{ __('ui.account') }}: {{ $headerMember->nickname }}" aria-haspopup="menu" aria-expanded="false" aria-controls="header-account-menu">
+                            <img class="header-account-trigger-avatar" src="{{ $headerAvatar }}" width="40" height="40" alt="">
 {{--                            <span class="header-account-trigger-name" title="{{ $headerMember->nickname }}">{{ $headerMember->nickname }}</span>--}}
                             <svg class="header-account-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
                         </button>
                         <div id="header-account-menu" class="header-account-menu" role="menu" hidden>
                             <div class="header-account-summary">
-                                <x-member-link :member-code="$headerMember->member_code" :label="'View '.$headerMember->nickname.' Fan Posts'" class="header-account-summary-avatar">
+                                <x-member-link :member-code="$headerMember->member_code" :label="__('ui.member_view_posts_label', ['name' => $headerMember->nickname])" class="header-account-summary-avatar">
                                     <img src="{{ $headerAvatar }}" width="42" height="42" alt="">
                                 </x-member-link>
                                 <div class="header-account-identity">

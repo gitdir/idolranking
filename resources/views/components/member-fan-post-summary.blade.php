@@ -7,7 +7,7 @@
         <div>
             <h1 id="member-post-summary-name" translate="no"><x-member-link :member-code="$member['member_code'] ?? null">{{ $member['nickname'] }}</x-member-link></h1>
             <p class="member-post-country">
-                <x-country-flag :code="$member['country_code'] ?? null" />
+                <x-country-flag :code="$member['country_code'] ?? null" decorative />
                 {{ $member['country'] }}
             </p>
             <p class="member-post-bio">{{ $member['bio'] ?: __('ui.no_bio') }}</p>

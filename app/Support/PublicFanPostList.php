@@ -123,7 +123,7 @@ final class PublicFanPostList
         [$monthStart, $nextMonthStart] = \App\Support\BusinessTime::month();
         $query = $this->baseQuery()
             ->select([
-                'p.idx', 'p.fan_post_code', 'p.media_type', 'p.image_path', 'p.youtube_video_id',
+                'p.idx', 'p.fan_post_code', 'p.title', 'p.media_type', 'p.image_path', 'p.youtube_video_id',
                 'p.content', 'p.view_count', 'p.created_at', DB::raw('COALESCE(p.published_at, p.created_at) as published_at'),
                 'p.language_code', 'm.idx as member_idx', 'm.member_code', 'm.nickname', 'm.country_code', 'm.profile_image_path',
             ])
@@ -206,6 +206,7 @@ final class PublicFanPostList
             'author_image_url' => $post->profile_image_path,
             'fan_post_idx' => (int) $post->idx,
             'fan_post_code' => $post->fan_post_code,
+            'title' => $post->title,
             'monthly_like_count' => (int) $post->monthly_like_count,
             'media_type' => $post->media_type,
             'youtube_video_id' => $post->youtube_video_id,

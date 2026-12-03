@@ -1,12 +1,13 @@
 @props(['idol', 'rank' => null, 'voteMonth' => null, 'leaderHearts' => 0])
 @php($detailUrl = \App\Support\PublicUrl::idol($idol, localized: true))
+@php($representativeImage = $idol['representative_image_url'] ?? $idol['image_url'] ?? \App\Support\ManagedImageStorage::defaultUrl())
 
 <article class="idol-ranking-card">
     @if ($rank !== null)
         <div class="idol-ranking-position"><x-ranking-badge :rank="$rank" /></div>
     @endif
     <a class="idol-ranking-media" href="{{ $detailUrl }}" aria-label="{{ __('ui.idol_details', ['name' => $idol['name']]) }}">
-        <img class="idol-ranking-image" src="{{ $idol['representative_image_url'] ?? $idol['image_url'] ?? \App\Support\ManagedImageStorage::defaultUrl() }}" width="320" height="320" alt="{{ __('ui.profile_image_alt', ['name' => $idol['name']]) }}" loading="lazy">
+        <img class="idol-ranking-image" src="{{ $representativeImage }}" width="320" height="320" alt="{{ $representativeImage !== \App\Support\ManagedImageStorage::defaultUrl() ? __('ui.profile_image_alt', ['name' => $idol['name']]) : '' }}" loading="lazy">
     </a>
     <div class="idol-ranking-info">
         <div class="idol-ranking-name">

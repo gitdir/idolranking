@@ -215,4 +215,10 @@ return [
     'idol_ranking_hero_subtitle' => 'Celebrate your favorites. Every Heart counts.',
     'fan_posts_hero_subtitle' => 'Explore posts created by fans!',
     'fan_post_automated_engagement_notice' => 'Fan post like counts and rankings may include activity from automated accounts.',
+    'fan_post_image_alt' => 'Image for “:title”',
+    'fan_post_video_alt' => 'Video thumbnail for “:title”',
+    'open_original_image' => 'Open original image',
+    'quiz_cover_alt' => 'Cover image for “:title”',
+    'quiz_question_image_alt' => 'Image for question :number',
+    'back_to_top' => 'Scroll to top',
 ];

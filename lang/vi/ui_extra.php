@@ -429,4 +429,10 @@ return [
     'idol_ranking_hero_subtitle' => 'Kỷ niệm yêu thích của bạn. Mỗi Heart đều có giá trị.',
     'fan_posts_hero_subtitle' => 'Khám phá các bài đăng do người hâm mộ tạo!',
     'fan_post_automated_engagement_notice' => 'Lượt thích và thứ hạng của bài đăng có thể bao gồm hoạt động từ tài khoản tự động.',
+    'fan_post_image_alt' => 'Hình ảnh của “:title”',
+    'fan_post_video_alt' => 'Ảnh video thu nhỏ của “:title”',
+    'open_original_image' => 'Mở ảnh gốc',
+    'quiz_cover_alt' => 'Ảnh bìa của “:title”',
+    'quiz_question_image_alt' => 'Hình ảnh cho câu hỏi :number',
+    'back_to_top' => 'Về đầu trang',
 ];

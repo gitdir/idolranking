@@ -181,11 +181,11 @@ if (inviteDialog) {
         window.clearTimeout(copyResetTimer);
         copyIcon.hidden = true;
         copiedLabel.hidden = false;
-        copyButton.setAttribute('aria-label', 'Invite link copied');
+        copyButton.setAttribute('aria-label', window.idolRankingT('invite_link_copied'));
         copyResetTimer = window.setTimeout(() => {
             copyIcon.hidden = false;
             copiedLabel.hidden = true;
-            copyButton.setAttribute('aria-label', 'Copy invite link');
+            copyButton.setAttribute('aria-label', window.idolRankingT('copy_invite_link'));
         }, 1800);
     };
 

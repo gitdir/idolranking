@@ -134,7 +134,7 @@ class MyPageController extends Controller
             ->whereNull('p.deleted_at');
         [$monthStart, $nextMonthStart] = \App\Support\BusinessTime::month();
         $posts = $activeTab === 'posts' ? (clone $publishedPosts)
-                ->select(['p.idx', 'p.fan_post_code', 'p.media_type', 'p.image_path', 'p.youtube_video_id', 'p.content', 'p.view_count', 'p.language_code'])
+                ->select(['p.idx', 'p.fan_post_code', 'p.title', 'p.media_type', 'p.image_path', 'p.youtube_video_id', 'p.content', 'p.view_count', 'p.language_code'])
                 ->selectSub(DB::table('fan_post_likes as l')->selectRaw('COUNT(*)')->whereColumn('l.fan_post_idx', 'p.idx'), 'likes')
                 ->selectSub(DB::table('fan_post_likes as l')->selectRaw('COUNT(*)')->whereColumn('l.fan_post_idx', 'p.idx')
                     ->where('l.created_at', '>=', $monthStart)->where('l.created_at', '<', $nextMonthStart), 'monthly_likes')
@@ -151,6 +151,7 @@ class MyPageController extends Controller
                     'image_url' => \App\Support\ManagedImageStorage::publicUrl($post->image_path),
                     'fan_post_idx' => (int) $post->idx,
                     'fan_post_code' => $post->fan_post_code,
+                    'title' => $post->title,
                     'monthly_like_count' => (int) $post->monthly_likes,
                     'language_code' => $post->language_code,
                 ])->all() : [];

@@ -61,13 +61,15 @@
                 @elseif (($post['media_type'] ?? (!empty($post['youtube_video_id']) ? 'youtube' : 'image')) === 'youtube')
                     <div class="fan-detail-video"><iframe src="https://www.youtube-nocookie.com/embed/{{ $post['youtube_video_id'] }}" title="{{ $post['title'] }}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe></div>
                 @elseif (($post['media_type'] ?? 'image') === 'image')
+                    @php($detailImageUrl = \App\Support\ManagedImageStorage::publicUrl($post['image_url'] ?? null))
+                    @php($hasDetailImage = $detailImageUrl !== \App\Support\ManagedImageStorage::defaultUrl())
                     @if (filled($post['original_image_url'] ?? null))
-                        <a class="fan-detail-image-link" href="{{ $post['original_image_url'] }}" target="_blank" rel="noopener noreferrer">
-                            <img class="fan-detail-image" src="{{ $post['image_url'] }}" width="800" height="800" alt="{{ $post['title'] }} illustration">
-                        </a>
-                    @else
-                        <img class="fan-detail-image" src="{{ \App\Support\ManagedImageStorage::publicUrl($post['image_url'] ?? null) }}" width="800" height="800" alt="{{ $post['title'] }} illustration">
+                        <a class="fan-detail-image-link" href="{{ $post['original_image_url'] }}" target="_blank" rel="noopener noreferrer" aria-label="{{ __('ui.open_original_image') }}">
                     @endif
+                    <img class="fan-detail-image" src="{{ $detailImageUrl }}" width="800" height="800"
+                        alt="{{ $hasDetailImage ? __('ui.fan_post_image_alt', ['title' => $post['title']]) : '' }}"
+                        @if ($hasDetailImage) data-fan-post-image-alt="{{ __('ui.fan_post_image_alt') }}" @endif>
+                    @if (filled($post['original_image_url'] ?? null))</a>@endif
                 @endif
                 <div id="fan-post-translation-content" class="fan-detail-comment" data-fan-post-content>{{ $post['body'] }}</div>
                 @if ($post['instagram_source_url'] ?? null)

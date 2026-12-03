@@ -1,23 +1,25 @@
 @props(['idol', 'voteMonth' => null, 'monthLabel' => '', 'countries' => [], 'lead' => null, 'detailImage' => null, 'detailCategory' => null, 'rank' => 1])
 @php($detailUrl = \App\Support\PublicUrl::idol($idol, localized: true))
+@php($representativeImage = $detailImage['url'] ?? $idol['representative_image_url'] ?? $idol['image_url'] ?? \App\Support\ManagedImageStorage::defaultUrl())
+@php($representativeAlt = $representativeImage !== \App\Support\ManagedImageStorage::defaultUrl() ? __('ui.profile_image_alt', ['name' => $idol['name']]) : '')
 
 <section @class(['ranking-featured', 'ranking-featured--neutral' => $rank !== 1]) aria-labelledby="ranking-featured-name">
     <div class="ranking-featured-main">
         @if ($detailImage)
             <div class="ranking-featured-portrait top-post-images">
-                <img src="{{ $detailImage['url'] }}" width="320" height="320"
-                    alt="{{ __('ui.popular_fan_post', ['name' => $idol['name']]) }}"
+                <img src="{{ $representativeImage }}" width="320" height="320" alt="{{ $representativeAlt }}"
+                    aria-label="{{ __('ui.open_original_image') }}: {{ $idol['name'] }}"
                     role="button" tabindex="0" data-idol-image-popup data-original-src="{{ $detailImage['original_url'] }}">
             </div>
         @else
         <a class="ranking-featured-portrait top-post-images" href="{{ $detailUrl }}" aria-label="{{ __('ui.popular_rank_details', ['name' => $idol['name']]) }}">
-            <img src="{{ $idol['representative_image_url'] ?? $idol['image_url'] ?? \App\Support\ManagedImageStorage::defaultUrl() }}" width="320" height="320" alt="{{ __('ui.fan_post_image_for', ['name' => $idol['name']]) }}">
+            <img src="{{ $representativeImage }}" width="320" height="320" alt="{{ $representativeAlt }}">
         </a>
         @endif
         <div class="ranking-featured-info">
             @if (is_int($rank) && $rank >= 1 && $rank <= 3)
             <div class="ranking-featured-title">
-                <x-ranking-badge :rank="$rank" />
+                <x-ranking-badge :rank="$rank" decorative />
                 <span>{{ __('ranking_featured.monthly_rank', ['month' => $monthLabel, 'rank' => $rank]) }}</span>
             </div>
             @endif
@@ -37,7 +39,7 @@
                 @if ($countries)
                     <ul>
                         @foreach ($countries as $country)
-                            <li><x-country-flag :code="$country['code']" /><span>{{ $country['name'] }}</span><strong>{{ rtrim(rtrim(number_format($country['percentage'], 1), '0'), '.') }}%</strong></li>
+                            <li><x-country-flag :code="$country['code']" decorative /><span>{{ $country['name'] }}</span><strong>{{ rtrim(rtrim(number_format($country['percentage'], 1), '0'), '.') }}%</strong></li>
                         @endforeach
                     </ul>
                 @else

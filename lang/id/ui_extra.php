@@ -429,4 +429,10 @@ return array (
   'idol_ranking_hero_subtitle' => 'Dukung idola favoritmu. Setiap Heart berarti.',
     'fan_posts_hero_subtitle' => 'Jelajahi postingan yang dibuat oleh para penggemar!',
   'fan_post_automated_engagement_notice' => 'Jumlah suka dan peringkat postingan penggemar dapat mencakup aktivitas dari akun otomatis.',
+    'fan_post_image_alt' => 'Gambar untuk “:title”',
+    'fan_post_video_alt' => 'Pratinjau video “:title”',
+    'open_original_image' => 'Buka gambar asli',
+    'quiz_cover_alt' => 'Gambar sampul untuk “:title”',
+    'quiz_question_image_alt' => 'Gambar untuk pertanyaan :number',
+    'back_to_top' => 'Kembali ke bagian atas halaman',
 );

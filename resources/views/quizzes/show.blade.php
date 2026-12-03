@@ -141,7 +141,10 @@
                             <span class="quiz-question-progress" aria-label="{{ __('quiz.question_progress_badge', ['current' => $question->question_order, 'total' => $displayQuestionCount]) }}">{{ __('quiz.question_progress_badge', ['current' => $question->question_order, 'total' => $displayQuestionCount]) }}</span>
                         </div>
                         <h2>{{ $question->prompt }}</h2>
-                        @if($question->image_path)<img class="quiz-question-image" src="{{ \App\Support\ManagedImageStorage::publicUrl($question->image_path) }}" alt="{{ __('quiz.question_image_preview') }}">@endif
+                        @if ($question->image_path)
+                            @php($questionImage = \App\Support\ManagedImageStorage::publicUrl($question->image_path))
+                            <img class="quiz-question-image" src="{{ $questionImage }}" alt="{{ $questionImage !== \App\Support\ManagedImageStorage::defaultUrl() ? __('ui.quiz_question_image_alt', ['number' => $question->question_order]) : '' }}">
+                        @endif
                         @if($canParticipate)
                             <form method="POST" action="{{ route('quizzes.answer', $quiz->idx) }}" class="quiz-answer-form" data-quiz-answer-form data-question-order="{{ $question->question_order }}">
                                 @csrf
@@ -178,7 +181,7 @@
             <section class="quiz-detail-info-card" aria-labelledby="quiz-info-title">
                 <h2 id="quiz-info-title">{{ __('quiz.information_title') }}</h2>
                 <div class="quiz-detail-cover">
-                    <img src="{{ $coverImageUrl }}" alt="{{ __('quiz.cover_image_preview') }}">
+                    <img src="{{ $coverImageUrl }}" alt="{{ $coverImageUrl !== \App\Support\ManagedImageStorage::defaultUrl() ? __('ui.quiz_cover_alt', ['title' => $quiz->title]) : '' }}">
                     @if($quiz->idol_name)<span class="quiz-list-idol-badge" title="{{ $quiz->idol_name }}" translate="no">{{ $quiz->idol_name }}</span>@endif
                     <span class="quiz-detail-question-badge">{{ __('quiz.question_badge', ['count' => $quiz->question_count]) }}</span>
                     <div class="post-statistics quiz-list-card-statistics">

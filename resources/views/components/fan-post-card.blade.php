@@ -16,6 +16,11 @@
     $detailUrl = isset($post['fan_post_idx'])
         ? \App\Support\PublicUrl::fanPost($post, $detailQuery)
         : null;
+    $postTitle = trim((string) ($post['title'] ?? ''));
+    $postLabel = $postTitle !== '' ? $postTitle : (\Illuminate\Support\Str::limit(trim($post[2] ?? ''), 100) ?: __('ui.fan_posts'));
+    $thumbnailAlt = $postTitle === ''
+        ? __($hasVideoThumbnail ? 'ui.youtube_thumbnail' : 'ui.fan_post_thumbnail')
+        : __($hasVideoThumbnail || $hasInstagramVideoThumbnail ? 'ui.fan_post_video_alt' : 'ui.fan_post_image_alt', ['title' => $postTitle]);
     $compactCount = static function (int $count): string {
         $count = max(0, $count);
         if ($count < 1000) {
@@ -46,7 +51,7 @@
 
 <article @class(['fan-post-card', 'fan-post-card--current' => $isCurrent])>
     @if ($detailUrl)
-        <a @class(['fan-post-image-link', 'fan-post-image-link--text' => $isTextOnly]) href="{{ $detailUrl }}" @if ($isCurrent) aria-current="page" @endif>
+        <a @class(['fan-post-image-link', 'fan-post-image-link--text' => $isTextOnly]) href="{{ $detailUrl }}" aria-label="{{ $postLabel }}" @if ($isCurrent) aria-current="page" @endif>
     @else
         <div @class(['fan-post-image-link', 'fan-post-image-link--text' => $isTextOnly])>
     @endif
@@ -55,7 +60,7 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#d5d1de" stroke="none" d="M5 4.75h14a2.25 2.25 0 0 1 2.25 2.25v8A2.25 2.25 0 0 1 19 17.25h-7.2l-4.9 3.5v-3.5H5A2.25 2.25 0 0 1 2.75 15V7A2.25 2.25 0 0 1 5 4.75Z"/></svg>
         </span>
     @else
-        <img class="fan-post-image fan-post-image--{{ $post[6] }}" src="{{ $cardImage }}" width="320" height="320" alt="{{ $cardMediaType === 'youtube' ? __('ui.youtube_thumbnail') : (isset($post['image_url']) ? __('ui.fan_post_thumbnail') : __('ui.fan_post_placeholder_image')) }}" loading="lazy">
+        <img class="fan-post-image fan-post-image--{{ $post[6] }}" src="{{ $cardImage }}" width="320" height="320" alt="{{ $cardImage !== $defaultCardImage ? $thumbnailAlt : '' }}" loading="lazy">
     @endif
     @if (\App\Support\FanPostLanguages::isValid($post['language_code'] ?? null))
         <span class="fan-post-card-language-badge" title="{{ $badgeLanguage }}" aria-label="{{ $badgeLanguage }}">{{ $badgeLanguage }}</span>

@@ -429,4 +429,10 @@ return array (
   'idol_ranking_hero_subtitle' => '为你喜爱的偶像加油。每一颗爱心都很重要。',
     'fan_posts_hero_subtitle' => '来看看粉丝们发布的帖子吧！',
   'fan_post_automated_engagement_notice' => '粉丝帖的点赞数和人气排名可能包含自动化账号的活动。',
+    'fan_post_image_alt' => '《:title》的图片',
+    'fan_post_video_alt' => '《:title》的视频缩略图',
+    'open_original_image' => '打开原始图片',
+    'quiz_cover_alt' => '《:title》的封面图片',
+    'quiz_question_image_alt' => '第 :number 题的图片',
+    'back_to_top' => '返回页面顶部',
 );

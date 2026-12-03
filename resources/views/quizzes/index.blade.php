@@ -160,7 +160,7 @@
             @foreach($quizzes as $quiz)
                 <article class="quiz-list-card">
                     <a class="quiz-list-card-image-link" href="{{ route('quizzes.show', $quiz->idx) }}" aria-label="{{ $quiz->title }}">
-                        <img class="quiz-list-card-image" src="{{ $quiz->cover_image_url }}" alt="" loading="lazy" decoding="async">
+                        <img class="quiz-list-card-image" src="{{ $quiz->cover_image_url }}" alt="{{ $quiz->cover_image_url !== \App\Support\ManagedImageStorage::defaultUrl() ? __('ui.quiz_cover_alt', ['title' => $quiz->title]) : '' }}" loading="lazy" decoding="async">
                         @if($quiz->idol_name)<span class="quiz-list-idol-badge" title="{{ $quiz->idol_name }}" translate="no">{{ $quiz->idol_name }}</span>@endif
                         <span class="quiz-list-question-badge">{{ __('quiz.question_badge', ['count' => (int) $quiz->question_count]) }}</span>
                         @if($quiz->completed_today)

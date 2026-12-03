@@ -1,4 +1,4 @@
-@props(['code'])
+@props(['code', 'decorative' => false])
 @php
     $countryCode = strtoupper((string) $code);
     $flagPath = preg_match('/^[A-Z]{2}$/', $countryCode)
@@ -7,5 +7,6 @@
 @endphp
 
 @if ($flagPath && is_file($flagPath))
-    <img class="country-flag" src="{{ asset('images/flags/'.strtolower($countryCode).'.svg') }}" width="18" height="13" alt="" aria-hidden="true" loading="lazy" decoding="async">
+    @php($flagAlt = $decorative ? '' : (\App\Support\Countries::localizedName($countryCode, app()->getLocale()) ?? ''))
+    <img class="country-flag" src="{{ asset('images/flags/'.strtolower($countryCode).'.svg') }}" width="18" height="13" alt="{{ $flagAlt }}" @if ($flagAlt === '') aria-hidden="true" @endif loading="lazy" decoding="async">
 @endif

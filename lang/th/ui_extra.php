@@ -429,4 +429,10 @@ return [
     'idol_ranking_hero_subtitle' => 'เฉลิมฉลองรายการโปรดของคุณ ทุก Heart มีความหมาย',
     'fan_posts_hero_subtitle' => 'สำรวจโพสต์ที่สร้างโดยแฟนๆ!',
     'fan_post_automated_engagement_notice' => 'ยอดไลก์และอันดับโพสต์แฟนคลับอาจนับกิจกรรมจากบัญชีอัตโนมัติด้วย',
+    'fan_post_image_alt' => 'รูปภาพสำหรับ “:title”',
+    'fan_post_video_alt' => 'ภาพขนาดย่อของวิดีโอ “:title”',
+    'open_original_image' => 'เปิดรูปภาพต้นฉบับ',
+    'quiz_cover_alt' => 'ภาพปกของ “:title”',
+    'quiz_question_image_alt' => 'ภาพประกอบคำถามข้อ :number',
+    'back_to_top' => 'กลับไปด้านบนของหน้า',
 ];
