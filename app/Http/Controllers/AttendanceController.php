@@ -6,6 +6,7 @@ use App\Support\Countries;
 use App\Support\AdminActivityLogger;
 use App\Support\FanPostLanguages;
 use App\Support\ManagedImageStorage;
+use App\Support\PublicRssFeed;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -148,6 +149,7 @@ class AttendanceController extends Controller
                 ->update(['deleted_at' => now('UTC'), 'updated_at' => now('UTC')]);
             if ($suspend) {
                 DB::table('members')->where('idx', $member->idx)->update(['status' => 'suspended', 'updated_at' => now('UTC')]);
+                DB::afterCommit([PublicRssFeed::class, 'invalidate']);
                 AdminActivityLogger::record($adminIdx, 'member_restricted', 'member', (int) $member->idx,
                     'Daily Check-in '.$idx.' deleted', 'Check-in and account suspended');
             }

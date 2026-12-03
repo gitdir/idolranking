@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Support\AdminActivityLogger;
+use App\Support\PublicRssFeed;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -20,6 +21,7 @@ class FanPostController extends Controller
             DB::table('fan_posts')->where('idx', $post->idx)->update([
                 'deleted_at' => now(), 'updated_at' => now(),
             ]);
+            DB::afterCommit([PublicRssFeed::class, 'invalidate']);
             AdminActivityLogger::record((int) $request->attributes->get('currentMember')->idx,
                 'fan_post_deleted', 'fan_post', (int) $post->idx, null, '관리자가 팬 포스트 삭제');
         });

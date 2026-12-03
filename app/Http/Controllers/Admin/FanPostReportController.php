@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Support\AdminActivityLogger;
+use App\Support\PublicRssFeed;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -80,6 +81,7 @@ class FanPostReportController extends Controller
             DB::table('fan_posts')->where('idx', $idx)->update($updates);
             $action = $validated['status'] === 'hidden' ? 'fan_post_hidden' : 'fan_post_restored';
             AdminActivityLogger::record((int) $admin->idx, $action, 'fan_post', $idx, $validated['reason'], $post->title);
+            DB::afterCommit([PublicRssFeed::class, 'invalidate']);
         });
 
         return back()->with('admin_success', '팬포스트 공개 상태를 변경했습니다.');

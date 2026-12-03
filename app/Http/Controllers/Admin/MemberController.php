@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Rules\AllowedNickname;
 use App\Support\AdminActivityLogger;
+use App\Support\PublicRssFeed;
 use App\Support\Countries;
 use App\Support\MemberCreator;
 use Illuminate\Http\Request;
@@ -206,6 +207,7 @@ class MemberController extends Controller
             DB::table('members')->where('idx', $idx)->update(['status' => $validated['status'], 'updated_at' => now()]);
             $action = $validated['status'] === 'suspended' ? 'member_restricted' : 'member_restored';
             AdminActivityLogger::record((int) $admin->idx, $action, 'member', $idx, $validated['reason'], $member->nickname);
+            DB::afterCommit([PublicRssFeed::class, 'invalidate']);
         });
 
         return back()->with('admin_success', '회원 상태를 변경했습니다.');

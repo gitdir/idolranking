@@ -9,6 +9,7 @@ use App\Support\FanGardenVisitors;
 use App\Support\IdolLocalizationResolver;
 use App\Support\ManagedImageStorage;
 use App\Support\PublicRanking;
+use App\Support\PublicRssFeed;
 use App\Support\PublicUrl;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -308,6 +309,7 @@ class FanGardenController extends Controller
             abort_if($record === null || (int) $record->author_member_idx !== (int) $author->idx, 404);
             DB::table('fan_garden_guestbook_entries')->where('idx', $entry)->update(['deleted_at' => now('UTC')]);
             DB::table('members')->where('idx', $author->idx)->update(['status' => 'suspended', 'updated_at' => now('UTC')]);
+            DB::afterCommit([PublicRssFeed::class, 'invalidate']);
             \App\Support\AdminActivityLogger::record((int) $admin->idx, 'member_restricted', 'member', (int) $author->idx,
                 'Fan Garden guestbook entry '.$entry.' deleted', 'Guestbook entry and account suspended');
         });

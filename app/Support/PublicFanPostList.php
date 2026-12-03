@@ -45,7 +45,7 @@ final class PublicFanPostList
 
     public function byAuthor(int $memberIdx, int $excludeIdx, int $limit = 3): array
     {
-        return $this->baseQuery()
+        return $this->publishedQuery()
             ->where('p.member_idx', $memberIdx)->where('p.idx', '<>', $excludeIdx)
             ->orderByRaw('COALESCE(p.published_at, p.created_at) DESC')->orderByDesc('p.idx')->limit($limit)
             ->get(['p.idx', 'p.fan_post_code', 'p.title', 'p.media_type', 'p.image_path', 'p.youtube_video_id', DB::raw('COALESCE(p.published_at, p.created_at) as published_at')])
@@ -115,13 +115,13 @@ final class PublicFanPostList
 
     public function searchCount(string $keyword): int
     {
-        return $this->applySearch($this->baseQuery(), $keyword)->count('p.idx');
+        return $this->applySearch($this->publishedQuery(), $keyword)->count('p.idx');
     }
 
     private function query(string $sort): Builder
     {
         [$monthStart, $nextMonthStart] = \App\Support\BusinessTime::month();
-        $query = $this->baseQuery()
+        $query = $this->publishedQuery()
             ->select([
                 'p.idx', 'p.fan_post_code', 'p.title', 'p.media_type', 'p.image_path', 'p.youtube_video_id',
                 'p.content', 'p.view_count', 'p.created_at', DB::raw('COALESCE(p.published_at, p.created_at) as published_at'),
@@ -156,7 +156,7 @@ final class PublicFanPostList
         return $query;
     }
 
-    private function baseQuery(): Builder
+    public function publishedQuery(): Builder
     {
         return DB::table('fan_posts as p')
             ->join('members as m', 'm.idx', '=', 'p.member_idx')

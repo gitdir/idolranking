@@ -54,6 +54,7 @@
     @if($publicSettings['site_keywords'] ?? null)<meta name="keywords" content="{{ $publicSettings['site_keywords'] }}">@endif
     @if($pageSeo['robots'] ?? null)<meta name="robots" content="{{ $pageSeo['robots'] }}">@endif
     <link rel="canonical" href="{{ $canonicalUrl }}">
+    <link rel="alternate" type="application/rss+xml" title="IdolRanking RSS" href="{{ rtrim(config('app.url'), '/').route('rss', absolute: false) }}">
     @foreach ($alternateUrls as $language => $alternateUrl)
         <link rel="alternate" hreflang="{{ $language }}" href="{{ $alternateUrl }}">
     @endforeach

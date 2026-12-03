@@ -7,6 +7,7 @@ use App\Support\FanPostLanguages;
 use App\Support\LanguageDetector;
 use App\Support\FanPostSourceHash;
 use App\Support\PublicFanPostList;
+use App\Support\PublicRssFeed;
 use App\Support\RandomDummyActivity;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -424,6 +425,7 @@ class FanPostController extends Controller
                 'deleted_at' => now(),
                 'updated_at' => now(),
             ]);
+            DB::afterCommit([PublicRssFeed::class, 'invalidate']);
         });
 
         return redirect()->route('fan-posts.index')->with('global_notification', [
@@ -1359,6 +1361,7 @@ class FanPostController extends Controller
                 'status' => 'hidden', 'deleted_at' => now('UTC'), 'updated_at' => now('UTC'),
             ]);
             DB::table('members')->where('idx', $author->idx)->update(['status' => 'suspended', 'updated_at' => now('UTC')]);
+            DB::afterCommit([PublicRssFeed::class, 'invalidate']);
             \App\Support\AdminActivityLogger::record((int) $admin->idx, 'member_restricted', 'member', (int) $author->idx,
                 'Fan Post comment '.$commentIdx.' deleted', 'Fan Post comment and account suspended');
 

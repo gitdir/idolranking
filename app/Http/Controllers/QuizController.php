@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Support\HeartRewardManager;
+use App\Support\PublicQuizList;
+use App\Support\PublicRssFeed;
 use App\Support\RandomDummyActivity;
 use App\Support\QuizWeeklyParticipationRanking;
 use Illuminate\Http\Request;
@@ -42,10 +44,7 @@ class QuizController extends Controller
             ? $requestedCategory
             : '';
 
-        $query = DB::table('quizzes as quiz')
-            ->whereNull('quiz.deleted_at')
-            ->join('members as creator', 'creator.idx', '=', 'quiz.member_idx')
-            ->leftJoin('idols as idol', 'idol.idx', '=', 'quiz.idol_idx')
+        $query = PublicQuizList::query()
             ->select('quiz.idx', 'quiz.title', 'quiz.member_idx', 'quiz.question_count', 'quiz.created_at',
                 'quiz.idol_idx', 'quiz.cover_image_path', DB::raw(app(\App\Support\IdolLocalizationResolver::class)->publicNameExpression('idol').' AS idol_name'), 'idol.type as idol_type',
                 'creator.member_code as creator_member_code', 'creator.nickname as creator_nickname', 'creator.profile_image_path as creator_image_path',
@@ -506,9 +505,7 @@ class QuizController extends Controller
 
     public function show(Request $request, int $idx)
     {
-        $quiz = DB::table('quizzes as quiz')->join('members as creator', 'creator.idx', '=', 'quiz.member_idx')
-            ->leftJoin('idols as idol', 'idol.idx', '=', 'quiz.idol_idx')
-            ->where('quiz.idx', $idx)->whereNull('quiz.deleted_at')
+        $quiz = PublicQuizList::query()->where('quiz.idx', $idx)
             ->first(['quiz.idx', 'quiz.title', 'quiz.member_idx', 'quiz.idol_idx', 'quiz.cover_image_path', 'quiz.question_count', 'quiz.quiz_version', 'quiz.created_at',
                 'creator.member_code as creator_member_code', 'creator.nickname as creator_nickname', 'creator.country_code as creator_country_code', 'creator.profile_image_path as creator_image_path',
                 DB::raw(app(\App\Support\IdolLocalizationResolver::class)->publicNameExpression('idol').' AS idol_name'), 'idol.type as idol_type', 'idol.gender as idol_gender', 'idol.status as idol_status']);
@@ -715,6 +712,7 @@ class QuizController extends Controller
                 'deleted_at' => now(),
                 'updated_at' => now(),
             ]);
+            DB::afterCommit([PublicRssFeed::class, 'invalidate']);
         });
 
         return redirect()->route('quizzes.index')->with('global_notification', [

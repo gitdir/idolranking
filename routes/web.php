@@ -21,6 +21,7 @@ use App\Http\Controllers\IdolRegistrationRequestController;
 use App\Http\Controllers\HeartVoteController;
 use App\Http\Controllers\PublicFanPostController;
 use App\Http\Controllers\SitemapController;
+use App\Http\Controllers\RssController;
 use App\Http\Controllers\SiteManifestController;
 use App\Http\Controllers\SearchController;
 use App\Http\Controllers\GetHeartsController;
@@ -54,6 +55,7 @@ use App\Support\PublicNavigation;
 Route::post('/language', [LocaleController::class, 'update'])->name('language.update');
 
 Route::get('/sitemap.xml', SitemapController::class)->name('sitemap');
+Route::get('/rss.xml', RssController::class)->name('rss');
 Route::get('/site.webmanifest', SiteManifestController::class)->name('site.manifest');
 
 $home = function (Request $request, PublicFanPostList $fanPosts) {

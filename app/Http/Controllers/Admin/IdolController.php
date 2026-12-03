@@ -8,6 +8,7 @@ use App\Support\IdolDebutDates;
 use App\Support\IdolDuplicateMatcher;
 use App\Support\PartialIdolDate;
 use App\Support\IdolLocalizationResolver;
+use App\Support\PublicRssFeed;
 use App\Support\ManagedImageStorage;
 use App\Support\SocialLinks;
 use Illuminate\Http\Request;
@@ -46,6 +47,7 @@ class IdolController extends Controller
             $target = $idol->type === 'group' ? 'group' : 'idol';
             $action = $target.'_'.($validated['status'] === 'inactive' ? 'hidden' : 'restored');
             AdminActivityLogger::record((int) $admin->idx, $action, $target, $idx, $validated['reason'], $idol->name);
+            DB::afterCommit([PublicRssFeed::class, 'invalidate']);
         });
 
         return back()->with('admin_success', '공개 상태를 변경했습니다.');
@@ -176,6 +178,7 @@ class IdolController extends Controller
                         $target.'_'.($values['status'] === 'inactive' ? 'hidden' : 'restored'),
                         $target, $idx, $visibilityReason, $values['name']);
                 }
+                DB::afterCommit([PublicRssFeed::class, 'invalidate']);
             });
         } catch (\Throwable $exception) {
             if ($newImagePath !== $idol->image_path) {
