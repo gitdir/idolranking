@@ -425,12 +425,18 @@ final class FanGarden
 
     public function shopProducts(bool $includeAdminOnly = false): Collection
     {
+        $now = CarbonImmutable::now('UTC');
+        $newSince = $now->subDays(7);
+
         return $this->saleProducts($this->localizedItems(), $includeAdminOnly)
             ->orderBy('item.sort_order')->orderBy('item.idx')
             ->select(['item.*', DB::raw('COALESCE('.FanGardenProductNames::expression().', item.item_code) AS name')])
             ->selectSub($this->limitedSalesCount(), 'sold_quantity')
             ->get()
             ->map(fn ($item) => [
+                'is_new' => $item->created_at !== null
+                    && CarbonImmutable::parse($item->created_at, 'UTC')->greaterThan($newSince)
+                    && CarbonImmutable::parse($item->created_at, 'UTC')->lessThanOrEqualTo($now),
                 'id' => (int) $item->idx, 'category' => $item->category_code, 'name' => $item->name,
                 'image' => $this->image($item), 'price' => (int) $item->heart_price,
                 'duration_days' => $item->duration_days === null ? null : (int) $item->duration_days,

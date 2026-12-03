@@ -283,6 +283,7 @@
 .fan-garden-shop-items:focus:not(:focus-visible) { outline: none; }
 .fan-garden-shop-items:focus-visible { outline: 2px solid #456a48; outline-offset: -2px; }
 .fan-garden-shop-item {
+    position: relative;
     display: grid;
     grid-template-rows: minmax(0, 1fr) auto auto 14px 24px;
     align-items: center;
@@ -295,6 +296,7 @@
     background: #fff;
     text-align: center;
 }
+.fan-garden-shop-new { position: absolute; top: 5px; right: 5px; z-index: 1; padding: 1px 4px; border-radius: 999px; background: #d10b65; color: #fff; font-size: 9px; font-weight: 700; line-height: 13px; pointer-events: none; }
 .fan-garden-shop-item[hidden] { display: none; }
 .fan-garden-shop-item .fan-garden-inventory-preview { height: 100%; min-height: 0; background: #fff8fa; }
 .fan-garden-shop-item strong, .fan-garden-shop-item [data-shop-duration] {

@@ -17,6 +17,9 @@
             @foreach ($shopItems as $item)
                 @php($soldOut = $item['remaining_quantity'] === 0)
                 <article class="fan-garden-shop-item" data-shop-category="{{ $item['category'] }}" data-shop-item="{{ $item['id'] }}">
+                    @if ($item['is_new'])
+                        <span class="fan-garden-shop-new" translate="no">NEW</span>
+                    @endif
                     <div class="fan-garden-inventory-preview">
                         <img src="{{ $item['image'] }}" alt="" loading="lazy">
                     </div>
