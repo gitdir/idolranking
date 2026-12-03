@@ -1296,17 +1296,17 @@ class FanGardenPreviewTest extends TestCase
             ->assertDontSee('data-flower-add', false)->assertDontSee('data-flower-rename', false)
             ->assertDontSee('id="garden-flower-nickname"', false)->assertViewHas('ownerHeartBalance', null);
         $flowers = $view->viewData('flowerInformation');
-        $this->assertSame('Garden seed', $flowers[1]['product_name']);
-        $this->assertSame('Garden rose', $flowers[3]['product_name']);
+        $this->assertArrayNotHasKey('product_name', $flowers[1]);
+        $this->assertArrayNotHasKey('product_name', $flowers[3]);
         $this->assertSame('The Group', $flowers[1]['group']);
         $this->assertSame('First Meeting', $flowers[1]['duration']);
         $this->assertSame('+1 Day', $flowers[2]['duration']);
         $this->assertSame('+2 Days', $flowers[3]['duration']);
-        $this->assertSame('Seed 1/6', $flowers[1]['stage']);
+        $this->assertSame('Garden seed 1/6', $flowers[1]['stage']);
         $this->assertSame('100°', $flowers[1]['affection']);
         $this->assertSame('150°', $flowers[1]['next']);
         $this->assertEqualsWithDelta(66.67, $flowers[1]['progress'], 0.01);
-        $this->assertSame('Fully Bloomed 6/6', $flowers[3]['stage']);
+        $this->assertSame('Garden rose 6/6', $flowers[3]['stage']);
         $this->assertSame('1,250°', $flowers[3]['affection']);
         $this->assertNull($flowers[3]['next']);
 
@@ -1672,6 +1672,50 @@ class FanGardenPreviewTest extends TestCase
         $this->assertFalse($removed[$other]['is_active']);
         $this->assertArrayNotHasKey(2, $removed[$other]['stages']);
         $this->assertSame('100.00', $removed[$idx]['probability']);
+    }
+
+    public function test_admin_copies_flower_product_with_independent_stage_rows_and_shared_files(): void
+    {
+        $this->database();
+        $disk = Storage::fake('public');
+        DB::table('members')->insert(['idx' => 1, 'member_code' => 'copyAdmin01', 'nickname' => 'Admin', 'member_level' => 10]);
+        $source = $this->flowerItem('rose');
+        DB::table('fan_garden_items')->where('idx', $source)->update(['product_name' => '해바라기', 'appearance_weight' => 35]);
+        DB::table('fan_garden_item_translations')->insert([
+            ['item_idx' => $source, 'language_code' => 'ko', 'name' => '해바라기'],
+            ['item_idx' => $source, 'language_code' => 'en', 'name' => 'Sunflower'],
+        ]);
+        $path = "fan-garden/flowers/products/{$source}/stage2/123e4567-e89b-12d3-a456-426614174000.webp";
+        $disk->put($path, 'shared image');
+        DB::table('fan_garden_growth_images')->insert([
+            'item_idx' => $source, 'growth_stage' => 2, 'image_path' => $path,
+            'display_width' => 80, 'display_height' => 60,
+        ]);
+
+        $this->postJson(route('admin.flower-products.copy', $source))->assertRedirect();
+        $this->withSession(['member_idx' => 1])->get(route('admin.flower-products.index'))
+            ->assertOk()->assertSee('data-copy-flower', false);
+        $copy = $this
+            ->postJson(route('admin.flower-products.copy', $source))->assertCreated()->json('idx');
+        $this->assertNotSame($source, $copy);
+        $this->assertDatabaseHas('fan_garden_items', [
+            'idx' => $copy, 'product_name' => '[복사]해바라기', 'appearance_weight' => 35, 'is_active' => 0,
+        ]);
+        $this->assertDatabaseHas('fan_garden_item_translations', [
+            'item_idx' => $copy, 'language_code' => 'en', 'name' => '[복사]Sunflower',
+        ]);
+        $this->assertDatabaseHas('fan_garden_growth_images', [
+            'item_idx' => $copy, 'growth_stage' => 2, 'image_path' => $path,
+            'display_width' => 80, 'display_height' => 60,
+        ]);
+        DB::table('fan_garden_growth_images')->where('item_idx', $copy)->where('growth_stage', 2)
+            ->update(['display_width' => 90]);
+        $this->assertDatabaseHas('fan_garden_growth_images', [
+            'item_idx' => $source, 'growth_stage' => 2, 'display_width' => 80,
+        ]);
+        $this->deleteJson(route('admin.flower-products.images.destroy', [$copy, 2]))->assertOk();
+        $disk->assertExists($path);
+        $this->assertDatabaseHas('fan_garden_growth_images', ['item_idx' => $source, 'growth_stage' => 2]);
     }
 
     public function test_existing_flower_reconciles_stage_and_keeps_placement_and_growth_image(): void
@@ -2093,6 +2137,45 @@ class FanGardenPreviewTest extends TestCase
             'idx' => $background, 'category_code' => 'backgrounds', 'item_type' => 'background',
             'display_width' => 900, 'display_height' => 440, 'is_flippable' => 0, 'is_rotatable' => 0,
         ]);
+    }
+
+    public function test_admin_copies_general_product_without_copying_ownership_and_keeps_shared_image(): void
+    {
+        $this->database();
+        $disk = Storage::fake('public');
+        DB::table('members')->insert(['idx' => 1, 'member_code' => 'productCopy01', 'nickname' => 'Admin', 'member_level' => 10]);
+        $source = DB::table('fan_garden_items')->where('item_code', 'system-pot')->value('idx');
+        $this->assertNotNull($source);
+        $path = "fan-garden/products/{$source}/123e4567-e89b-12d3-a456-426614174000.webp";
+        $disk->put($path, file_get_contents(public_path('images/fan-garden/default-pot.webp')));
+        DB::table('fan_garden_items')->where('idx', $source)->update([
+            'product_name' => '장식 화분', 'image_path' => $path, 'display_width' => 68,
+            'display_height' => 57, 'heart_price' => 250, 'duration_days' => 30,
+            'sales_limit' => 5, 'is_admin_only' => 1, 'is_active' => 1, 'is_on_sale' => 1,
+        ]);
+        DB::table('fan_garden_item_translations')->insert([
+            ['item_idx' => $source, 'language_code' => 'ko', 'name' => '장식 화분'],
+            ['item_idx' => $source, 'language_code' => 'en', 'name' => 'Decorative Pot'],
+        ]);
+        $this->postJson(route('admin.products.copy', $source))->assertRedirect();
+        $copy = $this->withSession(['member_idx' => 1])->postJson(route('admin.products.copy', $source))
+            ->assertCreated()->json('idx');
+        $this->assertNotSame($source, $copy);
+        $this->assertDatabaseHas('fan_garden_items', [
+            'idx' => $copy, 'product_name' => '[복사]장식 화분', 'category_code' => 'pots',
+            'image_path' => $path, 'display_width' => 68, 'display_height' => 57,
+            'heart_price' => 250, 'duration_days' => 30, 'sales_limit' => 5, 'is_admin_only' => 1,
+            'is_active' => 0, 'is_on_sale' => 0, 'welcome_enabled' => 0, 'welcome_auto_place' => 0,
+        ]);
+        $this->assertDatabaseHas('fan_garden_item_translations', [
+            'item_idx' => $copy, 'language_code' => 'en', 'name' => '[복사]Decorative Pot',
+        ]);
+        $this->postJson(route('admin.products.image.update', $copy), ['width' => 70])->assertOk();
+        $this->assertDatabaseHas('fan_garden_items', ['idx' => $source, 'display_width' => 68, 'image_path' => $path]);
+        $this->assertDatabaseHas('fan_garden_items', ['idx' => $copy, 'display_width' => 70, 'image_path' => $path]);
+        $disk->assertExists($path);
+        $this->assertDatabaseCount('fan_garden_inventory', 0);
+        $this->assertDatabaseCount('fan_garden_placements', 0);
     }
 
     public function test_ordinary_product_upload_trims_pots_and_decorations_but_keeps_background_canvas(): void

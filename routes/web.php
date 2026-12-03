@@ -334,6 +334,7 @@ Route::prefix('admin')->name('admin.')->middleware(RequireAdmin::class)->group(f
     Route::prefix('products')->name('products.')->controller(\App\Http\Controllers\AdminFanGardenProductController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::post('/', 'store')->name('store');
+        Route::post('/{idx}/copy', 'copy')->whereNumber('idx')->name('copy');
         Route::patch('/{idx}', 'update')->whereNumber('idx')->name('update');
         Route::post('/{idx}/image', 'updateImage')->whereNumber('idx')->name('image.update');
     });
@@ -349,6 +350,7 @@ Route::prefix('admin')->name('admin.')->middleware(RequireAdmin::class)->group(f
     Route::prefix('flower-products')->name('flower-products.')->controller(AdminFanGardenFlowerProductController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::post('/', 'store')->name('store');
+        Route::post('/{idx}/copy', 'copy')->whereNumber('idx')->name('copy');
         Route::patch('/{idx}', 'update')->whereNumber('idx')->name('update');
         Route::post('/{idx}/images/{stage}', 'updateImage')->whereNumber(['idx', 'stage'])->name('images.update');
         Route::delete('/{idx}/images/{stage}', 'deleteImage')->whereNumber(['idx', 'stage'])->name('images.destroy');

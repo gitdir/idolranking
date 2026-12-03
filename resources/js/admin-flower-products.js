@@ -122,8 +122,21 @@ if (section) {
     translations.bind(run);
     section.querySelector('[data-register-flower]').addEventListener('click', () => open());
     rows.addEventListener('click', (event) => {
-        const button = event.target.closest('[data-edit-flower]');
-        if (button) open(products.find((product) => String(product.idx) === button.closest('tr').dataset.product));
+        const edit = event.target.closest('[data-edit-flower]');
+        if (edit) open(products.find((product) => String(product.idx) === edit.closest('tr').dataset.product));
+
+        const copy = event.target.closest('[data-copy-flower]');
+        if (!copy || busy) return;
+        const product = products.find((entry) => String(entry.idx) === copy.closest('tr').dataset.product);
+        if (!product || !window.confirm(`${product.name} 상품을 복사하시겠습니까?`)) return;
+        busy = true;
+        request(`/${product.idx}/copy`, 'POST').then((result) => {
+            busy = false;
+            open(products.find((entry) => entry.idx === result.idx));
+        }).catch((failure) => {
+            busy = false;
+            window.alert(failure.message);
+        });
     });
     dialog.addEventListener('cancel', (event) => { if (busy) event.preventDefault(); });
     dialog.addEventListener('click', (event) => { if (busy && event.target === dialog) event.stopImmediatePropagation(); });

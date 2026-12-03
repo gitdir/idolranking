@@ -39,6 +39,53 @@ final class AdminFanGardenFlowerProductController extends Controller
         return response()->json(['idx' => $idx, 'products' => $this->products()], 201);
     }
 
+    public function copy(int $idx)
+    {
+        $copyIdx = DB::transaction(function () use ($idx): int {
+            $source = $this->lockProduct($idx);
+            $now = now('UTC');
+            $item = (array) $source;
+            unset($item['idx']);
+            $item['item_code'] = 'flower-'.Str::uuid()->getHex();
+            $sourceName = $source->product_name ?: (\Illuminate\Support\Facades\Lang::has('fan_garden.flower_'.$source->flower_species_code, 'ko')
+                ? __('fan_garden.flower_'.$source->flower_species_code, [], 'ko') : '꽃 상품 '.$idx);
+            $item['product_name'] = '[복사]'.$sourceName;
+            $item['is_active'] = 0;
+            $item['created_at'] = $now;
+            $item['updated_at'] = $now;
+            $copyIdx = DB::table('fan_garden_items')->insertGetId($item);
+
+            $translations = DB::table('fan_garden_item_translations')->where('item_idx', $idx)
+                ->orderBy('language_code')->get();
+            foreach ($translations as $translation) {
+                DB::table('fan_garden_item_translations')->insert([
+                    'item_idx' => $copyIdx,
+                    'language_code' => $translation->language_code,
+                    'name' => $translation->name === '' ? '' : '[복사]'.$translation->name,
+                    'description' => $translation->description,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+            }
+
+            foreach (Products::stages([$idx])->get() as $stage) {
+                DB::table('fan_garden_growth_images')->insert([
+                    'item_idx' => $copyIdx,
+                    'growth_stage' => $stage->growth_stage,
+                    'species_code' => $stage->species_code,
+                    'color_code' => $stage->color_code,
+                    'image_path' => $stage->image_path,
+                    'display_width' => $stage->display_width,
+                    'display_height' => $stage->display_height,
+                ]);
+            }
+
+            return $copyIdx;
+        });
+
+        return response()->json(['idx' => $copyIdx, 'products' => $this->products()], 201);
+    }
+
     public function update(Request $request, int $idx)
     {
         $data = $this->details($request);

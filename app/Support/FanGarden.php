@@ -391,11 +391,14 @@ final class FanGarden
 
             return [(string) $flower->idx => [
                 'nickname' => $flower->name,
-                'product_name' => $placedFlowers[$flower->idx]['product_name'] ?? null,
                 'idol' => $names[$flower->idol_idx]['name'] ?? '',
                 'group' => $group ? $names[$group->idx]['name'] : null,
                 'duration' => trans_choice('fan_garden.flower_duration', min($days, 2), ['days' => $days]),
-                'stage' => __('fan_garden.growth_stage_'.$stage).' '.$stage.'/'.count($thresholds),
+                'stage' => ($stage === 1
+                    ? ($placedFlowers[$flower->idx]['product_name'] ?? __('fan_garden.growth_stage_1'))
+                    : ($stage === 6
+                        ? ($placedFlowers[$flower->idx]['product_name'] ?? __('fan_garden.growth_stage_6'))
+                        : __('fan_garden.growth_stage_'.$stage))).' '.$stage.'/'.count($thresholds),
                 'affection' => $degrees($hearts),
                 'next' => $next === null ? null : number_format($next).'°',
                 'progress' => $next === null ? null : min(100, $hearts / ($next * $rate) * 100),

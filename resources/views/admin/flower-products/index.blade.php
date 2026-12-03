@@ -36,7 +36,7 @@
                         <td>{{ $product['appearance_weight'] }}</td>
                         <td>{{ $product['probability'] }}%</td>
                         <td>{{ $product['is_active'] ? '사용' : '미사용' }}@if ($product['is_admin_only']) · 관리자 전용 @endif</td>
-                        <td><button type="button" class="admin-action-button" data-edit-flower>수정</button></td>
+                        <td><button type="button" class="admin-action-button" data-edit-flower>수정</button> <button type="button" class="admin-action-button" data-copy-flower>복사</button></td>
                     </tr>
                 @endforeach
                 <tr data-flower-empty @if($products) hidden @endif><td class="admin-table-empty" colspan="10">등록된 꽃 상품이 없습니다.</td></tr>
@@ -50,7 +50,7 @@
                 <td><img alt="{{ $stage }}단계" loading="lazy" hidden><small></small></td>
             @endforeach
             <td></td><td></td><td></td>
-            <td><button type="button" class="admin-action-button" data-edit-flower>수정</button></td>
+            <td><button type="button" class="admin-action-button" data-edit-flower>수정</button> <button type="button" class="admin-action-button" data-copy-flower>복사</button></td>
         </tr>
     </template>
     <dialog class="admin-dialog admin-flower-dialog admin-garden-flower-dialog" aria-labelledby="flower-product-title">

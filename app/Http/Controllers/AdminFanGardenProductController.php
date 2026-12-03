@@ -43,6 +43,43 @@ final class AdminFanGardenProductController extends Controller
         return response()->json(['idx' => $idx, 'products' => $this->products($welcome)], 201);
     }
 
+    public function copy(int $idx)
+    {
+        $copyIdx = DB::transaction(function () use ($idx): int {
+            $source = $this->lockProduct($idx);
+            $now = now('UTC');
+            $translations = DB::table('fan_garden_item_translations')->where('item_idx', $idx)
+                ->orderBy('language_code')->get();
+            $sourceName = $translations->firstWhere('language_code', 'ko')?->name ?: $source->product_name ?: $source->item_code;
+            $item = (array) $source;
+            unset($item['idx']);
+            $item['item_code'] = 'product-'.Str::uuid()->getHex();
+            $item['product_name'] = '[복사]'.$sourceName;
+            $item['is_active'] = 0;
+            $item['is_on_sale'] = 0;
+            $item['welcome_enabled'] = 0;
+            $item['welcome_auto_place'] = 0;
+            $item['created_at'] = $now;
+            $item['updated_at'] = $now;
+            $copyIdx = DB::table('fan_garden_items')->insertGetId($item);
+
+            foreach ($translations as $translation) {
+                DB::table('fan_garden_item_translations')->insert([
+                    'item_idx' => $copyIdx,
+                    'language_code' => $translation->language_code,
+                    'name' => $translation->name === '' ? '' : '[복사]'.$translation->name,
+                    'description' => $translation->description,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+            }
+
+            return $copyIdx;
+        });
+
+        return response()->json(['idx' => $copyIdx, 'products' => $this->products()], 201);
+    }
+
     public function update(Request $request, int $idx)
     {
         $data = $this->details($request);

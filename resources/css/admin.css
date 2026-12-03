@@ -913,6 +913,12 @@ td.admin-table-empty, .admin-management-table td.admin-table-empty, .admin-distr
 
 .admin-product-translations { display: grid; justify-items: start; gap: 8px; margin-block: 12px; }
 .admin-product-translations details { width: 100%; }
-.admin-product-translations summary { cursor: pointer; font-weight: 700; }
-.admin-product-translation-fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); margin-top: 8px; }
+.admin-product-translations summary { cursor: pointer; font-weight: 700; outline: none; }
+.admin-product-translations summary:focus-visible { outline: 2px solid #087fff; outline-offset: 2px; border-radius: 3px; }
+.admin-product-translations summary.admin-product-translation-complete { color: #DC2626; }
+.admin-product-translation-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 12px; margin-top: 8px; }
+.admin-product-translation-fields label { display: grid; min-width: 0; gap: 4px; color: #385487; font-size: 13px; font-weight: 700; }
+.admin-product-translation-fields input { box-sizing: border-box; width: 100%; min-width: 0; height: 36px; padding: 5px 8px; border: 1px solid #d5deed; border-radius: 6px; background: #fff; color: #17346f; font: inherit; }
+@media (max-width: 560px) { .admin-product-translation-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 400px) { .admin-product-translation-fields { grid-template-columns: minmax(0, 1fr); } }
 .admin-product-translations [role="status"] { margin: 0; }

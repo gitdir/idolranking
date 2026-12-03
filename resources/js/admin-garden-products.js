@@ -96,6 +96,14 @@ if (section) {
             edit.className = 'admin-action-button';
             edit.textContent = '수정';
             actions.append(edit);
+            if (!welcome) {
+                const copy = document.createElement('button');
+                copy.type = 'button';
+                copy.className = 'admin-action-button';
+                copy.dataset.copyProduct = '';
+                copy.textContent = '복사';
+                actions.append(copy);
+            }
             if (welcome) {
                 const test = document.createElement('button');
                 test.type = 'button';
@@ -279,6 +287,16 @@ if (section) {
             runWelcomeAction(button, async () => {
                 await request(`/${item.idx}/test-grant`, 'POST');
                 welcomeStatus.textContent = `${item.name} 1개를 내 인벤토리에 지급했습니다.`;
+            });
+        } else if ('copyProduct' in button.dataset) {
+            if (busy || dialog.open || !window.confirm(`${item.name} 상품을 복사하시겠습니까?`)) return;
+            busy = true;
+            request(`/${item.idx}/copy`, 'POST').then(result => {
+                busy = false;
+                open(products.find(product => product.idx === result.idx));
+            }).catch(exception => {
+                busy = false;
+                window.alert(exception.message);
             });
         } else {
             open(item);

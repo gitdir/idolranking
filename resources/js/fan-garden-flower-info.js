@@ -56,8 +56,6 @@ if (viewport && card && information) {
         field('idol').textContent = info.idol;
         field('group').textContent = info.group ?? '';
         field('group').hidden = !info.group;
-        field('product').textContent = info.product_name ?? '';
-        field('product').hidden = !info.product_name;
         field('stage').textContent = info.stage;
         field('affection').textContent = info.affection;
         field('current').textContent = info.affection;
