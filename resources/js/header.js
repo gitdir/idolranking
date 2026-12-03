@@ -1,3 +1,5 @@
+import { bindMoreSharing } from './more-sharing';
+
 const toggle = document.querySelector('.menu-toggle');
 const navigation = document.querySelector('#main-navigation');
 const overlay = document.querySelector('#navigation-overlay');
@@ -201,21 +203,19 @@ if (inviteDialog) {
             copyStatus.textContent = window.idolRankingT('invite_copied');
         } catch {
             referralInput.select();
-            document.execCommand('copy');
+            if (!document.execCommand('copy')) {
+                copyStatus.textContent = inviteDialog.dataset.copyError;
+                copyStatus.hidden = false;
+                return;
+            }
             copyStatus.textContent = window.idolRankingT('invite_copied');
         }
         copyStatus.hidden = false;
         showCopiedState();
     });
-    inviteDialog.querySelector('[data-invite-share="kakao"]').addEventListener('click', async () => {
-        if (navigator.share) {
-            await navigator.share({ title: window.idolRankingT('invite_friends'), url: referralInput.value }).catch(() => {});
-        } else {
-            await navigator.clipboard.writeText(referralInput.value).catch(() => {});
-            copyStatus.textContent = window.idolRankingT('invite_kakao_copied');
-            copyStatus.hidden = false;
-        }
-    });
+    bindMoreSharing(inviteDialog.querySelector('[data-invite-more-sharing]'), {
+        title: window.idolRankingT('invite_friends'), url: referralInput.value,
+    }, () => copyButton.click());
 
     if (sessionStorage.getItem(inviteIntentKey) === 'true') {
         sessionStorage.removeItem(inviteIntentKey);

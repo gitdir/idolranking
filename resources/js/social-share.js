@@ -1,3 +1,5 @@
+import { bindMoreSharing } from './more-sharing';
+
 document.querySelectorAll('[data-social-share-open]').forEach((trigger) => {
     const dialog = document.getElementById(trigger.getAttribute('aria-controls'));
     const url = dialog.querySelector('[data-social-share-url]');
@@ -6,9 +8,6 @@ document.querySelectorAll('[data-social-share-open]').forEach((trigger) => {
     const native = dialog.querySelector('[data-social-share-native]');
     const shareData = { title: dialog.dataset.title, url: url.value };
     let pointerOnBackdrop = false;
-
-    native.hidden = typeof navigator.share !== 'function'
-        || (typeof navigator.canShare === 'function' && !navigator.canShare(shareData));
 
     trigger.addEventListener('click', () => {
         status.textContent = '';
@@ -39,14 +38,5 @@ document.querySelectorAll('[data-social-share-open]').forEach((trigger) => {
         status.textContent = dialog.dataset.copied;
     });
 
-    native.addEventListener('click', async () => {
-        try {
-            await navigator.share(shareData);
-        } catch (error) {
-            if (error.name !== 'AbortError') {
-                url.focus();
-                url.select();
-            }
-        }
-    });
+    bindMoreSharing(native, shareData, () => copy.click());
 });

@@ -309,7 +309,7 @@
         </dialog>
         @if ($headerMember)
             @php($referralUrl = url('/?ref='.rawurlencode($headerActivityMember->member_code)))
-            <dialog id="invite-friends-dialog" class="invite-friends-dialog" aria-labelledby="invite-friends-title">
+            <dialog id="invite-friends-dialog" class="invite-friends-dialog" data-copy-error="{{ __('share.copy_error') }}" aria-labelledby="invite-friends-title">
                 <button class="invite-friends-close" type="button" data-invite-friends-close aria-label="{{ __('ui.close_invite') }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
                 <h2 id="invite-friends-title">{{ __('ui.invite_friends') }}</h2>
                 <p>{{ __('ui.invite_cta_modal_before') }} <span class="invite-reward-inline"><svg class="heart-icon--default" aria-hidden="true"><use href="#icon-heart"/></svg>+{{ $inviteRewardAmount }}</span>{{ __('ui.invite_cta_modal_after') }}</p>
@@ -326,11 +326,12 @@
                 </div>
                 <p class="invite-copy-status" data-referral-copy-status role="status" hidden></p>
                 <div class="invite-share-actions" aria-label="{{ __('ui.share_invitation') }}">
-                    <a href="https://social-plugins.line.me/lineit/share?url={{ urlencode($referralUrl) }}" target="_blank" rel="noopener">LINE</a>
-                    <a href="https://twitter.com/intent/tweet?url={{ urlencode($referralUrl) }}" target="_blank" rel="noopener">X</a>
-                    <button type="button" data-invite-share="kakao">KakaoTalk</button>
-                    <a href="https://www.facebook.com/sharer/sharer.php?u={{ urlencode($referralUrl) }}" target="_blank" rel="noopener">Facebook</a>
+                    @include('partials.social-share-targets', [
+                        'url' => $referralUrl, 'title' => __('ui.invite_friends'), 'platforms' => null,
+                    ])
+
                 </div>
+                <button class="social-share-native" type="button" data-invite-more-sharing>{{ __('share.native') }}</button>
                 <p class="invite-reward-message">{{ __('ui.invite_reward_message_before') }} <span class="invite-reward-inline"><svg class="heart-icon--default" aria-hidden="true"><use href="#icon-heart"/></svg>+{{ $inviteRewardAmount }}</span>{{ __('ui.invite_reward_message_after') }}</p>
             </dialog>
             <x-confirmation-dialog id="drawer-logout-dialog" title-id="drawer-logout-title" description-id="drawer-logout-description">
