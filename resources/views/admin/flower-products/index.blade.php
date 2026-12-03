@@ -9,12 +9,11 @@
         <button class="admin-primary-button" type="button" data-register-flower>꽃 등록</button>
     </header>
     @include('admin.partials.garden-catalog-nav')
-    @php($stageNames = [2 => '새싹', 3 => '줄기', 4 => '잎 성장', 5 => '꽃봉오리', 6 => '개화'])
     <div class="admin-garden-catalog-card admin-table-scroll" tabindex="0" role="region" aria-label="꽃 상품 목록">
         <table class="admin-garden-catalog-table admin-garden-flower-table">
             <thead><tr>
                 <th scope="col">상품명</th>
-                @foreach ($stages as $stage)<th scope="col">{{ $stage }}단계 <small>{{ $stageNames[$stage] }}</small></th>@endforeach
+                @foreach ($stages as $stage)<th scope="col">{{ $stage }}단계 <small>{{ __('fan_garden.growth_stage_'.$stage, [], 'ko') }}</small></th>@endforeach
                 <th scope="col">등장 가중치</th>
                 <th scope="col">실제 등장 확률</th>
                 <th scope="col">사용 여부</th>
@@ -39,7 +38,7 @@
                         <td><button type="button" class="admin-action-button" data-edit-flower>수정</button> <button type="button" class="admin-action-button" data-copy-flower>복사</button></td>
                     </tr>
                 @endforeach
-                <tr data-flower-empty @if($products) hidden @endif><td class="admin-table-empty" colspan="10">등록된 꽃 상품이 없습니다.</td></tr>
+                <tr data-flower-empty @if($products) hidden @endif><td class="admin-table-empty" colspan="{{ count($stages) + 5 }}">등록된 꽃 상품이 없습니다.</td></tr>
             </tbody>
         </table>
     </div>
@@ -70,10 +69,10 @@
             <section class="admin-garden-catalog-panel" aria-labelledby="flower-images-heading">
                 <h3 id="flower-images-heading">단계별 이미지</h3>
                 <p class="admin-garden-catalog-note">1단계 이미지는 씨앗 상품에서 관리합니다. PNG·GIF는 무손실 WebP로 변환합니다. 첫 업로드 시 새 상품은 미사용으로 등록되며, 이미지와 표시 크기는 즉시 저장됩니다.</p>
-                <div class="admin-flower-stages">
+                <div class="admin-flower-stages" style="--flower-image-stage-count: {{ count($stages) }}">
                     @foreach ($stages as $stage)
                         <fieldset data-stage="{{ $stage }}">
-                            <legend>{{ $stage }}단계 · {{ $stageNames[$stage] }}</legend>
+                            <legend>{{ $stage }}단계 · {{ __('fan_garden.growth_stage_'.$stage, [], 'ko') }}</legend>
                             <div class="admin-flower-preview"><img alt="{{ $stage }}단계 미리보기" hidden><span>미등록</span></div>
                             <div class="admin-flower-image-actions">
                                 <label class="admin-image-upload" for="flower-stage-{{ $stage }}">파일 선택</label>

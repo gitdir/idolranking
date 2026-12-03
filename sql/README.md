@@ -36,6 +36,8 @@ The baseline schemas store birth and debut dates as VARCHAR(10). Birth dates rem
 
 ## 팬 가든 스키마
 
+`20261203_001_create_fan_garden_item_refunds.sql`은 구매 거래의 `inventory_idx`가 가리키는 개별 소유품에 대한 환불 이력을 추가한다. 원본 구매 한 건과 소유품 한 건에는 각각 환불 한 건만 허용한다. 기존 구매·소유품·Heart 이력은 변경하지 않으며, 연결이 없거나 불일치하는 과거 구매는 환불하지 않는다. 기존 DB에 패치를 적용한 뒤 환불 코드를 배포한다. 신규 DB는 기준 스키마에 이 테이블을 포함한다.
+
 `20261202_007_add_fan_garden_admin_only_products.sql`은 일반 상품·씨앗·꽃이 공유하는 상품 테이블에 관리자 전용 여부를 추가한다. 기존 상품은 공개 기본값 0을 유지한다. 이후 관리자 전용 상품 구매는 기존 이력의 사유 `admin_test_purchase`로 구분하며 공개 판매량에는 집계하지 않는다. 기존 이력과 소유품은 변경하지 않는다.
 
 `20261202_006_add_fan_garden_sales_limit.sql`은 일반 상품의 누적 판매 제한(0은 무제한)과 성공 구매 이력 집계 인덱스를 추가한다. 기존 상품은 기본값 0을 사용하며, 기존 구매·소유품 행은 유지한다. 누적 판매량은 `acquire/purchase` 이력에서 계산하므로 별도 백필이 필요 없다. 기존 DB에는 이 패치를 코드보다 먼저 적용한다.
@@ -211,3 +213,5 @@ Only the approved SQL sources and this documentation are allowlisted in the root
 Apply `20261203_001_enable_per_item_welcome_grants.sql` to existing databases. It enables the previously selected Welcome Item if automatic grants were on. Inventory and acquisition history are preserved. Fresh schemas already include the per-item setting.
 
 Apply `20261203_002_add_welcome_item_auto_placement.sql` after `20261203_001`. It preserves automatic placement for currently enabled Welcome Items. New items default to inventory-only delivery until placement is enabled.
+
+`20261204_001_add_fan_garden_growth_stage_seven.sql`은 꽃 이미지 제약을 2~7단계로 확장하고 7단계 기본 기준 1,500°를 추가한다. 기존 기준과 꽃·이미지·배치 데이터는 유지한다. 적용 후 설정 캐시를 비운다. 신규 DB는 기준 스키마와 시드에 포함한다.

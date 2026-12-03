@@ -6,6 +6,7 @@ import './idol-debut-dates';
 import './admin-flower-products';
 import './admin-seed-products';
 import './admin-garden-products';
+import './admin-garden-sales';
 import './admin-idol-profile-translation';
 
 document.querySelectorAll('[data-growth-settings]').forEach((form) => {

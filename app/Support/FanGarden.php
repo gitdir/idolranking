@@ -267,7 +267,8 @@ final class FanGarden
         $hearts = max(0, (int) $target->hearts - (int) $target->affection_baseline);
         $rate = FanGardenGrowthSettings::rate();
         $plantingHearts = FanGardenGrowthSettings::requiredHearts(1);
-        $label = rtrim(rtrim(number_format($hearts / $rate, 2), '0'), '.').'%';
+        $degrees = rtrim(rtrim(number_format($hearts / $rate, 2), '0'), '.');
+        $label = $degrees.'° / '.number_format(FanGardenGrowthSettings::thresholds()[1]).'°';
 
         return [
             'hearts' => $hearts,
@@ -382,7 +383,7 @@ final class FanGarden
         $degrees = static fn (int $hearts): string => rtrim(rtrim(number_format($hearts / $rate, 2), '0'), '.').'°';
 
         return $flowers->mapWithKeys(function (object $flower) use ($names, $groupsByIdol, $votes, $baselines, $thresholds, $today, $degrees, $rate, $placedFlowers): array {
-            $stage = max(1, min(count($thresholds), (int) $flower->growth_stage));
+            $stage = max(1, min(FanGardenGrowthSettings::MAX_STAGE, (int) $flower->growth_stage));
             $next = $thresholds[$stage + 1] ?? null;
             $hearts = max(0, (int) $votes->get($flower->idol_idx) - (int) $baselines->get($flower->idol_idx));
             $plantedDay = CarbonImmutable::parse($flower->planted_at, 'UTC')->setTimezone(BusinessTime::ZONE)->startOfDay();
@@ -394,11 +395,8 @@ final class FanGarden
                 'idol' => $names[$flower->idol_idx]['name'] ?? '',
                 'group' => $group ? $names[$group->idx]['name'] : null,
                 'duration' => trans_choice('fan_garden.flower_duration', min($days, 2), ['days' => $days]),
-                'stage' => ($stage === 1
-                    ? ($placedFlowers[$flower->idx]['product_name'] ?? __('fan_garden.growth_stage_1'))
-                    : ($stage === 6
-                        ? ($placedFlowers[$flower->idx]['product_name'] ?? __('fan_garden.growth_stage_6'))
-                        : __('fan_garden.growth_stage_'.$stage))).' '.$stage.'/'.count($thresholds),
+                'stage' => ($placedFlowers[$flower->idx]['product_name'] ?? __('fan_garden.growth_stage_'.$stage))
+                    .' '.$stage.'/'.FanGardenGrowthSettings::MAX_STAGE,
                 'affection' => $degrees($hearts),
                 'next' => $next === null ? null : number_format($next).'°',
                 'progress' => $next === null ? null : min(100, $hearts / ($next * $rate) * 100),
@@ -446,10 +444,17 @@ final class FanGarden
             ] + $this->stock($item))->filter(fn ($item) => $item['image'] !== null)->values();
     }
 
+    public static function realPurchases(string $alias = 'fan_garden_item_transactions'): Builder
+    {
+        return DB::table('fan_garden_item_transactions as '.$alias)->where($alias.'.transaction_type', 'acquire')
+            ->where($alias.'.acquisition_reason', 'purchase');
+    }
+
     public static function successfulSales(): Builder
     {
-        return DB::table('fan_garden_item_transactions')->where('transaction_type', 'acquire')
-            ->where('acquisition_reason', 'purchase');
+        return self::realPurchases()->whereNotExists(fn ($query) => $query->selectRaw('1')
+            ->from('fan_garden_item_refunds as refund')
+            ->whereColumn('refund.purchase_transaction_idx', 'fan_garden_item_transactions.idx'));
     }
 
     public function shopStock(bool $includeAdminOnly = false): Collection
@@ -492,9 +497,11 @@ final class FanGarden
             $isAdmin = self::isAdmin($member);
 
             $operation = 'fan_garden:purchase:'.$memberIdx.':'.strtolower($requestKey);
-            $previous = DB::table('fan_garden_item_transactions')->where('operation_key', $operation)->first();
+            $previous = DB::table('fan_garden_item_transactions')->where('operation_key', $operation)->lockForUpdate()->first();
             $balance = (int) $member->heart_balance;
             if ($previous) {
+                abort_if(DB::table('fan_garden_item_refunds')->where('purchase_transaction_idx', $previous->idx)->exists(),
+                    409, __('fan_garden.shop_changed'));
                 abort_unless((int) $previous->item_idx === $itemIdx && (int) $previous->heart_amount === $quotedPrice,
                     409, __('fan_garden.shop_changed'));
                 $inventoryIdx = (int) $previous->inventory_idx;
@@ -789,7 +796,7 @@ final class FanGarden
                     ? $this->eligibleTargets($ownerIdx)->whereIn('idx', $flowers->only($deletedFlowers)->pluck('idol_idx'))->pluck('idx')->flip()
                     : collect();
                 foreach ($flowers->only($deletedFlowers) as $flower) {
-                    $state['affection'][$flower->idol_idx] = ['hearts' => 0, 'label' => '0%', 'progress' => 0, 'can_plant' => $replantTargets->has($flower->idol_idx)];
+                    $state['affection'][$flower->idol_idx] = ['hearts' => 0, 'label' => '0° / '.number_format(FanGardenGrowthSettings::thresholds()[1]).'°', 'progress' => 0, 'can_plant' => $replantTargets->has($flower->idol_idx)];
                 }
             }
 
@@ -881,7 +888,7 @@ final class FanGarden
         $query = DB::table('fan_garden_flowers as flower')->join('fan_garden_items as item', 'item.idx', '=', 'flower.item_idx')
             ->leftJoin('fan_garden_growth_images as growth', fn ($join) => $join
                 ->on('growth.growth_stage', '=', 'flower.growth_stage')
-                ->on('growth.item_idx', '=', 'flower.item_idx')->whereBetween('growth.growth_stage', [2, 6]))
+                ->on('growth.item_idx', '=', 'flower.item_idx')->whereIn('growth.growth_stage', FanGardenGrowthSettings::flowerImageStages()))
             ->leftJoin('fan_garden_items as seed', 'seed.idx', '=', 'flower.seed_item_idx')
             ->leftJoin('fan_garden_items as default_seed', fn ($join) => $join->where('default_seed.item_code', 'system-seed'))
             ->leftJoin('fan_garden_growth_images as seed_image', fn ($join) => $join
@@ -893,7 +900,8 @@ final class FanGarden
 
         return $query
             ->selectRaw('CASE WHEN flower.growth_stage = 1 THEN COALESCE('.FanGardenProductNames::expression('seed')
-                .', '.FanGardenProductNames::expression('default_seed').') ELSE '.FanGardenProductNames::expression().' END AS product_name')
+                .', '.FanGardenProductNames::expression('default_seed').') WHEN flower.growth_stage = ? THEN '
+                .FanGardenProductNames::expression().' END AS product_name', [FanGardenGrowthSettings::MAX_STAGE])
             ->selectRaw('CASE WHEN flower.growth_stage = 1 THEN COALESCE(seed.image_path, default_seed.image_path, seed_image.image_path) ELSE COALESCE(growth.image_path, item.image_path) END AS image_path')
             ->selectRaw('CASE WHEN flower.growth_stage = 1 THEN COALESCE(seed_image.image_path, default_seed.image_path, seed.image_path) ELSE item.image_path END AS fallback_image_path')
             ->selectRaw('CASE WHEN flower.growth_stage = 1 THEN COALESCE(seed.display_width, default_seed.display_width, item.display_width) ELSE COALESCE(growth.display_width, item.display_width) END AS display_width')

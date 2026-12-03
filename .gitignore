@@ -206,3 +206,6 @@ Thumbs.db
 
 !/sql/patches/20261203_001_enable_per_item_welcome_grants.sql
 !/sql/patches/20261203_002_add_welcome_item_auto_placement.sql
+!/sql/patches/20261204_001_add_fan_garden_growth_stage_seven.sql
+!/sql/patches/20261203_001_create_fan_garden_item_refunds.sql
+!/scripts/deploy/verify-fan-garden-refunds-and-stage-seven.php

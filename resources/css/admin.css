@@ -382,7 +382,7 @@ td.admin-table-empty, .admin-management-table td.admin-table-empty, .admin-distr
 .admin-flower-dialog { width: min(1060px, calc(100% - 28px)); }
 .admin-flower-dialog .admin-flower-details { grid-template-columns: minmax(0, 2fr) minmax(100px, 1fr) minmax(100px, 1fr); margin-top: 16px; }
 .admin-flower-stage-scroll { overflow-x: auto; padding: 6px 2px 10px; }
-.admin-flower-stages { display: grid; grid-template-columns: repeat(5, minmax(158px, 1fr)); gap: 8px; }
+.admin-flower-stages { display: grid; grid-template-columns: repeat(var(--flower-image-stage-count), minmax(158px, 1fr)); gap: 8px; }
 .admin-flower-stages fieldset { min-width: 0; margin: 0; padding: 10px; border: 1px solid #d5deed; border-radius: 6px; color: #385487; font-size: 13px; }
 .admin-flower-stages legend { font-weight: 700; }
 .admin-flower-preview { display: grid; place-items: center; height: 100px; background: #f4f7fc; }
@@ -470,11 +470,28 @@ td.admin-table-empty, .admin-management-table td.admin-table-empty, .admin-distr
 .admin-garden-sales-quick { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
 .admin-garden-sales-quick a { padding: 7px 11px; border: 1px solid #dfe6f1; border-radius: 6px; color: #385487; font-size: 13px; text-decoration: none; }
 .admin-garden-sales-quick a[aria-current] { border-color: #cbbbf8; background: #f3eeff; color: #5430b8; }
-.admin-garden-sales-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.admin-garden-sales-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 16px; }
 .admin-garden-sales-summary div { display: grid; gap: 8px; padding: 18px; border: 1px solid #e2e8f2; border-radius: 9px; background: #fff; }
 .admin-garden-sales-summary span { color: #536c9e; font-size: 13px; }
 .admin-garden-sales-summary strong { color: #102b63; font-size: 22px; }
-.admin-garden-sales-table { min-width: 650px; }
+.admin-garden-sales-table { min-width: 850px; }
+.admin-garden-refund-button { padding: 6px 12px; border: 1px solid #dc2626; border-radius: 6px; background: #fff; color: #dc2626; font-weight: 700; cursor: pointer; }
+.admin-garden-sales-warning { color: #dc2626; font-weight: 700; }
+.admin-garden-refund-dialog { width: min(480px, calc(100% - 24px)); margin: auto; padding: 0; border: 1px solid #e2e8f2; border-radius: 10px; color: #17346f; box-shadow: 0 20px 60px #14264b33; }
+.admin-garden-refund-dialog::backdrop { background: #14264b99; }
+.admin-garden-refund-dialog form { display: grid; gap: 14px; padding: 22px; }
+.admin-garden-refund-dialog h2, .admin-garden-refund-dialog p { margin: 0; }
+.admin-garden-refund-dialog h2 { font-size: 19px; }
+.admin-garden-refund-product { display: flex; align-items: center; gap: 12px; }
+.admin-garden-refund-product img { width: 48px; height: 48px; object-fit: contain; }
+.admin-garden-refund-product img[hidden] { display: none; }
+.admin-garden-refund-product div, .admin-garden-refund-dialog label { display: grid; gap: 5px; }
+.admin-garden-refund-product span { color: #536c9e; }
+.admin-garden-refund-dialog textarea { min-height: 90px; padding: 9px; border: 1px solid #d5deed; border-radius: 6px; font: inherit; resize: vertical; }
+.admin-garden-refund-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.admin-garden-refund-actions button { padding: 8px 14px; border: 1px solid #d5deed; border-radius: 6px; background: #fff; cursor: pointer; }
+.admin-garden-refund-actions button[type="submit"] { border-color: #dc2626; background: #dc2626; color: #fff; font-weight: 700; }
+.admin-garden-refund-dialog :is(button, textarea):focus-visible, .admin-garden-refund-button:focus-visible { outline: 2px solid #7045ec; outline-offset: 2px; }
 .admin-garden-sales-table a:focus-visible, .admin-garden-sales-quick a:focus-visible, .admin-garden-sales-filters :is(input, select, button):focus-visible { outline: 2px solid #7045ec; outline-offset: 2px; }
 @media (max-width: 640px) { .admin-garden-sales-summary { grid-template-columns: 1fr; } }
 .admin-garden-catalog-nav { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }

@@ -232,14 +232,15 @@
 .fan-garden-plant-form select { box-sizing: border-box; width: 100%; min-width: 0; height: 42px; padding: 0 8px; border: 1px solid #d5def0; border-radius: 8px; background: #fff; color: var(--garden-navy); font: inherit; font-size: 13px; }
 .fan-garden-plant-form .fan-garden-button { margin-top: 0; white-space: nowrap; }
 .fan-garden-vote-list { display: grid; gap: 12px; margin: 12px 0 0; padding: 0; list-style: none; font-size: 13px; }
-.fan-garden-vote-list li { display: grid; grid-template-columns: 40px minmax(0, 1fr) 30px; align-items: center; gap: 10px; }
+.fan-garden-vote-list li { display: grid; grid-template-columns: 40px minmax(0, 1fr) 36px; align-items: center; gap: 10px; }
 .fan-garden-vote-avatar img { display: block; width: 40px; height: 40px; border-radius: 50%; background: #f3f5fa; object-fit: cover; }
 .fan-garden-vote-content { display: grid; min-width: 0; gap: 5px; }
-.fan-garden-vote-heading { line-height: 1.25; overflow-wrap: anywhere; }
+.fan-garden-vote-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 7px; line-height: 1.25; }
+.fan-garden-vote-heading a { min-width: 0; overflow-wrap: anywhere; }
 .fan-garden-vote-list a { font-weight: 700; cursor: pointer; }
-.fan-garden-vote-progress { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 7px; }
-.fan-garden-vote-degree { color: #9e2030; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; text-align: right; }
-.fan-garden-seed { position: relative; top: 5px; display: grid; width: 30px; height: 30px; place-items: center; padding: 0; border: 1px solid #f0c0a5; border-radius: 7px; background: #fff6ec; cursor: pointer; }
+.fan-garden-vote-degree { flex: none; color: #9e2030; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; text-align: right; white-space: nowrap; }
+.fan-garden-seed { position: relative; top: 2px; display: grid; width: 36px; height: 36px; place-items: center; padding: 0; border: 1px solid #f0c0a5; border-radius: 7px; background: #fff6ec; cursor: pointer; }
+.fan-garden-seed img { display: block; width: 26px; height: 26px; }
 .fan-garden-seed:disabled { opacity: .45; }
 .fan-garden-vote-meter { height: 5px; overflow: hidden; border-radius: 999px; background: #edf0f4; }
 .fan-garden-vote-meter > span {
@@ -1471,8 +1472,8 @@ img.idol-ranking-badge { display: block; height: auto; aspect-ratio: 536 / 686; 
 @media (min-width: 768px) {
     .ranking-top-voters .ranking-voter:not(.ranking-voter--first),
     .top-voters-list > li:not(.ranking-voter--first) {
-        grid-template-columns: 26px 48px minmax(0, 1fr);
-        column-gap: 8px;
+        grid-template-columns: 26px 52px minmax(0, 1fr);
+        column-gap: 5px;
         min-height: 58px;
         padding: 4px 9px;
     }

@@ -15,7 +15,7 @@ storage/app/public/
     ├── flowers/             관리자 관리 꽃 이미지
     │   ├── common/step1.webp
     │   ├── legacy/          이전 이미지의 보존 사본
-    │   └── products/{item_idx}/stage{2-6}/{uuid}.webp
+    │   └── products/{item_idx}/stage{2-7}/{uuid}.webp
     ├── decorations/         정원 장식 이미지
     ├── effects/             시각 효과 이미지
     ├── tools/               물뿌리개 등 도구 이미지

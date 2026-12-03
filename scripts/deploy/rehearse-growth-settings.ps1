@@ -3,6 +3,7 @@ param(
     [Parameter(Mandatory = $true)][string]$Backup,
     [Parameter(Mandatory = $true)][string]$MariaDbBin,
     [Parameter(Mandatory = $true)][int]$ExpectedTables,
+    [int]$ExpectedAddedTables = 0,
     [Parameter(Mandatory = $true)][string]$AppRoot,
     [ValidatePattern('^\d{8}_\d{3}_[a-z0-9_]+\.sql$')][string]$PatchName = '20261202_003_manage_fan_garden_growth_settings.sql',
     [ValidatePattern('^\d{8}_\d{3}_[a-z0-9_]+\.sql$')][string]$AfterPatchName,
@@ -116,7 +117,7 @@ try {
         Invoke-RehearsalQuery "INSERT INTO idolranking_restore.schema_patch_history (patch_name, applied_by, notes) VALUES ('$AfterPatchName', 'codex-rehearsal', 'SHA-256 $($afterHash.ToLowerInvariant())');"
     }
     $afterTables = Invoke-RehearsalQuery "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='$($cfg.DB_DATABASE)' AND table_type='BASE TABLE';"
-    if ([int]$afterTables -ne $ExpectedTables) { throw "Unexpected post-patch table count: $afterTables" }
+    if ([int]$afterTables -ne ($ExpectedTables + $ExpectedAddedTables)) { throw "Unexpected post-patch table count: $afterTables" }
     & php $verifier after $snapshot
     if ($LASTEXITCODE -ne 0) { throw 'Post-patch verification failed.' }
     @{

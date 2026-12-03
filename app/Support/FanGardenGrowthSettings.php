@@ -5,7 +5,13 @@ namespace App\Support;
 final class FanGardenGrowthSettings
 {
     public const DEFAULT_RATE = 100;
-    public const DEFAULT_THRESHOLDS = [1 => 100, 2 => 150, 3 => 250, 4 => 400, 5 => 700, 6 => 1000];
+    public const MAX_STAGE = 7;
+    public const DEFAULT_THRESHOLDS = [1 => 100, 2 => 150, 3 => 250, 4 => 400, 5 => 700, 6 => 1000, self::MAX_STAGE => 1500];
+
+    public static function flowerImageStages(): array
+    {
+        return range(2, self::MAX_STAGE);
+    }
 
     public static function rate(): int
     {

@@ -40,19 +40,19 @@
                     <tr><th scope="col">성장 단계</th><th scope="col">필요 애정도</th><th scope="col">누적 필요 하트</th></tr>
                 </thead>
                 <tbody>
-                    @foreach ([1 => '씨앗', 2 => '새싹', 3 => '어린 줄기', 4 => '줄기와 잎 성장', 5 => '꽃봉오리', 6 => '완전 개화'] as $stage => $name)
+                    @foreach ($thresholds as $stage => $threshold)
                         <tr>
                             <th scope="row">
                                 <span class="admin-growth-stage-number">{{ $stage }}단계</span>
-                                <span class="admin-growth-stage-name">{{ $name }}</span>
+                                <span class="admin-growth-stage-name">{{ __('fan_garden.growth_stage_'.$stage, [], 'ko') }}</span>
                             </th>
                             <td>
                                 <div class="admin-growth-input">
-                                    <input type="number" name="thresholds[{{ $stage }}]" min="1" max="1000000" step="1" required value="{{ old('thresholds.'.$stage, $thresholds[$stage]) }}" aria-label="{{ $stage }}단계 필요 애정도 (도)">
+                                    <input type="number" name="thresholds[{{ $stage }}]" min="1" max="1000000" step="1" required value="{{ old('thresholds.'.$stage, $threshold) }}" aria-label="{{ $stage }}단계 필요 애정도 (도)">
                                     <span aria-hidden="true">°</span>
                                 </div>
                             </td>
-                            <td><output data-growth-hearts>{{ number_format($thresholds[$stage] * $rate) }}</output><span class="admin-growth-heart-unit"> 하트</span></td>
+                            <td><output data-growth-hearts>{{ number_format($threshold * $rate) }}</output><span class="admin-growth-heart-unit"> 하트</span></td>
                         </tr>
                         @error('thresholds.'.$stage)<tr><td colspan="3" role="alert">{{ $message }}</td></tr>@enderror
                     @endforeach

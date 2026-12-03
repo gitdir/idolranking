@@ -104,7 +104,7 @@ class HeartVotingTest extends TestCase
         ]);
         $this->withSession(['member_idx' => 1]);
         foreach ([9999 => 1, 10000 => 1, 14999 => 1, 15000 => 2, 25000 => 3,
-            40000 => 4, 70000 => 5, 100000 => 6, 100001 => 6] as $total => $expected) {
+            40000 => 4, 70000 => 5, 100000 => 6, 149999 => 6, 150000 => 7] as $total => $expected) {
             $existing = (int) DB::table('idol_votes')->where('member_idx', 1)->where('idol_idx', 10)->sum('heart_amount');
             $amount = $total - $existing;
             $key = 'growth-vote-'.$total.'-unique';
@@ -113,7 +113,7 @@ class HeartVotingTest extends TestCase
         }
         $this->postJson('/votes', ['idol_idx' => 10, 'heart_amount' => 49000,
             'request_key' => 'growth-vote-skip-unique'])->assertCreated();
-        $this->assertSame(6, (int) DB::table('fan_garden_flowers')->where('idx', 1)->value('growth_stage'));
+        $this->assertSame(7, (int) DB::table('fan_garden_flowers')->where('idx', 1)->value('growth_stage'));
         $count = DB::table('idol_votes')->count();
         $this->postJson('/votes', ['idol_idx' => 10, 'heart_amount' => 49000,
             'request_key' => 'growth-vote-skip-unique'])->assertOk()->assertJsonPath('data.duplicate', true);

@@ -1,0 +1,21 @@
+CREATE TABLE fan_garden_item_refunds (
+    idx BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '고유 ID',
+    purchase_transaction_idx BIGINT UNSIGNED NOT NULL COMMENT '원본 구매 거래 ID',
+    inventory_idx BIGINT UNSIGNED NOT NULL COMMENT '환불 대상 개별 소유품 ID',
+    member_idx BIGINT UNSIGNED NOT NULL COMMENT '환불받은 회원 ID',
+    administrator_idx BIGINT UNSIGNED NOT NULL COMMENT '실제 처리 관리자 ID',
+    heart_amount BIGINT UNSIGNED NOT NULL COMMENT '원본 결제 Heart 전액',
+    heart_history_idx BIGINT UNSIGNED NULL COMMENT '환불 Heart 이력 ID',
+    reason VARCHAR(1000) NOT NULL COMMENT '관리자 입력 환불 사유',
+    created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '환불 처리 시각',
+    PRIMARY KEY (idx),
+    UNIQUE KEY uq_fg_refund_purchase (purchase_transaction_idx),
+    UNIQUE KEY uq_fg_refund_inventory (inventory_idx),
+    UNIQUE KEY uq_fg_refund_heart_history (heart_history_idx),
+    KEY ix_fg_refund_member (member_idx, created_at),
+    CONSTRAINT fk_fg_refund_purchase FOREIGN KEY (purchase_transaction_idx) REFERENCES fan_garden_item_transactions (idx),
+    CONSTRAINT fk_fg_refund_inventory FOREIGN KEY (inventory_idx) REFERENCES fan_garden_inventory (idx),
+    CONSTRAINT fk_fg_refund_member FOREIGN KEY (member_idx) REFERENCES members (idx),
+    CONSTRAINT fk_fg_refund_admin FOREIGN KEY (administrator_idx) REFERENCES members (idx),
+    CONSTRAINT fk_fg_refund_heart FOREIGN KEY (heart_history_idx) REFERENCES heart_histories (idx)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='원본 구매별 단 한 번의 팬 가든 환불 이력';

@@ -266,17 +266,15 @@
                                             <img src="{{ $idol['image'] }}" width="40" height="40" alt="" loading="lazy">
                                         </a>
                                         <div class="fan-garden-vote-content">
+                                            @php($affection = $idol['affection'])
                                             <div class="fan-garden-vote-heading">
                                                 <a href="{{ $idol['url'] }}">{{ $idol['name'] }}</a>
-                                            </div>
-                                            @php($affection = $idol['affection'])
-                                            <div class="fan-garden-vote-progress">
-                                                <div class="fan-garden-vote-meter" role="meter" aria-valuemin="0"
-                                                    aria-valuemax="100" aria-valuenow="{{ $affection['progress'] }}" aria-valuetext="{{ $affection['label'] }}"
-                                                    aria-label="{{ $idol['name'] }} · {{ __('fan_garden.affection') }}">
-                                                    <span style="width: {{ $affection['progress'] }}%"></span>
-                                                </div>
                                                 <span class="fan-garden-vote-degree" aria-hidden="true">{{ $affection['label'] }}</span>
+                                            </div>
+                                            <div class="fan-garden-vote-meter" role="meter" aria-valuemin="0"
+                                                aria-valuemax="100" aria-valuenow="{{ $affection['progress'] }}" aria-valuetext="{{ $affection['label'] }}"
+                                                aria-label="{{ $idol['name'] }} · {{ __('fan_garden.affection') }}">
+                                                <span style="width: {{ $affection['progress'] }}%"></span>
                                             </div>
                                         </div>
                                         <button class="fan-garden-seed" data-garden-seed="{{ $idol['url'] }}"

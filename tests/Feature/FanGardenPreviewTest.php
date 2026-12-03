@@ -251,27 +251,28 @@ class FanGardenPreviewTest extends TestCase
         $this->withSession(['member_idx' => 1])->get(route('admin.growth-settings.edit'))->assertOk()
             ->assertSee('10,000')->assertSee('100,000')->assertSee('상품 이미지 최대 가로 크기')
             ->assertSee('value="300"', false);
-        $this->put($url, ['maximum_image_width' => 300, 'rate' => 0, 'thresholds' => [1 => 20, 2 => 30, 3 => 40, 4 => 50, 5 => 60, 6 => 70]])
+        $this->put($url, ['maximum_image_width' => 300, 'rate' => 0, 'thresholds' => [1 => 20, 2 => 30, 3 => 40, 4 => 50, 5 => 60, 6 => 70, 7 => 80]])
             ->assertSessionHasErrors('rate');
-        $this->put($url, ['maximum_image_width' => 300, 'rate' => 50, 'thresholds' => [1 => 20, 2 => 20, 3 => 40, 4 => 50, 5 => 60, 6 => 70]])
+        $this->put($url, ['maximum_image_width' => 300, 'rate' => 50, 'thresholds' => [1 => 20, 2 => 20, 3 => 40, 4 => 50, 5 => 60, 6 => 70, 7 => 80]])
             ->assertSessionHasErrors('thresholds.2');
         $this->assertDatabaseCount('site_settings', 0);
-        $settings = ['rate' => 50, 'thresholds' => [1 => 20, 2 => 30, 3 => 40, 4 => 50, 5 => 60, 6 => 70]];
+        $settings = ['rate' => 50, 'thresholds' => [1 => 20, 2 => 30, 3 => 40, 4 => 50, 5 => 60, 6 => 70, 7 => 80]];
         foreach ([0, 2049, '120.5'] as $width) {
             $this->put($url, $settings + ['maximum_image_width' => $width])
                 ->assertSessionHasErrors('maximum_image_width');
         }
         $this->put($url, $settings + ['maximum_image_width' => 420])
             ->assertRedirect();
-        $this->assertDatabaseCount('site_settings', 8);
+        $this->assertDatabaseCount('site_settings', 9);
         $this->assertDatabaseHas('site_settings', ['setting_key' => 'fan_garden_product_image_max_width', 'setting_value' => '420']);
         $this->get(route('admin.growth-settings.edit'))->assertOk()->assertSee('value="420"', false);
         $this->assertSame(1, FanGarden::growthStage(1499));
         $this->assertSame(2, FanGarden::growthStage(1500));
-        $this->assertSame(6, FanGarden::growthStage(3500));
+        $this->assertSame(6, FanGarden::growthStage(3999));
+        $this->assertSame(7, FanGarden::growthStage(4000));
         $service = app(FanGarden::class);
         $target = (object) ['hearts' => 999, 'affection_baseline' => 0, 'active_flower_idx' => null];
-        $this->assertSame('19.98%', $service->affection($target, true)['label']);
+        $this->assertSame('19.98° / 20°', $service->affection($target, true)['label']);
         $this->assertFalse($service->affection($target, true)['can_plant']);
         $target->hearts = 1000;
         $this->assertTrue($service->affection($target, true)['can_plant']);
@@ -288,9 +289,9 @@ class FanGardenPreviewTest extends TestCase
         DB::table('fan_garden_flowers')->insert(['idx' => 2, 'garden_idx' => 1, 'idol_idx' => 3, 'item_idx' => 2,
             'name' => '다른 꽃', 'species_code' => '', 'color_code' => '', 'rarity_code' => '',
             'growth_stage' => 1, 'planted_at' => now()]);
-        DB::table('idol_votes')->insert(['idol_idx' => 3, 'member_idx' => 1, 'heart_amount' => 3500]);
+        DB::table('idol_votes')->insert(['idol_idx' => 3, 'member_idx' => 1, 'heart_amount' => 4000]);
         $service->updateGrowthAfterVote(1, 3);
-        $this->assertDatabaseHas('fan_garden_flowers', ['idx' => 2, 'growth_stage' => 6]);
+        $this->assertDatabaseHas('fan_garden_flowers', ['idx' => 2, 'growth_stage' => 7]);
         SiteSettings::forget();
     }
 
@@ -552,7 +553,7 @@ class FanGardenPreviewTest extends TestCase
         }
         $this->get($index)->assertOk()->assertSee('garden-plant-seed')
             ->assertViewHas('plantTargets', fn ($targets) => $targets->has(1) && $targets->has(2) && !$targets->has(5))
-            ->assertViewHas('topVoted', fn ($rows) => $rows[0]['affection']['label'] === '1.25%' && $rows[0]['affection']['can_plant']);
+            ->assertViewHas('topVoted', fn ($rows) => $rows[0]['affection']['label'] === '1.25° / 100°' && $rows[0]['affection']['can_plant']);
         $this->postJson(route('fan-garden.plant', ['member_code' => 'dummyCode01']), ['idol_idx' => 1])->assertForbidden();
         $this->postJson($plant, ['idol_idx' => 5])->assertUnprocessable();
         DB::table('fan_garden_items')->where('item_type', 'flower')->update(['is_active' => 0]);
@@ -567,7 +568,7 @@ class FanGardenPreviewTest extends TestCase
         $this->postJson($plant, ['idol_idx' => 1])->assertUnprocessable();
         $disk = Storage::fake('public');
         $disk->put('fan-garden/flowers/common/step1.webp', 'seed');
-        foreach (range(2, 6) as $stage) {
+        foreach (range(2, 7) as $stage) {
             $path = 'fan-garden/flowers/test-stage-'.$stage.'.webp';
             $disk->put($path, 'test');
             DB::table('fan_garden_growth_images')->insert([
@@ -608,8 +609,8 @@ class FanGardenPreviewTest extends TestCase
 
         $this->putJson(route('fan-garden.save', ['member_code' => 'adminCode01']), ['revision' => 2, 'delete_flowers' => [$flower], 'items' => [[
             'key' => 'flower:'.$firstFlower, 'position_x' => 450, 'position_y' => 330, 'flip_x' => false,
-        ]]])->assertOk()->assertJsonPath('affection.2.label', '0%')->assertJsonPath('affection.2.can_plant', true);
-        $this->get($index)->assertOk()->assertViewHas('topVoted', fn ($rows) => $rows[0]['affection']['label'] === '0%' && $rows[0]['affection']['can_plant']);
+        ]]])->assertOk()->assertJsonPath('affection.2.label', '0° / 100°')->assertJsonPath('affection.2.can_plant', true);
+        $this->get($index)->assertOk()->assertViewHas('topVoted', fn ($rows) => $rows[0]['affection']['label'] === '0° / 100°' && $rows[0]['affection']['can_plant']);
         $this->post($plant, ['idol_idx' => 2])->assertRedirect($index);
         $this->post($plant, ['idol_idx' => 3])->assertRedirect($index);
         $this->postJson($plant, ['idol_idx' => 4])->assertUnprocessable();
@@ -829,6 +830,140 @@ class FanGardenPreviewTest extends TestCase
         $this->postJson($url, array_replace($next, ['request_key' => str_repeat('c', 32)]))
             ->assertOk()->assertJsonPath('stock.sales_limit', 0)->assertJsonPath('stock.remaining_quantity', null);
         $this->assertDatabaseCount('fan_garden_item_transactions', 3);
+    }
+
+    public function test_admin_refund_revokes_only_the_purchased_instance_and_restores_stock(): void
+    {
+        $this->database();
+        $this->editorFixtures();
+        DB::table('members')->insert([
+            ['idx' => 3, 'member_code' => 'refundAdmin03', 'nickname' => '관리자', 'member_level' => 10, 'is_dummy' => 0],
+            ['idx' => 4, 'member_code' => 'refundDummy04', 'nickname' => '더미', 'member_level' => 10, 'is_dummy' => 1],
+        ]);
+        DB::table('fan_garden_items')->where('idx', 101)->update([
+            'is_active' => 1, 'is_on_sale' => 1, 'heart_price' => 120, 'sales_limit' => 2,
+        ]);
+        $garden = DB::table('fan_gardens')->insertGetId(['member_idx' => 1]);
+        $service = app(FanGarden::class);
+        $first = $service->purchase(1, 101, 120, null, str_repeat('a', 32))['inventory_item']['id'];
+        $second = $service->purchase(1, 101, 120, null, str_repeat('b', 32))['inventory_item']['id'];
+        $this->assertNotSame($first, $second);
+        DB::table('fan_garden_placements')->insert(['garden_idx' => $garden, 'inventory_idx' => $first,
+            'position_x' => 200, 'position_y' => 200, 'z_index' => 0]);
+        $purchase = DB::table('fan_garden_item_transactions')->where('inventory_idx', $first)->where('acquisition_reason', 'purchase')->first();
+        $url = route('admin.fan-garden-sales.refund', $purchase->idx);
+        $this->withSession(['member_idx' => 2])->postJson($url, ['reason' => '일반 회원 요청'])->assertForbidden();
+        $this->withSession(['member_idx' => 4])->postJson($url, ['reason' => '시험 환불'])->assertForbidden();
+        $this->withSession(['member_idx' => 3])->postJson($url, ['reason' => ' '])->assertUnprocessable();
+        DB::table('fan_garden_items')->where('idx', 101)->update(['heart_price' => 999]);
+        $this->postJson($url, ['reason' => '중복 구매 정정'])->assertRedirect();
+
+        $this->assertDatabaseHas('fan_garden_item_refunds', ['purchase_transaction_idx' => $purchase->idx,
+            'inventory_idx' => $first, 'heart_amount' => 120, 'administrator_idx' => 3, 'reason' => '중복 구매 정정']);
+        $this->assertDatabaseHas('heart_histories', ['member_idx' => 1, 'amount' => 120,
+            'reason' => 'fan_garden_refund', 'operation_key' => 'fan_garden:refund:'.$purchase->idx]);
+        $this->assertDatabaseHas('members', ['idx' => 1, 'heart_balance' => 380]);
+        $this->assertDatabaseMissing('fan_garden_placements', ['inventory_idx' => $first]);
+        $this->assertNotNull(DB::table('fan_garden_inventory')->where('idx', $first)->value('deleted_at'));
+        $this->assertNull(DB::table('fan_garden_inventory')->where('idx', $second)->value('deleted_at'));
+        $this->assertDatabaseHas('fan_garden_item_transactions', ['idx' => $purchase->idx, 'inventory_idx' => $first]);
+        $this->assertSame(1, FanGarden::successfulSales()->where('item_idx', 101)->count());
+        $this->assertSame(1, $service->shopStock()->get(101)['remaining_quantity']);
+        $this->postJson($url, ['reason' => '두 번째 환불'])->assertUnprocessable();
+        $this->assertDatabaseCount('fan_garden_item_refunds', 1);
+        $this->get(route('admin.fan-garden-sales.index', ['period' => 'all']))->assertOk()
+            ->assertViewHas('summary', fn ($summary) => (int) $summary->hearts === 120
+                && (int) $summary->items === 1 && (int) $summary->buyers === 1
+                && (int) $summary->refunded_hearts === 120 && (int) $summary->refund_count === 1)
+            ->assertSee('환불 완료');
+        $this->get(route('admin.fan-garden-sales.index', ['period' => 'all', 'status' => 'refunded']))
+            ->assertOk()->assertViewHas('sales', fn ($sales) => $sales->total() === 1);
+        $this->get(route('admin.fan-garden-sales.index', ['period' => 'all', 'status' => 'normal']))
+            ->assertOk()->assertViewHas('sales', fn ($sales) => $sales->total() === 1);
+        DB::table('fan_garden_items')->where('idx', 101)->update(['heart_price' => 120]);
+        $third = $service->purchase(1, 101, 120, null, str_repeat('c', 32))['inventory_item']['id'];
+        $this->assertNotSame($second, $third);
+        $this->assertSame(2, FanGarden::successfulSales()->where('item_idx', 101)->count());
+    }
+
+    public function test_refund_handles_expired_deleted_and_ambiguous_purchase_links(): void
+    {
+        $this->database();
+        $this->editorFixtures();
+        DB::table('members')->insert(['idx' => 3, 'member_code' => 'refundAdmin03', 'nickname' => '관리자', 'member_level' => 10]);
+        DB::table('fan_garden_items')->where('idx', 101)->update([
+            'is_active' => 1, 'is_on_sale' => 1, 'heart_price' => 50, 'duration_days' => 1,
+        ]);
+        $service = app(FanGarden::class);
+        $ids = [];
+        foreach (['a', 'b', 'c', 'd'] as $key) {
+            $ids[] = $service->purchase(1, 101, 50, 1, str_repeat($key, 32))['inventory_item']['id'];
+        }
+        DB::table('fan_garden_inventory')->where('idx', $ids[0])->update(['expired_at' => now('UTC'), 'expires_at' => now('UTC')->subDay()]);
+        DB::table('fan_garden_inventory')->where('idx', $ids[1])->update(['deleted_at' => now('UTC')]);
+        DB::table('fan_garden_item_transactions')->where('inventory_idx', $ids[2])->where('acquisition_reason', 'purchase')
+            ->update(['inventory_idx' => null]);
+        $this->withSession(['member_idx' => 3]);
+        $this->get(route('admin.fan-garden-sales.index', ['period' => 'all']))->assertOk()
+            ->assertSee('소유품 연결 확인 필요')->assertSee('기간 만료')->assertSee('회원 삭제');
+        foreach (array_slice($ids, 0, 2) as $id) {
+            $purchaseIdx = DB::table('fan_garden_item_transactions')->where('inventory_idx', $id)
+                ->where('acquisition_reason', 'purchase')->value('idx');
+            $this->postJson(route('admin.fan-garden-sales.refund', $purchaseIdx), ['reason' => '기간 또는 삭제 환불'])->assertRedirect();
+        }
+        $ambiguous = DB::table('fan_garden_item_transactions')->where('operation_key', 'fan_garden:purchase:1:'.str_repeat('c', 32))->value('idx');
+        $this->postJson(route('admin.fan-garden-sales.refund', $ambiguous), ['reason' => '연결 없는 구매'])->assertUnprocessable();
+        DB::table('fan_garden_item_transactions')->insert([
+            'member_idx' => 1, 'item_idx' => 101, 'inventory_idx' => $ids[3],
+            'transaction_type' => 'acquire', 'acquisition_reason' => 'welcome', 'operation_key' => 'ambiguous-acquire',
+        ]);
+        $duplicate = DB::table('fan_garden_item_transactions')->where('operation_key', 'fan_garden:purchase:1:'.str_repeat('d', 32))->value('idx');
+        $this->postJson(route('admin.fan-garden-sales.refund', $duplicate), ['reason' => '중복 연결'])->assertUnprocessable();
+        $this->assertDatabaseCount('fan_garden_item_refunds', 2);
+        $this->assertNull(DB::table('fan_garden_inventory')->where('idx', $ids[3])->value('deleted_at'));
+    }
+
+    public function test_refund_removes_the_exact_active_background_and_keeps_other_ownership(): void
+    {
+        $this->database();
+        $this->editorFixtures();
+        DB::table('members')->insert(['idx' => 3, 'member_code' => 'refundAdmin03', 'nickname' => '관리자', 'member_level' => 10]);
+        DB::table('fan_garden_items')->where('idx', 102)->update([
+            'is_active' => 1, 'is_on_sale' => 1, 'heart_price' => 40,
+        ]);
+        $service = app(FanGarden::class);
+        $inventoryIdx = $service->purchase(1, 102, 40, null, str_repeat('e', 32))['inventory_item']['id'];
+        $gardenIdx = DB::table('fan_gardens')->insertGetId(['member_idx' => 1, 'background_inventory_idx' => $inventoryIdx]);
+        $purchaseIdx = DB::table('fan_garden_item_transactions')->where('inventory_idx', $inventoryIdx)
+            ->where('acquisition_reason', 'purchase')->value('idx');
+        $this->withSession(['member_idx' => 3])->postJson(route('admin.fan-garden-sales.refund', $purchaseIdx),
+            ['reason' => '배경 환불'])->assertRedirect();
+        $this->assertDatabaseHas('fan_gardens', ['idx' => $gardenIdx, 'background_inventory_idx' => null, 'revision' => 1]);
+        $this->assertDatabaseHas('fan_garden_inventory', ['idx' => 13, 'deleted_at' => null]);
+        $this->assertNotNull(DB::table('fan_garden_inventory')->where('idx', $inventoryIdx)->value('deleted_at'));
+        $this->assertDatabaseHas('members', ['idx' => 1, 'heart_balance' => 500]);
+    }
+
+    public function test_refund_failure_rolls_back_inventory_placement_and_heart_credit(): void
+    {
+        $this->database();
+        $this->editorFixtures();
+        DB::table('members')->insert(['idx' => 3, 'member_code' => 'refundAdmin03', 'nickname' => '관리자', 'member_level' => 10]);
+        DB::table('fan_garden_items')->where('idx', 101)->update(['is_active' => 1, 'is_on_sale' => 1, 'heart_price' => 50]);
+        $inventoryIdx = app(FanGarden::class)->purchase(1, 101, 50, null, str_repeat('f', 32))['inventory_item']['id'];
+        $gardenIdx = DB::table('fan_gardens')->insertGetId(['member_idx' => 1]);
+        DB::table('fan_garden_placements')->insert(['garden_idx' => $gardenIdx, 'inventory_idx' => $inventoryIdx,
+            'position_x' => 200, 'position_y' => 200, 'z_index' => 0]);
+        $purchaseIdx = DB::table('fan_garden_item_transactions')->where('inventory_idx', $inventoryIdx)
+            ->where('acquisition_reason', 'purchase')->value('idx');
+        DB::unprepared("CREATE TRIGGER reject_refund BEFORE INSERT ON fan_garden_item_refunds BEGIN SELECT RAISE(ABORT, 'test failure'); END");
+        $this->withSession(['member_idx' => 3])->postJson(route('admin.fan-garden-sales.refund', $purchaseIdx),
+            ['reason' => '실패 검증'])->assertStatus(500);
+        $this->assertDatabaseHas('fan_garden_placements', ['inventory_idx' => $inventoryIdx]);
+        $this->assertNull(DB::table('fan_garden_inventory')->where('idx', $inventoryIdx)->value('deleted_at'));
+        $this->assertDatabaseHas('members', ['idx' => 1, 'heart_balance' => 450]);
+        $this->assertDatabaseCount('heart_histories', 1);
+        $this->assertDatabaseCount('fan_garden_item_refunds', 0);
     }
 
     public function test_admin_only_shop_purchases_keep_test_identity_and_do_not_use_public_stock(): void
@@ -1170,9 +1305,9 @@ class FanGardenPreviewTest extends TestCase
         $affection = fn ($id) => $service->affection($service->topVoted(1)->firstWhere('idx', $id), true);
         $vote(1, 9999);
         $vote(2, 10_000_000);
-        $this->assertSame('99.99%', $affection(1)['label']);
+        $this->assertSame('99.99° / 100°', $affection(1)['label']);
         $this->assertFalse($affection(1)['can_plant']);
-        $this->assertSame('100,000%', $affection(2)['label']);
+        $this->assertSame('100,000° / 100°', $affection(2)['label']);
         $vote(1, 1);
         $this->assertTrue($affection(1)['can_plant']);
         $vote(1, 5000);
@@ -1189,40 +1324,40 @@ class FanGardenPreviewTest extends TestCase
             ]);
         };
         $plantFixture(1);
-        $this->assertSame('150%', $affection(1)['label']);
+        $this->assertSame('150° / 100°', $affection(1)['label']);
         $this->assertFalse($affection(1)['can_plant']);
         $vote(1, 10_000);
-        $this->assertSame('250%', $affection(1)['label']);
+        $this->assertSame('250° / 100°', $affection(1)['label']);
         $this->assertEquals(100, $affection(1)['progress']);
         foreach (array_keys(config('locales.public')) as $locale) {
             $this->withSession(['member_idx' => 1, 'locale' => $locale])->get(route('fan-garden.show', ['member_code' => 'memberCode01']))->assertOk()
-                ->assertSee('aria-valuenow="100" aria-valuetext="250%"', false)
-                ->assertSee('aria-valuenow="100" aria-valuetext="100,000%"', false);
+                ->assertSee('aria-valuenow="100" aria-valuetext="250° / 100°"', false)
+                ->assertSee('aria-valuenow="100" aria-valuetext="100,000° / 100°"', false);
         }
         $votesBeforeDeletion = DB::table('idol_votes')->get()->all();
         $url = route('fan-garden.save', ['member_code' => 'memberCode01']);
         $this->putJson($url, ['revision' => 0, 'items' => [], 'delete_flowers' => [1], 'delete_items' => [12]])
             ->assertUnprocessable();
-        $this->assertSame('250%', $affection(1)['label']);
+        $this->assertSame('250° / 100°', $affection(1)['label']);
         $this->putJson($url, ['revision' => 0, 'items' => [], 'delete_flowers' => [1]])->assertOk()
-            ->assertJsonPath('affection.1.label', '0%')->assertJsonPath('affection.1.can_plant', false)
-            ->assertJsonPath('affection.2.label', '100,000%');
+            ->assertJsonPath('affection.1.label', '0° / 100°')->assertJsonPath('affection.1.can_plant', false)
+            ->assertJsonPath('affection.2.label', '100,000° / 100°');
         $this->assertEquals($votesBeforeDeletion, DB::table('idol_votes')->get()->all());
 
         $vote(1, 5000);
-        $this->assertSame('50%', $affection(1)['label']);
+        $this->assertSame('50° / 100°', $affection(1)['label']);
         $this->assertFalse($affection(1)['can_plant']);
         $vote(1, 5000);
         $this->assertTrue($affection(1)['can_plant']);
         $plantFixture(2);
-        $this->assertSame('100%', $affection(1)['label']);
+        $this->assertSame('100° / 100°', $affection(1)['label']);
         $vote(1, 177);
-        $this->assertSame('101.77%', $affection(1)['label']);
+        $this->assertSame('101.77° / 100°', $affection(1)['label']);
         $this->putJson($url, ['revision' => 1, 'items' => [], 'delete_flowers' => [2]])->assertOk()
-            ->assertJsonPath('affection.1.label', '0%');
+            ->assertJsonPath('affection.1.label', '0° / 100°');
         $vote(1, 5000);
-        $this->assertSame('50%', $affection(1)['label']);
-        $this->assertSame('100,000%', $affection(2)['label']);
+        $this->assertSame('50° / 100°', $affection(1)['label']);
+        $this->assertSame('100,000° / 100°', $affection(2)['label']);
         $this->assertDatabaseHas('fan_garden_flowers', ['idx' => 1, 'replant_vote_baseline' => 25000]);
         $this->assertDatabaseHas('fan_garden_flowers', ['idx' => 2, 'replant_vote_baseline' => 35177]);
         $this->assertDatabaseHas('members', ['idx' => 1, 'heart_balance' => 500]);
@@ -1302,13 +1437,28 @@ class FanGardenPreviewTest extends TestCase
         $this->assertSame('First Meeting', $flowers[1]['duration']);
         $this->assertSame('+1 Day', $flowers[2]['duration']);
         $this->assertSame('+2 Days', $flowers[3]['duration']);
-        $this->assertSame('Garden seed 1/6', $flowers[1]['stage']);
+        $this->assertSame('Garden seed 1/7', $flowers[1]['stage']);
         $this->assertSame('100°', $flowers[1]['affection']);
         $this->assertSame('150°', $flowers[1]['next']);
         $this->assertEqualsWithDelta(66.67, $flowers[1]['progress'], 0.01);
-        $this->assertSame('Garden rose 6/6', $flowers[3]['stage']);
+        $this->assertSame('Blooming 6/7', $flowers[3]['stage']);
         $this->assertSame('1,250°', $flowers[3]['affection']);
+        $this->assertSame('1,500°', $flowers[3]['next']);
+        $this->assertEqualsWithDelta(83.33, $flowers[3]['progress'], 0.01);
+        $view->assertDontSee('Garden rose');
+
+        $fullBloomImage = 'fan-garden/flowers/test-full-bloom.webp';
+        Storage::disk('public')->put($fullBloomImage, 'stage 7 fixture');
+        DB::table('fan_garden_growth_images')->insert([
+            'item_idx' => $this->flowerItem('rose'), 'growth_stage' => 7, 'image_path' => $fullBloomImage,
+            'display_width' => 106, 'display_height' => 82,
+        ]);
+        DB::table('idol_votes')->where('idol_idx', 3)->update(['heart_amount' => 175000]);
+        $flowers = $this->get($index)->assertOk()->assertSee($fullBloomImage)->viewData('flowerInformation');
+        $this->assertSame('Garden rose 7/7', $flowers[3]['stage']);
+        $this->assertSame('1,750°', $flowers[3]['affection']);
         $this->assertNull($flowers[3]['next']);
+        $this->assertNull($flowers[3]['progress']);
 
         $this->putJson($rename, ['flower_idx' => 1, 'nickname' => 'Bloom'])->assertForbidden();
         $this->withSession(['member_idx' => 2])->putJson($rename, ['flower_idx' => 1, 'nickname' => 'Bloom'])->assertForbidden();
@@ -1603,7 +1753,7 @@ class FanGardenPreviewTest extends TestCase
         $animation = substr_replace($animation, pack('v', 3), strpos($animation, 'ANIM') + 12, 2);
         $chunk = substr($animation, strpos($animation, 'VP8L'), 26);
         $static = 'RIFF'.pack('V', 4 + strlen($chunk)).'WEBP'.$chunk;
-        foreach (range(2, 6) as $stage) {
+        foreach (range(2, 7) as $stage) {
             $this->postJson(route('admin.flower-products.images.update', [$idx, $stage]), [
                 'width' => 80, 'image' => UploadedFile::fake()->createWithContent('animated.webp', $animation),
             ])->assertOk();
@@ -1685,10 +1835,10 @@ class FanGardenPreviewTest extends TestCase
             ['item_idx' => $source, 'language_code' => 'ko', 'name' => '해바라기'],
             ['item_idx' => $source, 'language_code' => 'en', 'name' => 'Sunflower'],
         ]);
-        $path = "fan-garden/flowers/products/{$source}/stage2/123e4567-e89b-12d3-a456-426614174000.webp";
-        $disk->put($path, 'shared image');
+        $path = "fan-garden/flowers/products/{$source}/stage7/123e4567-e89b-12d3-a456-426614174000.webp";
+        $disk->put($path, file_get_contents(public_path('images/fan-garden/rose.webp')));
         DB::table('fan_garden_growth_images')->insert([
-            'item_idx' => $source, 'growth_stage' => 2, 'image_path' => $path,
+            'item_idx' => $source, 'growth_stage' => 7, 'image_path' => $path,
             'display_width' => 80, 'display_height' => 60,
         ]);
 
@@ -1705,17 +1855,21 @@ class FanGardenPreviewTest extends TestCase
             'item_idx' => $copy, 'language_code' => 'en', 'name' => '[복사]Sunflower',
         ]);
         $this->assertDatabaseHas('fan_garden_growth_images', [
-            'item_idx' => $copy, 'growth_stage' => 2, 'image_path' => $path,
+            'item_idx' => $copy, 'growth_stage' => 7, 'image_path' => $path,
             'display_width' => 80, 'display_height' => 60,
         ]);
-        DB::table('fan_garden_growth_images')->where('item_idx', $copy)->where('growth_stage', 2)
-            ->update(['display_width' => 90]);
+        $this->postJson(route('admin.flower-products.images.update', [$copy, 7]), ['width' => 90])->assertOk();
+        [$imageWidth, $imageHeight] = getimagesize($disk->path($path));
         $this->assertDatabaseHas('fan_garden_growth_images', [
-            'item_idx' => $source, 'growth_stage' => 2, 'display_width' => 80,
+            'item_idx' => $copy, 'growth_stage' => 7, 'display_width' => 90,
+            'display_height' => (int) round(90 * $imageHeight / $imageWidth),
         ]);
-        $this->deleteJson(route('admin.flower-products.images.destroy', [$copy, 2]))->assertOk();
+        $this->assertDatabaseHas('fan_garden_growth_images', [
+            'item_idx' => $source, 'growth_stage' => 7, 'display_width' => 80,
+        ]);
+        $this->deleteJson(route('admin.flower-products.images.destroy', [$copy, 7]))->assertOk();
         $disk->assertExists($path);
-        $this->assertDatabaseHas('fan_garden_growth_images', ['item_idx' => $source, 'growth_stage' => 2]);
+        $this->assertDatabaseHas('fan_garden_growth_images', ['item_idx' => $source, 'growth_stage' => 7]);
     }
 
     public function test_existing_flower_reconciles_stage_and_keeps_placement_and_growth_image(): void
@@ -1899,7 +2053,7 @@ class FanGardenPreviewTest extends TestCase
             ->update(['is_active' => 0]);
         $seed = DB::table('fan_garden_items')->where('item_code', 'system-seed')->value('idx');
         $flower = DB::table('fan_garden_items')->where('item_code', 'system-flower-cherry')->value('idx');
-        foreach (range(2, 6) as $stage) {
+        foreach (range(2, 7) as $stage) {
             $path = "fan-garden/flowers/products/{$flower}/stage{$stage}/test.webp";
             $disk->put($path, 'stage image');
             DB::table('fan_garden_growth_images')->insert([
@@ -1912,6 +2066,12 @@ class FanGardenPreviewTest extends TestCase
         $this->patchJson(route('admin.flower-products.update', $flower), $fields)->assertOk();
         $this->assertNull(\App\Support\FanGardenSeedProducts::choose());
         $this->assertNull(\App\Support\FanGardenFlowerProducts::choose());
+        $finalImage = "fan-garden/flowers/products/{$flower}/stage7/test.webp";
+        $disk->delete($finalImage);
+        $this->post(route('fan-garden.plant', 'seedAdmin01'), ['idol_idx' => 1])->assertSessionHasErrors('idol_idx');
+        $this->assertDatabaseCount('fan_garden_flowers', 0);
+
+        $disk->put($finalImage, 'final stage image');
         $this->post(route('fan-garden.plant', 'seedAdmin01'), ['idol_idx' => 1])->assertRedirect();
         $this->assertDatabaseHas('fan_garden_flowers', ['seed_item_idx' => $seed, 'item_idx' => $flower]);
         $this->patchJson(route('admin.seed-products.update', $seed), array_replace($fields, ['is_admin_only' => 0]))->assertOk();
@@ -1945,7 +2105,7 @@ class FanGardenPreviewTest extends TestCase
         $second = $flowers[1];
         DB::table('fan_garden_items')->whereNotIn('idx', [$first, $second])->where('item_type', 'flower')->update(['is_active' => 0]);
         foreach ([$first, $second] as $flowerIdx) {
-            foreach (range(2, 6) as $stage) {
+            foreach (range(2, 7) as $stage) {
                 $path = "fan-garden/flowers/test-{$flowerIdx}-stage-{$stage}.webp";
                 $disk->put($path, 'flower image');
                 DB::table('fan_garden_growth_images')->insert([
@@ -2203,7 +2363,7 @@ class FanGardenPreviewTest extends TestCase
         $this->assertSame([300, 15], array_slice(getimagesize($disk->path($original->image_path)), 0, 2));
         $originalBytes = $disk->get($original->image_path);
         $this->put(route('admin.growth-settings.update'), [
-            'maximum_image_width' => 4, 'rate' => 100, 'thresholds' => [1 => 100, 2 => 150, 3 => 250, 4 => 400, 5 => 700, 6 => 1000],
+            'maximum_image_width' => 4, 'rate' => 100, 'thresholds' => [1 => 100, 2 => 150, 3 => 250, 4 => 400, 5 => 700, 6 => 1000, 7 => 1500],
         ])->assertRedirect()->assertSessionHasNoErrors();
         $this->assertEquals($original, $pot->first());
         $this->assertSame($originalBytes, $disk->get($original->image_path));
@@ -2249,7 +2409,7 @@ class FanGardenPreviewTest extends TestCase
         DB::statement('CREATE TABLE fan_posts (idx INTEGER PRIMARY KEY, fan_post_code TEXT, idol_idx INTEGER, member_idx INTEGER, status TEXT, deleted_at TEXT, media_type TEXT, image_path TEXT, is_cover_excluded INTEGER NOT NULL DEFAULT 0, youtube_video_id TEXT, created_at TEXT, published_at TEXT)');
         DB::statement('CREATE TABLE fan_post_likes (fan_post_idx INTEGER, member_idx INTEGER, created_at TEXT)');
         DB::statement('CREATE TABLE daily_check_ins (member_idx INTEGER, check_in_date TEXT, deleted_at TEXT)');
-        DB::statement('CREATE TABLE heart_histories (idx INTEGER PRIMARY KEY, member_idx INTEGER, amount INTEGER, balance_after INTEGER, reason TEXT, operation_key TEXT, actor_member_idx INTEGER, created_at TEXT, UNIQUE (member_idx, operation_key))');
+        DB::statement('CREATE TABLE heart_histories (idx INTEGER PRIMARY KEY, member_idx INTEGER, amount INTEGER, balance_after INTEGER, reason TEXT, operation_key TEXT, actor_member_idx INTEGER, memo TEXT, created_at TEXT, UNIQUE (member_idx, operation_key))');
         DB::statement('CREATE TABLE admin_activity_logs (actor_member_idx INTEGER, action TEXT, target_type TEXT, target_idx INTEGER, reason TEXT, summary TEXT, created_at TEXT)');
 
         $schema = file_get_contents(base_path('sql/schema/fan_garden.sql'));

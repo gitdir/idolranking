@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Support\FanGarden;
 use App\Support\FanGardenFlowerProducts as Products;
+use App\Support\FanGardenGrowthSettings;
 use App\Support\FanGardenProductNames as Names;
 use App\Support\FanGardenWebp;
 use Illuminate\Http\Request;
@@ -16,7 +17,7 @@ final class AdminFanGardenFlowerProductController extends Controller
 {
     public function index()
     {
-        return view('admin.flower-products.index', ['products' => $this->products(), 'stages' => Products::STAGES]);
+        return view('admin.flower-products.index', ['products' => $this->products(), 'stages' => FanGardenGrowthSettings::flowerImageStages()]);
     }
 
     public function store(Request $request)
@@ -97,7 +98,7 @@ final class AdminFanGardenFlowerProductController extends Controller
         DB::transaction(function () use ($idx, $data, $active, $translations): void {
             $product = $this->lockProduct($idx);
             if ($active && !Products::hasPlantableImages($product, Products::stages([$idx])->get())) {
-                throw ValidationException::withMessages(['is_active' => '사용하려면 2~6단계 이미지와 표시 크기를 모두 등록해 주세요.']);
+                throw ValidationException::withMessages(['is_active' => '사용하려면 2~'.FanGardenGrowthSettings::MAX_STAGE.'단계 이미지와 표시 크기를 모두 등록해 주세요.']);
             }
             Products::query()->where('idx', $idx)->update($data + ['is_active' => $active, 'is_on_sale' => 0, 'updated_at' => now('UTC')]);
             Names::save($idx, $data['product_name'], $translations);
@@ -108,7 +109,7 @@ final class AdminFanGardenFlowerProductController extends Controller
 
     public function updateImage(Request $request, int $idx, int $stage)
     {
-        abort_unless(in_array($stage, Products::STAGES, true), 404);
+        abort_unless(in_array($stage, FanGardenGrowthSettings::flowerImageStages(), true), 404);
         $data = $request->validate([
             'width' => ['required', 'integer', 'min:1', 'max:'.FanGarden::WIDTH],
             'image' => ['sometimes', 'required', 'file', 'mimetypes:image/png,image/gif,image/webp', 'max:8192'],
@@ -173,7 +174,7 @@ final class AdminFanGardenFlowerProductController extends Controller
 
     public function deleteImage(int $idx, int $stage)
     {
-        abort_unless(in_array($stage, Products::STAGES, true), 404);
+        abort_unless(in_array($stage, FanGardenGrowthSettings::flowerImageStages(), true), 404);
         $oldPath = DB::transaction(function () use ($idx, $stage): ?string {
             $this->lockProduct($idx);
             if (DB::table('fan_garden_flowers')->where('item_idx', $idx)->whereNull('deleted_at')->exists()) {
@@ -203,7 +204,8 @@ final class AdminFanGardenFlowerProductController extends Controller
     private function removeUnusedImage(string $path): void
     {
         // 공통·레거시 파일은 그대로 두고, 발급한 UUID 경로만 커밋 후 정리한다.
-        if (!preg_match('~\Afan-garden/flowers/products/[1-9][0-9]*/stage[2-6]/[0-9a-f-]{36}\.webp\z~D', $path)) {
+        if (!preg_match('~\Afan-garden/flowers/products/[1-9][0-9]*/stage([1-9][0-9]*)/[0-9a-f-]{36}\.webp\z~D', $path, $matches)
+            || !in_array((int) $matches[1], FanGardenGrowthSettings::flowerImageStages(), true)) {
             return;
         }
         try {

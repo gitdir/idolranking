@@ -9,8 +9,6 @@ use Illuminate\Support\Facades\Storage;
 
 final class FanGardenFlowerProducts
 {
-    public const STAGES = [2, 3, 4, 5, 6];
-
     public static function query(): Builder
     {
         return DB::table('fan_garden_items')->where('category_code', 'flowers')->where('item_type', 'flower');
@@ -18,14 +16,14 @@ final class FanGardenFlowerProducts
 
     public static function stages(?array $productIds = null): Builder
     {
-        return DB::table('fan_garden_growth_images')->whereIn('growth_stage', self::STAGES)
+        return DB::table('fan_garden_growth_images')->whereIn('growth_stage', FanGardenGrowthSettings::flowerImageStages())
             ->whereNotNull('item_idx')->when($productIds !== null, fn ($query) => $query->whereIn('item_idx', $productIds))
             ->orderBy('item_idx')->orderBy('growth_stage');
     }
 
     public static function complete(Collection $stages): bool
     {
-        return $stages->count() === count(self::STAGES) && $stages->every(fn ($stage) =>
+        return $stages->count() === count(FanGardenGrowthSettings::flowerImageStages()) && $stages->every(fn ($stage) =>
             $stage->display_width >= 1 && $stage->display_width <= FanGarden::WIDTH
             && $stage->display_height >= 1 && $stage->display_height <= FanGarden::HEIGHT
             && preg_match('~\Afan-garden/flowers/[a-zA-Z0-9_/-]+\.webp\z~D', $stage->image_path)

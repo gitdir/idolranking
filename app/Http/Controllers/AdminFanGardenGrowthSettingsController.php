@@ -27,7 +27,7 @@ class AdminFanGardenGrowthSettingsController extends Controller
             'rate' => ['required', 'integer', 'min:1', 'max:1000000'],
             'maximum_image_width' => ['required', 'integer', 'min:1', 'max:'.FanGardenWebp::MAX_WIDTH],
         ];
-        foreach (range(1, 6) as $stage) {
+        foreach (array_keys(FanGardenGrowthSettings::DEFAULT_THRESHOLDS) as $stage) {
             $rules['thresholds.'.$stage] = ['required', 'integer', 'min:1', 'max:1000000'];
         }
         $data = $request->validate($rules, [
@@ -41,7 +41,7 @@ class AdminFanGardenGrowthSettingsController extends Controller
             'maximum_image_width' => '상품 이미지 최대 가로 크기',
         ]);
         $previous = 0;
-        foreach (range(1, 6) as $stage) {
+        foreach (array_keys(FanGardenGrowthSettings::DEFAULT_THRESHOLDS) as $stage) {
             $threshold = (int) $data['thresholds'][$stage];
             if ($threshold <= $previous) {
                 throw ValidationException::withMessages(['thresholds.'.$stage => '성장 단계별 애정도는 이전 단계보다 커야 합니다.']);
@@ -54,7 +54,7 @@ class AdminFanGardenGrowthSettingsController extends Controller
             'fan_garden_hearts_per_degree' => (string) $data['rate'],
             FanGardenWebp::WIDTH_SETTING => (string) $data['maximum_image_width'],
         ];
-        foreach (range(1, 6) as $stage) {
+        foreach (array_keys(FanGardenGrowthSettings::DEFAULT_THRESHOLDS) as $stage) {
             $settings['fan_garden_stage_'.$stage.'_degrees'] = (string) $data['thresholds'][$stage];
         }
         DB::transaction(function () use ($settings, $admin): void {
