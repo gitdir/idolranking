@@ -1,3 +1,5 @@
+import { placementArea } from './fan-garden-area';
+
 const garden = document.querySelector('[data-fan-garden-member]');
 const edit = garden?.querySelector('[data-garden-edit]');
 const seedForm = garden?.querySelector('#garden-plant-seed');
@@ -42,6 +44,7 @@ if (seedForm && plantDialog) {
 if (edit) {
     const viewport = garden.querySelector('[data-garden-viewport]');
     const scene = viewport.querySelector('[data-garden-scene]');
+    const area = placementArea(scene);
     const layer = scene.querySelector('.fan-garden-plots');
     const grass = scene.querySelector('.fan-garden-background');
     const actions = garden.querySelector('[data-garden-edit-actions]');
@@ -259,8 +262,8 @@ if (edit) {
     const position = (item, x, y) => {
         const [width, height] = dimensions(item);
         const [left, top, right, bottom] = hitbox(item);
-        item.position_x = Math.min(scene.offsetWidth, scene.offsetWidth + width / 2 - right, Math.max(0, width / 2 - left, x));
-        item.position_y = Math.min(scene.offsetHeight, scene.offsetHeight + height - bottom, Math.max(0, height - top, y));
+        item.position_x = Math.min(area.maxX, area.maxX + width / 2 - right, Math.max(area.minX, area.minX + width / 2 - left, x));
+        item.position_y = Math.min(area.maxY, area.maxY + height - bottom, Math.max(area.minY, area.minY + height - top, y));
     };
 
     const beginEditor = () => {

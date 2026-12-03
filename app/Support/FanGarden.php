@@ -13,6 +13,10 @@ final class FanGarden
 {
     public const WIDTH = 900;
     public const HEIGHT = 440;
+    public const MIN_X = -450;
+    public const MAX_X = 1350;
+    public const MIN_Y = -220;
+    public const MAX_Y = 660;
     public const MAX_FLOWERS = 3;
 
     public static function createDefault(int $memberIdx): void
@@ -91,15 +95,15 @@ final class FanGarden
             return [(self::WIDTH - $width) / 2, (self::HEIGHT - $height) / 2];
         }
 
-        $lefts = [0, ...array_column($placed, 2)];
-        $tops = [0, ...array_column($placed, 3)];
+        $lefts = [self::MIN_X, ...array_column($placed, 2)];
+        $tops = [self::MIN_Y, ...array_column($placed, 3)];
         sort($lefts, SORT_NUMERIC);
         sort($tops, SORT_NUMERIC);
         foreach ($tops as $top) {
             foreach ($lefts as $left) {
                 $right = $left + $width;
                 $bottom = $top + $height;
-                if ($right > self::WIDTH || $bottom > self::HEIGHT) {
+                if ($right > self::MAX_X || $bottom > self::MAX_Y) {
                     continue;
                 }
                 foreach ($placed as [$otherLeft, $otherTop, $otherRight, $otherBottom]) {
@@ -321,7 +325,7 @@ final class FanGarden
             $placements = DB::table('fan_garden_placements')->where('garden_idx', $gardenIdx);
             $occupied = (clone $placements)->whereNotNull('flower_idx')->pluck('position_x');
             $halfWidth = $definition->display_width / 2;
-            $x = collect([450, 340, 560])->map(fn ($slot) => min(self::WIDTH - $halfWidth, max($halfWidth, $slot)))
+            $x = collect([450, 340, 560])->map(fn ($slot) => min(self::MAX_X - $halfWidth, max(self::MIN_X + $halfWidth, $slot)))
                 ->sortByDesc(fn ($slot) => $occupied->map(fn ($x) => abs($x - $slot))->min() ?? self::WIDTH)->first();
             DB::table('fan_garden_placements')->insert([
                 'garden_idx' => $gardenIdx, 'flower_idx' => $flowerIdx, 'position_x' => $x, 'position_y' => max(330, $definition->display_height),
@@ -693,8 +697,8 @@ final class FanGarden
                 $keepsFlowerPlacement = $flower && $previous
                     && $x === (float) $previous->position_x && $y === (float) $previous->position_y
                     && $angle === (int) $previous->rotation_angle && $flip === (bool) $previous->flip_x;
-                if (!$keepsFlowerPlacement && ($x - $halfWidth + $left < -.0005 || $x - $halfWidth + $right > self::WIDTH + .0005
-                    || $y - $height + $top < -.0005 || $y - $height + $bottom > self::HEIGHT + .0005)) {
+                if (!$keepsFlowerPlacement && ($x - $halfWidth + $left < self::MIN_X - .0005 || $x - $halfWidth + $right > self::MAX_X + .0005
+                    || $y - $height + $top < self::MIN_Y - .0005 || $y - $height + $bottom > self::MAX_Y + .0005)) {
                     $this->invalid();
                 }
 

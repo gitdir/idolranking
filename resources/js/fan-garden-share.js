@@ -1,3 +1,5 @@
+import { placementArea } from './fan-garden-area';
+
 async function loadImage(url, fallback) {
     const image = new Image();
     image.crossOrigin = 'anonymous';
@@ -44,8 +46,9 @@ function drawPlot(context, plot) {
 
 async function exportGarden(scene) {
     const canvas = document.createElement('canvas');
-    canvas.width = scene.offsetWidth;
-    canvas.height = scene.offsetHeight;
+    const area = placementArea(scene);
+    canvas.width = area.maxX - area.minX;
+    canvas.height = area.maxY - area.minY;
     const context = canvas.getContext('2d');
     const background = scene.querySelector('.fan-garden-background');
     const style = getComputedStyle(background);
@@ -63,8 +66,10 @@ async function exportGarden(scene) {
             context.drawImage(tile, x, y, tileWidth, tileHeight);
         }
     }
+    context.translate(-area.minX, -area.minY);
     plots.filter(Boolean).sort((a, b) => a.layer - b.layer).forEach(plot => drawPlot(context, plot));
 
+    context.resetTransform();
     const crown = document.querySelector('.brand-crown');
     if (crown) {
         const svg = new XMLSerializer().serializeToString(crown);

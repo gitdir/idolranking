@@ -73,7 +73,9 @@
             <div class="fan-garden-left">
                 <div class="fan-garden-stage">
                     <section class="fan-garden-canvas" data-garden-viewport data-garden-initial-zoom="{{ $initialZoom }}" aria-label="{{ __('fan_garden.page_title') }}">
-                        <div class="fan-garden-scene" data-garden-scene>
+                        <div class="fan-garden-scene" data-garden-scene
+                            data-min-x="{{ \App\Support\FanGarden::MIN_X }}" data-max-x="{{ \App\Support\FanGarden::MAX_X }}"
+                            data-min-y="{{ \App\Support\FanGarden::MIN_Y }}" data-max-y="{{ \App\Support\FanGarden::MAX_Y }}">
                             <div class="fan-garden-background" aria-hidden="true"
                                 data-default-background="{{ asset('images/fan-garden/garden_grass_tile.webp') }}"
                                 style="background-image: url('{{ $gardenState['background'] ?? asset('images/fan-garden/garden_grass_tile.webp') }}')"></div>

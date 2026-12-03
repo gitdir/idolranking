@@ -1065,6 +1065,29 @@ class FanGardenPreviewTest extends TestCase
         $this->assertDatabaseCount('fan_garden_placements', 1);
     }
 
+    public function test_expanded_garden_corners_save_and_reload_with_fixed_limits(): void
+    {
+        $this->database();
+        $this->editorFixtures();
+        $this->activateGarden(1);
+        $this->withSession(['member_idx' => 1]);
+        $url = route('fan-garden.save', ['member_code' => 'memberCode01']);
+        foreach ([[-416, -163], [1316, -163], [-416, 660], [1316, 660]] as $revision => [$x, $y]) {
+            $position = $this->placement(10);
+            $position['position_x'] = $x;
+            $position['position_y'] = $y;
+            $this->putJson($url, ['revision' => $revision, 'items' => [$position]])->assertOk();
+            $state = $this->get(route('fan-garden.show', ['member_code' => 'memberCode01']))
+                ->assertOk()->viewData('gardenState');
+            $this->assertEquals($x, $state['items'][0]['position_x']);
+            $this->assertEquals($y, $state['items'][0]['position_y']);
+        }
+        $position['position_x'] = 1351;
+        $this->putJson($url, ['revision' => 4, 'items' => [$position]])->assertUnprocessable();
+        $position['position_x'] = -417;
+        $this->putJson($url, ['revision' => 4, 'items' => [$position]])->assertUnprocessable();
+    }
+
     public function test_quarter_turns_persist_with_flip_and_use_rotated_bounds(): void
     {
         $this->database();
@@ -1080,9 +1103,9 @@ class FanGardenPreviewTest extends TestCase
         foreach ([45, 360, -90] as $invalid) {
             $this->putJson($url, ['revision' => 0, 'items' => [$rotated($invalid)]])->assertUnprocessable();
         }
-        $this->putJson($url, ['revision' => 0, 'items' => [$rotated(0, 33.999, 68)]])->assertUnprocessable();
-        $this->putJson($url, ['revision' => 0, 'items' => [$rotated(90, 30, 67.999)]])->assertUnprocessable();
-        $this->putJson($url, ['revision' => 0, 'items' => [$rotated(270, 28.499, 68)]])->assertUnprocessable();
+        $this->putJson($url, ['revision' => 0, 'items' => [$rotated(0, -416.001, -152)]])->assertUnprocessable();
+        $this->putJson($url, ['revision' => 0, 'items' => [$rotated(90, -420, -152.001)]])->assertUnprocessable();
+        $this->putJson($url, ['revision' => 0, 'items' => [$rotated(270, -421.501, -152)]])->assertUnprocessable();
 
         foreach ([0, 90, 180, 270] as $revision => $angle) {
             $position = $angle % 180 === 90 ? $rotated($angle, 28.5, 68) : $rotated($angle, 34, 57);

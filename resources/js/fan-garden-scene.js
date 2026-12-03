@@ -1,8 +1,11 @@
+import { placementArea } from './fan-garden-area';
+
 const viewport = document.querySelector('[data-garden-viewport]');
 
 if (viewport) {
     const stage = viewport.parentElement;
     const scene = viewport.querySelector('[data-garden-scene]');
+    const area = placementArea(scene);
     const grass = scene.querySelector('.fan-garden-background');
     const controls = stage.querySelector('[data-garden-controls]');
     const slider = controls?.querySelector('[data-garden-zoom-slider]');
@@ -33,15 +36,17 @@ if (viewport) {
 
     const zoomPercent = () => Math.round(minPercent + (maxPercent - minPercent) * (scale - fit) / (maxScale - fit));
 
-    const constrainOffset = (offset, available, size, padding) =>
-        clamp(offset, available - (size + padding) * scale, padding * scale);
+    const constrainOffset = (offset, available, min, max) => {
+        if ((max - min) * scale <= available) return (available - (min + max) * scale) / 2;
+        return clamp(offset, available - max * scale, -min * scale);
+    };
 
     const render = () => {
         const percent = zoomPercent();
         const zoomed = percent > minPercent;
         // 낮은 배율에서도 확장된 잔디가 덮는 범위 안에서 장면을 이동한다.
-        x = zoomed ? constrainOffset(x, clipWidth, width, grassX) : (viewWidth - width * scale) / 2;
-        y = zoomed ? constrainOffset(y, clipHeight, height, grassY) : (viewHeight - height * scale) / 2;
+        x = constrainOffset(x, clipWidth, area.minX, area.maxX);
+        y = constrainOffset(y, clipHeight, area.minY, area.maxY);
         scene.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
         viewport.toggleAttribute('data-garden-zoomed', zoomed);
         if (!controls) return;
@@ -140,7 +145,7 @@ if (viewport) {
             const other = [...pointers.values()].find(item => item !== pointer).current;
             const before = distance(pointer.current, other);
             if (before > 0) zoomTo(scale * distance(next, other) / before, midpoint(pointer.current, other), midpoint(next, other));
-        } else if (zoomPercent() > minPercent && (next.x !== pointer.current.x || next.y !== pointer.current.y)) {
+        } else if (next.x !== pointer.current.x || next.y !== pointer.current.y) {
             if (!dragged) viewport.dispatchEvent(new Event('garden:scene-gesture'));
             if (!dragged) viewport.setPointerCapture(event.pointerId);
             dragged = true;
