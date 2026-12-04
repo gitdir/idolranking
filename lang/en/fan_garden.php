@@ -4,7 +4,7 @@ return [
     'share_native' => 'More sharing options',
     'share_loading' => 'Preparing the garden image…',
     'share_image_error' => 'The garden image couldn’t be generated. Try reopening the share window.',
-    'share_download' => '📷 Download image',
+    'share_download' => 'Download image',
     'shop_empty' => 'There are no products for sale.',
     'shop_confirm' => 'Confirm purchase',
     'shop_price' => 'Price',

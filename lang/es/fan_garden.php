@@ -4,7 +4,7 @@ return array (
     'share_native' => 'Más opciones para compartir',
     'share_loading' => 'Preparando la imagen del jardín…',
     'share_image_error' => 'No se pudo generar la imagen del jardín. Vuelve a abrir la ventana para compartir.',
-    'share_download' => '📷 Descargar imagen',
+    'share_download' => 'Descargar imagen',
     'shop_empty' => 'No hay productos a la venta.',
     'shop_confirm' => 'Confirmar compra',
     'shop_price' => 'Precio',

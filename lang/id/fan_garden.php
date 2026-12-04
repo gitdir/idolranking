@@ -4,7 +4,7 @@ return array (
     'share_native' => 'Opsi berbagi lainnya',
     'share_loading' => 'Menyiapkan gambar taman…',
     'share_image_error' => 'Gambar taman gagal dibuat. Coba buka kembali jendela berbagi.',
-    'share_download' => '📷 Unduh gambar',
+    'share_download' => 'Unduh gambar',
     'shop_empty' => 'Tidak ada produk yang dijual.',
     'shop_confirm' => 'Konfirmasi pembelian',
     'shop_price' => 'Harga',

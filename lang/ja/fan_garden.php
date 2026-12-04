@@ -4,7 +4,7 @@ return array (
     'share_native' => 'その他の共有オプション',
     'share_loading' => 'ガーデン画像を作成中…',
     'share_image_error' => 'ガーデン画像を作成できませんでした。共有画面を開き直してください。',
-    'share_download' => '📷 画像をダウンロード',
+    'share_download' => '画像をダウンロード',
     'shop_empty' => '販売中の商品はありません。',
     'shop_confirm' => '購入の確認',
     'shop_price' => '価格',

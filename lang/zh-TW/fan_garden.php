@@ -4,7 +4,7 @@ return array (
     'share_native' => '更多分享選項',
     'share_loading' => '正在生成花園圖片…',
     'share_image_error' => '無法生成花園圖片，請重新開啟分享視窗。',
-    'share_download' => '📷 下載圖片',
+    'share_download' => '下載圖片',
     'shop_empty' => '目前沒有在售商品。',
     'shop_confirm' => '確認購買',
     'shop_price' => '價格',

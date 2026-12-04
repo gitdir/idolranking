@@ -4,7 +4,7 @@ return [
     'share_native' => 'Thêm tùy chọn chia sẻ',
     'share_loading' => 'Đang tạo ảnh khu vườn…',
     'share_image_error' => 'Không thể tạo ảnh khu vườn. Hãy mở lại cửa sổ chia sẻ.',
-    'share_download' => '📷 Tải ảnh xuống',
+    'share_download' => 'Tải ảnh xuống',
     'shop_empty' => 'Hiện không có sản phẩm nào đang bán.',
     'shop_confirm' => 'Xác nhận mua hàng',
     'shop_price' => 'Giá',
