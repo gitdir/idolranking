@@ -86,7 +86,9 @@ final class AdminFanGardenProductController extends Controller
         abort_unless(FanGarden::isAdmin($admin), 403);
         $permanent = DB::transaction(function () use ($idx): bool {
             $item = $this->lockProduct($idx);
-            abort_unless(str_starts_with($item->item_code, 'product-'), 403);
+            if (!str_starts_with($item->item_code, 'product-') && $item->item_code !== 'system-pot') {
+                throw ValidationException::withMessages(['product' => '필수 시스템 상품은 삭제할 수 없습니다.']);
+            }
 
             $dependent = DB::table('fan_garden_inventory')->where('item_idx', $idx)->exists()
                 || DB::table('fan_garden_item_transactions')->where('item_idx', $idx)->exists()

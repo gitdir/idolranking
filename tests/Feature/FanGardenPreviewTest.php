@@ -2488,6 +2488,28 @@ class FanGardenPreviewTest extends TestCase
         $this->deleteJson(route('admin.products.destroy', 102))->assertNotFound();
     }
 
+    public function test_unused_legacy_pot_can_be_deleted_but_other_system_products_remain_protected(): void
+    {
+        $this->database();
+        DB::table('members')->insert(['idx' => 1, 'member_code' => 'potDeleteAdmin', 'nickname' => 'Admin', 'member_level' => 10]);
+        $pot = DB::table('fan_garden_items')->where('item_code', 'system-pot')->value('idx');
+        $this->assertNotNull($pot);
+        $this->withSession(['member_idx' => 1]);
+
+        $this->deleteJson(route('admin.products.destroy', $pot))->assertOk()->assertJsonPath('permanent', true);
+        $this->assertDatabaseMissing('fan_garden_items', ['idx' => $pot]);
+        $this->assertDatabaseMissing('fan_garden_item_translations', ['item_idx' => $pot]);
+
+        DB::table('fan_garden_items')->insert([
+            'idx' => 200, 'item_code' => 'system-required-decoration', 'product_name' => '필수 상품',
+            'category_code' => 'decorations', 'item_type' => 'placeable', 'image_path' => '',
+            'display_width' => 68, 'display_height' => 68,
+        ]);
+        $this->deleteJson(route('admin.products.destroy', 200))->assertUnprocessable()
+            ->assertJsonValidationErrors(['product' => '필수 시스템 상품은 삭제할 수 없습니다.']);
+        $this->assertDatabaseHas('fan_garden_items', ['idx' => 200, 'deleted_at' => null]);
+    }
+
     protected function database(): void
     {
         DB::statement('CREATE TABLE site_settings (setting_key TEXT PRIMARY KEY, setting_value TEXT, updated_by_member_idx INTEGER, updated_at TEXT)');
