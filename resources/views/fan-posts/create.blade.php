@@ -6,7 +6,7 @@
 <div class="fan-post-create">
     <header class="fan-post-create-header">
         <h1>{{ $editing ? __('ui.edit_fan_post') : __('ui.create_fan_post_title') }}</h1>
-        <p>{{ __('ui.share_favorite') }}</p>
+        <p>{{ __('ui.share_favorite') }}@unless ($editing) {{ __('fan_post_cover.description') }}@endunless</p>
     </header>
     <div class="fan-post-create-layout">
         <form class="fan-post-create-form{{ $editing ? ' fan-post-edit-form' : '' }}" method="POST" action="{{ $editing ? route('fan-post.update', ['idx' => $editingPost['idx']]) : route('fan-post.store') }}" @unless($editing) enctype="multipart/form-data" data-existing-image="" data-validation-alert-message="{{ __('ui.fan_post_validation_alert') }}" @endunless data-fan-post-create novalidate>
