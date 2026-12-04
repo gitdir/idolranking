@@ -8,40 +8,42 @@
         <div class="fan-detail-columns">
             <div class="fan-detail-main">
                 <article @class(['fan-detail-post', 'fan-detail-post--instagram' => filled($post['instagram_source_url'] ?? null)])>
-                <div class="fan-detail-author">
-                    <x-member-link :member-code="$post['author']['member_code'] ?? null" :label="isset($post['author']['member_code']) ? __('ui.member_view_posts_label', ['name' => $post['author']['nickname']]) : null">
-                        <img src="{{ \App\Support\ManagedImageStorage::publicUrl($post['author']['image_url'] ?? null) }}" width="42" height="42" alt="">
-                    </x-member-link>
-                    <div><span class="fan-detail-author-identity"><x-member-link :member-code="$post['author']['member_code'] ?? null" class="fan-detail-author-name"><x-country-flag :code="$post['author']['country_code'] ?? null" /><span translate="no">{{ $post['author']['nickname'] }}</span></x-member-link>
-                        @if (\App\Support\FanPostLanguages::isValid($post['author']['language_code'] ?? null))
-                            @php
-                                $authorLanguage = strtoupper($post['author']['language_code']);
-                            @endphp
-                            <span class="fan-post-author-badge" title="{{ $authorLanguage }}" aria-label="{{ $authorLanguage }}">{{ $authorLanguage }}</span>
+                <div class="fan-detail-post-header">
+                    <div class="fan-detail-author">
+                        <x-member-link :member-code="$post['author']['member_code'] ?? null" :label="isset($post['author']['member_code']) ? __('ui.member_view_posts_label', ['name' => $post['author']['nickname']]) : null">
+                            <img src="{{ \App\Support\ManagedImageStorage::publicUrl($post['author']['image_url'] ?? null) }}" width="42" height="42" alt="">
+                        </x-member-link>
+                        <div><span class="fan-detail-author-identity"><x-member-link :member-code="$post['author']['member_code'] ?? null" class="fan-detail-author-name"><x-country-flag :code="$post['author']['country_code'] ?? null" /><span translate="no">{{ $post['author']['nickname'] }}</span></x-member-link>
+                            @if (\App\Support\FanPostLanguages::isValid($post['author']['language_code'] ?? null))
+                                @php
+                                    $authorLanguage = strtoupper($post['author']['language_code']);
+                                @endphp
+                                <span class="fan-post-author-badge" title="{{ $authorLanguage }}" aria-label="{{ $authorLanguage }}">{{ $authorLanguage }}</span>
+                            @endif
+                        </span>
+                        <small class="fan-detail-time">{{ $post['time'] }}</small></div>
+                    </div>
+                    <div class="fan-detail-owner-actions">
+                        @if ($isOwnPost)
+                            <a class="fan-detail-report" href="{{ route('fan-post.edit', ['idx' => $post['idx']]) }}">{{ __('ui.edit') }}</a>
                         @endif
-                    </span>
-                    <small class="fan-detail-time">{{ $post['time'] }}</small></div>
-                </div>
-                <div class="fan-detail-owner-actions">
-                    @if ($isOwnPost)
-                        <a class="fan-detail-report" href="{{ route('fan-post.edit', ['idx' => $post['idx']]) }}">{{ __('ui.edit') }}</a>
-                    @endif
-                    <x-social-share :url="$seo['url']" :title="$post['title']" class="fan-detail-report" />
-                    @if ($isAdmin)
-                        <form method="post" action="{{ route('admin.fan-posts.destroy', ['idx' => $post['idx']]) }}"
-                            data-confirm="{{ __('ui.confirm_delete_fan_post') }}" onsubmit="return confirm(this.dataset.confirm)">
-                            @csrf
-                            @method('DELETE')
-                            <button class="fan-detail-report fan-detail-admin-delete" type="submit" title="{{ __('ui.delete_fan_post') }}">{{ __('ui.delete') }}</button>
-                        </form>
-                    @elseif ($isOwnPost)
-                        <form method="post" action="{{ route('fan-post.destroy', ['idx' => $post['idx']]) }}"
-                            data-confirm="{{ __('ui.confirm_delete_fan_post') }}" onsubmit="return confirm(this.dataset.confirm)">
-                            @csrf
-                            @method('DELETE')
-                            <button class="fan-detail-report fan-detail-owner-delete" type="submit">{{ __('ui.delete') }}</button>
-                        </form>
-                    @endif
+                        <x-social-share :url="$seo['url']" :title="$post['title']" class="fan-detail-report" :aria-label="__('share.title')" />
+                        @if ($isAdmin)
+                            <form method="post" action="{{ route('admin.fan-posts.destroy', ['idx' => $post['idx']]) }}"
+                                data-confirm="{{ __('ui.confirm_delete_fan_post') }}" onsubmit="return confirm(this.dataset.confirm)">
+                                @csrf
+                                @method('DELETE')
+                                <button class="fan-detail-report fan-detail-admin-delete" type="submit" title="{{ __('ui.delete_fan_post') }}">{{ __('ui.delete') }}</button>
+                            </form>
+                        @elseif ($isOwnPost)
+                            <form method="post" action="{{ route('fan-post.destroy', ['idx' => $post['idx']]) }}"
+                                data-confirm="{{ __('ui.confirm_delete_fan_post') }}" onsubmit="return confirm(this.dataset.confirm)">
+                                @csrf
+                                @method('DELETE')
+                                <button class="fan-detail-report fan-detail-owner-delete" type="submit">{{ __('ui.delete') }}</button>
+                            </form>
+                        @endif
+                    </div>
                 </div>
                 @if ($post['instagram_embed_url'] ?? null)
                     <div class="fan-detail-instagram-video"><iframe src="{{ $post['instagram_embed_url'] }}" title="{{ $post['title'] }}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>
@@ -53,7 +55,7 @@
                     @if (filled($post['original_image_url'] ?? null))
                         <a class="fan-detail-image-link" href="{{ $post['original_image_url'] }}" target="_blank" rel="noopener noreferrer" aria-label="{{ __('ui.open_original_image') }}">
                     @endif
-                    <img class="fan-detail-image" src="{{ $detailImageUrl }}" width="800" height="800"
+                    <img class="fan-detail-image" src="{{ $detailImageUrl }}"
                         alt="{{ $hasDetailImage ? __('ui.fan_post_image_alt', ['title' => $post['title']]) : '' }}"
                         @if ($hasDetailImage) data-fan-post-image-alt="{{ __('ui.fan_post_image_alt') }}" @endif>
                     @if (filled($post['original_image_url'] ?? null))</a>@endif
@@ -78,6 +80,15 @@
                 <ul class="fan-detail-tags" aria-label="{{ __('ui.tags_label') }}">
                     @foreach ($post['tags'] as $tag)<li>#{{ $tag }}</li>@endforeach
                 </ul>
+                @if ($idolRankingCard)
+                    <ol class="idol-ranking-grid fan-detail-ranking" start="{{ $idolRankingCard['rank'] }}"
+                        data-ranking-rows data-leader-hearts="{{ $idolRankingCard['leaderHearts'] }}" data-refresh-vote-ranking>
+                        <li>
+                            <x-idol-ranking-card :idol="$idolRankingCard['idol']" :rank="$idolRankingCard['rank']"
+                                :vote-month="$idolRankingCard['voteMonth']" :leader-hearts="$idolRankingCard['leaderHearts']" />
+                        </li>
+                    </ol>
+                @endif
                 <div class="fan-detail-statistics">
                     <div class="fan-detail-statistics-group">
                         <span><svg aria-hidden="true"><use href="#icon-eye"/></svg>{{ number_format($post['views']) }} <span>{{ __('ui.views_label') }}</span></span>

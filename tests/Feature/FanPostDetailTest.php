@@ -22,7 +22,7 @@ class FanPostDetailTest extends TestCase
         if (!in_array('sqlite', \PDO::getAvailableDrivers(), true)) {
             $this->markTestSkipped('The isolated database tests require pdo_sqlite.');
         }
-        DB::statement("CREATE TABLE members (idx INTEGER PRIMARY KEY, member_code TEXT UNIQUE, email TEXT, nickname TEXT, country_code TEXT, profile_image_path TEXT, heart_balance INTEGER DEFAULT 0, password_hash TEXT, member_level INTEGER DEFAULT 1, is_dummy INTEGER DEFAULT 0, status TEXT DEFAULT 'active', deleted_at TEXT, updated_at TEXT)");
+        DB::statement("CREATE TABLE members (idx INTEGER PRIMARY KEY, member_code TEXT UNIQUE, email TEXT, nickname TEXT, country_code TEXT, profile_image_path TEXT, heart_balance INTEGER DEFAULT 0, password_hash TEXT, member_level INTEGER DEFAULT 1, is_dummy INTEGER DEFAULT 0, favorite_idol_1_idx INTEGER, favorite_idol_2_idx INTEGER, favorite_idol_3_idx INTEGER, status TEXT DEFAULT 'active', deleted_at TEXT, updated_at TEXT)");
         DB::statement("CREATE TABLE idols (idx INTEGER PRIMARY KEY, slug TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT ('test-' || lower(hex(randomblob(8)))), name TEXT, english_name TEXT, agency TEXT, birth_date TEXT, height_cm REAL, weight_kg REAL, blood_type TEXT, position TEXT, sns TEXT, image_path TEXT, content TEXT, gender TEXT DEFAULT 'male', type TEXT DEFAULT 'individual', status TEXT DEFAULT 'active', view_count INTEGER DEFAULT 0)");
         DB::statement("CREATE TABLE idol_debuts (idx INTEGER PRIMARY KEY AUTOINCREMENT, idol_idx INTEGER NOT NULL, country_code TEXT NOT NULL, debut_date TEXT NOT NULL, created_at TEXT, updated_at TEXT, UNIQUE(idol_idx, country_code))");
         DB::statement("CREATE TABLE idol_localizations (idx INTEGER PRIMARY KEY AUTOINCREMENT, idol_idx INTEGER NOT NULL, language_code TEXT NOT NULL, localized_name TEXT, description TEXT, agency TEXT, position TEXT, genre TEXT, leader TEXT, created_at TEXT, updated_at TEXT, UNIQUE(idol_idx, language_code))");
@@ -58,8 +58,11 @@ class FanPostDetailTest extends TestCase
         $this->database();
         DB::table('idols')->insert(['idx' => 2, 'name' => 'Sample Group', 'type' => 'group', 'gender' => 'female', 'status' => 'active']);
         DB::table('idol_name_aliases')->insert(['idol_idx' => 2, 'alias_name' => 'Group Alias']);
+        DB::table('members')->where('idx', 1)->update(['favorite_idol_2_idx' => 1]);
 
         $this->withSession(['member_idx' => 1])->get('/fan-post/create')->assertOk()
+            ->assertViewHas('favoriteIdols', fn (array $favorites) => array_column($favorites, 'idx') === ['1'])
+            ->assertSee('data-favorite-heading', false)
             ->assertSee('name="idol_idx"', false)
             ->assertSee('id="fan-post-content"', false)
             ->assertDontSee('id="fan-post-title"', false)
@@ -154,8 +157,9 @@ class FanPostDetailTest extends TestCase
         ]);
         $this->assertNull($this->fanPostJsonLd(50));
 
-        DB::statement('CREATE TABLE youtube_imports (video_id TEXT PRIMARY KEY, thumbnail_url TEXT, source_published_at TEXT)');
+        DB::statement('CREATE TABLE youtube_imports (video_id TEXT PRIMARY KEY, fan_post_idx INTEGER, thumbnail_url TEXT, source_published_at TEXT)');
         DB::table('youtube_imports')->insert([
+            'fan_post_idx' => 50,
             'video_id' => 'aBc123_Ab-d', 'thumbnail_url' => 'https://i.ytimg.com/vi/aBc123_Ab-d/hqdefault.jpg',
             'source_published_at' => '2026-10-02 09:30:00',
         ]);
@@ -361,6 +365,47 @@ class FanPostDetailTest extends TestCase
         $this->assertSame(1, DB::table('fan_post_likes')->count());
         $this->assertSame(1, DB::table('heart_histories')->where('reason', 'fan_post_recommend_received')->count());
         $this->assertSame(2, DB::table('admin_dummy_activity_requests')->where('action_code', 'fan_post_recommend')->count());
+    }
+
+    public function test_detail_shows_the_associated_monthly_ranking_card_for_guests(): void
+    {
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-08-15 12:00:00', 'UTC'));
+        $this->database();
+        DB::table('idols')->where('idx', 1)->update(['slug' => 'demo-idol']);
+        DB::table('idols')->insert([
+            'idx' => 2, 'slug' => 'demo-group', 'name' => 'Original Group Name',
+            'english_name' => 'Demo Group', 'type' => 'group',
+        ]);
+        DB::table('idol_localizations')->insert(['idol_idx' => 2, 'language_code' => 'ko', 'localized_name' => '데모 그룹']);
+        DB::table('idols')->insert(['idx' => 3, 'slug' => 'ranking-leader', 'name' => 'Ranking Leader', 'type' => 'individual']);
+        DB::table('idol_votes')->insert([
+            ['idol_idx' => 1, 'member_idx' => 1, 'heart_amount' => 25, 'created_at' => now('UTC')->subSecond()],
+            ['idol_idx' => 3, 'member_idx' => 1, 'heart_amount' => 100, 'created_at' => now('UTC')->subSecond()],
+        ]);
+
+        $urls = [];
+        foreach ([1, 2, null] as $idolIdx) {
+            $idx = DB::table('fan_posts')->insertGetId([
+                'idol_idx' => $idolIdx, 'member_idx' => 1, 'title' => 'Post', 'content' => 'Post body',
+                'status' => 'published', 'created_at' => now(),
+            ]);
+            $urls[] = \App\Support\PublicUrl::fanPost((int) $idx);
+        }
+        [$idolPost, $groupPost, $unassociatedPost] = $urls;
+
+        $this->withSession(['locale' => 'en'])->get($idolPost)->assertOk()
+            ->assertViewHas('idolRankingCard', fn (array $card) => $card['rank'] === 2 && $card['leaderHearts'] === 100
+                && $card['idol']['hearts'] === 25 && $card['idol']['posts'] === 1)
+            ->assertSee('class="idol-ranking-media" href="'.route('idol.show', ['slug' => 'demo-idol']).'"', false)
+            ->assertSee('data-vote-name="Demo Idol"', false);
+        $this->get($groupPost)->assertOk()->assertSee('data-vote-name="Demo Group"', false);
+        $this->withSession(['locale' => 'ko'])->get($groupPost)->assertOk()
+            ->assertSee('class="idol-ranking-media" href="'.route('group.show', ['slug' => 'demo-group']).'"', false)
+            ->assertSee('data-vote-name="데모 그룹"', false);
+        $this->get($unassociatedPost)->assertOk()->assertDontSee('fan-detail-ranking', false);
+
+        DB::table('idols')->where('idx', 2)->update(['status' => 'inactive']);
+        $this->get($groupPost)->assertRedirect(route('home'))->assertDontSee('fan-detail-ranking', false);
     }
 
     public function test_detail_main_image_opens_only_an_available_original_image_in_a_new_tab(): void

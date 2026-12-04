@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'my_favorites' => 'Mis favoritos',
     'title' => 'Favoritos',
     'description' => 'Puedes añadir hasta tres ídolos o grupos favoritos.',
     'add' => 'Añadir favorito',

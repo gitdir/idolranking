@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'my_favorites' => '나의 최애',
     'title' => '최애 등록',
     'description' => '최애 아이돌을 최대 3명까지 등록할 수 있습니다.',
     'add' => '최애 추가',

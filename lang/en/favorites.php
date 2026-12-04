@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'my_favorites' => 'My Favorites',
     'title' => 'Favorite Idols',
     'description' => 'You can add up to three favorite idols or groups.',
     'add' => 'Add favorite',

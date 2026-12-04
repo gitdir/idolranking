@@ -249,6 +249,8 @@ Route::post('/reset-password', [PasswordResetController::class, 'reset'])->name(
 Route::get('/my-page', [MyPageController::class, 'show'])->middleware(RequireMember::class)->name('my-page');
 Route::get('/my-page/favorite-idols/search', [MyPageController::class, 'favoriteIdolSearch'])
     ->middleware(RequireMember::class)->name('my-page.favorite-idols.search');
+Route::get('/my-page/favorite-idols', [MyPageController::class, 'favoriteIdolSlots'])
+    ->middleware(RequireMember::class)->name('my-page.favorite-idols.slots');
 Route::put('/my-page/favorite-idols', [MyPageController::class, 'updateFavorites'])
     ->middleware(RequireMember::class)->name('my-page.favorite-idols.update');
 Route::get('/my-page/heart-history', [MyPageController::class, 'heartHistory'])

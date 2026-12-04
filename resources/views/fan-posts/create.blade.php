@@ -129,7 +129,7 @@
 </div>
 
 @unless($editing)
-<x-idol-search-dialog id="fan-post-idol-dialog" :endpoint="route('my-page.favorite-idols.search')" />
+<x-idol-search-dialog id="fan-post-idol-dialog" :endpoint="route('my-page.favorite-idols.search')" :favorites="$favoriteIdols" />
 <dialog class="fan-post-crop-dialog" data-crop-dialog aria-labelledby="crop-image-title">
     <form method="dialog" class="fan-post-crop-modal">
         <header><h2 id="crop-image-title">{{ __('ui.crop_image') }}</h2><button type="button" data-crop-cancel aria-label="{{ __('ui.close_crop_image') }}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>

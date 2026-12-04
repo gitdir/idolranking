@@ -17,12 +17,26 @@ final class MemberFavoriteIdols
 
     public function saved(int $memberIdx): array
     {
-        $member = DB::table('members')->where('idx', $memberIdx)->first(array_values(self::COLUMNS));
-        $slots = array_map(fn (string $column) => $member->{$column} ?? null, self::COLUMNS);
+        $slots = $this->savedIds($memberIdx);
         $ids = array_filter($slots);
         $cards = $ids === [] ? [] : $this->cards($this->query()->whereIn('i.idx', $ids)->orderBy('i.idx')->get());
 
         return array_map(fn ($id) => $cards[$id] ?? null, $slots);
+    }
+
+    public function rankedSlots(int $memberIdx): array
+    {
+        $slots = $this->savedIds($memberIdx);
+        $cards = app(PublicRanking::class)->monthlyCards(array_filter($slots), BusinessTime::now());
+
+        return array_map(fn ($id) => $cards[$id] ?? null, $slots);
+    }
+
+    private function savedIds(int $memberIdx): array
+    {
+        $member = DB::table('members')->where('idx', $memberIdx)->first(array_values(self::COLUMNS));
+
+        return array_map(fn (string $column) => $member->{$column} ?? null, self::COLUMNS);
     }
 
     public function search(string $keyword): array

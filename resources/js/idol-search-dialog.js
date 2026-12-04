@@ -3,8 +3,33 @@ export function initIdolSearchDialog(dialog, { onSelect, isDisabled = () => fals
     const results = dialog.querySelector('[data-favorite-results]');
     const status = dialog.querySelector('[data-favorite-search-status]');
     const guidance = dialog.querySelector('[data-favorite-guidance]');
+    const heading = dialog.querySelector('[data-favorite-heading]');
+    const favorites = JSON.parse(dialog.dataset.favorites ?? '[]');
     let pending;
     let version = 0;
+
+    const renderCards = (cards) => {
+        for (const idol of cards) {
+            const button = document.createElement('button');
+            button.className = 'favorite-idol-result-card';
+            button.type = 'button';
+            button.disabled = isDisabled(idol.idx);
+            const image = new Image(72, 72);
+            image.alt = '';
+            image.src = idol.image_url;
+            const label = document.createElement('span');
+            const name = document.createElement('strong');
+            const category = document.createElement('small');
+            name.textContent = idol.name;
+            category.textContent = idol.category;
+            label.append(name, category);
+            button.append(image, label);
+            button.addEventListener('click', async () => {
+                if (!isDisabled(idol.idx) && await onSelect(idol)) dialog.close();
+            });
+            results.append(button);
+        }
+    };
 
     const clear = () => {
         version++;
@@ -14,6 +39,16 @@ export function initIdolSearchDialog(dialog, { onSelect, isDisabled = () => fals
         status.textContent = '';
         status.hidden = true;
         guidance.hidden = false;
+        if (heading) heading.hidden = true;
+    };
+
+    const showInitial = () => {
+        clear();
+        if (heading) {
+            guidance.hidden = true;
+            heading.hidden = false;
+            renderCards(favorites);
+        }
     };
 
     const search = async () => {
@@ -33,26 +68,7 @@ export function initIdolSearchDialog(dialog, { onSelect, isDisabled = () => fals
             if (request.signal.aborted || current !== version) return;
             status.textContent = matches.length ? '' : dialog.dataset.noResults;
             status.hidden = matches.length > 0;
-            for (const idol of matches) {
-                const button = document.createElement('button');
-                button.className = 'favorite-idol-result-card';
-                button.type = 'button';
-                button.disabled = isDisabled(idol.idx);
-                const image = new Image(72, 72);
-                image.alt = '';
-                image.src = idol.image_url;
-                const label = document.createElement('span');
-                const name = document.createElement('strong');
-                const category = document.createElement('small');
-                name.textContent = idol.name;
-                category.textContent = idol.category;
-                label.append(name, category);
-                button.append(image, label);
-                button.addEventListener('click', async () => {
-                    if (!isDisabled(idol.idx) && await onSelect(idol)) dialog.close();
-                });
-                results.append(button);
-            }
+            renderCards(matches);
         } catch {
             if (!request.signal.aborted && current === version) {
                 status.textContent = dialog.dataset.error;
@@ -72,6 +88,11 @@ export function initIdolSearchDialog(dialog, { onSelect, isDisabled = () => fals
             dialog.close();
         }
     });
+    if (dialog.dataset.favorites !== undefined) {
+        input.addEventListener('input', () => {
+            if (!input.value.trim()) showInitial();
+        });
+    }
     dialog.addEventListener('close', clear);
-    return { open() { input.value = ''; clear(); dialog.showModal(); input.focus(); } };
+    return { open() { input.value = ''; showInitial(); dialog.showModal(); input.focus(); } };
 }

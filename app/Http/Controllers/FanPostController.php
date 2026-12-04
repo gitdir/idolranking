@@ -9,6 +9,7 @@ use App\Support\FanPostTitle;
 use App\Support\LanguageDetector;
 use App\Support\FanPostSourceHash;
 use App\Support\PublicFanPostList;
+use App\Support\PublicRanking;
 use App\Support\PublicRssFeed;
 use App\Support\RandomDummyActivity;
 use Illuminate\Http\Request;
@@ -60,6 +61,8 @@ class FanPostController extends Controller
             $selectedIdolIdx = null;
         }
         $currentMember = $request->attributes->get('currentMember');
+        $favoriteIdols = $currentMember === null ? []
+            : array_values(array_filter(app(MemberFavoriteIdols::class)->saved((int) $currentMember->idx)));
         $fanPostRewardSetting = DB::table('heart_reward_settings')->where('action_code', 'fan_post_create')
             ->first(['heart_amount', 'daily_limit', 'is_enabled']);
         $fanPostRewardEnabled = $fanPostRewardSetting !== null
@@ -68,6 +71,7 @@ class FanPostController extends Controller
 
         return view('fan-posts.create', ['idolCategory' => $category, 'selectedIdolIdx' => $selectedIdolIdx,
             'selectedIdol' => $selectedIdol,
+            'favoriteIdols' => $favoriteIdols,
             'idolCategories' => $idolCategories, 'editingPost' => null, 'postLanguages' => FanPostLanguages::all(),
             'approvalRewardAmount' => $heartRewards->enabledAmount('idol_registration_approved'),
             'fanPostRewardAmount' => $fanPostRewardEnabled ? (int) $fanPostRewardSetting->heart_amount : 0,
@@ -476,7 +480,7 @@ class FanPostController extends Controller
         return redirect()->to(\App\Support\PublicUrl::fanPost($post).($request->getQueryString() ? '?'.$request->getQueryString() : ''), 301);
     }
 
-    public function show(Request $request, string $code, PublicFanPostList $fanPostList)
+    public function show(Request $request, string $code, PublicFanPostList $fanPostList, PublicRanking $publicRanking)
     {
         $record = DB::table('fan_posts as post')
             ->join('members as member', 'member.idx', '=', 'post.member_idx')
@@ -486,7 +490,8 @@ class FanPostController extends Controller
             ->where('member.status', 'active')->whereNull('member.deleted_at')
             ->first(['post.idx', 'post.fan_post_code', 'post.idol_idx', 'post.status', 'post.title', 'post.language_code', 'post.media_type', 'post.image_path', 'post.youtube_video_id',
                 'post.content', 'post.view_count', DB::raw('COALESCE(post.published_at, post.created_at) as published_at'), 'member.idx as author_idx',
-                'member.member_code', 'member.nickname', 'member.country_code', 'member.profile_image_path', DB::raw(app(\App\Support\IdolLocalizationResolver::class)->publicNameExpression('idol').' AS idol_name')]);
+                'member.member_code', 'member.nickname', 'member.country_code', 'member.profile_image_path', 'idol.type',
+                DB::raw(app(\App\Support\IdolLocalizationResolver::class)->publicNameExpression('idol').' AS idol_name')]);
         abort_if($record === null, 404);
         if ($record->status === 'hidden') {
             return $this->redirectFromHiddenPost($request);
@@ -664,6 +669,9 @@ class FanPostController extends Controller
         }
         $response = response()->view('fan-posts.show', [
             'post' => $post, 'posts' => $posts, 'morePosts' => $morePosts,
+            'idolRankingCard' => in_array($record->type, ['individual', 'group'], true)
+                ? $publicRanking->monthlyCard((int) $record->idol_idx, $record->type, \App\Support\BusinessTime::now())
+                : null,
             'trendingPosts' => $trendingPosts,
             'isRecommended' => $isRecommended, 'comments' => $comments, 'fanPostSort' => $listContext->sort,
             'listContext' => $listContext, 'listQuery' => $listQuery,

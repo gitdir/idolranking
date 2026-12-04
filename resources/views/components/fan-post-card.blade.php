@@ -60,7 +60,9 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#d5d1de" stroke="none" d="M5 4.75h14a2.25 2.25 0 0 1 2.25 2.25v8A2.25 2.25 0 0 1 19 17.25h-7.2l-4.9 3.5v-3.5H5A2.25 2.25 0 0 1 2.75 15V7A2.25 2.25 0 0 1 5 4.75Z"/></svg>
         </span>
     @else
-        <img class="fan-post-image fan-post-image--{{ $post[6] }}" src="{{ $cardImage }}" width="320" height="320" alt="{{ $cardImage !== $defaultCardImage ? $thumbnailAlt : '' }}" loading="lazy">
+        <img @class(['fan-post-image', 'fan-post-image--'.$post[6] => !$hasImageThumbnail]) src="{{ $cardImage }}"
+            @unless($hasImageThumbnail) width="320" height="320" @endunless
+            alt="{{ $cardImage !== $defaultCardImage ? $thumbnailAlt : '' }}" loading="lazy">
     @endif
     @if (\App\Support\FanPostLanguages::isValid($post['language_code'] ?? null))
         <span class="fan-post-card-language-badge" title="{{ $badgeLanguage }}" aria-label="{{ $badgeLanguage }}">{{ $badgeLanguage }}</span>

@@ -213,7 +213,16 @@ class MyPageController extends Controller
 
         return view('my-page', ['posts' => $posts, 'currentMember' => $member, 'memberStats' => $memberStats,
             'activeTab' => $activeTab, 'heartHistories' => $heartHistories, 'invitedMembers' => $invitedMembers,
-            'favoriteIdols' => app(MemberFavoriteIdols::class)->saved((int) $member->idx)]);
+            'favoriteIdols' => app(MemberFavoriteIdols::class)->rankedSlots((int) $member->idx)]);
+    }
+
+    public function favoriteIdolSlots(Request $request, MemberFavoriteIdols $favorites)
+    {
+        $member = $request->attributes->get('currentMember');
+
+        return view('my-page.partials.favorite-idol-slots', [
+            'favoriteIdols' => $favorites->rankedSlots((int) $member->idx),
+        ]);
     }
 
     public function favoriteIdolSearch(Request $request, MemberFavoriteIdols $favorites)
@@ -221,7 +230,7 @@ class MyPageController extends Controller
         return response()->json(['results' => $favorites->search($request->string('q')->toString())]);
     }
 
-    public function updateFavorites(Request $request)
+    public function updateFavorites(Request $request, MemberFavoriteIdols $favorites)
     {
         $validated = $request->validate([
             'favorite_idols' => ['required', 'array:1,2,3', 'size:3'],
@@ -246,7 +255,10 @@ class MyPageController extends Controller
             DB::table('members')->where('idx', $member->idx)->update($updates + ['updated_at' => now()]);
         });
 
-        return response()->json(['success' => true]);
+        return response()->json([
+            'success' => true,
+            'html' => $this->favoriteIdolSlots($request, $favorites)->render(),
+        ]);
     }
 
     public function heartHistory(Request $request)

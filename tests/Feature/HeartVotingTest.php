@@ -17,7 +17,7 @@ class HeartVotingTest extends TestCase
         DB::statement("CREATE TABLE members (idx INTEGER PRIMARY KEY, member_code TEXT, email TEXT, nickname TEXT, country_code TEXT, profile_image_path TEXT, heart_balance INTEGER DEFAULT 0, member_level INTEGER DEFAULT 1, is_dummy INTEGER DEFAULT 0, status TEXT DEFAULT 'active', deleted_at TEXT, updated_at TEXT)");
         DB::statement('CREATE TABLE admin_activity_logs (idx INTEGER PRIMARY KEY AUTOINCREMENT, actor_member_idx INTEGER, action TEXT, target_type TEXT, target_idx INTEGER, reason TEXT, summary TEXT, created_at TEXT)');
         DB::statement("CREATE TABLE admin_dummy_activity_requests (idx INTEGER PRIMARY KEY AUTOINCREMENT, actor_member_idx INTEGER, member_idx INTEGER, action_code TEXT, request_key TEXT, payload_hash TEXT, result_type TEXT, result_idx INTEGER, created_at TEXT, completed_at TEXT, updated_at TEXT, UNIQUE(actor_member_idx, action_code, request_key))");
-        DB::statement("CREATE TABLE idols (idx INTEGER PRIMARY KEY, slug TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT ('test-' || lower(hex(randomblob(8)))), name TEXT, english_name TEXT, type TEXT, status TEXT DEFAULT 'active')");
+        DB::statement("CREATE TABLE idols (idx INTEGER PRIMARY KEY, slug TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT ('test-' || lower(hex(randomblob(8)))), name TEXT, english_name TEXT, type TEXT, gender TEXT, content TEXT, image_path TEXT, status TEXT DEFAULT 'active')");
         DB::statement('CREATE TABLE idol_localizations (idol_idx INTEGER, language_code TEXT, localized_name TEXT, description TEXT, agency TEXT, position TEXT, genre TEXT, leader TEXT, PRIMARY KEY (idol_idx, language_code))');
         $snapshotColumn = $hasCountrySnapshot ? 'country_code_at_vote TEXT, ' : '';
         DB::statement("CREATE TABLE idol_votes (idx INTEGER PRIMARY KEY AUTOINCREMENT, member_idx INTEGER, actor_member_idx INTEGER, idol_idx INTEGER, heart_amount INTEGER, {$snapshotColumn}request_key TEXT, created_at TEXT, UNIQUE (member_idx, request_key))");
@@ -84,6 +84,25 @@ class HeartVotingTest extends TestCase
             \App\Http\Middleware\ResolveActivityMember::MODE_ENABLED_SESSION_KEY => true,
             \App\Http\Middleware\ResolveActivityMember::MODE_ACTOR_SESSION_KEY => 2,
         ];
+    }
+
+    public function test_vote_can_return_the_current_kst_ranking_for_the_fan_post_card(): void
+    {
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-07-31 15:00:05', 'UTC'));
+        $this->database();
+        DB::table('idols')->insert(['idx' => 13, 'name' => 'Rival Idol', 'type' => 'individual']);
+        DB::table('idol_votes')->insert([
+            ['member_idx' => 2, 'idol_idx' => 13, 'heart_amount' => 20, 'created_at' => '2026-07-31 15:00:01'],
+            ['member_idx' => 2, 'idol_idx' => 13, 'heart_amount' => 100, 'created_at' => '2026-07-31 14:59:59'],
+        ]);
+
+        $response = $this->withSession(['member_idx' => 1])->postJson('/votes', [
+            'idol_idx' => 10, 'heart_amount' => 25, 'request_key' => 'vote-fan-post-ranking-001', 'include_ranking' => true,
+        ])->assertCreated()->assertJsonPath('data.vote_month', '2026-08')
+            ->assertJsonPath('data.monthly_vote_total', 25)
+            ->assertJsonPath('data.ranking.rank', 1)
+            ->assertJsonPath('data.ranking.leader_hearts', 25);
+        $this->assertStringContainsString('idol-ranking-badge--1', $response->json('data.ranking.badge_html'));
     }
 
     public function test_vote_requires_authentication(): void

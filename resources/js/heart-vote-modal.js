@@ -131,6 +131,7 @@ if (modal) {
         form.setAttribute('aria-busy', 'true');
         error.hidden = true;
 
+        const ranking = returnFocus?.closest('[data-refresh-vote-ranking]');
         fetch(form.action, {
             method: 'POST',
             headers: {
@@ -142,6 +143,7 @@ if (modal) {
                 idol_idx: target.idx,
                 heart_amount: integerValue(),
                 request_key: requestKey,
+                ...(ranking ? { include_ranking: true } : {}),
             }),
         }).then(async (response) => {
             if (response.status >= 500) {
@@ -172,10 +174,19 @@ if (modal) {
                 });
                 document.querySelectorAll('[data-vote-total-display]').forEach((element) => {
                     if (element.dataset.voteTotalDisplay === String(target.idx)) {
-                        element.textContent = formatter.format(monthlyTotal);
+                        const formatted = formatter.format(monthlyTotal);
+                        element.textContent = formatted;
+                        const label = element.closest('[data-vote-total-label]');
+                        label?.setAttribute('aria-label', label.dataset.voteTotalLabel.replace(':amount', formatted));
                     }
                 });
-                const rankingRows = document.querySelector('[data-ranking-rows]');
+                const updatedRanking = payload.data?.ranking;
+                if (ranking && updatedRanking) {
+                    ranking.start = updatedRanking.rank;
+                    ranking.dataset.leaderHearts = updatedRanking.leader_hearts;
+                    ranking.querySelector('.idol-ranking-position').innerHTML = updatedRanking.badge_html;
+                }
+                const rankingRows = ranking ?? document.querySelector('[data-ranking-rows]');
                 if (rankingRows) {
                     const leaderVote = document.querySelector('.ranking-page .ranking-featured [data-heart-vote-open]');
                     const leaderTotal = number(leaderVote?.dataset.voteTotal ?? rankingRows.dataset.leaderHearts);

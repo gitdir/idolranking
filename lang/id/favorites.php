@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'my_favorites' => 'Favorit Saya',
     'title' => 'Idola Favorit',
     'description' => 'Kamu bisa menambahkan hingga tiga idola atau grup favorit.',
     'add' => 'Tambah favorit',

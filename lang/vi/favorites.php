@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'my_favorites' => 'Thần tượng yêu thích',
     'title' => 'Thần tượng yêu thích',
     'description' => 'Bạn có thể thêm tối đa ba thần tượng hoặc nhóm yêu thích.',
     'add' => 'Thêm yêu thích',

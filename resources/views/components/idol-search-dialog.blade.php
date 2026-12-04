@@ -1,7 +1,8 @@
-@props(['id', 'endpoint', 'removeConfirmation' => null])
+@props(['id', 'endpoint', 'removeConfirmation' => null, 'favorites' => null])
 <dialog id="{{ $id }}" class="search-dialog favorite-idol-dialog" aria-labelledby="{{ $id }}-title"
     data-endpoint="{{ $endpoint }}" data-no-results="{{ __('favorites.no_results') }}"
     data-error="{{ __('js.network_error') }}" data-guidance="{{ __('favorites.search_guidance') }}"
+    @if($favorites !== null) data-favorites="{{ json_encode($favorites) }}" @endif
     @if($removeConfirmation) data-remove-confirmation="{{ $removeConfirmation }}" @endif>
     <div class="search-dialog-header">
         <h2 id="{{ $id }}-title">{{ __('favorites.search') }}</h2>
@@ -25,6 +26,9 @@
             <p>{{ __('favorites.search_guidance') }}</p>
         </div>
         <p data-favorite-search-status role="status" hidden></p>
+        @if($favorites)
+            <h3 class="mb-2 text-sm font-bold" data-favorite-heading hidden>{{ __('favorites.my_favorites') }}</h3>
+        @endif
         <div class="favorite-idol-results" data-favorite-results></div>
     </div>
 </dialog>

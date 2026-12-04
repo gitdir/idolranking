@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'my_favorites' => '我的本命',
     'title' => '我的最爱',
     'description' => '最多可以添加三位偶像或团体。',
     'add' => '添加最爱',

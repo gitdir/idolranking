@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'my_favorites' => '私の推し',
     'title' => '推し登録',
     'description' => '推しのアイドルやグループを3件まで登録できます。',
     'add' => '推しを追加',

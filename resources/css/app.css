@@ -752,13 +752,13 @@ html.drawer-open { overflow: hidden; }
 .ranking-panel .heart-total svg { margin-left: -2px; }
 .heart-vote { width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 50%; background: white; padding: 8px; color: var(--pink); }
 .heart-vote svg { width: 21px; height: 21px; }
-.ranking-panel .heart-vote svg, .ranking-page .idol-ranking-vote svg, .idol-detail-vote svg { transform-origin: center; animation: ranking-vote-heartbeat 2s ease-in-out infinite; }
+.ranking-panel .heart-vote svg, :is(.ranking-page, .fan-detail-ranking) .idol-ranking-vote svg, .idol-detail-vote svg { transform-origin: center; animation: ranking-vote-heartbeat 2s ease-in-out infinite; }
 @keyframes ranking-vote-heartbeat {
     0%, 100% { transform: scale(1); }
     50% { transform: scale(1.12); }
 }
 @media (prefers-reduced-motion: reduce) {
-    .ranking-panel .heart-vote svg, .ranking-page .idol-ranking-vote svg, .idol-detail-vote svg { animation: none; }
+    .ranking-panel .heart-vote svg, :is(.ranking-page, .fan-detail-ranking) .idol-ranking-vote svg, .idol-detail-vote svg { animation: none; }
 }
 .ranking-entry--first { grid-template-columns: minmax(0, 1fr) 36px; grid-template-rows: 77px 42px; row-gap: 5px; margin-bottom: 0; }
 .top-post-images { position: relative; grid-column: 1 / -1; grid-row: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; overflow: hidden; height: 77px; }
@@ -803,7 +803,7 @@ html.drawer-open { overflow: hidden; }
 .ranking-leader-month { display: block; width: fit-content; max-width: 100%; margin: 0 0 7px; padding: 4px 8px; border-radius: 7px 7px 18px 7px; background: #f8dfa5; color: #8a5c13; font-size: 11px; font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; text-transform: uppercase; }
 @media (max-width: 1279px) { .ranking-panel { padding-inline: 12px; } }
 
-.fan-posts { margin-top: 20px; }
+.fan-posts { margin-top: 2px; }
 .home-fan-post-loader { display: flex; justify-content: center; min-height: 72px; padding: 22px; cursor: pointer; }
 .home-fan-post-loader[hidden] { display: none; }
 .home-fan-post-more { margin: 24px 0 0; text-align: center; }
@@ -814,7 +814,9 @@ html.drawer-open { overflow: hidden; }
 .fan-posts > h2 { font-size: 28px; line-height: 1.3; font-weight: 700; margin: 0 0 9px; letter-spacing: -.6px; }
 .fan-post-grid { --fan-post-columns: 7; display: grid; grid-template-columns: repeat(var(--fan-post-columns), minmax(0, 1fr)); grid-auto-rows: 1px; align-items: start; gap: 0 12px; }
 .fan-post-card { width: 100%; min-width: 0; margin: 0; border: 1px solid #e0e8f3; border-radius: 6px; overflow: hidden; background: white; }
-.fan-post-image { display: block; width: 100%; height: auto; object-fit: cover; aspect-ratio: 1 / 1; }
+.fan-post-image { display: block; width: 100%; height: auto; aspect-ratio: auto 1 / 1; }
+.fan-post-image:is(.fan-post-image--square, .fan-post-image--landscape, .fan-post-image--portrait) { object-fit: cover; }
+.fan-post-image--square { aspect-ratio: 1 / 1; }
 .fan-post-image--landscape { aspect-ratio: 1.18 / 1; }
 .fan-post-image--portrait { aspect-ratio: .92 / 1; }
 .fan-post-image-link.fan-post-image-link--text { aspect-ratio: 3.5 / 1; display: grid; place-items: center; background: #f8f7fc; color: #b7a2df; }
@@ -1299,9 +1301,9 @@ img.idol-ranking-badge { display: block; height: auto; aspect-ratio: 536 / 686; 
 .idol-ranking-stats { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-top: auto; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .idol-ranking-stats > :is(span, a) { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .idol-ranking-stats svg { width: 15px; height: 15px; flex-shrink: 0; }
-.idol-ranking-hearts, .idol-ranking-grid .idol-ranking-posts { font-size: 14px; }
+.idol-ranking-hearts, :is(.idol-ranking-grid, .my-favorite-slot) .idol-ranking-posts { font-size: 14px; }
 .idol-ranking-hearts svg { width: 17px; height: 17px; color: var(--pink); }
-.idol-ranking-grid .idol-ranking-posts svg { width: 17px; height: 17px; }
+:is(.idol-ranking-grid, .my-favorite-slot) .idol-ranking-posts svg { width: 17px; height: 17px; }
 .idol-ranking-vote { width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 38px; border: 1px solid var(--pink); border-radius: 999px; background: #fff; color: var(--pink); font-size: 14px; font-weight: 700; }
 .idol-ranking-vote svg { width: 17px; height: 17px; }
 @media (max-width: 639px) {
@@ -1310,9 +1312,9 @@ img.idol-ranking-badge { display: block; height: auto; aspect-ratio: 536 / 686; 
     .idol-ranking-stats { font-size: 11px; }
     .idol-ranking-stats > :is(span, a) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
     .idol-ranking-stats svg { width: 13px; height: 13px; }
-    .idol-ranking-hearts, .idol-ranking-grid .idol-ranking-posts { font-size: 13px; }
+    .idol-ranking-hearts, :is(.idol-ranking-grid, .my-favorite-slot) .idol-ranking-posts { font-size: 13px; }
     .idol-ranking-hearts svg { width: 15px; height: 15px; }
-    .idol-ranking-grid .idol-ranking-posts svg { width: 15px; height: 15px; }
+    :is(.idol-ranking-grid, .my-favorite-slot) .idol-ranking-posts svg { width: 15px; height: 15px; }
 }
 .idol-ranking-grid .idol-ranking-card {
     display: grid;
@@ -1333,10 +1335,6 @@ img.idol-ranking-badge { display: block; height: auto; aspect-ratio: 536 / 686; 
         border-color: #ffc5dd;
     }
     .idol-ranking-grid .idol-ranking-card:is(:hover, :focus-within) .idol-ranking-name h2 a { color: var(--pink); }
-    .idol-ranking-grid .idol-ranking-card:is(:hover, :focus-within) .idol-ranking-image {
-        outline: 1px solid var(--pink);
-        outline-offset: -1px;
-    }
 }
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
     .idol-ranking-grid .idol-ranking-card { transition: background-color .18s ease, border-color .18s ease, transform .18s ease; }
@@ -1359,7 +1357,7 @@ img.idol-ranking-badge { display: block; height: auto; aspect-ratio: 536 / 686; 
     .idol-ranking-grid .idol-ranking-vote:hover { background: var(--pink); color: #fff; }
 }
 @media (max-width: 767px), (hover: none) {
-    .ranking-page .idol-ranking-grid .idol-ranking-vote svg { animation: none; }
+    :is(.ranking-page .idol-ranking-grid, .fan-detail-ranking) .idol-ranking-vote svg { animation: none; }
     .idol-ranking-progress::-webkit-progress-value { animation: none; }
     .idol-ranking-progress::-moz-progress-bar { animation: none; }
 }
@@ -1543,16 +1541,20 @@ img.idol-ranking-badge { display: block; height: auto; aspect-ratio: 536 / 686; 
 .fan-post-card--current::after { content: ''; position: absolute; inset: 0; border: 2px solid #f97316; border-radius: inherit; pointer-events: none; }
 .fan-detail-columns { display: grid; grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); gap: 24px; align-items: start; }
 .fan-detail-main, .fan-detail-sidebar { display: grid; gap: 20px; }
-.fan-detail-author { display: flex; align-items: center; gap: 12px; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.fan-detail-post-header { display: flex; flex-wrap: wrap-reverse; align-items: center; gap: 8px 12px; }
+.fan-detail-author { display: flex; min-width: 0; align-items: center; gap: 12px; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.fan-detail-author > :first-child { flex: none; }
+.fan-detail-author > div { min-width: 0; }
 .fan-detail-author-identity { display: flex; align-items: center; gap: 4px; }
 .fan-detail-author > div > .fan-detail-time { margin-top: 2px; }
 .fan-post-detail .fan-detail-author-name .country-flag { width: 19px; height: 14px; flex-basis: 19px; }
 .fan-detail-author-name { display: inline-flex; align-items: center; gap: 3px; color: inherit; text-decoration: none; }
 .fan-detail-comment-content h3 .fan-detail-author-name { vertical-align: middle; }
 .fan-detail-author img:not(.country-flag), .fan-detail-comment-list img:not(.country-flag) { border-radius: 50%; object-fit: cover; flex-shrink: 0; }
-.fan-detail-owner-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+.fan-detail-owner-actions { display: flex; flex: none; align-items: center; justify-content: safe flex-end; gap: 8px; max-width: 100%; margin-left: auto; overflow-x: auto; }
+.fan-detail-owner-actions > :is(a, button, form) { flex: none; white-space: nowrap; }
 .fan-detail-owner-actions form { margin: 0; }
-.fan-detail-owner-actions + :is(.fan-detail-image, .fan-detail-image-link, .fan-detail-video, .fan-detail-instagram-video) { margin-top: 16px; }
+.fan-detail-post-header + :is(.fan-detail-image, .fan-detail-image-link, .fan-detail-video, .fan-detail-instagram-video) { margin-top: 12px; }
 .social-share-trigger { cursor: pointer; }
 .social-share-trigger svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; }
 .social-share-trigger--outlined { display: inline-flex; align-items: center; justify-content: center; gap: 5px; border: 1px solid #cfd8e8; border-radius: 999px; background: #fff; color: #18264a; font-size: 14px; font-weight: 700; }
@@ -1603,19 +1605,18 @@ html:has(.social-share-dialog[open]) { overflow: hidden; }
 .fan-post-title-translation button:disabled, .fan-post-comment-body button:disabled { cursor: wait; opacity: .6; }
 .fan-post-title-translation-status { margin: 6px 0 12px; color: #5971a6; font-size: 12px; line-height: 1.4; }
 .fan-post-title-translation-status.is-error { color: #c42c69; }
-.fan-detail-image { display: block; width: 100%; height: auto; aspect-ratio: 2.3 / 1; max-height: 380px; object-fit: cover; border-radius: 7px; }
-.fan-detail-image-link { display: block; cursor: pointer; }
+.fan-detail-image { display: block; width: auto; max-width: 100%; height: auto; margin-inline: auto; border-radius: 7px; }
+.fan-detail-image-link { display: block; width: fit-content; max-width: 100%; margin-inline: auto; cursor: pointer; }
 .fan-detail-video { position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 7px; background: #111; }
 .fan-detail-video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .fan-detail-instagram-video { width: min(100%, 480px); aspect-ratio: 9 / 16; overflow: hidden; border-radius: 7px; background: #111; }
 .fan-detail-instagram-video iframe { display: block; width: 100%; height: 100%; border: 0; }
 .fan-detail-post--instagram .fan-detail-instagram-video { margin-inline: auto; }
-.fan-detail-post--instagram .fan-detail-image-link { display: flex; justify-content: center; }
-.fan-detail-post--instagram .fan-detail-image { width: auto; max-width: 100%; max-height: 700px; aspect-ratio: auto; margin-inline: auto; object-fit: contain; }
 .fan-detail-comment { margin: 12px 0; white-space: pre-line; color: #354e7b; font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
 .fan-detail-comment:has(+ .fan-post-title-translation) { margin-bottom: 8px; }
 .fan-detail-tags { display: flex; flex-wrap: wrap; gap: 8px 14px; list-style: none; padding: 0; margin: 0 0 14px; }
 .fan-detail-tags li { color: #9447ee; font-size: 13px; }
+.fan-detail-ranking { width: 100%; margin-bottom: 14px; }
 .fan-detail-statistics { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; padding: 14px 0 0; border-top: 1px solid #e9edf5; }
 .fan-detail-statistics-group { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 24px; }
 .fan-detail-statistics-group > span { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #405887; font-variant-numeric: tabular-nums; }
@@ -1714,6 +1715,7 @@ html.fan-post-report-open { overflow: hidden; }
     .fan-post-detail .fan-post-grid { --fan-post-columns: 3; }
 }
 @media (max-width: 639px) {
+    .fan-detail-owner-actions > .social-share-trigger > span { display: none; }
     .fan-detail-box { padding: 18px; }
     .fan-detail-statistics { gap: 12px; }
     .fan-detail-statistics-group > span { font-size: 12px; }
@@ -1745,7 +1747,6 @@ html.fan-post-report-open { overflow: hidden; }
 @media (max-width: 639px) {
  .fan-detail-post, .fan-detail-comments { padding: 16px; }
  .fan-detail-main h1 { font-size: 20px; }
- .fan-detail-image { aspect-ratio: 1.5 / 1; }
  .fan-detail-compose { gap: 8px; }
  .fan-detail-compose-fields { gap: 8px; }
  .fan-detail-compose textarea { min-height: 72px; }
@@ -2103,18 +2104,25 @@ html.heart-vote-open { overflow: hidden; }
 .my-favorite-heading h2 { margin: 0; font-size: 14px; font-weight: 700; }
 .my-favorite-heading p { margin: 4px 0 0; color: #617294; font-size: 12px; }
 .my-favorite-slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-.my-favorite-slot { position: relative; min-width: 0; aspect-ratio: 1 / 1; border: 1px solid #ead5e9; border-radius: 9px; background: #fff9fd; }
-.my-favorite-slot [data-favorite-add], .my-favorite-selection { display: grid; justify-items: center; align-content: center; gap: 4px; width: 100%; height: 100%; padding: 5px; overflow-wrap: anywhere; text-align: center; font-size: 12px; }
-.my-favorite-selection { grid-template-rows: minmax(0, 1fr) auto; align-content: stretch; gap: 8px; padding: 12px; }
-.my-favorite-selection img { width: 100%; height: 100%; min-height: 0; }
-.my-favorite-selection > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
-.my-favorite-slot [hidden] { display: none; }
-.my-favorite-slot button { border: 0; background: transparent; cursor: pointer; }
-.my-favorite-slot [data-favorite-add] { height: 100%; color: #6f6380; }
+.my-favorite-slot { position: relative; min-width: 0; }
+.my-favorite-slot [data-favorite-add] { display: grid; justify-items: center; align-content: center; gap: 4px; width: 100%; height: 100%; aspect-ratio: 1 / 1; padding: 5px; border: 1px solid #ead5e9; border-radius: 9px; background: #fff9fd; color: #6f6380; overflow-wrap: anywhere; text-align: center; font-size: 12px; cursor: pointer; }
 .my-favorite-slot [data-favorite-add] svg { width: 20px; height: 20px; color: #b483ad; }
-.my-favorite-selection img, [data-favorite-results] img { border-radius: 6px; object-fit: cover; }
-.my-favorite-selection [data-favorite-remove] { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border-radius: 50%; background: #fff; color: #6f6380; box-shadow: 0 1px 5px rgba(16, 32, 91, .15); }
-.my-favorite-selection button svg { width: 14px; height: 14px; }
+[data-favorite-results] img { border-radius: 6px; object-fit: cover; }
+.my-favorite-slot [data-favorite-remove] { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: #fff; color: #6f6380; box-shadow: 0 1px 5px rgba(16, 32, 91, .15); cursor: pointer; }
+.my-favorite-slot [data-favorite-remove] svg { width: 14px; height: 14px; }
+.my-favorite-slot .idol-ranking-position { position: absolute; z-index: 1; top: 4px; left: 4px; pointer-events: none; }
+.my-favorite-slot .idol-ranking-position img.idol-ranking-badge { width: 34px; }
+.my-favorite-slot .idol-ranking-info { gap: 6px; padding-block: 8px; }
+.my-favorite-slot .idol-ranking-name { row-gap: 4px; }
+.my-favorite-slot .idol-ranking-stats { flex-wrap: wrap; row-gap: 4px; }
+.my-favorite-slot .idol-ranking-vote { cursor: pointer; }
+@media (max-width: 639px) {
+    .my-favorite-slots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .my-favorite-slot .idol-ranking-info { padding-block: 6px; }
+    .my-favorite-slot .idol-ranking-vote { gap: 4px; font-size: 12px; }
+    .my-favorite-slot .idol-ranking-vote span { min-width: 0; overflow-wrap: anywhere; }
+    .my-favorite-slot .idol-ranking-vote svg { flex-shrink: 0; }
+}
 .favorite-idol-dialog { width: min(420px, calc(100% - 32px)); max-width: 420px; max-height: calc(100dvh - 32px); overflow: hidden; border-radius: 16px; }
 .favorite-idol-dialog h2 { margin: 0; font-size: 18px; }
 .favorite-idol-dialog .search-dialog-header form { margin: 0; }
@@ -2148,7 +2156,7 @@ html.heart-vote-open { overflow: hidden; }
 .my-posts-empty p { margin: 0; color: #7183ae; }
 .my-posts-empty a { width: auto; max-width: 100%; background: #fff; color: var(--pink); text-decoration: none; white-space: normal; overflow-wrap: anywhere; }
 .my-posts-empty a svg { width: 16px; height: 16px; margin-right: 6px; vertical-align: -3px; }
-.my-posts-heading h2 { margin: 0; font-size: 24px; font-weight: 700; }
+.my-posts-heading h2 { margin: 0; font-size: 24px;}
 .my-posts-heading :is(a, button) { display: inline-flex; align-items: center; gap: 3px; border: 0; background: none; color: #ff168a; font-size: 14px; text-decoration: none; }
 .my-posts-heading svg { width: 14px; height: 14px; }
 .my-page-tabs { display: flex; flex-wrap: wrap; gap: 10px; border-bottom: 1px solid #dfe6f4; }
@@ -2224,6 +2232,7 @@ html.heart-vote-open { overflow: hidden; }
 }
 @media (max-width: 479px) {
     .my-page-activity, .my-page-posts { --panel-inset: 10px; }
+    .my-posts-heading h2 { font-size: 20px; }
     .my-page-tabs { gap: 4px; }
     .my-page-tabs a { gap: 6px; min-height: 44px; padding-inline: 10px; font-size: 14px; }
     .my-page-tabs svg { width: 18px; height: 18px; }
@@ -2454,6 +2463,7 @@ body:has(.password-page--forgot), body:has(.register-page #register-title) { bac
 .fan-post-create-form { padding: 24px 22px; border-radius: 9px; background: rgba(255,255,255,.9); }
 .fan-post-create-field { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 16px; margin: 0 0 22px; padding: 0; border: 0; }
 .fan-post-create-field > label, .fan-post-create-field > legend, .fan-post-create-label { padding-top: 11px; color: #10245a; font-size: 14px; font-weight: 800; }
+[data-fan-post-create] > .fan-post-create-field > label { place-self: start; margin-top: 11px; padding-top: 0; }
 .fan-post-create-field label span, .fan-post-create-field legend span, .fan-post-create-label span { color: #ff258c; }
 .fan-post-create-field > div { min-width: 0; }
 .fan-post-idol-selection { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-height: 76px; padding: 10px 14px; border: 1px solid #d8e0f2; border-radius: 10px; background: #fff; }
@@ -2534,6 +2544,7 @@ body:has(.password-page--forgot), body:has(.register-page #register-title) { bac
     .fan-post-create-form { padding: 18px 10px; }
     .fan-post-create-field { grid-template-columns: minmax(0, 1fr); gap: 7px; margin-bottom: 20px; }
     .fan-post-create-field > label, .fan-post-create-field > legend, .fan-post-create-label { padding-top: 0; }
+    [data-fan-post-create] > .fan-post-create-field > label { margin-top: 0; }
     .fan-post-create-actions { margin-left: 0; grid-template-columns: minmax(0, 1fr); }
     .fan-post-guidelines { grid-template-columns: minmax(0, 1fr); }
     .fan-post-media-tabs button { gap: 5px; padding-inline: 5px; font-size: 12px; }

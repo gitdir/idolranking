@@ -22,8 +22,8 @@ class MyPageTest extends TestCase
         DB::statement('CREATE TABLE fan_post_likes (fan_post_idx INTEGER, member_idx INTEGER, created_at TEXT)');
         DB::statement('CREATE TABLE fan_post_comments (idx INTEGER PRIMARY KEY, fan_post_idx INTEGER, status TEXT DEFAULT \'published\', deleted_at TEXT)');
         DB::statement('CREATE TABLE heart_histories (idx INTEGER PRIMARY KEY, member_idx INTEGER, actor_member_idx INTEGER, amount INTEGER, reason TEXT, operation_key TEXT, vote_idx INTEGER, created_at TEXT)');
-        DB::statement('CREATE TABLE idol_votes (idx INTEGER PRIMARY KEY, idol_idx INTEGER)');
-        DB::statement('CREATE TABLE idols (idx INTEGER PRIMARY KEY, slug TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT (\'test-\' || lower(hex(randomblob(8)))), type TEXT, gender TEXT, name TEXT, english_name TEXT, image_path TEXT, status TEXT DEFAULT \'active\')');
+        DB::statement('CREATE TABLE idol_votes (idx INTEGER PRIMARY KEY, idol_idx INTEGER, member_idx INTEGER, heart_amount INTEGER, created_at TEXT)');
+        DB::statement('CREATE TABLE idols (idx INTEGER PRIMARY KEY, slug TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT (\'test-\' || lower(hex(randomblob(8)))), type TEXT, gender TEXT, name TEXT, english_name TEXT, content TEXT, image_path TEXT, status TEXT DEFAULT \'active\')');
         DB::statement('CREATE TABLE idol_group_members (individual_idx INTEGER, group_idx INTEGER)');
         DB::statement('CREATE TABLE idol_localizations (idol_idx INTEGER, language_code TEXT, localized_name TEXT, description TEXT, agency TEXT, position TEXT, genre TEXT, leader TEXT)');
         DB::statement('CREATE TABLE idol_name_aliases (idol_idx INTEGER, alias_name TEXT)');
@@ -76,12 +76,29 @@ class MyPageTest extends TestCase
             $this->putJson($favorites, ['favorite_idols' => $invalid])->assertUnprocessable();
         }
         $this->assertDatabaseHas('members', ['idx' => 1, 'country_code' => 'KR', 'favorite_idol_1_idx' => null]);
-        $this->putJson($favorites, ['member_idx' => 2, 'favorite_idols' => [1 => '1', 2 => null, 3 => '2']])->assertOk();
+        $this->putJson($favorites, ['member_idx' => 2, 'favorite_idols' => [1 => '1', 2 => null, 3 => '2']])->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('html', fn (string $html) => str_contains($html, 'data-vote-target-id="1"')
+                && str_contains($html, 'data-vote-target-id="2"'));
         $this->assertDatabaseHas('members', ['idx' => 1, 'country_code' => 'KR', 'favorite_idol_1_idx' => 1, 'favorite_idol_2_idx' => null, 'favorite_idol_3_idx' => 2]);
         $this->assertDatabaseHas('members', ['idx' => 2, 'favorite_idol_1_idx' => null, 'favorite_idol_3_idx' => null]);
         DB::table('fan_posts')->where('idx', 90)->update(['image_path' => 'https://example.test/new-cover.jpg']);
+        DB::table('idols')->where('idx', 1)->update(['image_path' => 'https://example.test/profile.jpg']);
         $this->get('/my-page')->assertOk()->assertViewHas('favoriteIdols', fn ($slots) =>
-            $slots[1]['image_url'] === 'https://example.test/new-cover.jpg' && $slots[2] === null && $slots[3]['idx'] === '2');
+            $slots[1]['idol']['representative_image_url'] === 'https://example.test/profile.jpg');
+        DB::table('fan_post_likes')->insert([
+            'fan_post_idx' => 90, 'member_idx' => 1, 'created_at' => \App\Support\BusinessTime::month()[0]->copy()->subDay(),
+        ]);
+        DB::table('idol_votes')->insert([
+            'idol_idx' => 1, 'member_idx' => 1, 'heart_amount' => 42, 'created_at' => now(),
+        ]);
+        $this->get('/my-page')->assertOk()->assertViewHas('favoriteIdols', fn ($slots) =>
+            $slots[1]['idol']['representative_image_url'] === 'https://example.test/new-cover.jpg'
+            && $slots[1]['idol']['hearts'] === 42 && $slots[1]['idol']['posts'] === 1
+            && $slots[1]['rank'] === 1 && $slots[1]['leaderHearts'] === 42
+            && $slots[2] === null && $slots[3]['idol']['idx'] === 2 && $slots[3]['rank'] === 1);
+        $this->get($favorites)->assertOk()->assertSee('data-vote-total="42"', false)
+            ->assertSee('data-favorite-add', false)->assertSee('data-favorite-remove', false);
         $this->putJson('/my-page/profile', $profile + ['favorite_idols' => [1 => null, 2 => null, 3 => null]])->assertOk();
         $this->assertDatabaseHas('members', ['idx' => 1, 'favorite_idol_1_idx' => 1, 'favorite_idol_3_idx' => 2]);
         $this->putJson($favorites, ['favorite_idols' => [1 => null, 2 => null, 3 => null]])->assertOk();
