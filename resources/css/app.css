@@ -1463,11 +1463,19 @@ img.idol-ranking-badge { display: block; height: auto; aspect-ratio: 536 / 686; 
 .top-voters-list > li:not(.ranking-voter--first) { padding-inline: 9px; }
 .ranking-top-voters .ranking-voter:not(.ranking-voter--first) .ranking-voter-avatar,
 .top-voters-list > li:not(.ranking-voter--first) .top-voter-avatar { transform: translateX(6px); }
-@media (min-width: 480px) and (max-width: 767px) {
-    .ranking-top-voters .ranking-voter:not(.ranking-voter--first) .ranking-voter-avatar { transform: translateX(4px); }
+@media (max-width: 767px) {
+    .ranking-top-voters .ranking-voter:not(.ranking-voter--first) .ranking-voter-avatar,
+    .top-voters-list > li:not(.ranking-voter--first) .top-voter-avatar { transform: translateX(2px); }
+    .ranking-top-voters .ranking-voter:not(.ranking-voter--first) .ranking-voter-info,
+    .top-voters-list > li:not(.ranking-voter--first) .voter-info { margin-left: 4px; }
 }
-@media (min-width: 640px) and (max-width: 767px) {
+@media (max-width: 639px) {
     .top-voters-list > li:not(.ranking-voter--first) .top-voter-avatar { transform: translateX(4px); }
+    .top-voters-list > li:not(.ranking-voter--first) .voter-info { margin-left: 8px; }
+}
+@media (max-width: 479px) {
+    .ranking-top-voters .ranking-voter:not(.ranking-voter--first) .ranking-voter-avatar { transform: translateX(4px); }
+    .ranking-top-voters .ranking-voter:not(.ranking-voter--first) .ranking-voter-info { margin-left: 8px; }
 }
 @media (min-width: 768px) {
     .ranking-top-voters .ranking-voter:not(.ranking-voter--first),

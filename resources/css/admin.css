@@ -209,6 +209,11 @@ td.admin-table-empty, .admin-management-table td.admin-table-empty, .admin-distr
 .admin-text-link { display: inline-block; margin-top: 4px; color: #6841df; font-size: 12px; font-weight: 700; }
 .admin-record-link { color: #6841df; font: inherit; font-weight: inherit; text-decoration: none; }
 .admin-record-link:hover { text-decoration: underline; text-underline-offset: 2px; }
+.admin-idol-name { display: inline-flex; align-items: center; gap: 6px; }
+.admin-idol-sns-icon { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.admin-idol-sns-icon .social-link-icon-fill, .admin-idol-sns-icon .social-link-icon-dot { fill: currentColor; stroke: none; }
+.admin-idol-sns-icon--instagram { color: #e4405f; }
+.admin-idol-sns-icon--youtube { color: #ff0000; }
 .admin-member-name--google { display: inline-flex; align-items: center; gap: 4px; }
 .admin-member-google-icon { flex: none; }
 .admin-members-table { min-width: 1400px !important; table-layout: fixed !important; }
