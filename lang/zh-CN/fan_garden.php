@@ -1,10 +1,10 @@
 <?php
 
 return array (
-    'share_native' => '通过其他应用分享（支持时包括 KakaoTalk）',
+    'share_native' => '更多分享选项',
     'share_loading' => '正在生成花园图片…',
     'share_image_error' => '无法生成花园图片，请重新打开分享窗口。',
-    'share_download' => '下载图片',
+    'share_download' => '📷 下载图片',
     'shop_empty' => '暂无在售商品。',
     'shop_confirm' => '确认购买',
     'shop_price' => '价格',

@@ -1,10 +1,10 @@
 <?php
 
 return array (
-    'share_native' => 'Mais opções, incluindo KakaoTalk quando disponível',
+    'share_native' => 'Mais opções de compartilhamento',
     'share_loading' => 'Preparando a imagem do jardim…',
     'share_image_error' => 'Não foi possível gerar a imagem do jardim. Abra novamente a janela de compartilhamento.',
-    'share_download' => 'Baixar imagem',
+    'share_download' => '📷 Baixar imagem',
     'shop_empty' => 'Não há produtos à venda.',
     'shop_confirm' => 'Confirmar compra',
     'shop_price' => 'Preço',

@@ -1,10 +1,10 @@
 <?php
 
 return [
-    'share_native' => '다른 앱으로 공유 (지원되는 경우 카카오톡 포함)',
+    'share_native' => '더 많은 공유 옵션',
     'share_loading' => '정원 이미지를 만드는 중…',
     'share_image_error' => '정원 이미지를 만들 수 없습니다. 공유 창을 다시 열어 주세요.',
-    'share_download' => '이미지 다운로드',
+    'share_download' => '📷 이미지 다운로드',
     'shop_empty' => '판매중인 상품이 없습니다.',
     'shop_confirm' => '구매 확인',
     'shop_price' => '가격',
