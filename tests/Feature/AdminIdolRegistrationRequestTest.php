@@ -1289,6 +1289,25 @@ class AdminIdolRegistrationRequestTest extends TestCase
         $this->withSession(['member_idx' => 2])->get('/')->assertOk()->assertDontSee('href="'.$adminUrl.'"', false);
     }
 
+    public function test_admin_header_links_remain_clean_in_all_locales_and_dummy_mode(): void
+    {
+        $this->database();
+        DB::table('members')->insert([
+            'idx' => 3, 'member_code' => 'dummyCode001', 'email' => 'dummy@example.test',
+            'nickname' => 'Dummy', 'member_level' => 1, 'is_dummy' => 1, 'status' => 'active',
+        ]);
+        $adminUrl = route('admin.index');
+
+        foreach (array_keys(config('locales.public')) as $locale) {
+            $response = $this->withSession([
+                'member_idx' => 1, 'acting_dummy_member_actor_idx' => 1,
+                'acting_dummy_member_idx' => 3, 'acting_dummy_member_enabled' => true,
+            ])->get(\App\Support\PublicNavigation::url('home', locale: $locale, absolute: false))->assertOk();
+            $this->assertSame(3, substr_count($response->getContent(), 'href="'.$adminUrl.'"'));
+            $this->assertStringNotContainsString('/index.php/admin', $response->getContent());
+        }
+    }
+
     public function test_guest_is_sent_to_existing_sign_in_flow(): void
     {
         $this->database();

@@ -292,15 +292,15 @@ class RankingLinksTest extends TestCase
             }
         }
 
-        $ranking = '/ja/ranking/group?gender=girl&month=2025-01';
+        $ranking = '/ja/ranking/group?gender=girl&month=2026-11';
         $this->get($ranking)->assertOk()->assertViewHas('rankingType', 'group')
-            ->assertViewHas('gender', 'girl')->assertViewHas('monthValue', '2025-01')
+            ->assertViewHas('gender', 'girl')->assertViewHas('monthValue', '2026-11')
             ->assertSee('<html lang="ja">', false)
-            ->assertSee('/ja/ranking/group?gender=girl&amp;month=2024-12', false)
+            ->assertSee('aria-label="'.__('ui.previous_month', [], 'ja').'" aria-disabled="true"', false)
             ->assertSee('<link rel="canonical" href="'.e(url($ranking)).'">', false)
             ->assertSessionHas('locale', 'ja');
         $this->post('/language', ['locale' => 'pt-BR', 'return_to' => $ranking])
-            ->assertRedirect('/pt-br/ranking/group?gender=girl&month=2025-01')->assertSessionHas('locale', 'pt-BR');
+            ->assertRedirect('/pt-br/ranking/group?gender=girl&month=2026-11')->assertSessionHas('locale', 'pt-BR');
         $this->get('/ranking/idol')->assertOk()->assertSee('<html lang="ko">', false)->assertSessionHas('locale', 'ko');
         $this->get($ranking)->assertOk()->assertSee('<html lang="ja">', false)->assertSessionHas('locale', 'ja');
         $this->get('/privacy')->assertOk()->assertSee('<html lang="ja">', false);
@@ -452,8 +452,8 @@ class RankingLinksTest extends TestCase
         $this->assertStringNotContainsString('hreflang=', $this->get('/fan-posts')->assertOk()->getContent());
 
         $filtered = $this->page('/pt-br/ranking/group?gender=girl&month=2025-01');
-        $this->assertSame(url('/pt-br/ranking/group?gender=girl&month=2025-01'), $filtered->evaluate('string(//link[@rel="canonical"]/@href)'));
-        $this->assertSame(url('/ranking/group?gender=girl&month=2025-01'), $filtered->evaluate('string(//link[@hreflang="x-default"]/@href)'));
+        $this->assertSame(url('/pt-br/ranking/group?gender=girl&month=2026-11'), $filtered->evaluate('string(//link[@rel="canonical"]/@href)'));
+        $this->assertSame(url('/ranking/group?gender=girl&month=2026-11'), $filtered->evaluate('string(//link[@hreflang="x-default"]/@href)'));
         $default = $this->page('/pt-br/ranking/group?gender=all&month='.now(\App\Support\BusinessTime::ZONE)->format('Y-m'));
         $this->assertSame(url('/pt-br/ranking/group'), $default->evaluate('string(//link[@rel="canonical"]/@href)'));
     }
@@ -633,6 +633,31 @@ class RankingLinksTest extends TestCase
                         ->assertSee('<link rel="canonical" href="'.e($canonical).'">', false);
                 }
             }
+        }
+    }
+
+    public function test_ranking_month_selection_clamps_to_november_2026_and_disables_previous_arrow(): void
+    {
+        $this->database();
+        \Illuminate\Support\Carbon::setTestNow('2026-12-04 00:00:00 UTC');
+
+        try {
+            $minimum = config('ranking.minimum_month');
+            $this->assertSame('2026-11', $minimum);
+            foreach (['ranking.idol', 'ranking.group'] as $route) {
+                foreach (['en', 'ja'] as $locale) {
+                    $before = \App\Support\PublicNavigation::url($route, ['month' => '2026-10'], $locale, false);
+                    $page = $this->get($before)->assertOk()->assertViewHas('monthValue', $minimum)
+                        ->assertViewHas('previousMonth', null)->assertViewHas('nextMonth', '2026-12');
+                    $this->assertStringContainsString('<span class="is-disabled" aria-label="', $page->getContent());
+                    $this->assertStringContainsString('aria-disabled="true"', $page->getContent());
+                    $this->assertStringNotContainsString('month=2026-10', $page->viewData('seo')['url']);
+                    $this->get(\App\Support\PublicNavigation::url($route, ['month' => '2099-01'], $locale, false))
+                        ->assertOk()->assertViewHas('monthValue', '2026-12')->assertViewHas('nextMonth', null);
+                }
+            }
+        } finally {
+            \Illuminate\Support\Carbon::setTestNow();
         }
     }
 

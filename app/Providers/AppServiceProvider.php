@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\View;
 use App\Support\DatabaseAvailability;
 use App\Support\VisitorStatistics;
@@ -29,6 +30,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        URL::useOrigin(config('app.url'));
+
         View::composer('partials.footer', function ($view): void {
             $member = request()->attributes->get('currentMember');
             $isAdmin = (int) ($member?->member_level ?? 0) === 10

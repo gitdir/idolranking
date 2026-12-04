@@ -19,7 +19,8 @@ class RankingController extends Controller
 
         $gender = in_array($request->query('gender'), ['boy', 'girl'], true) ? $request->query('gender') : 'all';
         $currentMonth = now(BusinessTime::ZONE)->startOfMonth();
-        $month = $this->month($request->query('month'), $currentMonth);
+        $minimumMonth = Carbon::createFromFormat('Y-m-d', config('ranking.minimum_month').'-01', BusinessTime::ZONE)->startOfDay();
+        $month = $this->month($request->query('month'), $currentMonth, $minimumMonth);
         $databaseGender = match ($gender) { 'boy' => 'male', 'girl' => 'female', default => null };
         $page = filter_var($request->query('page', 1), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 1;
         $isBatch = $page > 1 && $request->expectsJson();
@@ -74,7 +75,7 @@ class RankingController extends Controller
             'gender' => $gender,
             'month' => $month,
             'monthLabel' => $month->format('Y.m'),
-            'previousMonth' => $month->copy()->subMonth()->format('Y-m'),
+            'previousMonth' => $month->gt($minimumMonth) ? $month->copy()->subMonth()->format('Y-m') : null,
             'nextMonth' => $month->lt($currentMonth) ? $month->copy()->addMonth()->format('Y-m') : null,
             'idols' => $idols,
             'paginator' => $paginator,
@@ -112,13 +113,16 @@ class RankingController extends Controller
         return $snapshot;
     }
 
-    private function month(mixed $value, Carbon $currentMonth): Carbon
+    private function month(mixed $value, Carbon $currentMonth, Carbon $minimumMonth): Carbon
     {
         if (!is_string($value) || !preg_match('/^(\d{4})-(0[1-9]|1[0-2])$/', $value, $matches)) {
             return $currentMonth;
         }
 
-        $month = Carbon::create((int) $matches[1], (int) $matches[2], 1, 0, 0, 0, \App\Support\BusinessTime::ZONE)->startOfDay();
-        return $month->gt($currentMonth) ? $currentMonth : $month;
+        $month = Carbon::create((int) $matches[1], (int) $matches[2], 1, 0, 0, 0, BusinessTime::ZONE)->startOfDay();
+        if ($month->gt($currentMonth)) return $currentMonth;
+        if ($month->lt($minimumMonth) && $currentMonth->gte($minimumMonth)) return $minimumMonth;
+
+        return $month;
     }
 }

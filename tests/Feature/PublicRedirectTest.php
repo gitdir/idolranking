@@ -2,10 +2,35 @@
 
 namespace Tests\Feature;
 
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\URL;
 use Tests\TestCase;
 
 class PublicRedirectTest extends TestCase
 {
+    public function test_front_controller_request_does_not_prefix_generated_internal_urls(): void
+    {
+        $original = request();
+        $request = Request::create(config('app.url').'/index.php?mid=admin');
+        $request->server->set('SCRIPT_FILENAME', '/site/public_html/index.php');
+        $request->server->set('SCRIPT_NAME', '/index.php');
+        $request->server->set('PHP_SELF', '/index.php');
+        URL::setRequest($request);
+
+        try {
+            $this->assertSame('/index.php', $request->getBaseUrl());
+            foreach (array_keys(config('locales.public')) as $locale) {
+                app()->setLocale($locale);
+                $this->assertSame(config('app.url').'/admin', route('admin.index'));
+                $this->assertSame(config('app.url').'/my-page', route('my-page'));
+                $this->assertSame(config('app.url'), route('home'));
+                $this->assertStringNotContainsString('/index.php/', route('fan-posts.index'));
+            }
+        } finally {
+            URL::setRequest($original);
+        }
+    }
+
     public function test_known_legacy_pages_redirect_permanently_to_real_replacements(): void
     {
         foreach ([
