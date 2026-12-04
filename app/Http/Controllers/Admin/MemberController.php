@@ -158,6 +158,49 @@ class MemberController extends Controller
         return view('admin.members.show',compact('member','hearts','posts','logins','actions','favoriteIdols'));
     }
 
+    public function updateNickname(Request $request, int $idx)
+    {
+        $request->merge(['nickname' => trim((string) $request->input('nickname'))]);
+        $validated = $request->validate([
+            'nickname' => ['bail', 'required', 'string', 'min:2', 'max:20',
+                new AllowedNickname(allowRegisteredName: true), Rule::unique('members', 'nickname')->ignore($idx, 'idx')],
+        ], [
+            'nickname.required' => '닉네임을 입력해 주세요.',
+            'nickname.min' => '닉네임은 2~20자로 입력해 주세요.',
+            'nickname.max' => '닉네임은 2~20자로 입력해 주세요.',
+            'nickname.unique' => '이미 사용 중인 닉네임입니다.',
+            'nickname' => '사용할 수 없는 닉네임입니다.',
+        ]);
+
+        $adminIdx = (int) $request->attributes->get('currentMember')->idx;
+        try {
+            $changed = DB::transaction(function () use ($idx, $validated, $adminIdx): bool {
+                $member = DB::table('members')->where('idx', $idx)->whereNull('deleted_at')
+                    ->lockForUpdate()->first(['nickname']);
+                abort_if($member === null, 404);
+                if ($member->nickname === $validated['nickname']) {
+                    return false;
+                }
+
+                DB::table('members')->where('idx', $idx)->update([
+                    'nickname' => $validated['nickname'],
+                    'updated_at' => now(),
+                ]);
+                AdminActivityLogger::record($adminIdx, 'member_nickname_changed', 'member', $idx,
+                    null, $member->nickname.' → '.$validated['nickname']);
+                return true;
+            });
+        } catch (QueryException $exception) {
+            if (DB::table('members')->where('nickname', $validated['nickname'])->where('idx', '!=', $idx)->exists()) {
+                throw ValidationException::withMessages(['nickname' => '이미 사용 중인 닉네임입니다.']);
+            }
+            throw $exception;
+        }
+
+        return redirect()->route('admin.members.show', $idx)
+            ->with('admin_success', $changed ? '닉네임을 수정했습니다.' : '변경된 닉네임이 없습니다.');
+    }
+
     public function updateFavorites(Request $request, int $idx)
     {
         $validated = $request->validate($this->favoriteRules());

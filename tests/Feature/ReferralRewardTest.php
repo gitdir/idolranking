@@ -18,7 +18,7 @@ class ReferralRewardTest extends TestCase
     private function database(): void
     {
         DB::statement('CREATE TABLE site_settings (setting_key TEXT PRIMARY KEY, setting_value TEXT)');
-        DB::statement('CREATE TABLE fan_gardens (idx INTEGER PRIMARY KEY AUTOINCREMENT, member_idx INTEGER UNIQUE, background_inventory_idx INTEGER, created_at TEXT, updated_at TEXT)');
+        $this->createMemberFanGardenTables();
         if (!in_array('sqlite', \PDO::getAvailableDrivers(), true)) {
             $this->markTestSkipped('The isolated database tests require pdo_sqlite.');
         }
@@ -49,7 +49,7 @@ class ReferralRewardTest extends TestCase
         DB::statement("CREATE TABLE idol_votes (idx INTEGER PRIMARY KEY, idol_idx INTEGER, member_idx INTEGER, heart_amount INTEGER, created_at TEXT)");
         DB::statement('CREATE TABLE idol_group_members (individual_idx INTEGER, group_idx INTEGER)');
         DB::statement("CREATE TABLE fan_posts (
-            idx INTEGER PRIMARY KEY, fan_post_code TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT ('Fp' || hex(randomblob(5))), member_idx INTEGER, idol_idx INTEGER, media_type TEXT, language_code TEXT, image_path TEXT,
+            idx INTEGER PRIMARY KEY, fan_post_code TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT ('Fp' || hex(randomblob(5))), member_idx INTEGER, idol_idx INTEGER, title TEXT, media_type TEXT, language_code TEXT, image_path TEXT,
             youtube_video_id TEXT, content TEXT, view_count INTEGER DEFAULT 0, status TEXT, queued_at TEXT, published_at TEXT, deleted_at TEXT, created_at TEXT
         )");
         DB::statement('CREATE TABLE fan_post_likes (fan_post_idx INTEGER, member_idx INTEGER, created_at TEXT)');

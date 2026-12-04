@@ -12,12 +12,12 @@ class WeeklyDummyMemberCreationTest extends TestCase
 {
     private function database(): void
     {
-        DB::statement('CREATE TABLE fan_gardens (idx INTEGER PRIMARY KEY AUTOINCREMENT, member_idx INTEGER UNIQUE, background_inventory_idx INTEGER, created_at TEXT, updated_at TEXT)');
+        $this->createMemberFanGardenTables();
         if (! in_array('sqlite', \PDO::getAvailableDrivers(), true)) {
             $this->markTestSkipped('The isolated database tests require pdo_sqlite.');
         }
 
-        DB::statement('CREATE TABLE members (idx INTEGER PRIMARY KEY AUTOINCREMENT, member_code TEXT UNIQUE, email TEXT UNIQUE, password_hash TEXT, nickname TEXT UNIQUE, member_level INTEGER, is_dummy INTEGER, status TEXT, country_code TEXT, email_verified_at TEXT, created_at TEXT, updated_at TEXT)');
+        DB::statement('CREATE TABLE members (idx INTEGER PRIMARY KEY AUTOINCREMENT, member_code TEXT UNIQUE, email TEXT UNIQUE, password_hash TEXT, nickname TEXT UNIQUE, member_level INTEGER, is_dummy INTEGER, status TEXT, country_code TEXT, email_verified_at TEXT, deleted_at TEXT, created_at TEXT, updated_at TEXT)');
         DB::statement('CREATE TABLE site_settings (setting_key TEXT PRIMARY KEY, setting_value TEXT)');
         DB::statement('CREATE TABLE weekly_dummy_member_creations (idx INTEGER PRIMARY KEY AUTOINCREMENT, week_start_date TEXT UNIQUE, member_idx INTEGER UNIQUE, created_at TEXT)');
     }

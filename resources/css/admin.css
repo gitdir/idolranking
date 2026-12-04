@@ -211,6 +211,25 @@ td.admin-table-empty, .admin-management-table td.admin-table-empty, .admin-distr
 .admin-record-link:hover { text-decoration: underline; text-underline-offset: 2px; }
 .admin-member-name--google { display: inline-flex; align-items: center; gap: 4px; }
 .admin-member-google-icon { flex: none; }
+.admin-members-table { min-width: 1400px !important; table-layout: fixed !important; }
+.admin-members-table th { white-space: nowrap; }
+.admin-members-table th:nth-child(1) { width: 3.5% !important; }
+.admin-members-table th:nth-child(2) { width: 20% !important; }
+.admin-members-table th:nth-child(3) { width: 4.5% !important; }
+.admin-members-table th:nth-child(4) { width: 7% !important; }
+.admin-members-table th:nth-child(5) { width: 7% !important; }
+.admin-members-table th:nth-child(6) { width: 6% !important; }
+.admin-members-table th:nth-child(7), .admin-members-table th:nth-child(8) { width: 11.5% !important; }
+.admin-members-table th:nth-child(9) { width: 8% !important; }
+.admin-members-table th:nth-child(10) { width: 21% !important; }
+.admin-members-table td:not(:nth-child(2)) { white-space: nowrap; }
+.admin-members-table td:nth-child(2) { min-width: 0; }
+.admin-members-table td > small.admin-member-secondary { display: block; max-width: 100%; margin-top: 3px; }
+.admin-member-email, .admin-member-list-code { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.admin-member-list-code { margin-top: 2px; color: #8392ae; }
+.admin-members-table .admin-inline-action { flex-wrap: nowrap; align-items: center; min-width: 0; }
+.admin-members-table .admin-inline-action input { min-width: 0; flex: 1 1 auto; }
+.admin-members-table .admin-inline-action button { flex: none; }
 .admin-status-reviewing { background: #eef0ff; color: #5f57bd; }
 .admin-status-reviewed, .admin-status-active { background: #e8f8ee; color: #258253; }
 .admin-status-hidden, .admin-status-inactive, .admin-status-suspended { background: #ffecef; color: #c24759; }
@@ -226,6 +245,16 @@ td.admin-table-empty, .admin-management-table td.admin-table-empty, .admin-distr
 .admin-detail-card dl { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 14px 18px; margin: 0; }
 .admin-detail-card dt { color: #7185ad; font-weight: 700; }
 .admin-detail-card dd { margin: 0; color: #17346f; }
+.admin-member-detail-card dl { grid-template-columns: 150px minmax(0, 1fr) 150px minmax(0, 1fr); gap: 17px 20px; }
+.admin-member-detail-card dt { font-size: 14px; white-space: nowrap; }
+.admin-member-detail-card dd { min-width: 0; overflow-wrap: anywhere; }
+.admin-member-detail-card dd:nth-child(2) { grid-column: 2 / -1; }
+.admin-member-name-line { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.admin-page-heading .admin-member-nickname-edit { min-height: 28px; padding: 3px 10px; font-size: 12px; }
+.admin-member-code { color: #8392ae; }
+.admin-member-code::before { content: '·'; margin-right: 8px; }
+.admin-dialog .admin-member-nickname-error { margin: 8px 0 0; color: #b33c51; }
+#member-nickname-dialog input { width: 100%; min-width: 0; border: 1px solid #d5deed; border-radius: 6px; background: #fff; padding: 10px 12px; color: #17346f; font: inherit; }
 .admin-preserve-text { white-space: pre-wrap; }
 .admin-muted { color: #8392ae; font-size: 12px; }
 .admin-sort-link { display: inline-flex; align-items: center; gap: 4px; color: inherit; font-weight: inherit; }
@@ -618,6 +647,10 @@ td.admin-table-empty, .admin-management-table td.admin-table-empty, .admin-distr
 .admin-check input { width: auto; }
 .admin-member-detail-section { margin-top: 16px; }
 .admin-member-detail-section > p { display: flex; justify-content: space-between; gap: 20px; margin: 0; padding: 10px 0; border-top: 1px solid #edf0f6; font-size: 13px; }
+@media (max-width: 900px) {
+    .admin-member-detail-card dl { grid-template-columns: 140px minmax(0, 1fr); }
+    .admin-member-detail-card dd:nth-child(2) { grid-column: auto; }
+}
 .admin-placeholder-card { display: grid; place-items: center; min-height: 360px; padding: 40px; border: 1px solid #e2e8f2; border-radius: 9px; background: #fff; color: #7185ad; text-align: center; }
 .admin-placeholder-card > span { font-size: 42px; color: #9d7aee; }
 .admin-placeholder-card h2 { margin: 10px 0 0; color: #18356e; }

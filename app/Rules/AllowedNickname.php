@@ -13,7 +13,10 @@ class AllowedNickname implements ValidationRule
     private ?array $restrictedRules = null;
     private ?array $registeredNames = null;
 
-    public function __construct(private readonly ?string $unchangedNickname = null)
+    public function __construct(
+        private readonly ?string $unchangedNickname = null,
+        private readonly bool $allowRegisteredName = false,
+    )
     {
     }
 
@@ -35,7 +38,7 @@ class AllowedNickname implements ValidationRule
             }
         }
 
-        if ($value === $this->unchangedNickname) {
+        if ($this->allowRegisteredName || $value === $this->unchangedNickname) {
             return;
         }
         $normalized = self::normalizeName($value);

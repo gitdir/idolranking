@@ -159,6 +159,9 @@ $sourceRoot = Join-Path $tempRoot 'source'
 $logRoot = Join-Path $tempRoot 'logs'
 $logPath = Join-Path $logRoot "deploy-$($Commit.ToLowerInvariant())-$runId.log"
 $transcriptStarted = $false
+$stageRoot = $null
+$stageCreated = $false
+$StageCleanupScript = Join-Path $PSScriptRoot 'cleanup-stage.sh'
 
 if ($DryRun) {
     Write-Host "Validated release commit: $($Commit.ToLowerInvariant())"
@@ -309,6 +312,7 @@ try {
     $stageBuild = "$stageRoot/build"
     $remoteMkdir = "umask 077 && mkdir -m 700 -- $stageRoot"
     Invoke-RemoteCommand -Command $remoteMkdir
+    $stageCreated = $true
 
     $scpOptions = @(
         '-r', '-P', '65002', '-i', $SshKey,
@@ -355,18 +359,30 @@ try {
         }
     }
     Invoke-RemoteScript -ScriptPath $RemoteScript -Arguments $remoteArgs -AllocateTty:$false
-    Write-Host "Deployment completed for $($Commit.ToLowerInvariant()). Private staged source remains at $stageRoot."
+    Write-Host "Deployment completed for $($Commit.ToLowerInvariant())."
 }
 catch {
     Write-Error $_
     exit 1
 }
 finally {
+    if ($stageCreated -and $stageRoot) {
+        try {
+            Invoke-RemoteScript -ScriptPath $StageCleanupScript -Arguments @($stageRoot) -AllocateTty:$false
+        } catch {
+            Write-Warning "Could not remove the current private staging directory $stageRoot`: $($_.Exception.Message)"
+        }
+    }
     if ($transcriptStarted) {
         try { Stop-Transcript | Out-Null } catch { }
     }
     # Remove only the unique temporary source archive created by this invocation.
     if ($tempRoot -and (Test-Path -LiteralPath $tempRoot) -and $tempRoot.StartsWith([System.IO.Path]::GetTempPath(), [System.StringComparison]::OrdinalIgnoreCase) -and (Split-Path -Leaf $tempRoot) -match '^idolranking-deploy-[0-9a-f]{40}-[0-9a-f]{32}$') {
-        try { Remove-Item -LiteralPath $tempRoot -Recurse -Force } catch { Write-Warning 'Could not remove the unique temporary build directory.' }
+        try {
+            # Windows PowerShell 5.1 cannot remove npm cache paths beyond MAX_PATH.
+            [System.IO.Directory]::Delete(('\\?\' + [System.IO.Path]::GetFullPath($tempRoot)), $true)
+        } catch {
+            Write-Warning "Could not remove the unique temporary build directory $tempRoot`: $($_.Exception.Message)"
+        }
     }
 }

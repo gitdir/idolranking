@@ -56,7 +56,8 @@ class HeartVotingTest extends TestCase
             ['idol_idx' => 11, 'language_code' => 'th', 'localized_name' => 'ทไวซ์'],
             ['idol_idx' => 11, 'language_code' => 'vi', 'localized_name' => ' '],
         ]);
-        $names = ['ko' => '트와이스', 'ja' => 'トゥワイス', 'th' => 'ทไวซ์'];
+        // Public names use Korean in ko and the canonical English name in other locales.
+        $names = ['ko' => '트와이스'];
         $vote = ['idol_idx' => 11, 'heart_amount' => 1, 'request_key' => 'localized-vote-0001'];
 
         $this->withSession(['member_idx' => 1, 'locale' => 'en'])->postJson('/votes', $vote)

@@ -308,7 +308,7 @@ class GetHeartsTest extends TestCase
             ->assertSee('id="invite-friends-dialog"', false)
             ->assertSee('data-referral-copy', false)
             ->assertSee('data-referral-copy-status', false)
-            ->assertSee('data-invite-share="kakao"', false)
+            ->assertSee('href="https://twitter.com/intent/tweet?url='.rawurlencode(url('/?ref=HeartMember7')), false)
             ->assertSee('value="'.url('/?ref=HeartMember7').'" readonly data-referral-url', false);
         $this->assertSame(1, substr_count($memberPage->getContent(), 'id="invite-friends-dialog"'));
 
@@ -340,7 +340,7 @@ class GetHeartsTest extends TestCase
         $checkIn = DB::table('daily_check_ins')->where('member_idx', 7)->first();
         $this->assertContains((int) $history->amount, [174, 175, 176]);
         $this->assertSame('daily_attendance', $history->reason);
-        $this->assertSame('daily_attendance:7:'.now('UTC')->toDateString(), $history->operation_key);
+        $this->assertSame('daily_attendance:7:'.\App\Support\BusinessTime::today(), $history->operation_key);
         $this->assertSame((int) $history->amount, (int) $checkIn->awarded_hearts);
         $this->assertSame('A lovely day with my favorite group.', $checkIn->content);
         $this->assertSame('en', $checkIn->language_code);
@@ -393,7 +393,7 @@ class GetHeartsTest extends TestCase
             ->update(['min_heart_amount' => 0, 'max_heart_amount' => 0]);
         $zero = $this->withSession($session)->postJson('/get-hearts/daily-check-in', ['content' => 'Zero boundary', 'language_code' => 'en']);
         $zero->assertOk()->assertJsonPath('data.amount', 0)->assertJsonPath('data.progress', 1);
-        $this->assertDatabaseHas('heart_histories', ['amount' => 0, 'operation_key' => 'daily_attendance:7:'.now('UTC')->toDateString()]);
+        $this->assertDatabaseHas('heart_histories', ['amount' => 0, 'operation_key' => 'daily_attendance:7:'.\App\Support\BusinessTime::today()]);
 
         $this->travelTo(now('UTC')->addDay());
         DB::table('heart_reward_settings')->where('action_code', 'daily_attendance')

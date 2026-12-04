@@ -11,7 +11,7 @@ class AdminDummyMemberManagementTest extends TestCase
     private function database(): void
     {
         DB::statement('CREATE TABLE site_settings (setting_key TEXT PRIMARY KEY, setting_value TEXT)');
-        DB::statement('CREATE TABLE fan_gardens (idx INTEGER PRIMARY KEY AUTOINCREMENT, member_idx INTEGER UNIQUE, background_inventory_idx INTEGER, created_at TEXT, updated_at TEXT)');
+        $this->createMemberFanGardenTables();
         if (! in_array('sqlite', \PDO::getAvailableDrivers(), true)) {
             $this->markTestSkipped('The isolated dummy member tests require pdo_sqlite.');
         }
@@ -40,6 +40,56 @@ class AdminDummyMemberManagementTest extends TestCase
             'password' => 'DummyPass123',
             'password_confirmation' => 'DummyPass123',
         ], $overrides);
+    }
+
+    public function test_real_admin_can_assign_a_reserved_nickname_but_other_nickname_rules_still_apply(): void
+    {
+        $this->database();
+        DB::statement('ALTER TABLE idols ADD COLUMN english_name TEXT');
+        DB::table('idols')->insert(['idx' => 10, 'name' => '방탄소년단', 'english_name' => 'BTS', 'type' => 'group', 'status' => 'active']);
+        DB::table('restricted_nicknames')->insert(['word' => 'blocked', 'match_type' => 'contains', 'is_enabled' => 1]);
+        $route = route('admin.members.nickname', 2);
+
+        $this->patch($route, ['nickname' => 'BTS'])->assertRedirect();
+        $this->withSession(['member_idx' => 2])->patch($route, ['nickname' => 'BTS'])->assertForbidden();
+        DB::table('members')->where('idx', 1)->update(['is_dummy' => 1]);
+        $this->withSession(['member_idx' => 1])->patch($route, ['nickname' => 'BTS'])->assertForbidden();
+        DB::table('members')->where('idx', 1)->update(['is_dummy' => 0]);
+
+        $this->withSession(['member_idx' => 1])->from(route('admin.members.show', 2))
+            ->patch($route, ['nickname' => ' BTS '])->assertRedirect(route('admin.members.show', 2));
+        $this->assertDatabaseHas('members', ['idx' => 2, 'nickname' => 'BTS']);
+        $this->assertDatabaseHas('admin_activity_logs', [
+            'actor_member_idx' => 1, 'action' => 'member_nickname_changed', 'target_type' => 'member',
+            'target_idx' => 2, 'summary' => 'normal_user → BTS',
+        ]);
+        $this->assertNotNull(DB::table('admin_activity_logs')->where('action', 'member_nickname_changed')->value('created_at'));
+        $this->get(route('admin.members.show', 2))->assertOk()
+            ->assertSee('data-open-admin-dialog="member-nickname-dialog"', false)
+            ->assertSee('value="BTS"', false)->assertSee('normal_user → BTS');
+        $this->get(route('admin.activity-logs.index'))->assertOk()->assertSee('닉네임 수정');
+        $this->patch($route, ['nickname' => 'BTS'])->assertRedirect(route('admin.members.show', 2));
+        $this->assertSame(1, DB::table('admin_activity_logs')->where('action', 'member_nickname_changed')->count());
+
+        foreach (['admin_user', 'x', str_repeat('가', 21), 'blocked-name'] as $nickname) {
+            $this->withSession(['member_idx' => 1])->patch($route, ['nickname' => $nickname])
+                ->assertSessionHasErrors('nickname');
+        }
+        $this->assertDatabaseHas('members', ['idx' => 2, 'nickname' => 'BTS']);
+        $this->assertSame(1, DB::table('admin_activity_logs')->where('action', 'member_nickname_changed')->count());
+
+        DB::statement('CREATE TABLE idol_localizations (idol_idx INTEGER, language_code TEXT, localized_name TEXT)');
+        DB::table('idol_localizations')->insert(['idol_idx' => 10, 'language_code' => 'ja', 'localized_name' => '防弾少年団']);
+        $this->assertTrue(\Illuminate\Support\Facades\Validator::make(
+            ['nickname' => '防弾少年団'], ['nickname' => [new \App\Rules\AllowedNickname]],
+        )->fails());
+        $this->withSession(['member_idx' => 1])->patch($route, ['nickname' => '防弾少年団'])
+            ->assertRedirect(route('admin.members.show', 2));
+        $this->assertDatabaseHas('members', ['idx' => 2, 'nickname' => '防弾少年団']);
+        $this->assertDatabaseHas('admin_activity_logs', [
+            'actor_member_idx' => 1, 'action' => 'member_nickname_changed',
+            'target_idx' => 2, 'summary' => 'BTS → 防弾少年団',
+        ]);
     }
 
     public function test_members_show_the_google_icon_only_for_linked_accounts(): void

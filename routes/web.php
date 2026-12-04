@@ -392,6 +392,7 @@ Route::prefix('admin')->name('admin.')->middleware(RequireAdmin::class)->group(f
     Route::get('/members/dummy/create', [AdminMemberController::class, 'createDummy'])->name('members.dummy.create');
     Route::post('/members/dummy', [AdminMemberController::class, 'storeDummy'])->name('members.dummy.store');
     Route::get('/members/{idx}', [AdminMemberController::class, 'show'])->whereNumber('idx')->name('members.show');
+    Route::patch('/members/{idx}/nickname', [AdminMemberController::class, 'updateNickname'])->whereNumber('idx')->name('members.nickname');
     Route::put('/members/{idx}/favorites', [AdminMemberController::class, 'updateFavorites'])->whereNumber('idx')->name('members.favorites');
     Route::patch('/members/{idx}/status', [AdminMemberController::class, 'updateStatus'])->whereNumber('idx')->name('members.status');
     Route::get('/activity-logs', AdminActivityLogController::class)->name('activity-logs.index');
