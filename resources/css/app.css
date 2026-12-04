@@ -835,7 +835,7 @@ a.fan-post-image-link, a.post-statistics, .post-preview a { cursor: pointer; tex
 .post-author span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 700; line-height: 1.2; }
 .admin-dummy-nickname, .admin-dummy-nickname > span:not(.country-flag) { color: #0ee647 !important; }
 .fan-post-author-badge { display: inline-block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 5px; border: 1px solid #e5eaf2; border-radius: 999px; background: #f7f9fc; color: #66758e; font-size: 9px; font-weight: 600; line-height: 1.2; }
-.fan-post-card-language-badge { position: absolute; top: 7px; right: 7px; z-index: 1; padding: 4px 6px; border-radius: 5px; background: rgba(255, 255, 255, .9); color: #354e7b; font-size: 10px; font-weight: 700; line-height: 1; pointer-events: none; }
+.fan-post-card-language-badge { position: absolute; top: 7px; right: 7px; z-index: 1; padding: 3px 5px; border-radius: 5px; background: rgba(255, 255, 255, .9); color: #354e7b; font-size: 9px; font-weight: 700; line-height: 1; pointer-events: none; }
 @media (min-width: 768px) {
     .fan-posts--my-page .fan-post-card-language-badge, .fan-posts--member .fan-post-card-language-badge { padding: 0; border-radius: 0; background: transparent; }
 }
@@ -2028,78 +2028,135 @@ html.heart-vote-open { overflow: hidden; }
 .sign-in-options .sign-in-text-link { color: #087fff; }
 
 /* My Page profile preview. */
-.my-page-title { position: relative; padding: 8px 0 22px; }
+.my-page { display: grid; gap: 16px; }
+.my-page-title { position: relative; padding: 8px 0 22px; margin-bottom: -16px; }
 .my-page-title h1 { display: flex; align-items: center; gap: 12px; margin: 0; font-size: 28px; font-weight: 800; line-height: 1.2; color: #10205b; }
 .my-page-title h1 svg { width: 28px; height: 35px; color: #ffaddc; }
-.my-page-title p { margin: 6px 0 0; color: #8394c5; font-size: 18px; }
-.my-page-decoration { position: absolute; right: 0; top: 4px; width: 180px; height: 112px; color: #f6d9fa; opacity: .65; pointer-events: none; }
-/* My Page preserves the shared full-page card width while fitting five cards. */
-.my-page-content { width: calc((100% - 72px) / 7 * 5 + 48px); margin-inline: auto; }
+.my-page-upper { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.my-page-activity, .my-page-posts { --panel-inset: 20px; min-width: 0; padding: 0 var(--panel-inset) 16px; border: 1px solid #dfe6f4; border-radius: 12px; background: #fff; }
 .fan-posts--my-page .fan-post-grid, .fan-posts--member .fan-post-grid { --fan-post-columns: 5; }
-@media (min-width: 1200px) and (max-width: 1399px) {
-    /* Latest Fan Posts uses 6 columns at this breakpoint. */
-    .my-page-content { width: calc((100% - 60px) / 6 * 5 + 48px); }
+/* Retain the width of the five-column card grid inside the full-width panel. */
+@media (min-width: 1200px) {
+    .my-page-posts .fan-post-grid { width: calc((100% + 2 * var(--panel-inset) + 2px - 60px) / 6 * 5 + 48px); }
+}
+@media (min-width: 1400px) {
+    .my-page-posts .fan-post-grid { width: calc((100% + 2 * var(--panel-inset) + 2px - 72px) / 7 * 5 + 48px); }
 }
 @media (max-width: 1199px) {
-    /* The shared list already uses 5 columns from 960px to 1199px. */
-    .my-page-content { width: 100%; }
+    .my-page-posts .fan-post-grid { margin-inline: calc(-1 * var(--panel-inset)); column-gap: 11.5px; }
 }
 @media (max-width: 959px) {
+    .my-page-upper { grid-template-columns: minmax(0, 1fr); }
     .fan-posts--my-page .fan-post-grid, .fan-posts--member .fan-post-grid { --fan-post-columns: 2; }
+    .my-page-posts .fan-post-grid { column-gap: 10px; }
 }
-.my-profile { width: 100%; padding: 24px 8px 8px; background: linear-gradient(120deg, #fff3f9, #fcf4fd); border: 1px solid #fbe5f2; border-radius: 12px; }
-.my-profile > h2 { margin: 0 14px 3px; font-size: 25px; font-weight: 700; color: #ff168a; }
-.my-profile-description { margin: 0 14px 18px; color: #8698c6; font-size: 15px; line-height: 1.5; }
-.my-profile-columns { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 28px; padding: 12px 16px 18px; background: rgba(255,255,255,.85); border-radius: 12px; }
+.my-profile { display: flex; flex-direction: column; min-width: 0; padding: 16px 8px 8px; background: linear-gradient(120deg, #fff3f9, #fcf4fd); border: 1px solid #fbe5f2; border-radius: 12px; }
+.my-profile > h1 { margin: 0 12px 3px; font-size: 24px; font-weight: 700; color: #ff168a; }
+.my-profile-description { margin: 0 12px 12px; color: #526b9f; font-size: 14px; line-height: 1.5; }
+.my-profile-columns { display: grid; flex: 1; align-items: start; grid-template-columns: minmax(0, 28%) minmax(0, 1fr); gap: 16px; padding: 8px 12px 12px; background: rgba(255,255,255,.55); border-radius: 10px; }
 .my-profile-picture { text-align: center; padding-top: 18px; }
-.my-profile-avatar { position: relative; width: 200px; margin: 0 auto 16px; }
-.my-profile-avatar > img { display: block; width: 200px; height: 200px; object-fit: cover; border-radius: 50%; }
-.my-profile-camera { position: absolute; right: 12px; bottom: 4px; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 10px; border: 4px solid #fff; border-radius: 50%; background: #eef1fa; color: #6a789e; cursor: pointer; }
+.my-profile-avatar { position: relative; width: min(100%, 156px); margin: 0 auto 12px; }
+.my-profile-avatar > img { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; border-radius: 50%; }
+.my-profile-camera { position: absolute; right: 6px; bottom: 4px; display: grid; place-items: center; width: 36px; height: 36px; padding: 5px; border: 3px solid #fff; border-radius: 50%; background: #eef1fa; color: #526b9f; cursor: pointer; }
 .my-profile-camera svg { display: block; width: 22px; height: 22px; margin: 0; }
-.my-profile-upload { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 42px; min-width: 190px; padding: 8px 16px; border: 1px solid #ff71bb; border-radius: 7px; color: #ff218f; background: #fff; cursor: pointer; }
-.my-profile-upload svg { width: 21px; height: 21px; }
-.my-profile-image-actions { display: flex; justify-content: center; gap: 8px; margin-top: 10px; }
+.my-profile-upload { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; width: min(100%, 156px); padding: 5px 6px; border: 1px solid #ff71bb; border-radius: 7px; color: #ff218f; background: #fff; cursor: pointer; font-size: 13px; overflow-wrap: anywhere; }
+.my-profile-upload svg { width: 18px; height: 18px; flex: none; }
+.my-profile-image-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 10px; }
 .my-profile-image-actions[hidden] { display: none; }
 .my-profile-image-actions button { min-height: 34px; padding: 6px 11px; border: 1px solid #d9e2f2; border-radius: 6px; background: #fff; color: #516b9e; font-size: 12px; font-weight: 700; cursor: pointer; }
 .my-profile-image-actions button:first-child { border-color: #ff9bc8; color: #ff218f; }
 .my-profile-image-help { margin: 9px 0 0; font-size: 12px; line-height: 1.5; color: #899cca; }
 .my-profile-details { min-width: 0; }
-.my-hearts { display: flex; align-items: center; gap: 0; padding: 9px 14px; min-height: 56px; border: 1px solid #ffdef0; border-radius: 8px; background: #fff9fd; margin-bottom: 14px; font-weight: 700; }
-.my-balance-item { display: flex; flex: 1 1 100%; min-width: 0; align-items: center; gap: 6px; white-space: nowrap; }
+.my-hearts { display: flex; align-items: center; padding: 6px 10px; min-height: 44px; border: 1px solid #ffdef0; border-radius: 8px; background: #fff4fa; margin-bottom: 10px; font-weight: 700; }
+.my-balance-item { display: flex; flex: 1 1 100%; min-width: 0; align-items: center; gap: 6px; }
 .my-balance-item-heading, .my-balance-item-values { display: contents; }
 .my-balance-item--hearts { padding-right: 0; border-right: 0; }
-.my-hearts-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: #ffe7f5; color: #ff3b9a; }
-.my-hearts-icon svg { width: 23px; height: 23px; }
+.my-hearts-icon { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; background: #ffe7f5; color: #ff3b9a; }
+.my-hearts-icon svg { width: 18px; height: 18px; }
 .my-balance-item--hearts strong { margin-left: auto; color: #ff168a; font-size: 26px; }
-.my-profile-stats { margin: 0 0 14px; }
-.my-profile-form { display: grid; gap: 15px; }
-.my-profile-field { display: grid; grid-template-columns: 118px minmax(0, 1fr); gap: 12px; align-items: start; }
-.my-profile-field > label { padding-top: 11px; font-size: 14px; font-weight: 600; }
+.my-profile-details .my-profile-stats { margin: 0 0 8px; padding: 0; border-top: 0; }
+.my-profile-stats .member-post-stat { min-height: 66px; gap: 4px; padding-inline: 4px; overflow-wrap: anywhere; }
+.my-profile-stats .member-post-stat svg { width: 21px; height: 21px; flex-basis: 21px; }
+.my-profile-form { display: grid; align-content: start; gap: 9px; }
+.my-profile-details { display: grid; align-content: start; gap: 9px; }
+.my-profile-field { display: grid; grid-template-columns: minmax(0, 24%) minmax(0, 1fr); gap: 8px; align-items: start; }
+.my-profile-field > label { padding-top: 8px; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
 .my-profile-field > label span { color: #ff168a; }
-.my-profile-field input, .my-profile-field select, .my-profile-field textarea { width: 100%; min-width: 0; min-height: 40px; padding: 9px 12px; border: 1px solid #e0e7f6; border-radius: 7px; background: #fcfdff; color: #354d88; font: inherit; font-size: 14px; }
+.my-profile-field input, .my-profile-field select, .my-profile-field textarea { width: 100%; min-width: 0; min-height: 34px; padding: 6px 9px; border: 1px solid #e0e7f6; border-radius: 7px; background: #fcfdff; color: #354d88; font: inherit; font-size: 13px; }
 .my-profile-field textarea { resize: vertical; line-height: 1.5; }
 .my-profile-field input[readonly] { background: #edf0f8; color: #8a9ecb; }
 .my-profile-nickname { display: flex; gap: 8px; }
-.my-profile-nickname button { flex-shrink: 0; padding: 8px 16px; border: 1px solid #ff7cc2; border-radius: 7px; background: #fff9fc; color: #ff168a; font-size: 14px; }
+.my-profile-nickname button { flex: 0 0 auto; max-width: 50%; padding: 5px 8px; border: 1px solid #ff7cc2; border-radius: 7px; background: #fff9fc; color: #ff168a; font-size: 13px; overflow-wrap: anywhere; }
 .my-profile-nickname-result { margin: 6px 0 0; color: #d84772; font-size: 12px; }
 .my-profile-nickname-result.is-available { color: #298260; }
 .my-profile-count { display: block; text-align: right; color: #8b9dcc; font-size: 12px; }
 #profile-email-help { margin: 6px 0 0; color: #8b9dcc; font-size: 12px; }
-.my-profile-actions { display: flex; gap: 12px; }
-.my-profile-actions button { flex: 1; min-height: 44px; border: 1px solid #dde3f7; border-radius: 7px; background: #e9edfb; color: #23376e; font-size: 14px; }
+.my-profile-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; width: min(100%, 330px); justify-self: end; }
+.my-profile-actions button { min-height: 38px; padding: 5px 8px; border: 1px solid #dde3f7; border-radius: 7px; background: #e9edfb; color: #23376e; font-size: 13px; font-weight: 700; overflow-wrap: anywhere; }
 .my-profile-actions button:first-child { border-color: #ff399a; background: #ff399a; color: white; }
-/* No inset: the heading, final card and Profile share the calculated container edges. */
-.my-page .my-page-content > .fan-posts { margin-top: 8px; padding: 16px 0 8px; }
-.my-posts-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+.my-favorite-idols { min-width: 0; margin: 24px 12px 4px; padding-top: 24px; border-top: 1px solid #eadfec; }
+.my-favorite-error { margin: 6px 0 0; color: #d84772; font-size: 12px; }
+.my-favorite-heading { margin-bottom: 12px; }
+.my-favorite-heading h2 { margin: 0; font-size: 14px; font-weight: 700; }
+.my-favorite-heading p { margin: 4px 0 0; color: #617294; font-size: 12px; }
+.my-favorite-slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.my-favorite-slot { position: relative; min-width: 0; aspect-ratio: 1 / 1; border: 1px solid #ead5e9; border-radius: 9px; background: #fff9fd; }
+.my-favorite-slot [data-favorite-add], .my-favorite-selection { display: grid; justify-items: center; align-content: center; gap: 4px; width: 100%; height: 100%; padding: 5px; overflow-wrap: anywhere; text-align: center; font-size: 12px; }
+.my-favorite-selection { grid-template-rows: minmax(0, 1fr) auto; align-content: stretch; gap: 8px; padding: 12px; }
+.my-favorite-selection img { width: 100%; height: 100%; min-height: 0; }
+.my-favorite-selection > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.my-favorite-slot [hidden] { display: none; }
+.my-favorite-slot button { border: 0; background: transparent; cursor: pointer; }
+.my-favorite-slot [data-favorite-add] { height: 100%; color: #6f6380; }
+.my-favorite-slot [data-favorite-add] svg { width: 20px; height: 20px; color: #b483ad; }
+.my-favorite-selection img, [data-favorite-results] img { border-radius: 6px; object-fit: cover; }
+.my-favorite-selection [data-favorite-remove] { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border-radius: 50%; background: #fff; color: #6f6380; box-shadow: 0 1px 5px rgba(16, 32, 91, .15); }
+.my-favorite-selection button svg { width: 14px; height: 14px; }
+.favorite-idol-dialog { width: min(420px, calc(100% - 32px)); max-width: 420px; max-height: calc(100dvh - 32px); overflow: hidden; border-radius: 16px; }
+.favorite-idol-dialog h2 { margin: 0; font-size: 18px; }
+.favorite-idol-dialog .search-dialog-header form { margin: 0; }
+.favorite-idol-search-row { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.favorite-idol-dialog .search-dialog-input-wrap { flex: 1; min-width: 0; }
+.favorite-idol-search-button { flex: none; min-height: 42px; padding: 6px 14px; border: 0; border-radius: 8px; background: var(--pink); color: white; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.favorite-idol-result-area { min-height: 230px; max-height: min(52dvh, 390px); overflow-y: auto; margin-top: 12px; }
+.favorite-idol-dialog [role="status"] { margin: 72px 0; color: #7185b4; font-size: 13px; text-align: center; }
+.favorite-idol-dialog [hidden] { display: none; }
+.favorite-idol-guidance { display: grid; justify-items: center; align-content: center; gap: 10px; min-height: 230px; color: #8c98b4; text-align: center; }
+.favorite-idol-guidance svg { width: 42px; height: 42px; }
+.favorite-idol-guidance p { margin: 0; font-size: 13px; }
+.favorite-idol-results { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+[data-favorite-results] button { display: flex; align-items: center; gap: 10px; min-width: 0; width: 100%; padding: 10px; border: 1px solid #e0e7f6; border-radius: 9px; background: #fff; color: inherit; text-align: start; cursor: pointer; }
+[data-favorite-results] button:disabled { opacity: .5; cursor: default; }
+[data-favorite-results] button:not(:disabled):hover { background: #fff3f9; }
+[data-favorite-results] img { flex: none; width: 72px; height: 72px; }
+[data-favorite-results] span { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 479px) {
+    .favorite-idol-results { grid-template-columns: minmax(0, 1fr); }
+}
+[data-favorite-results] small { display: block; color: #617294; }
+.my-profile-password { justify-self: end; background: none; border: 0; padding: 0; color: #526b9f; font-size: 12px; text-decoration: underline; }
+.my-page-posts .fan-posts { padding-top: 12px; }
+.my-posts-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+.my-posts-description { margin: 4px 0 14px; color: #526b9f; font-size: 14px; }
+.my-posts-empty-icon { display: block; width: 48px; height: 48px; margin: 18px auto 0; color: #a5b2e2; }
+.my-page-posts .fan-post-empty { margin: 0; padding: 12px 8px; text-align: center; }
+.my-posts-empty-action { margin: 0 0 10px; text-align: center; }
+.my-posts-empty-action a { width: auto; max-width: 100%; background: #fff; color: var(--pink); text-decoration: none; white-space: normal; overflow-wrap: anywhere; }
 .my-posts-heading h2 { margin: 0; font-size: 24px; font-weight: 700; }
 .my-posts-heading :is(a, button) { display: inline-flex; align-items: center; gap: 3px; border: 0; background: none; color: #ff168a; font-size: 14px; text-decoration: none; }
 .my-posts-heading svg { width: 14px; height: 14px; }
-.my-page-lower-tabs { display: flex; gap: 10px; margin-top: 24px; border-bottom: 1px solid #dfe6f4; }
-#my-page-lower-tabs { scroll-margin-top: 78px; }
-@media (max-width: 1199px) { #my-page-lower-tabs { scroll-margin-top: 140px; } }
-.my-page-lower-tabs a { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 7px 22px 10px; border-bottom: 2px solid transparent; color: #7185b4; font-size: 16px; font-weight: 600; text-decoration: none; white-space: nowrap; }
-.my-page-lower-tabs a.is-active { border-bottom-color: #ff168a; color: #ff168a; }
-.my-page-lower-tabs svg { width: 22px; height: 22px; flex: none; }
+.my-page-tabs { display: flex; flex-wrap: wrap; gap: 10px; border-bottom: 1px solid #dfe6f4; }
+#my-page-lower-tabs, #my-page-posts { scroll-margin-top: 78px; }
+@media (max-width: 1199px) { #my-page-lower-tabs, #my-page-posts { scroll-margin-top: 140px; } }
+.my-page-tabs a { display: inline-flex; align-items: center; gap: 8px; min-width: 0; min-height: 48px; padding: 7px 16px 9px; border-bottom: 2px solid transparent; color: #526b9f; font-size: 16px; font-weight: 700; text-decoration: none; overflow-wrap: anywhere; }
+.my-page-tabs a.is-active { border-bottom-color: #ff168a; color: #ff168a; }
+.my-page-tabs svg { width: 20px; height: 20px; flex: none; }
+.my-page-activity :is(.my-heart-history, .my-invites) { margin: 0; padding: 18px 0 0; border: 0; }
+.my-page-activity .my-invites-top { flex-direction: column; align-items: stretch; gap: 10px; }
+.my-page-activity .my-invites-summary { width: 100%; }
+.my-page-activity .my-invites-row { grid-template-columns: minmax(0, 10%) minmax(0, 25%) minmax(0, 1fr) minmax(0, 23%); }
+.my-page-activity .my-invites-row > * { white-space: normal; overflow-wrap: anywhere; }
+.my-page-activity .my-heart-history-head { overflow-wrap: anywhere; }
 .my-heart-history { min-width: 0; margin-top: 14px; padding: 16px 18px 20px; border: 1px solid #dfe6f4; border-radius: 10px; }
 .my-heart-history h2 { margin: 0 0 8px; color: #10205b; font-size: 24px; }
 .my-heart-history-note { margin: -2px 0 10px; color: #8293bd; font-size: 12px; }
@@ -2160,9 +2217,10 @@ html.heart-vote-open { overflow: hidden; }
     .my-heart-history-row time { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; line-height: 1.2; }
 }
 @media (max-width: 479px) {
-    .my-page-lower-tabs { gap: 0; overflow-x: auto; overflow-y: hidden; }
-    .my-page-lower-tabs a { flex: 0 0 auto; justify-content: center; gap: 6px; padding-inline: 13px; font-size: 13px; }
-    .my-page-lower-tabs svg { width: 18px; height: 18px; }
+    .my-page-activity, .my-page-posts { --panel-inset: 10px; }
+    .my-page-tabs { gap: 4px; }
+    .my-page-tabs a { gap: 6px; min-height: 44px; padding-inline: 10px; font-size: 14px; }
+    .my-page-tabs svg { width: 18px; height: 18px; }
     .my-heart-history { padding: 14px 8px 18px; }
     .my-heart-history h2 { font-size: 20px; }
     .my-heart-history-row { grid-template-columns: minmax(0, 100px) minmax(0, 1fr) minmax(62px, auto); gap: 5px; font-size: 11px; }
@@ -2186,10 +2244,7 @@ html.heart-vote-open { overflow: hidden; }
     .my-invites-reward { font-size: 12px; }
 }
 @media (max-width: 767px) {
- .my-profile-columns { grid-template-columns: minmax(0, 1fr); gap: 24px; }
- .my-page-title h1 { font-size: 28px; }
- .my-page-title p { font-size: 15px; }
- .my-page-decoration { width: 100px; opacity: .3; }
+ .my-profile-columns { grid-template-columns: minmax(0, 1fr); gap: 16px; }
 }
 @media (max-width: 479px) {
  .my-profile-field { grid-template-columns: minmax(0, 1fr); gap: 6px; }
@@ -2883,11 +2938,11 @@ html.invite-friends-open { overflow: hidden; }
     .idol-detail .idol-detail-metrics dd { font-size: 22px; }
     .idol-detail .idol-detail-metrics dd svg { width: 22px; height: 22px; }
 
-    .fan-posts .post-author-name-link > span { font-size: 15px; }
-    .fan-posts .post-author-name-link .country-flag { width: 21px; height: 15px; flex-basis: 21px; transform: none; }
-    :is(.rankings ~ .fan-posts, .fan-posts--global, .fan-posts--detail, .fan-posts--member) .post-author-name-link > span { font-size: 16px; }
-    :is(.rankings ~ .fan-posts, .fan-posts--global, .fan-posts--detail, .fan-posts--member, .fan-posts--my-page) .post-author-name-link .country-flag { width: 22px; height: 16px; flex-basis: 22px; }
-    .fan-posts .fan-post-card-language-badge { font-size: 13px; }
+    .fan-posts .post-author-name-link > span { font-size: 13px; }
+    .fan-posts .post-author-name-link .country-flag { width: 20px; height: 14px; flex-basis: 20px; transform: none; }
+    :is(.rankings ~ .fan-posts, .fan-posts--global, .fan-posts--detail, .fan-posts--member) .post-author-name-link > span { font-size: 14px; }
+    :is(.rankings ~ .fan-posts, .fan-posts--global, .fan-posts--detail, .fan-posts--member, .fan-posts--my-page) .post-author-name-link .country-flag { width: 21px; height: 15px; flex-basis: 21px; }
+    .fan-posts .fan-post-card-language-badge { font-size: 12px; }
     .fan-posts .post-stat { font-size: 14px; }
     .fan-posts .post-stat svg { width: 14px; height: 14px; }
 }

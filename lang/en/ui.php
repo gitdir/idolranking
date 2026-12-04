@@ -1,6 +1,10 @@
 <?php
 
 $translations = [
+    'my_profile_cancel_changes' => 'Cancel changes',
+    'my_page_activity' => 'Heart and invite activity',
+    'my_page_posts_description' => 'Fan posts you’ve written.',
+    'nav_community' => 'Community',
     'instagram_original_post' => 'View original Instagram post',
     'delete_fan_post' => 'Delete Fan Post',
     'fan_post_deleted' => 'The Fan Post was deleted.',

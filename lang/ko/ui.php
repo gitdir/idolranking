@@ -1,6 +1,10 @@
 <?php
 
 $translations = [
+    'my_profile_cancel_changes' => '변경사항 취소',
+    'my_page_activity' => '하트 및 초대 활동',
+    'my_page_posts_description' => '내가 작성한 팬 포스트입니다.',
+    'nav_community' => '커뮤니티',
     'instagram_original_post' => 'Instagram 원본 게시물 보기',
     'delete_fan_post' => '팬 포스트 삭제',
     'fan_post_deleted' => '팬 포스트를 삭제했습니다.',

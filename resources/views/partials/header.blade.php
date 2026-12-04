@@ -78,7 +78,7 @@
                 @endforeach
                 <a class="drawer-category-link header-fan-posts" href="{{ route('fan-posts.index') }}" @if ($activeMainMenu === 'fan-posts') aria-current="page" @endif>
                     <svg class="drawer-category-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5Z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
-                    <span translate="no">{{ __('ui.fan_posts') }}</span>
+                    <span translate="no">{{ __('ui.nav_community') }}</span>
                     <svg class="drawer-category-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>
                 </a>
                 @if(config('features.quizzes'))

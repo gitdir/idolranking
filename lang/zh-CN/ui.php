@@ -2,6 +2,10 @@
 
 return array_merge(
     array (
+  'my_profile_cancel_changes' => '取消更改',
+  'my_page_activity' => '爱心和邀请记录',
+  'my_page_posts_description' => '你发布的粉丝帖子。',
+  'nav_community' => '社区',
   'instagram_original_post' => '查看 Instagram 原帖',
   'delete_fan_post' => '删除粉丝帖子',
   'fan_post_deleted' => '粉丝帖子已被删除。',

@@ -1,7 +1,9 @@
 import { initSquareImageCrop } from './square-image-crop';
+import { initFavoriteIdols } from './my-page-favorites';
 
 const profileForm = document.querySelector('.my-profile-form');
 if (profileForm) {
+    initFavoriteIdols();
     const bio = profileForm.querySelector('#profile-bio');
     const count = profileForm.querySelector('output');
     const updateCount = () => { count.textContent = `${Array.from(bio.value).length}/160`; };
@@ -77,19 +79,31 @@ if (profileForm) {
 
     const status = document.querySelector('#profile-update-status');
     const submit = profileForm.querySelector('button[type="submit"]');
+    const cancel = profileForm.querySelector('button[type="reset"]');
+    const country = profileForm.querySelector('#profile-country');
     let profilePending = false;
+    profileForm.addEventListener('reset', () => {
+        crop.clear();
+        checkedNickname = null;
+        nicknameResult.hidden = true;
+        nicknameResult.classList.remove('is-available', 'is-error');
+        status.hidden = true;
+        setTimeout(updateCount, 0);
+    });
     profileForm.addEventListener('submit', async (event) => {
         event.preventDefault();
         if (profilePending) return;
         profilePending = true;
         submit.disabled = true;
+        cancel.disabled = true;
         status.hidden = true;
+        const body = new FormData(profileForm);
         try {
             const response = await fetch(profileForm.action, {
                 method: 'POST',
                 credentials: 'same-origin',
                 headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-                body: new FormData(profileForm),
+                body,
             });
             const data = response.headers.get('content-type')?.includes('application/json') ? await response.json() : {};
             status.textContent = response.ok && data.success
@@ -97,7 +111,11 @@ if (profileForm) {
                 : data.message || 'Unable to update your profile. Please check the form and try again.';
             status.hidden = false;
             if (response.ok && data.success) {
-                checkedNickname = nicknameInput.value.trim();
+                checkedNickname = body.get('nickname').trim();
+                nicknameInput.defaultValue = checkedNickname;
+                for (const option of country.options) {
+                    option.defaultSelected = option.value === body.get('country_code');
+                }
                 if (data.data?.profile_image_url) {
                     savedImageUrl = data.data.profile_image_url;
                     preview.src = savedImageUrl;
@@ -113,6 +131,7 @@ if (profileForm) {
         } finally {
             profilePending = false;
             submit.disabled = false;
+            cancel.disabled = false;
         }
     });
 }

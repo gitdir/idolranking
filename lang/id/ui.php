@@ -2,6 +2,10 @@
 
 return array_merge(
     array (
+  'my_profile_cancel_changes' => 'Batalkan perubahan',
+  'my_page_activity' => 'Aktivitas Hati dan undangan',
+  'my_page_posts_description' => 'Unggahan penggemar yang kamu tulis.',
+  'nav_community' => 'Komunitas',
   'instagram_original_post' => 'Lihat postingan Instagram asli',
   'delete_fan_post' => 'Hapus Postingan Penggemar',
   'fan_post_deleted' => 'Unggahan penggemar tersebut telah dihapus.',

@@ -17,13 +17,16 @@ class MyPageTest extends TestCase
         $this->assertSame(':memory:', config('database.connections.sqlite.database'));
         $this->assertSame('sqlite', config('database.default'));
         // Test-only SQL, never applied to the application database.
-        DB::statement('CREATE TABLE members (idx INTEGER PRIMARY KEY, member_code TEXT UNIQUE, email TEXT, nickname TEXT, country_code TEXT, profile_image_path TEXT, referred_by_member_idx INTEGER, heart_balance INTEGER DEFAULT 0, password_hash TEXT, member_level INTEGER DEFAULT 1, is_dummy INTEGER DEFAULT 0, status TEXT DEFAULT \'active\', deleted_at TEXT, password_changed_at TEXT, created_at TEXT, updated_at TEXT)');
-        DB::statement('CREATE TABLE fan_posts (idx INTEGER PRIMARY KEY, fan_post_code TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT (\'Fp\' || hex(randomblob(5))), idol_idx INTEGER DEFAULT 1, member_idx INTEGER, title TEXT, media_type TEXT DEFAULT \'text\', language_code TEXT, image_path TEXT, youtube_video_id TEXT, content TEXT, view_count INTEGER DEFAULT 0, status TEXT DEFAULT \'published\', queued_at TEXT, published_at TEXT, deleted_at TEXT, created_at TEXT)');
+        DB::statement('CREATE TABLE members (idx INTEGER PRIMARY KEY, member_code TEXT UNIQUE, email TEXT, nickname TEXT, country_code TEXT, profile_image_path TEXT, favorite_idol_1_idx INTEGER, favorite_idol_2_idx INTEGER, favorite_idol_3_idx INTEGER, referred_by_member_idx INTEGER, heart_balance INTEGER DEFAULT 0, password_hash TEXT, member_level INTEGER DEFAULT 1, is_dummy INTEGER DEFAULT 0, status TEXT DEFAULT \'active\', deleted_at TEXT, password_changed_at TEXT, created_at TEXT, updated_at TEXT)');
+        DB::statement('CREATE TABLE fan_posts (idx INTEGER PRIMARY KEY, fan_post_code TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT (\'Fp\' || hex(randomblob(5))), idol_idx INTEGER DEFAULT 1, member_idx INTEGER, title TEXT, media_type TEXT DEFAULT \'text\', language_code TEXT, image_path TEXT, is_cover_excluded INTEGER DEFAULT 0, youtube_video_id TEXT, content TEXT, view_count INTEGER DEFAULT 0, status TEXT DEFAULT \'published\', queued_at TEXT, published_at TEXT, deleted_at TEXT, created_at TEXT)');
         DB::statement('CREATE TABLE fan_post_likes (fan_post_idx INTEGER, member_idx INTEGER, created_at TEXT)');
         DB::statement('CREATE TABLE fan_post_comments (idx INTEGER PRIMARY KEY, fan_post_idx INTEGER, status TEXT DEFAULT \'published\', deleted_at TEXT)');
         DB::statement('CREATE TABLE heart_histories (idx INTEGER PRIMARY KEY, member_idx INTEGER, actor_member_idx INTEGER, amount INTEGER, reason TEXT, operation_key TEXT, vote_idx INTEGER, created_at TEXT)');
         DB::statement('CREATE TABLE idol_votes (idx INTEGER PRIMARY KEY, idol_idx INTEGER)');
-        DB::statement('CREATE TABLE idols (idx INTEGER PRIMARY KEY, slug TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT (\'test-\' || lower(hex(randomblob(8)))), type TEXT, gender TEXT, name TEXT, english_name TEXT, status TEXT DEFAULT \'active\')');
+        DB::statement('CREATE TABLE idols (idx INTEGER PRIMARY KEY, slug TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT (\'test-\' || lower(hex(randomblob(8)))), type TEXT, gender TEXT, name TEXT, english_name TEXT, image_path TEXT, status TEXT DEFAULT \'active\')');
+        DB::statement('CREATE TABLE idol_group_members (individual_idx INTEGER, group_idx INTEGER)');
+        DB::statement('CREATE TABLE idol_localizations (idol_idx INTEGER, language_code TEXT, localized_name TEXT, description TEXT, agency TEXT, position TEXT, genre TEXT, leader TEXT)');
+        DB::statement('CREATE TABLE idol_name_aliases (idol_idx INTEGER, alias_name TEXT)');
         DB::table('idols')->insert(['idx' => 1, 'type' => 'individual', 'gender' => 'male']);
         DB::table('members')->insert([
             'idx' => 1, 'member_code' => 'memberCodeA1', 'email' => 'member@example.test', 'nickname' => 'member_one', 'country_code' => 'KR',
@@ -35,6 +38,54 @@ class MyPageTest extends TestCase
     private function payload(array $changes = []): array
     {
         return array_replace(['current_password' => 'Old-password1!', 'password' => 'New-password2!', 'password_confirmation' => 'New-password2!'], $changes);
+    }
+
+    public function test_profile_favorites_use_public_search_images_and_the_authenticated_members_slots(): void
+    {
+        $this->database();
+        DB::statement('CREATE TABLE heart_reward_settings (action_code TEXT, is_enabled INTEGER, heart_amount INTEGER, daily_limit INTEGER)');
+        DB::table('idols')->where('idx', 1)->update(['name' => 'Singer', 'english_name' => 'Singer']);
+        DB::table('idols')->insert([
+            ['idx' => 2, 'name' => 'Group Name', 'type' => 'group', 'status' => 'active'],
+            ['idx' => 3, 'name' => 'Hidden Singer', 'type' => 'individual', 'status' => 'inactive'],
+        ]);
+        DB::table('idol_group_members')->insert(['individual_idx' => 1, 'group_idx' => 2]);
+        DB::table('idol_name_aliases')->insert([
+            ['idol_idx' => 1, 'alias_name' => 'Stage Alias'],
+            ['idol_idx' => 3, 'alias_name' => 'Stage Alias'],
+        ]);
+        DB::table('idol_localizations')->insert(['idol_idx' => 2, 'language_code' => 'es', 'localized_name' => 'Nombre del grupo']);
+        DB::table('fan_posts')->insert([
+            'idx' => 90, 'member_idx' => 1, 'idol_idx' => 1, 'media_type' => 'image',
+            'image_path' => 'https://example.test/cover.jpg',
+        ]);
+        $search = '/my-page/favorite-idols/search';
+        $this->getJson($search.'?q=Stage')->assertUnauthorized();
+        $this->withSession(['member_idx' => 1])->getJson($search.'?q=Stage')->assertOk()
+            ->assertJsonCount(1, 'results')
+            ->assertJsonPath('results.0', [
+                'idx' => '1', 'name' => 'Singer', 'category' => 'Group Name', 'image_url' => 'https://example.test/cover.jpg',
+            ]);
+        $this->getJson($search.'?q=Nombre')->assertOk()
+            ->assertJsonPath('results.0.idx', '2')
+            ->assertJsonPath('results.0.image_url', asset('images/no-image.png'));
+
+        $profile = ['nickname' => 'member_one', 'country_code' => 'JP'];
+        $favorites = '/my-page/favorite-idols';
+        foreach ([[1 => 1, 2 => 1], [1 => 3], [1 => 999], [1 => 1, 2 => 2, 3 => 3, 4 => 4]] as $invalid) {
+            $this->putJson($favorites, ['favorite_idols' => $invalid])->assertUnprocessable();
+        }
+        $this->assertDatabaseHas('members', ['idx' => 1, 'country_code' => 'KR', 'favorite_idol_1_idx' => null]);
+        $this->putJson($favorites, ['member_idx' => 2, 'favorite_idols' => [1 => '1', 2 => null, 3 => '2']])->assertOk();
+        $this->assertDatabaseHas('members', ['idx' => 1, 'country_code' => 'KR', 'favorite_idol_1_idx' => 1, 'favorite_idol_2_idx' => null, 'favorite_idol_3_idx' => 2]);
+        $this->assertDatabaseHas('members', ['idx' => 2, 'favorite_idol_1_idx' => null, 'favorite_idol_3_idx' => null]);
+        DB::table('fan_posts')->where('idx', 90)->update(['image_path' => 'https://example.test/new-cover.jpg']);
+        $this->get('/my-page')->assertOk()->assertViewHas('favoriteIdols', fn ($slots) =>
+            $slots[1]['image_url'] === 'https://example.test/new-cover.jpg' && $slots[2] === null && $slots[3]['idx'] === '2');
+        $this->putJson('/my-page/profile', $profile + ['favorite_idols' => [1 => null, 2 => null, 3 => null]])->assertOk();
+        $this->assertDatabaseHas('members', ['idx' => 1, 'favorite_idol_1_idx' => 1, 'favorite_idol_3_idx' => 2]);
+        $this->putJson($favorites, ['favorite_idols' => [1 => null, 2 => null, 3 => null]])->assertOk();
+        $this->assertDatabaseHas('members', ['idx' => 1, 'favorite_idol_1_idx' => null, 'favorite_idol_3_idx' => null]);
     }
 
     public function test_profile_rejects_new_reserved_nickname_but_can_keep_an_existing_one(): void
@@ -131,6 +182,15 @@ class MyPageTest extends TestCase
             substr_count($response->getContent(), 'href="'.\App\Support\PublicUrl::fanPost((int) 11).'"')
         );
         $response->assertSee(asset('images/flags/kr.svg'), false);
+
+        $this->get('/my-page')->assertOk()
+            ->assertViewHas('activeTab', 'hearts')
+            ->assertSee('id="my-heart-history-title"', false)
+            ->assertSee(\App\Support\PublicUrl::fanPost((int) 11), false);
+        $this->get('/my-page?tab=invites')->assertOk()
+            ->assertViewHas('activeTab', 'invites')
+            ->assertSee('id="my-invites-title"', false)
+            ->assertSee(\App\Support\PublicUrl::fanPost((int) 11), false);
     }
 
     public function test_admin_my_page_and_profile_always_use_the_authenticated_admin_in_dummy_mode(): void

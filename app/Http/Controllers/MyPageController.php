@@ -5,11 +5,13 @@ namespace App\Http\Controllers;
 use App\Rules\AllowedNickname;
 use App\Support\HeartRewardManager;
 use App\Support\ManagedImageStorage;
+use App\Support\MemberFavoriteIdols;
 use App\Support\Countries;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\Rule;
 
@@ -126,14 +128,14 @@ class MyPageController extends Controller
     public function show(Request $request)
     {
         $member = $request->attributes->get('currentMember');
-        $activeTab = in_array($request->query('tab'), ['hearts', 'posts', 'invites'], true)
-            ? $request->query('tab') : 'hearts';
+        $activeTab = $request->query('tab') === 'invites' ? 'invites' : 'hearts';
         $publishedPosts = DB::table('fan_posts as p')
             ->where('p.member_idx', $member->idx)
             ->where('p.status', 'published')
             ->whereNull('p.deleted_at');
+        $publishedPostCount = (clone $publishedPosts)->count();
         [$monthStart, $nextMonthStart] = \App\Support\BusinessTime::month();
-        $posts = $activeTab === 'posts' ? (clone $publishedPosts)
+        $posts = $publishedPostCount > 0 ? (clone $publishedPosts)
                 ->select(['p.idx', 'p.fan_post_code', 'p.title', 'p.media_type', 'p.image_path', 'p.youtube_video_id', 'p.content', 'p.view_count', 'p.language_code'])
                 ->selectSub(DB::table('fan_post_likes as l')->selectRaw('COUNT(*)')->whereColumn('l.fan_post_idx', 'p.idx'), 'likes')
                 ->selectSub(DB::table('fan_post_likes as l')->selectRaw('COUNT(*)')->whereColumn('l.fan_post_idx', 'p.idx')
@@ -198,7 +200,7 @@ class MyPageController extends Controller
         $memberStats = [
             // Uses the same presentation value as the public member page until percentile data is available.
             'like_ranking' => 'Top 5%',
-            'fan_post_count' => (clone $publishedPosts)->count(),
+            'fan_post_count' => $publishedPostCount,
             'comment_count' => DB::table('fan_post_comments as c')
                 ->join('fan_posts as p', 'p.idx', '=', 'c.fan_post_idx')
                 ->where('p.member_idx', $member->idx)
@@ -210,7 +212,41 @@ class MyPageController extends Controller
         ];
 
         return view('my-page', ['posts' => $posts, 'currentMember' => $member, 'memberStats' => $memberStats,
-            'activeTab' => $activeTab, 'heartHistories' => $heartHistories, 'invitedMembers' => $invitedMembers]);
+            'activeTab' => $activeTab, 'heartHistories' => $heartHistories, 'invitedMembers' => $invitedMembers,
+            'favoriteIdols' => app(MemberFavoriteIdols::class)->saved((int) $member->idx)]);
+    }
+
+    public function favoriteIdolSearch(Request $request, MemberFavoriteIdols $favorites)
+    {
+        return response()->json(['results' => $favorites->search($request->string('q')->toString())]);
+    }
+
+    public function updateFavorites(Request $request)
+    {
+        $validated = $request->validate([
+            'favorite_idols' => ['required', 'array:1,2,3', 'size:3'],
+            'favorite_idols.*' => ['nullable', 'integer', 'min:1', 'distinct'],
+        ]);
+        $member = $request->attributes->get('currentMember');
+        DB::transaction(function () use ($member, $validated): void {
+            $owner = DB::table('members')->where('idx', $member->idx)
+                ->where('member_level', '>', 0)->where('status', 'active')->whereNull('deleted_at')
+                ->lockForUpdate()->first(['idx']);
+            abort_unless($owner, 401, __('messages.signin_again'));
+            $ids = array_filter($validated['favorite_idols'], fn ($id) => $id !== null);
+            $eligible = MemberFavoriteIdols::eligible()->whereIn('i.idx', $ids)
+                ->orderBy('i.idx')->sharedLock()->pluck('i.idx');
+            if ($eligible->count() !== count($ids)) {
+                throw ValidationException::withMessages(['favorite_idols' => __('favorites.invalid')]);
+            }
+            $updates = [];
+            foreach (MemberFavoriteIdols::COLUMNS as $slot => $column) {
+                $updates[$column] = $validated['favorite_idols'][$slot] ?? null;
+            }
+            DB::table('members')->where('idx', $member->idx)->update($updates + ['updated_at' => now()]);
+        });
+
+        return response()->json(['success' => true]);
     }
 
     public function heartHistory(Request $request)

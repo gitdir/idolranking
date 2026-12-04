@@ -2,6 +2,10 @@
 
 return array_merge(
     array (
+  'my_profile_cancel_changes' => 'Cancelar alterações',
+  'my_page_activity' => 'Atividade de corações e convites',
+  'my_page_posts_description' => 'Postagens de fãs que você escreveu.',
+  'nav_community' => 'Comunidade',
   'instagram_original_post' => 'Ver publicação original no Instagram',
   'delete_fan_post' => 'Excluir publicação de fã',
   'fan_post_deleted' => 'A publicação do fã foi apagada.',

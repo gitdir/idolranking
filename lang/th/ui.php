@@ -1,6 +1,10 @@
 <?php
 
 return array_merge(require __DIR__.'/ui_extra.php', require __DIR__.'/ui_rights.php', [
+    'my_profile_cancel_changes' => 'ยกเลิกการเปลี่ยนแปลง',
+    'my_page_activity' => 'กิจกรรมหัวใจและการเชิญ',
+    'my_page_posts_description' => 'โพสต์แฟนคลับที่คุณเขียน',
+    'nav_community' => 'ชุมชน',
     'instagram_original_post' => 'ดูโพสต์ Instagram ต้นฉบับ',
     'delete_fan_post' => 'ลบ โพสต์แฟนคลับ',
     'fan_post_deleted' => 'โพสต์แฟนคลับ ถูกลบแล้ว',

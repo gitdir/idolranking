@@ -2,6 +2,10 @@
 
 return array_merge(
     array (
+  'my_profile_cancel_changes' => '変更を取り消す',
+  'my_page_activity' => 'ハートと招待の履歴',
+  'my_page_posts_description' => '自分が書いたファン投稿です。',
+  'nav_community' => 'コミュニティ',
   'instagram_original_post' => 'Instagramの元の投稿を見る',
   'delete_fan_post' => 'ファン投稿を削除',
   'fan_post_deleted' => 'そのファン投稿は削除されました。',

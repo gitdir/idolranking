@@ -1,6 +1,10 @@
 <?php
 
 return array_merge(require __DIR__.'/ui_extra.php', require __DIR__.'/ui_rights.php', [
+    'my_profile_cancel_changes' => 'Hủy thay đổi',
+    'my_page_activity' => 'Hoạt động Tim và lời mời',
+    'my_page_posts_description' => 'Các bài đăng của fan do bạn viết.',
+    'nav_community' => 'Cộng đồng',
     'instagram_original_post' => 'Xem bài đăng gốc trên Instagram',
     'delete_fan_post' => 'Xóa Bài đăng của fan',
     'fan_post_deleted' => 'Bài đăng của fan đã bị xóa.',

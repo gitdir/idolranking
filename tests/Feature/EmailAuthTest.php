@@ -76,6 +76,7 @@ class EmailAuthTest extends TestCase
         DB::statement("CREATE TABLE members (
             idx INTEGER PRIMARY KEY AUTOINCREMENT, member_code TEXT UNIQUE, email TEXT UNIQUE, password_hash TEXT, nickname TEXT UNIQUE,
             member_level INTEGER DEFAULT 1, is_dummy INTEGER DEFAULT 0, status TEXT DEFAULT 'active',
+            favorite_idol_1_idx INTEGER, favorite_idol_2_idx INTEGER, favorite_idol_3_idx INTEGER,
             country_code TEXT, profile_image_path TEXT, heart_balance INTEGER DEFAULT 0, email_verified_at TEXT, last_login_at TEXT,
             password_changed_at TEXT, created_by_member_idx INTEGER, referred_by_member_idx INTEGER,
             deleted_at TEXT, created_at TEXT, updated_at TEXT
