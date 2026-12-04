@@ -625,7 +625,7 @@ class FanPostDetailTest extends TestCase
             'idol_category' => 'other', 'title' => 'Chinese language post',
             'media_type' => 'text', 'content' => $english, 'language_code' => 'zh-CN',
         ])->assertRedirect();
-        $this->assertSame('zh', DB::table('fan_posts')->orderByDesc('idx')->value('language_code'));
+        $this->assertSame('zh-CN', DB::table('fan_posts')->orderByDesc('idx')->value('language_code'));
 
         $this->withSession(['member_idx' => 1])->put('/fan-post/'.$explicit->idx, [
             'title' => 'Explicit language post', 'content' => 'Updated English body with many clear words about today and tomorrow.',
@@ -956,7 +956,14 @@ class FanPostDetailTest extends TestCase
             'idx' => $postIdx, 'language' => 'zh-CN',
         ]))->assertOk()->assertJsonPath('data.language_code', 'zh-CN');
 
+        $traditionalUrl = route('fan-post.translation', ['idx' => $postIdx, 'language' => 'zh-TW']);
+        $this->getJson($traditionalUrl)->assertOk()->assertJsonPath('data.language_code', 'zh-TW');
+        $this->getJson($traditionalUrl)->assertOk()->assertJsonPath('data.language_code', 'zh-TW');
+
+        Http::assertSentCount(2);
         Http::assertSent(fn ($request) => $request['source'] === 'pt-BR' && $request['target'] === 'zh-CN');
+        Http::assertSent(fn ($request) => $request['source'] === 'pt-BR' && $request['target'] === 'zh-TW');
+        $this->assertDatabaseHas('fan_post_translations', ['fan_post_idx' => $postIdx, 'language_code' => 'zh-TW']);
         $this->assertDatabaseHas('fan_post_translations', [
             'fan_post_idx' => $postIdx,
             'language_code' => 'zh-CN',

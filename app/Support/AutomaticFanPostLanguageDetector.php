@@ -54,8 +54,9 @@ final class AutomaticFanPostLanguageDetector
 
         $detected = $response->json('data.detections.0.0.language');
         $language = is_string($detected) && preg_match('/^[a-z]{2,3}(?:-[a-z0-9]+)*$/i', $detected)
-            ? strtolower(explode('-', $detected)[0]) : null;
-        if (! FanPostLanguages::isValid($language)) $language = null;
+            ? FanPostLanguages::canonicalCode($detected)
+                ?? FanPostLanguages::canonicalCode(explode('-', $detected)[0])
+            : null;
 
         // Cache unsuccessful or unsupported results briefly so retries do not repeat the request.
         Cache::put($cacheKey, $language ?? '', $language === null ? now()->addMinutes(10) : now()->addDays(30));

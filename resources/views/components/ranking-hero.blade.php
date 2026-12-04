@@ -1,7 +1,9 @@
 @props(['title', 'type' => 'boy', 'gender' => 'all', 'detail' => false])
 
 @php
-    $localizedTitle = \App\Support\PublicNavigation::pageLocale(request()) !== null ? $title : null;
+    $localizedTitle = \App\Support\PublicNavigation::pageLocale(request()) !== null || app()->getLocale() === 'zh-TW'
+        ? $title
+        : null;
     $headingTag = $detail ? 'h2' : 'h1';
 @endphp
 

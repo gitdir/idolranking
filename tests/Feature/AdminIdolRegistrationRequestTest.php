@@ -501,7 +501,7 @@ class AdminIdolRegistrationRequestTest extends TestCase
 
         $this->assertSame(1, substr_count($response->getContent(), 'data-add-localization'));
         $editor = explode('<template data-localization-template>', $response->getContent(), 2)[0];
-        $this->assertSame(9, substr_count($editor, 'data-localization-row data-row-index'));
+        $this->assertSame(10, substr_count($editor, 'data-localization-row data-row-index'));
     }
 
     public function test_translation_preview_protects_names_and_reuses_a_translation_without_saving(): void

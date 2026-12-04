@@ -10,7 +10,7 @@ final class FanPostLanguages
             'ar' => 'العربية', 'de' => 'Deutsch', 'en' => 'English', 'es' => 'Español', 'fr' => 'Français',
             'hi' => 'हिन्दी', 'id' => 'Bahasa Indonesia', 'it' => 'Italiano', 'ja' => '日本語', 'ko' => '한국어',
             'ms' => 'Bahasa Melayu', 'nl' => 'Nederlands', 'pt' => 'Português', 'pt-BR' => 'Português (Brasil)',
-            'ru' => 'Русский', 'th' => 'ไทย', 'tr' => 'Türkçe', 'vi' => 'Tiếng Việt', 'zh' => '中文', 'zh-CN' => '简体中文',
+            'ru' => 'Русский', 'th' => 'ไทย', 'tr' => 'Türkçe', 'vi' => 'Tiếng Việt', 'zh' => '中文', 'zh-CN' => '简体中文', 'zh-TW' => '繁體中文',
         ];
     }
 
@@ -21,6 +21,11 @@ final class FanPostLanguages
         }
 
         $code = strtolower(trim($languageCode));
+        $code = match ($code) {
+            'zh-hans' => 'zh-cn',
+            'zh-hant' => 'zh-tw',
+            default => $code,
+        };
         $supported = array_change_key_case(self::all(), CASE_LOWER);
         if (!array_key_exists($code, $supported)) {
             return null;
@@ -29,6 +34,7 @@ final class FanPostLanguages
         return match ($code) {
             'pt-br' => 'pt-BR',
             'zh-cn' => 'zh-CN',
+            'zh-tw' => 'zh-TW',
             default => $code,
         };
     }
@@ -43,6 +49,8 @@ final class FanPostLanguages
         $source = self::canonicalCode($languageCode);
         $target = self::canonicalCode($locale);
         if ($source === null || $target === null) return false;
+
+        if ($source === 'zh' && $target === 'zh-CN') return true;
 
         return LanguageDetector::storageCode($source) === LanguageDetector::storageCode($target);
     }

@@ -8,7 +8,7 @@ final class LanguageDetector
 {
     private ?Language $detector = null;
 
-    /** Return a two-letter Fan Post language code only when the original text is clear enough. */
+    /** Return a supported Fan Post language code only when the original text is clear enough. */
     public function detect(?string $content): ?string
     {
         $text = $this->prepare((string) $content);
@@ -21,7 +21,17 @@ final class LanguageDetector
         $thai = preg_match_all('/(?=\p{L})\p{Thai}/u', $text);
         if ($hangul >= 12 && $hangul / $letters >= .65) return 'ko';
         if ($kana >= 8 && ($kana + $han) / $letters >= .65) return 'ja';
-        if ($han >= 12 && $kana === 0 && $han / $letters >= .65) return 'zh';
+        if ($han >= 12 && $kana === 0 && $han / $letters >= .65) {
+            // Shared Han characters cannot identify a script. Require evidence from one script only.
+            $simplified = preg_match('/[这们为发爱体乐国时场过观听说话现团组见欢认让选读写买卖觉谢请电网对会专东车]/u', $text);
+            $traditional = preg_match('/[這們為發愛體樂國時場過觀聽說話現團組見歡認讓選讀寫買賣覺謝請電網對會專東車]/u', $text);
+
+            return match (true) {
+                $simplified && !$traditional => 'zh-CN',
+                $traditional && !$simplified => 'zh-TW',
+                default => 'zh',
+            };
+        }
         if ($thai >= 12 && $thai / $letters >= .65) return 'th';
 
         // Avoid forcing a single label onto captions with substantial prose in two scripts.
@@ -51,7 +61,6 @@ final class LanguageDetector
     {
         return match ($selected) {
             'pt-BR' => 'pt',
-            'zh-CN' => 'zh',
             default => $selected,
         };
     }

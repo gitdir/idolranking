@@ -5,4 +5,4 @@ Included files: kr.svg, jp.svg, us.svg, cn.svg, br.svg, es.svg, id.svg (flags/4x
 The collection is licensed under the MIT License. The required copyright and
 permission notice are included in LICENSE in this directory.
 
-th.svg and vn.svg are project-drawn geometric reproductions of the national flags.
+th.svg, tw.svg and vn.svg are project-drawn geometric reproductions of the national flags.

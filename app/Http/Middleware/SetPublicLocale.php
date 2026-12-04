@@ -65,7 +65,7 @@ class SetPublicLocale
             return null;
         }
 
-        $countries = ['KR' => 'ko', 'JP' => 'ja', 'ID' => 'id', 'BR' => 'pt-BR', 'CN' => 'zh-CN'];
+        $countries = ['KR' => 'ko', 'JP' => 'ja', 'ID' => 'id', 'BR' => 'pt-BR', 'CN' => 'zh-CN', 'TW' => 'zh-TW'];
         $spanishCountries = ['AR', 'BO', 'CL', 'CO', 'CR', 'CU', 'DO', 'EC', 'ES', 'GQ', 'GT', 'HN', 'MX', 'NI', 'PA', 'PE', 'PR', 'PY', 'SV', 'UY', 'VE'];
 
         try {

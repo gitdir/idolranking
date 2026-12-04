@@ -16,7 +16,7 @@ class PublicLocaleTest extends TestCase
 {
     public function test_language_selection_is_saved_in_the_session_and_returns_to_the_current_page(): void
     {
-        foreach (['en', 'ko', 'ja', 'es', 'id', 'pt-BR', 'zh-CN', 'th', 'vi'] as $locale) {
+        foreach (['en', 'ko', 'ja', 'es', 'id', 'pt-BR', 'zh-CN', 'zh-TW', 'th', 'vi'] as $locale) {
             $response = $this->post('/language', [
                 'locale' => $locale,
                 'return_to' => '/ranking/idol?gender=girl',
@@ -79,9 +79,9 @@ class PublicLocaleTest extends TestCase
             return $tokens;
         };
 
-        foreach (['th', 'vi'] as $locale) {
+        foreach (['zh-TW', 'th', 'vi'] as $locale) {
             foreach (['ui', 'quiz', 'messages', 'js', 'legal', 'fan_garden', 'validation', 'seo', 'share', 'fan_post_list', 'rewarded_ad'] as $group) {
-                $source = Arr::dot(trans($group, [], $group === 'legal' ? 'ko' : 'en'));
+                $source = Arr::dot(trans($group, [], $group === 'legal' && $locale !== 'zh-TW' ? 'ko' : 'en'));
                 $translation = Arr::dot(trans($group, [], $locale));
                 foreach ($source as $key => $line) {
                     $this->assertSame($placeholders($line), $placeholders($translation[$key]), "$locale/$group.$key");
@@ -166,7 +166,7 @@ class PublicLocaleTest extends TestCase
                 $this->assertSame(1, substr_count($response->getContent(), '<p>'.e($intro).'</p>'));
             }
         }
-        $this->assertDatabaseCount('legal_documents', 18);
+        $this->assertDatabaseCount('legal_documents', 20);
     }
 
     public function test_attendance_and_quiz_daily_copy_uses_korea_standard_time_in_every_locale(): void

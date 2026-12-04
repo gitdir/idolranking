@@ -12,7 +12,7 @@
         $selectedDummyMember = request()->attributes->get('selectedActivityMember');
         $selectedDummyIdx = $isHeaderAdmin && $selectedDummyMember !== null ? (int) $selectedDummyMember->idx : null;
         $activityDummyModeEnabled = $isHeaderAdmin && (bool) request()->attributes->get('activityDummyMode', false);
-        $languageFlags = ['en' => 'us', 'ko' => 'kr', 'ja' => 'jp', 'es' => 'es', 'id' => 'id', 'pt-BR' => 'br', 'zh-CN' => 'cn', 'th' => 'th', 'vi' => 'vn'];
+        $languageFlags = ['en' => 'us', 'ko' => 'kr', 'ja' => 'jp', 'es' => 'es', 'id' => 'id', 'pt-BR' => 'br', 'zh-CN' => 'cn', 'zh-TW' => 'tw', 'th' => 'th', 'vi' => 'vn'];
         $headerAvatar = \App\Support\ManagedImageStorage::publicUrl($headerMember?->profile_image_path);
         $inviteRewardAmount = number_format(app(\App\Support\HeartRewardManager::class)->configuredAmount('invite_friend'));
         $drawerLikesPercentile = $headerMember

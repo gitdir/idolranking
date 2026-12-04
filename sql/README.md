@@ -217,3 +217,8 @@ Apply `20261203_002_add_welcome_item_auto_placement.sql` after `20261203_001`. I
 `20261204_001_add_fan_garden_growth_stage_seven.sql`ì€ ê½ƒ ì´ë¯¸ì§€ ì œì•½ì„ 2~7ë‹¨ê³„ë¡œ í™•ì¥í•˜ê³  7ë‹¨ê³„ ê¸°ë³¸ ê¸°ì¤€ 1,500Â°ë¥¼ ì¶”ê°€í•œë‹¤. ê¸°ì¡´ ê¸°ì¤€ê³¼ ê½ƒÂ·ì´ë¯¸ì§€Â·ë°°ì¹˜ ë°ì´í„°ëŠ” ìœ ì§€í•œë‹¤. ì ìš© í›„ ì„¤ì • ìºì‹œë¥¼ ë¹„ìš´ë‹¤. ì‹ ê·œ DBëŠ” ê¸°ì¤€ ìŠ¤í‚¤ë§ˆì™€ ì‹œë“œì— í¬í•¨í•œë‹¤.
 
 20261204_002_add_fan_garden_product_soft_deletion.sqlÀº ÀÏ¹İ »óÇ°ÀÇ °ü¸®ÀÚ »èÁ¦ ½Ã°¢À» nullable·Î Ãß°¡ÇÑ´Ù. ±âÁ¸ »óÇ°¡¤¼ÒÀ¯Ç°¡¤¹èÄ¡¡¤°Å·¡¡¤È¯ºÒ ÀÌ·ÂÀº º¯°æÇÏÁö ¾Ê´Â´Ù. ÂüÁ¶°¡ ³²Àº »óÇ°Àº ºñÈ°¼ºÈ­ÇÏ°í ¸ñ·Ï¡¤»óÁ¡¡¤½Å±Ô À£ÄÄ Áö±Ş¿¡¼­ Á¦¿ÜÇÏ¸ç, ÂüÁ¶°¡ ¾ø´Â »óÇ°¸¸ ¿µ±¸ »èÁ¦ÇÑ´Ù.
+
+
+### Fan Post source language variants
+
+Patch `20261204_003_expand_fan_post_source_language_codes.sql` widens the source language columns for Fan Posts and comments to support `zh-CN` and `zh-TW`. Existing values, including `zh`, are preserved. Translation cache columns already support both regional codes. Apply the patch before running the updated application against an existing database.

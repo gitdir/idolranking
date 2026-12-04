@@ -2,7 +2,7 @@
     $languageCode = (string) ($localization['language_code'] ?? '');
     $isEnglish = $languageCode === 'en';
     $languageLabels = config('locales.admin_labels');
-    $choices = array_merge(array_keys(config('locales.public')), ['zh-TW']);
+    $choices = array_keys(config('locales.public'));
     $predefined = in_array($languageCode, array_keys(config('locales.public')), true);
     $isOtherLanguage = $languageCode !== '' && !in_array($languageCode, $choices, true);
     $isExistingLanguage = !empty($localization['is_existing']) && empty($template);

@@ -128,7 +128,7 @@ stage_mode=$(stat -c '%a' "$stage_root" 2>/dev/null || true)
 [[ -f "$ASSET_STAGE/manifest.json" ]] || fail 'Staged Vite manifest is missing.'
 [[ -d "$stage_root/images" && -f "$stage_root/favicon.ico" && -f "$stage_root/robots.txt" && -f "$stage_root/ads.txt" && -f "$stage_root/llms.txt" ]] \
     || fail 'Staged public assets are missing.'
-for flag in us kr jp es id br cn th vn; do
+for flag in us kr jp es id br cn tw th vn; do
     [[ -f "$stage_root/images/flags/$flag.svg" ]] \
         || fail "Staged language flag is missing: $flag.svg."
 done
@@ -273,7 +273,7 @@ normalize_language_flag_permissions() {
     unsafe_path=$(find -P "$flags_dir" -type f ! -perm 644 -print -quit) || return 1
     [[ -z "$unsafe_path" ]] || { log "Unexpected language-flag file mode: $unsafe_path"; return 1; }
 
-    for flag in us kr jp es id br cn th vn; do
+    for flag in us kr jp es id br cn tw th vn; do
         [[ -f "$flags_dir/$flag.svg" && ! -L "$flags_dir/$flag.svg" ]] || return 1
     done
     log 'Verified all language-flag directories are mode 755 and regular files are mode 644.'
@@ -540,7 +540,7 @@ response=$(curl --silent --show-error --max-time 30 --output /dev/null \
 case "${response#* }" in text/plain*) ;; *) asset_failure 'llms.txt has an unexpected Content-Type.' ;; esac
 log 'Smoke test passed: /llms.txt (HTTP 200, text/plain).'
 
-for flag in us kr jp es id br cn th vn; do
+for flag in us kr jp es id br cn tw th vn; do
     flag_path="$PUBLIC_DIR/images/flags/$flag.svg"
     [[ -f "$flag_path" && ! -L "$flag_path" ]] \
         || asset_failure "A language flag is missing or unsafe: $flag.svg."

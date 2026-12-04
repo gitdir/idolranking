@@ -12,7 +12,7 @@ use Tests\TestCase;
 
 class FanGardenPreviewTest extends TestCase
 {
-    public function test_product_name_auto_translation_uses_korean_and_all_eight_target_locales(): void
+    public function test_product_name_auto_translation_uses_korean_and_all_nine_target_locales(): void
     {
         $this->database();
         DB::table('members')->insert([
@@ -32,7 +32,8 @@ class FanGardenPreviewTest extends TestCase
         $this->assertSame(array_keys(array_diff_key(config('locales.public'), ['ko' => true])),
             array_keys($response->json('translations')));
         $response->assertJsonPath('translations.pt-BR', 'Name pt-BR');
-        Http::assertSentCount(8);
+        Http::assertSentCount(9);
+        $response->assertJsonPath('translations.zh-TW', 'Name zh-TW');
         $this->assertDatabaseCount('fan_garden_item_translations', 0);
     }
 

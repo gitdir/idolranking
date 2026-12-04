@@ -14,7 +14,9 @@ class LanguageDetectorTest extends TestCase
 
         $this->assertSame('ko', $detector->detect('오늘 무대에서 정말 멋진 공연을 보여줬어요. 많은 팬들이 함께 노래를 부르며 즐거운 시간을 보냈습니다.'));
         $this->assertSame('ja', $detector->detect('今日は素晴らしい音楽のステージを見ました。たくさんのファンが一緒に歌って楽しい時間を過ごしました。'));
-        $this->assertSame('zh', $detector->detect('今天我们看了一场精彩的音乐演出。很多粉丝一起唱歌，度过了非常快乐的时光。'));
+        $this->assertSame('zh-CN', $detector->detect('今天我们看了一场精彩的音乐演出。很多粉丝一起唱歌，度过了非常快乐的时光。'));
+        $this->assertSame('zh-TW', $detector->detect('今天我們看了一場精彩的音樂表演。很多粉絲一起唱歌，度過了非常愉快的時光。'));
+        $this->assertSame('zh', $detector->detect('今天大家一起看精彩的表演，一起唱歌。'));
         $this->assertSame('en', $detector->detect('This is a longer English sentence about music and the artists performing today. Fans enjoyed the performance together.'));
         $this->assertSame('es', $detector->detect('Hoy vimos una presentación musical maravillosa. Todos los seguidores cantaron juntos y disfrutaron del espectáculo.'));
         $this->assertSame('pt', $detector->detect('Hoje vimos uma apresentação musical maravilhosa. Todos os fãs cantaram juntos e aproveitaram o espetáculo.'));
@@ -46,10 +48,13 @@ class LanguageDetectorTest extends TestCase
         $this->assertNull($detector->detect('Hari ini kami menyaksikan pertunjukan musik yang sangat indah. Semua penggemar bernyanyi bersama dan menikmati acaranya.'));
     }
 
-    public function test_maps_ui_locale_variants_to_existing_two_letter_column(): void
+    public function test_preserves_chinese_script_variants_in_storage(): void
     {
         $this->assertSame('pt', LanguageDetector::storageCode('pt-BR'));
-        $this->assertSame('zh', LanguageDetector::storageCode('zh-CN'));
+        $this->assertSame('zh-CN', LanguageDetector::storageCode('zh-CN'));
+        $this->assertSame('zh-TW', LanguageDetector::storageCode('zh-TW'));
+        $this->assertSame('zh-TW', FanPostLanguages::canonicalCode('zh-Hant'));
+        $this->assertFalse(FanPostLanguages::matchesUiLocale('zh-CN', 'zh-TW'));
         $this->assertSame('id', LanguageDetector::storageCode('id'));
         $this->assertTrue(FanPostLanguages::matchesUiLocale('pt', 'pt-BR'));
         $this->assertTrue(FanPostLanguages::matchesUiLocale('zh', 'zh-CN'));

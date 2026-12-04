@@ -277,7 +277,7 @@ class RankingLinksTest extends TestCase
 
         $this->withSession(['locale' => 'es']);
         $this->get('/')->assertOk()->assertSee('<html lang="ko">', false)->assertSessionHas('locale', 'ko');
-        foreach (['en' => 'en', 'ja' => 'ja', 'es' => 'es', 'id' => 'id', 'pt-br' => 'pt-BR', 'zh-cn' => 'zh-CN', 'th' => 'th', 'vi' => 'vi'] as $prefix => $locale) {
+        foreach (['en' => 'en', 'ja' => 'ja', 'es' => 'es', 'id' => 'id', 'pt-br' => 'pt-BR', 'zh-cn' => 'zh-CN', 'zh-tw' => 'zh-TW', 'th' => 'th', 'vi' => 'vi'] as $prefix => $locale) {
             $this->get('/'.$prefix)->assertOk()->assertSee('<html lang="'.$locale.'">', false)
                 ->assertSee('/'.$prefix.'/ranking/idol', false)
                 ->assertSee('/'.$prefix.'/ranking/group', false)
@@ -371,7 +371,7 @@ class RankingLinksTest extends TestCase
         $this->addRealRecords();
         $this->withSession(['locale' => 'ko']);
 
-        $prefixes = ['en' => '/en', 'ko' => '', 'ja' => '/ja', 'es' => '/es', 'id' => '/id', 'pt-BR' => '/pt-br', 'zh-CN' => '/zh-cn', 'th' => '/th', 'vi' => '/vi'];
+        $prefixes = ['en' => '/en', 'ko' => '', 'ja' => '/ja', 'es' => '/es', 'id' => '/id', 'pt-BR' => '/pt-br', 'zh-CN' => '/zh-cn', 'zh-TW' => '/zh-tw', 'th' => '/th', 'vi' => '/vi'];
         $canonicalUrls = [];
         foreach (['home' => '/', 'idol' => '/ranking/idol', 'group' => '/ranking/group'] as $page => $path) {
             $expected = array_map(fn ($prefix) => url($prefix === '' ? $path : $prefix.rtrim($path, '/')), $prefixes);
@@ -444,7 +444,7 @@ class RankingLinksTest extends TestCase
         }
 
         $sitemap = simplexml_load_string($this->get('/sitemap.xml')->assertOk()->streamedContent());
-        $this->assertCount(27, $canonicalUrls);
+        $this->assertCount(30, $canonicalUrls);
         $listed = array_map('strval', $sitemap->xpath('//*[local-name()="loc"]'));
         $this->assertSame([], array_diff($canonicalUrls, $listed));
         $this->assertCount(count($listed), array_unique($listed));
@@ -508,7 +508,7 @@ class RankingLinksTest extends TestCase
         }
 
         $this->withSession(['locale' => 'ja', 'member_idx' => 1]);
-        $prefixes = ['en' => '/en', 'ko' => '', 'ja' => '/ja', 'es' => '/es', 'id' => '/id', 'pt-BR' => '/pt-br', 'zh-CN' => '/zh-cn', 'th' => '/th', 'vi' => '/vi'];
+        $prefixes = ['en' => '/en', 'ko' => '', 'ja' => '/ja', 'es' => '/es', 'id' => '/id', 'pt-BR' => '/pt-br', 'zh-CN' => '/zh-cn', 'zh-TW' => '/zh-tw', 'th' => '/th', 'vi' => '/vi'];
         foreach ([
             ['/idol/phase-idol', 'ko', 'th', 11, 'Person', '현지화 & 아이돌', '이 아이돌은 무대와 음악을 통해 팬들과 소통합니다.'],
             ['/group/phase-group', 'es', 'vi', 13, 'MusicGroup', 'Actual Boy Group', 'El grupo actúa en festivales y publica música original.'],
