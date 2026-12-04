@@ -1621,7 +1621,6 @@ html:has(.social-share-dialog[open]) { overflow: hidden; }
 .fan-detail-statistics-group > span { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #405887; font-variant-numeric: tabular-nums; }
 .fan-detail-statistics-group svg { width: 17px; height: 17px; color: #5971a6; }
 .fan-detail-statistics-group > span:nth-child(3) svg { color: #0396ef; }
-.fan-detail-engagement-notice { margin: 8px 0 0; color: #7185ad; font-size: 12px; line-height: 1.5; }
 .fan-detail-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
 .fan-detail-actions form { margin: 0; }
 .fan-detail-recommend { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; padding: 7px 15px; border: 1px solid var(--pink); border-radius: 999px; background: #fff; color: var(--pink); font-size: 13px; font-weight: 700; cursor: pointer; }

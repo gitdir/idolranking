@@ -103,7 +103,6 @@
                         </button>
                     </div>
                 </div>
-                <p class="fan-detail-engagement-notice">{{ __('ui.fan_post_automated_engagement_notice') }}</p>
                 <p class="fan-detail-report-success" data-fan-post-report-success role="status" hidden></p>
                 </article>
                 <section id="comments" class="fan-detail-comments" aria-labelledby="comments-title">

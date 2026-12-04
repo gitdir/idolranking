@@ -1505,7 +1505,7 @@ class FanPostDetailTest extends TestCase
 
         $korean = $this->withSession(['locale' => 'ko'])->get(\App\Support\PublicUrl::fanPost(71))->assertOk();
         $korean->assertSee('<span data-monthly-recommendation-count>1</span> (<span data-recommendation-count>1</span>)</span> <span>좋아요', false);
-        $korean->assertSee('팬포스트 좋아요 수와 인기순에는 자동화 계정의 활동이 포함될 수 있습니다.');
+        $korean->assertDontSee('fan-detail-engagement-notice', false);
     }
 
     public function test_self_comment_is_saved_without_reward_and_can_still_be_deleted(): void
