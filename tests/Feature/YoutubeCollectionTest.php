@@ -64,7 +64,7 @@ class YoutubeCollectionTest extends TestCase
                 ]]]),
                 '/youtube/v3/videos' => Http::response(['items' => array_map(fn ($id) => [
                     'id' => $id, 'snippet' => ['channelId' => $currentChannel,
-                        'title' => 'Official video', 'description' => '',
+                        'title' => $id === 'abcdefghijk' ? 'Official video' : '', 'description' => '',
                         'publishedAt' => '2026-11-28T09:00:00Z', 'thumbnails' => ['high' => ['url' => 'https://i.ytimg.com/test.jpg', 'width' => 480, 'height' => 360]]],
                     'status' => ['privacyStatus' => 'public', 'embeddable' => true, 'uploadStatus' => 'processed'],
                 ], explode(',', $query['id']))]),
@@ -74,6 +74,8 @@ class YoutubeCollectionTest extends TestCase
         $this->assertSame(0, Artisan::call('fan-posts:collect-youtube'));
         $first = DB::table('fan_posts')->first();
         $this->assertSame('youtube', $first->media_type);
+        $this->assertSame('Official video', $first->title);
+        $this->assertSame('Official video', $first->content);
         $this->assertSame('abcdefghijk', $first->youtube_video_id);
         $this->assertSame(11, (int) $first->member_idx);
         $this->assertSame('ko', $first->language_code);
@@ -91,6 +93,8 @@ class YoutubeCollectionTest extends TestCase
         $this->assertSame(0, Artisan::call('fan-posts:collect-youtube', ['--now' => true]));
         $this->assertDatabaseCount('fan_posts', 2);
         $this->assertSame('lmnopqrstuv', DB::table('fan_posts')->orderByDesc('idx')->value('youtube_video_id'));
+        $this->assertSame('Second Fan Post', DB::table('fan_posts')->orderByDesc('idx')->value('title'));
+        $this->assertSame('Second Fan Post', DB::table('fan_posts')->orderByDesc('idx')->value('content'));
         $this->assertDatabaseCount('youtube_imports', 2);
     }
 

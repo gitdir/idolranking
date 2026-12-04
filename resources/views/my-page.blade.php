@@ -8,6 +8,7 @@
         </header>
         <p id="password-change-success" class="my-password-success" role="status" hidden></p>
         <div class="my-page-upper">
+            <div class="my-page-profile-stack">
             <section class="my-profile" aria-labelledby="edit-profile-title">
                 <h1 id="edit-profile-title">{{ __('ui.profile') }}</h1>
                 <p class="my-profile-description">{{ __('ui.update_profile') }}</p>
@@ -49,8 +50,9 @@
                     </div>
                 </div>
                 </form>
-                @include('my-page.partials.favorite-idols')
             </section>
+            @include('my-page.partials.favorite-idols')
+            </div>
             <div class="my-page-activity">
                 <nav id="my-page-lower-tabs" class="my-page-tabs" aria-label="{{ __('ui.my_page_activity') }}">
                     <a href="{{ route('my-page', ['tab' => 'hearts']) }}#my-page-lower-tabs" @class(['is-active' => $activeTab === 'hearts']) @if($activeTab === 'hearts') aria-current="page" @endif><svg aria-hidden="true"><use href="#icon-heart"/></svg>{{ __('ui.heart_tab') }}</a>
@@ -95,7 +97,7 @@
             <div class="my-page-tabs">
                 <a href="#my-page-posts" class="is-active" aria-current="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="9" r="1"/><path d="m4 17 5-5 4 4 3-3 4 4"/></svg>{{ __('ui.fan_posts') }}</a>
             </div>
-            <x-fan-post-list :posts="$posts" heading-id="my-fan-posts-title" layout="my-page" :empty-message="__('ui.no_fan_posts')">
+            <x-fan-post-list :posts="$posts" heading-id="my-fan-posts-title" layout="my-page">
                 <x-slot:heading>
                     <div class="my-posts-heading">
                         <h2 id="my-fan-posts-title">{{ __('ui.fan_posts') }}</h2>
@@ -104,47 +106,18 @@
                         @endif
                     </div>
                     <p class="my-posts-description">{{ __('ui.my_page_posts_description') }}</p>
-                    @if (!count($posts))
-                        <svg class="my-posts-empty-icon" aria-hidden="true"><use href="#icon-image-plus"/></svg>
-                    @endif
                 </x-slot:heading>
             </x-fan-post-list>
             @if (!count($posts))
-                <div class="my-posts-empty-action">
-                    <a class="idol-detail-create-post" href="{{ route('fan-post.create') }}">{{ __('ui.create_fan_post') }}</a>
+                <div class="my-posts-empty">
+                    <svg class="my-posts-empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="9" r="1"/><path d="m4 17 5-5 4 4 3-3 4 4"/></svg>
+                    <p>{{ __('ui.no_fan_posts') }}</p>
+                    <a class="idol-detail-create-post" href="{{ route('fan-post.create') }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>{{ __('ui.create_fan_post') }}</a>
                 </div>
             @endif
         </section>
         @include('partials.change-password-modal')
-        <dialog id="favorite-idol-dialog" class="search-dialog favorite-idol-dialog" aria-labelledby="favorite-idol-search-title"
-            data-endpoint="{{ route('my-page.favorite-idols.search') }}" data-no-results="{{ __('favorites.no_results') }}"
-            data-error="{{ __('js.network_error') }}" data-guidance="{{ __('favorites.search_guidance') }}"
-            data-remove-confirmation="{{ __('favorites.remove_confirmation') }}">
-            <div class="search-dialog-header">
-                <h2 id="favorite-idol-search-title">{{ __('favorites.search') }}</h2>
-                <form method="dialog">
-                    <button class="search-dialog-close" aria-label="{{ __('ui.close') }}">
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
-                    </button>
-                </form>
-            </div>
-            <div class="favorite-idol-search-row">
-                <label class="search-dialog-input-wrap">
-                    <svg class="search-dialog-input-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>
-                    <span class="sr-only">{{ __('favorites.search') }}</span>
-                    <input type="search" maxlength="100" autocomplete="off" placeholder="{{ __('favorites.search') }}">
-                </label>
-                <button class="favorite-idol-search-button" type="button" data-favorite-search>{{ __('favorites.search_button') }}</button>
-            </div>
-            <div class="favorite-idol-result-area">
-                <div class="favorite-idol-guidance" data-favorite-guidance>
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg>
-                    <p>{{ __('favorites.search_guidance') }}</p>
-                </div>
-                <p data-favorite-search-status role="status" hidden></p>
-                <div class="favorite-idol-results" data-favorite-results></div>
-            </div>
-        </dialog>
+        <x-idol-search-dialog id="favorite-idol-dialog" :endpoint="route('my-page.favorite-idols.search')" :remove-confirmation="__('favorites.remove_confirmation')" />
         <x-square-image-crop-dialog id="my-profile-crop-dialog" :title="__('ui.profile_image_crop')" />
     </div>
 @endsection

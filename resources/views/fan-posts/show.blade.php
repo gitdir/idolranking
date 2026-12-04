@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', $post['title'].' | IdolRanking')
+@section('title', $seo['title'])
 
 @section('content')
     <div class="fan-post-detail">
@@ -43,19 +43,6 @@
                         </form>
                     @endif
                 </div>
-                @php($showTranslationControl = \App\Support\FanPostLanguages::isValid($post['language_code'] ?? null)
-                    && !\App\Support\FanPostLanguages::matchesUiLocale($post['language_code'] ?? null, app()->getLocale()))
-                @if ($showTranslationControl)
-                    <div class="fan-post-title-translation" data-fan-post-translation
-                        data-endpoint="{{ route('fan-post.translation', ['idx' => $post['idx']]) }}"
-                        data-target-language="{{ app()->getLocale() }}">
-                        <h1><span id="fan-post-translation-title" data-fan-post-title>{{ $post['title'] }}</span><button type="button" data-translation-toggle aria-expanded="false"
-                                aria-controls="fan-post-translation-title fan-post-translation-content">{{ __('ui.translate') }}</button></h1>
-                        <p class="fan-post-title-translation-status" data-translation-status role="status" aria-live="polite" hidden></p>
-                    </div>
-                @else
-                    <h1 id="fan-post-translation-title" data-fan-post-title>{{ $post['title'] }}</h1>
-                @endif
                 @if ($post['instagram_embed_url'] ?? null)
                     <div class="fan-detail-instagram-video"><iframe src="{{ $post['instagram_embed_url'] }}" title="{{ $post['title'] }}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>
                 @elseif (($post['media_type'] ?? (!empty($post['youtube_video_id']) ? 'youtube' : 'image')) === 'youtube')
@@ -71,7 +58,20 @@
                         @if ($hasDetailImage) data-fan-post-image-alt="{{ __('ui.fan_post_image_alt') }}" @endif>
                     @if (filled($post['original_image_url'] ?? null))</a>@endif
                 @endif
-                <div id="fan-post-translation-content" class="fan-detail-comment" data-fan-post-content>{{ $post['body'] }}</div>
+                <div id="fan-post-translation-content" class="fan-detail-comment" data-fan-post-content>{{ $post['display_body'] }}</div>
+                @php($showTranslationControl = \Illuminate\Support\Str::trim($post['display_body']) !== ''
+                    && \App\Support\FanPostLanguages::isValid($post['language_code'] ?? null)
+                    && !\App\Support\FanPostLanguages::matchesUiLocale($post['language_code'] ?? null, app()->getLocale()))
+                @if ($showTranslationControl)
+                    <div class="fan-post-title-translation" data-fan-post-translation
+                        data-endpoint="{{ route('fan-post.translation', ['idx' => $post['idx']]) }}"
+                        data-original-title="{{ $post['title'] }}"
+                        data-target-language="{{ app()->getLocale() }}">
+                        <button type="button" data-translation-toggle aria-expanded="false"
+                                aria-controls="fan-post-translation-content">{{ __('ui.translate') }}</button>
+                        <p class="fan-post-title-translation-status" data-translation-status role="status" aria-live="polite" hidden></p>
+                    </div>
+                @endif
                 @if ($post['instagram_source_url'] ?? null)
                     <p><a href="{{ $post['instagram_source_url'] }}" target="_blank" rel="noopener noreferrer">{{ __('ui.instagram_original_post') }}</a></p>
                 @endif

@@ -86,6 +86,7 @@ class InstagramCollectionTest extends TestCase
         $this->assertSame(1, (int) $imagePost->idol_idx);
         $this->assertSame(11, (int) $imagePost->member_idx);
         $this->assertSame('image', $imagePost->media_type);
+        $this->assertSame('Caption', $imagePost->title);
         $this->assertSame('ko', $imagePost->language_code);
         Storage::disk('public')->assertExists(substr($imagePost->image_path, 8));
         $this->assertSame(0, DB::table('fan_post_likes')->count());
@@ -99,6 +100,7 @@ class InstagramCollectionTest extends TestCase
         $this->assertDatabaseCount('fan_posts', 2);
         $videoPost = DB::table('fan_posts')->where('idol_idx', 2)->first();
         $this->assertSame('text', $videoPost->media_type);
+        $this->assertSame('Video idol Fan Post', $videoPost->title);
         $this->assertSame('ko', $videoPost->language_code);
         $this->assertNull($videoPost->image_path);
         $this->assertSame([], app(PublicRanking::class)->popularImages(2));

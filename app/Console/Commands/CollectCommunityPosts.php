@@ -113,7 +113,7 @@ class CollectCommunityPosts extends Command
                         $now = now('UTC');
                         $postIdx = \App\Support\PublicIdentifier::insertFanPost([
                             'idol_idx' => null, 'member_idx' => $member->idx, 'actor_member_idx' => $member->idx,
-                            'title' => '[운영 편집] '.$post['title'], 'content' => $post['content'],
+                            'title' => \App\Support\FanPostTitle::plain('[운영 편집] '.$post['title']), 'content' => $post['content'],
                             'language_code' => $languageCode,
                             'language_is_auto' => 1,
                             'media_type' => $post['media_type'],

@@ -167,7 +167,7 @@ class MyPageController extends Controller
                 ->where('h.created_at', '>=', now()->subMonthsNoOverflow(3))
                 ->select('h.idx', 'h.created_at', 'h.reason', 'h.amount', 'i.type as voted_idol_type')
                 ->orderByDesc('h.created_at')->orderByDesc('h.idx')
-                ->paginate(20)->appends(['tab' => 'hearts'])->fragment('my-page-lower-tabs');
+                ->paginate(15)->appends(['tab' => 'hearts'])->fragment('my-page-lower-tabs');
 
             $heartHistories->through(fn ($history) => $this->presentHeartHistory($history));
         }
@@ -179,7 +179,7 @@ class MyPageController extends Controller
                 ->select('invited.idx', 'invited.member_code', 'invited.nickname', 'invited.profile_image_path',
                     'invited.created_at')
                 ->orderByDesc('invited.created_at')->orderByDesc('invited.idx')
-                ->paginate(20)->appends(['tab' => 'invites'])->fragment('my-page-lower-tabs');
+                ->paginate(15)->appends(['tab' => 'invites'])->fragment('my-page-lower-tabs');
 
             $operationKeys = $invitedMembers->getCollection()->map(fn ($invited) => 'referral_reward:'.$invited->idx)->all();
             $rewards = $operationKeys === [] ? collect() : DB::table('heart_histories')

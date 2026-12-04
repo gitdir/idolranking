@@ -1,4 +1,5 @@
 import { initSquareImageCrop } from './square-image-crop';
+import { initIdolSearchDialog } from './idol-search-dialog';
 
 document.addEventListener('click', (event) => {
     const toggle = event.target.closest('[data-registration-toggle]');
@@ -15,92 +16,41 @@ document.addEventListener('click', (event) => {
 const form = document.querySelector('[data-fan-post-create]');
 
 if (form) {
-    const categoryOptions = form.querySelector('[data-idol-category-options]');
-    if (categoryOptions) {
-        const categoryInputs = [...categoryOptions.querySelectorAll('[name="idol_category"]')];
-        const idolSelect = form.querySelector('[data-idol-select]');
-        const idolField = form.querySelector('[data-idol-field]');
-        const dependentFields = form.querySelector('[data-dependent-fields]');
-        const setDependentFields = (visible) => {
-            dependentFields.hidden = !visible;
-            dependentFields.querySelectorAll('input, select, textarea, button').forEach((control) => {
-                control.disabled = !visible;
-            });
+    const target = form.querySelector('[data-post-idol-selection]');
+    if (target) {
+        const idolIdx = form.querySelector('[data-post-idol-idx]');
+        const category = form.querySelector('[data-post-idol-category]');
+        const other = form.querySelector('[data-post-idol-other-toggle]');
+        const open = target.querySelector('[data-post-idol-open]');
+        const chosen = target.querySelector('[data-post-idol-chosen]');
+        const placeholder = target.querySelector('[data-post-idol-placeholder]');
+        const otherLabel = target.querySelector('[data-post-idol-other]');
+        const render = () => {
+            chosen.hidden = !idolIdx.value || other.checked;
+            otherLabel.hidden = !other.checked;
+            placeholder.hidden = Boolean(idolIdx.value || other.checked);
+            open.hidden = other.checked;
+            open.textContent = idolIdx.value ? target.dataset.changeLabel : target.dataset.chooseLabel;
         };
-        const setIdolOptions = (idols, selectedIdol = '') => {
-            const placeholder = idolSelect.options[0];
-            idolSelect.replaceChildren(placeholder);
-            idols.forEach((idol) => {
-                const option = document.createElement('option');
-                option.value = String(idol.idx);
-                option.textContent = `${idol.name}${idol.type === 'group' ? ` (${categoryOptions.dataset.groupLabel})` : ''}`;
-                option.translate = 'no';
-                option.selected = option.value === String(selectedIdol);
-                idolSelect.append(option);
-            });
-        };
-        let categoryRequest;
-        const loadCategory = async (category) => {
-            categoryRequest?.abort();
-            const controller = new AbortController();
-            categoryRequest = controller;
-            idolSelect.disabled = true;
-            const placeholder = idolSelect.options[0];
-            placeholder.textContent = categoryOptions.dataset.idolLoading;
-            idolSelect.replaceChildren(placeholder);
-            try {
-                const url = new URL(categoryOptions.dataset.idolCategoryUrl, window.location.origin);
-                url.searchParams.set('category', category);
-                const response = await fetch(url, {
-                    headers: { Accept: 'application/json' },
-                    signal: controller.signal,
-                });
-                if (!response.ok) throw new Error('Unable to load idols for this category.');
-                const data = await response.json();
-                if (!Array.isArray(data.idols)) throw new Error('Invalid idol list response.');
-                if (categoryRequest !== controller) return;
-                const idols = data.idols;
-                setIdolOptions(idols);
-                idolSelect.disabled = idols.length === 0;
-                placeholder.textContent = idolSelect.disabled
-                    ? categoryOptions.dataset.idolNoneAvailable
-                    : categoryOptions.dataset.idolChooseOption;
-            } catch (error) {
-                if (error.name !== 'AbortError' && categoryRequest === controller) {
-                    placeholder.textContent = categoryOptions.dataset.idolOptionsUnavailable;
-                    console.error(error);
-                }
-            }
-        };
-
-        categoryInputs.forEach((input) => input.addEventListener('change', () => {
-            if (!input.checked) return;
-            categoryRequest?.abort();
-            idolSelect.value = '';
-            idolField.hidden = input.value === 'other';
-            idolSelect.required = input.value !== 'other';
-            setDependentFields(input.value === 'other');
-            if (input.value === 'other') {
-                idolSelect.disabled = true;
-                return;
-            }
-            loadCategory(input.value);
-        }));
-        idolSelect.addEventListener('change', () => {
-            const hasSelection = Boolean(idolSelect.value);
-            setDependentFields(hasSelection);
+        const dialog = initIdolSearchDialog(document.querySelector('#fan-post-idol-dialog'), {
+            onSelect: (idol) => {
+                idolIdx.value = idol.idx;
+                category.value = '';
+                other.checked = false;
+                chosen.querySelector('img').src = idol.image_url;
+                chosen.querySelector('[data-post-idol-name]').textContent = idol.name;
+                chosen.querySelector('[data-post-idol-group]').textContent = idol.category;
+                render();
+                return true;
+            },
         });
-        const selectedCategory = categoryInputs.find((input) => input.checked)?.value;
-        const hasSelection = Boolean(selectedCategory && idolSelect.value);
-        idolField.hidden = selectedCategory === 'other';
-        idolSelect.required = selectedCategory !== 'other';
-        setDependentFields(selectedCategory === 'other' || Boolean(selectedCategory && hasSelection));
-        if (selectedCategory && selectedCategory !== 'other' && idolSelect.options.length <= 1) {
-            loadCategory(selectedCategory);
-        } else if (!selectedCategory) {
-            idolSelect.disabled = true;
-            idolSelect.options[0].textContent = categoryOptions.dataset.idolChooseCategory;
-        }
+        open.addEventListener('click', () => dialog.open());
+        other.addEventListener('change', () => {
+            category.value = other.checked ? 'other' : '';
+            if (other.checked) idolIdx.value = '';
+            render();
+        });
+        render();
     }
 
     if (!form.classList.contains('fan-post-edit-form')) {
@@ -131,6 +81,9 @@ if (form) {
                 mediaTypeInput.value = youtubeInput?.value.trim() ? 'youtube' : 'text';
             }
             const mediaType = mediaTypeInput?.value;
+            if (target && !form.querySelector('[data-post-idol-idx]').value && !form.querySelector('[data-post-idol-other-toggle]').checked) {
+                invalidFields.unshift(form.querySelector('[data-post-idol-open]'));
+            }
             if (mediaTypeInput && !['text', 'image', 'youtube'].includes(mediaType)) invalidFields.push(mediaTypeInput);
             if (mediaType === 'image' && imageInput && !imageInput.files.length) invalidFields.push(imageInput);
             if (mediaType === 'text' && !contentInput?.value.trim()) invalidFields.push(contentInput);
@@ -195,7 +148,7 @@ if (form) {
     const updateCounter = (field) => {
         form.querySelector(`output[for="${field.id}"]`).textContent = `${field.value.length}/${field.maxLength}`;
     };
-    ['fan-post-title', 'fan-post-content'].forEach((id) => {
+    ['fan-post-content'].forEach((id) => {
         const field = document.getElementById(id);
         field.addEventListener('input', () => updateCounter(field));
     });

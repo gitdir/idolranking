@@ -454,6 +454,19 @@ class CommunityScrapingTest extends TestCase
         $this->assertStringContainsString('https://cdn.example.com/photo.jpg.webp: HTTP 403 응답', $result['reason']);
     }
 
+    public function test_missing_source_title_uses_body_excerpt_for_eligible_video(): void
+    {
+        $this->database();
+        $scraper = new class extends CommunityScraper {
+            public function assertPublicUrl(string $url): void {}
+        };
+        $html = '<article>Original community body <a class="video" href="https://youtu.be/dQw4w9WgXcQ">Watch</a></article>';
+        $result = $scraper->previewSavedPost(DB::table('scrape_sources')->first(), 'https://example.com/post/1', $html);
+
+        $this->assertSame(0, $result['diagnostic']['title_count']);
+        $this->assertSame('Original community body Watch', $result['eligible']['title']);
+    }
+
     public function test_browser_method_uses_rendered_html_with_existing_selectors(): void
     {
         $this->database();

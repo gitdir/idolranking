@@ -26,6 +26,7 @@ class FanPostDetailTest extends TestCase
         DB::statement("CREATE TABLE idols (idx INTEGER PRIMARY KEY, slug TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT ('test-' || lower(hex(randomblob(8)))), name TEXT, english_name TEXT, agency TEXT, birth_date TEXT, height_cm REAL, weight_kg REAL, blood_type TEXT, position TEXT, sns TEXT, image_path TEXT, content TEXT, gender TEXT DEFAULT 'male', type TEXT DEFAULT 'individual', status TEXT DEFAULT 'active', view_count INTEGER DEFAULT 0)");
         DB::statement("CREATE TABLE idol_debuts (idx INTEGER PRIMARY KEY AUTOINCREMENT, idol_idx INTEGER NOT NULL, country_code TEXT NOT NULL, debut_date TEXT NOT NULL, created_at TEXT, updated_at TEXT, UNIQUE(idol_idx, country_code))");
         DB::statement("CREATE TABLE idol_localizations (idx INTEGER PRIMARY KEY AUTOINCREMENT, idol_idx INTEGER NOT NULL, language_code TEXT NOT NULL, localized_name TEXT, description TEXT, agency TEXT, position TEXT, genre TEXT, leader TEXT, created_at TEXT, updated_at TEXT, UNIQUE(idol_idx, language_code))");
+        DB::statement('CREATE TABLE idol_name_aliases (idol_idx INTEGER, alias_name TEXT)');
         DB::statement('CREATE TABLE idol_group_members (individual_idx INTEGER, group_idx INTEGER, PRIMARY KEY (individual_idx, group_idx))');
         DB::statement('CREATE TABLE idol_votes (idx INTEGER PRIMARY KEY AUTOINCREMENT, member_idx INTEGER, idol_idx INTEGER, heart_amount INTEGER, request_key TEXT, created_at TEXT)');
         DB::statement("CREATE TABLE fan_posts (idx INTEGER PRIMARY KEY AUTOINCREMENT, fan_post_code TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT ('Fp' || hex(randomblob(5))), idol_idx INTEGER, member_idx INTEGER, actor_member_idx INTEGER, title TEXT, media_type TEXT DEFAULT 'text', language_code TEXT, language_is_auto INTEGER DEFAULT 0, image_path TEXT, is_cover_excluded INTEGER NOT NULL DEFAULT 0, youtube_video_id TEXT, content TEXT, view_count INTEGER DEFAULT 0, status TEXT DEFAULT 'published', queued_at TEXT, published_at TEXT, deleted_at TEXT, created_at TEXT, updated_at TEXT)");
@@ -50,6 +51,55 @@ class FanPostDetailTest extends TestCase
             ['action_code' => 'comment_create', 'heart_amount' => 10, 'daily_limit' => 20, 'is_enabled' => 1],
             ['action_code' => 'fan_post_recommend_received', 'heart_amount' => 1, 'daily_limit' => 100, 'is_enabled' => 1],
         ]);
+    }
+
+    public function test_create_uses_shared_idol_search_and_derives_selected_group_category(): void
+    {
+        $this->database();
+        DB::table('idols')->insert(['idx' => 2, 'name' => 'Sample Group', 'type' => 'group', 'gender' => 'female', 'status' => 'active']);
+        DB::table('idol_name_aliases')->insert(['idol_idx' => 2, 'alias_name' => 'Group Alias']);
+
+        $this->withSession(['member_idx' => 1])->get('/fan-post/create')->assertOk()
+            ->assertSee('name="idol_idx"', false)
+            ->assertSee('id="fan-post-content"', false)
+            ->assertDontSee('id="fan-post-title"', false)
+            ->assertSee('id="fan-post-idol-dialog"', false)
+            ->assertDontSee('data-idol-category-options', false)
+            ->assertDontSee('data-idol-select', false);
+        $this->getJson(route('my-page.favorite-idols.search', ['q' => 'Alias']))->assertOk()
+            ->assertJsonPath('results.0.idx', '2');
+
+        $this->post('/fan-post', [
+            'idol_category' => '', 'idol_idx' => '', 'title' => 'Missing target',
+            'media_type' => 'text', 'content' => 'A draft with no target.', 'language_code' => 'en',
+        ])->assertSessionHasErrors('idol_category');
+
+        $this->post('/fan-post', [
+            'idol_idx' => 2, 'idol_category' => 'boy', 'title' => 'Group story',
+            'media_type' => 'text', 'content' => 'A fan post about the group.', 'language_code' => 'en',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('fan_posts', ['idol_idx' => 2, 'title' => 'A fan post about the group.']);
+
+        $this->post('/fan-post', [
+            'idol_category' => 'other', 'idol_idx' => 2, 'title' => 'Invalid mixed target',
+            'media_type' => 'text', 'content' => 'Rejected.', 'language_code' => 'en',
+        ])->assertSessionHasErrors('idol_idx');
+    }
+
+    public function test_manual_post_without_body_uses_idol_name_and_edit_regenerates_title(): void
+    {
+        $this->database();
+        $this->withSession(['member_idx' => 1])->post('/fan-post', [
+            'idol_idx' => 1, 'media_type' => 'youtube',
+            'youtube_url' => 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'language_code' => 'en',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $post = DB::table('fan_posts')->first();
+        $this->assertSame('Demo Idol Fan Post', $post->title);
+        $this->withSession(['member_idx' => 1])->put('/fan-post/'.$post->idx, [
+            'content' => 'An updated concert note.',
+        ])->assertRedirect();
+        $this->assertSame('An updated concert note.', DB::table('fan_posts')->where('idx', $post->idx)->value('title'));
     }
 
     private function fanPostJsonLd(int $idx): ?array
@@ -163,6 +213,32 @@ class FanPostDetailTest extends TestCase
         $this->assertArrayNotHasKey('text', $this->fanPostJsonLd($postIdx));
         Storage::disk('public')->delete('fan-posts/reel-thumb.jpg');
         $this->assertNull($this->fanPostJsonLd($postIdx));
+    }
+
+    public function test_legacy_title_only_and_distinct_title_body_render_consistently(): void
+    {
+        $this->database();
+        $titleOnly = DB::table('fan_posts')->insertGetId([
+            'idol_idx' => 1, 'member_idx' => 1, 'actor_member_idx' => 1,
+            'title' => 'Legacy video title', 'content' => '', 'media_type' => 'youtube',
+            'youtube_video_id' => 'abcdefghijk', 'status' => 'published',
+            'published_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $both = DB::table('fan_posts')->insertGetId([
+            'idol_idx' => 1, 'member_idx' => 1, 'actor_member_idx' => 1,
+            'title' => 'Distinct title', 'content' => 'Distinct body', 'media_type' => 'text',
+            'status' => 'published', 'published_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $this->get(route('fan-posts.index'))->assertOk()
+            ->assertSee('Legacy video title')->assertSee('Distinct title')->assertSee('Distinct body');
+        $this->get(\App\Support\PublicUrl::fanPost((int) $titleOnly))->assertOk()
+            ->assertSee('data-fan-post-content>Legacy video title</div>', false)
+            ->assertDontSee('data-fan-post-title', false);
+        $this->get(\App\Support\PublicUrl::fanPost((int) $both))->assertOk()
+            ->assertSee("Distinct title\n\nDistinct body")
+            ->assertDontSee('data-fan-post-title', false);
+        $this->assertSame('', DB::table('fan_posts')->where('idx', $titleOnly)->value('content'));
     }
 
     private function createTranslatableComment(string $content = 'Original comment', ?string $language = 'en'): array
@@ -476,7 +552,8 @@ class FanPostDetailTest extends TestCase
         $document = new DOMDocument();
         @$document->loadHTML($response->getContent());
         $xpath = new DOMXPath($document);
-        $this->assertSame(1, $xpath->query('//h1[.//span[@data-fan-post-title] and .//button[@data-translation-toggle]]')->length);
+        $this->assertSame(1, $xpath->query('//div[@data-fan-post-translation]/button[@data-translation-toggle]')->length);
+        $this->assertSame(0, $xpath->query('//div[contains(@class, "fan-detail-main")]//h1')->length);
         $this->assertSame(1, $xpath->query('//p[contains(@class, "fan-post-comment-body")][.//span and .//button[@data-comment-translation-toggle]]')->length);
         $this->assertStringContainsString('comment.textContent = translated;', file_get_contents(resource_path('js/fan-post-comment-translation.js')));
     }
@@ -498,12 +575,12 @@ class FanPostDetailTest extends TestCase
                 'list' => 'all', 'category' => 'other', 'sort' => 'latest', 'posts_page' => 1,
             ])).'"', false);
         $this->assertSame([], app(\App\Support\PublicFanPostList::class)->forIdol(1, 'liked'));
-        $this->get(\App\Support\PublicUrl::fanPost((int) $post->idx))->assertOk()->assertSee('Other community story');
+        $this->get(\App\Support\PublicUrl::fanPost((int) $post->idx))->assertOk()->assertSee('Fan Post');
         $this->withSession(['member_idx' => 1])->get(route('fan-post.edit', ['idx' => $post->idx]))->assertOk();
         $this->withSession(['member_idx' => 1])->put('/fan-post/'.$post->idx, [
             'title' => 'Edited other story', 'content' => 'Updated content',
         ])->assertRedirect();
-        $this->assertSame('Edited other story', DB::table('fan_posts')->value('title'));
+        $this->assertSame('Updated content', DB::table('fan_posts')->value('title'));
         $this->assertSame([], app(\App\Support\PublicRanking::class)->popularImages(1, 3));
     }
 
@@ -533,7 +610,7 @@ class FanPostDetailTest extends TestCase
             'idol_category' => 'other', 'title' => 'Auto language post',
             'media_type' => 'text', 'content' => $english,
         ])->assertRedirect();
-        $auto = DB::table('fan_posts')->where('title', 'Auto language post')->first();
+        $auto = DB::table('fan_posts')->orderBy('idx')->first();
         $this->assertSame('en', $auto->language_code);
         $this->get('/fan-posts')->assertOk()->assertSee('fan-post-card-language-badge', false);
 
@@ -541,14 +618,14 @@ class FanPostDetailTest extends TestCase
             'idol_category' => 'other', 'title' => 'Explicit language post',
             'media_type' => 'text', 'content' => $english, 'language_code' => 'pt-BR',
         ])->assertRedirect();
-        $explicit = DB::table('fan_posts')->where('title', 'Explicit language post')->first();
+        $explicit = DB::table('fan_posts')->orderByDesc('idx')->first();
         $this->assertSame('pt', $explicit->language_code);
 
         $this->withSession(['member_idx' => 1])->post('/fan-post', [
             'idol_category' => 'other', 'title' => 'Chinese language post',
             'media_type' => 'text', 'content' => $english, 'language_code' => 'zh-CN',
         ])->assertRedirect();
-        $this->assertSame('zh', DB::table('fan_posts')->where('title', 'Chinese language post')->value('language_code'));
+        $this->assertSame('zh', DB::table('fan_posts')->orderByDesc('idx')->value('language_code'));
 
         $this->withSession(['member_idx' => 1])->put('/fan-post/'.$explicit->idx, [
             'title' => 'Explicit language post', 'content' => 'Updated English body with many clear words about today and tomorrow.',
@@ -611,7 +688,7 @@ class FanPostDetailTest extends TestCase
             'operation_key' => 'fan_post_reward:'.$post->idx,
         ]);
         $this->get(\App\Support\PublicUrl::fanPost((int) $post->idx))->assertOk()
-            ->assertSee('A new fan post')->assertSee('youtube-nocookie.com/embed/dQw4w9WgXcQ', false)
+            ->assertSee('Fan Post')->assertSee('youtube-nocookie.com/embed/dQw4w9WgXcQ', false)
             ->assertDontSee('data-fan-post-translation', false);
 
         $this->withSession(['member_idx' => 1])->put('/fan-post/'.$post->idx, [
@@ -634,7 +711,7 @@ class FanPostDetailTest extends TestCase
         $this->assertSame('youtube', $post->media_type);
         $this->assertNull($post->image_path);
         $this->assertSame('dQw4w9WgXcQ', $post->youtube_video_id);
-        $this->assertSame('Edited video post', $post->title);
+        $this->assertSame('The video remains attached.', $post->title);
         $this->assertSame(['concert', 'comeback'], DB::table('fan_post_tags')->where('fan_post_idx', $post->idx)->orderBy('idx')->pluck('tag')->all());
         $this->assertSame(1, DB::table('heart_histories')->where('reason', 'fan_post_reward')->count());
     }
@@ -689,7 +766,7 @@ class FanPostDetailTest extends TestCase
             'media_type' => 'youtube', 'youtube_url' => 'https://youtu.be/dQw4w9WgXcQ', 'tags' => 'saved',
         ])->assertRedirect();
 
-        $post = DB::table('fan_posts')->where('title', 'Saved without optional reward')->first();
+        $post = DB::table('fan_posts')->where('content', 'The post must remain available.')->first();
         $this->assertNotNull($post);
         $this->assertSame(['saved'], DB::table('fan_post_tags')->where('fan_post_idx', $post->idx)->pluck('tag')->all());
         $this->assertSame(0, DB::table('heart_histories')->count());
@@ -1037,7 +1114,7 @@ class FanPostDetailTest extends TestCase
             'idol_category' => 'boy', 'idol_idx' => 1, 'title' => 'Delegated post', 'content' => 'Posted as a dummy member.',
             'media_type' => 'youtube', 'youtube_url' => 'https://youtu.be/dQw4w9WgXcQ', 'tags' => '',
         ])->assertRedirect();
-        $post = DB::table('fan_posts')->where('title', 'Delegated post')->first();
+        $post = DB::table('fan_posts')->where('content', 'Posted as a dummy member.')->first();
         $this->assertSame(3, (int) $post->member_idx);
         $this->assertSame(2, (int) $post->actor_member_idx);
         $this->assertDatabaseHas('heart_histories', [
@@ -1079,7 +1156,7 @@ class FanPostDetailTest extends TestCase
             'idol_category' => 'boy', 'idol_idx' => 1, 'title' => 'Direct dummy post', 'content' => 'Posted while signed in directly.',
             'media_type' => 'youtube', 'youtube_url' => 'https://youtu.be/dQw4w9WgXcQ', 'tags' => '',
         ])->assertRedirect();
-        $directPost = DB::table('fan_posts')->where('title', 'Direct dummy post')->first();
+        $directPost = DB::table('fan_posts')->orderByDesc('idx')->first();
         $this->assertSame(3, (int) $directPost->member_idx);
         $this->assertSame(3, (int) $directPost->actor_member_idx);
         $this->assertDatabaseMissing('heart_histories', [
@@ -1090,7 +1167,7 @@ class FanPostDetailTest extends TestCase
             'idol_category' => 'boy', 'idol_idx' => 1, 'title' => 'Direct admin post', 'content' => 'Posted by the administrator account.',
             'media_type' => 'youtube', 'youtube_url' => 'https://youtu.be/dQw4w9WgXcQ', 'tags' => '',
         ])->assertRedirect();
-        $adminPost = DB::table('fan_posts')->where('title', 'Direct admin post')->first();
+        $adminPost = DB::table('fan_posts')->orderByDesc('idx')->first();
         $this->assertSame(3, (int) $adminPost->member_idx);
         $this->assertSame(2, (int) $adminPost->actor_member_idx);
         $this->assertDatabaseHas('heart_histories', [
@@ -1102,7 +1179,7 @@ class FanPostDetailTest extends TestCase
             'idol_category' => 'boy', 'idol_idx' => 1, 'title' => 'Direct admin account post', 'content' => 'Posted by the administrator account.',
             'media_type' => 'youtube', 'youtube_url' => 'https://youtu.be/dQw4w9WgXcQ', 'tags' => '',
         ])->assertRedirect();
-        $adminPost = DB::table('fan_posts')->where('title', 'Direct admin account post')->first();
+        $adminPost = DB::table('fan_posts')->orderByDesc('idx')->first();
         $this->assertSame(2, (int) $adminPost->member_idx);
         $this->assertSame(2, (int) $adminPost->actor_member_idx);
         $this->assertDatabaseMissing('heart_histories', [
@@ -1126,7 +1203,7 @@ class FanPostDetailTest extends TestCase
             'auto_distribute' => '1',
         ])->assertRedirect(route('admin.fan-post-distribution.index'));
 
-        $post = DB::table('fan_posts')->where('title', 'Queued as selected dummy')->first();
+        $post = DB::table('fan_posts')->where('content', 'The admin queued this post.')->first();
         $this->assertSame(3, (int) $post->member_idx);
         $this->assertSame(2, (int) $post->actor_member_idx);
         $this->assertSame('queued', $post->status);
@@ -1312,7 +1389,7 @@ class FanPostDetailTest extends TestCase
             ->assertSee('<meta property="og:url" content="'.$url(136).'">', false)
             ->assertSee('fan-post-card--current', false);
         $this->get($url(136, $all + ['category' => 'boy', 'posts_page' => 3]))->assertOk()
-            ->assertSee('<h1 id="fan-post-translation-title" data-fan-post-title>Post 136</h1>', false)
+            ->assertSee('id="fan-post-translation-content"', false)
             ->assertDontSee('fan-post-card--current', false);
         $this->get($url(135, $global))->assertOk()
             ->assertViewHas('posts', fn ($posts) => $posts->currentPage() === 2);
@@ -2319,7 +2396,7 @@ class FanPostDetailTest extends TestCase
         $editResponse = $this->withSession(['member_idx' => 1])->get('/fan-post/50/edit')->assertOk();
         $editHtml = $editResponse->getContent();
         $sectionPositions = array_map(fn (string $marker): int|false => strpos($editHtml, $marker), [
-            'for="fan-post-idol"', 'for="fan-post-title"', 'for="fan-post-language"',
+            'for="fan-post-idol"', 'for="fan-post-language"',
             'id="fan-post-media-label"', 'for="fan-post-content"', 'for="fan-post-tag-entry"',
         ]);
         $this->assertNotContains(false, $sectionPositions);
@@ -2328,7 +2405,7 @@ class FanPostDetailTest extends TestCase
         $this->assertSame($sortedPositions, $sectionPositions);
 
         $editResponse
-            ->assertSee('name="title"', false)
+            ->assertDontSee('name="title"', false)
             ->assertSee('name="content"', false)
             ->assertSee('name="tags"', false)
             ->assertDontSee('name="idol_idx"', false)
@@ -2351,7 +2428,7 @@ class FanPostDetailTest extends TestCase
         $this->assertSame($originalUrl, \App\Support\PublicUrl::fanPost(50));
 
         $this->assertDatabaseHas('fan_posts', [
-            'idx' => 50, 'title' => 'Updated title', 'content' => 'Updated body',
+            'idx' => 50, 'title' => 'Updated body', 'content' => 'Updated body',
             'idol_idx' => 1, 'language_code' => 'ko', 'media_type' => 'image',
             'image_path' => 'storage/fan-posts/original.jpg', 'view_count' => 9,
         ]);
@@ -2369,7 +2446,7 @@ class FanPostDetailTest extends TestCase
             'title' => 'Edited without likes', 'content' => 'Updated text',
         ])->assertRedirect(\App\Support\PublicUrl::fanPost((int) 50));
 
-        $this->assertSame('Edited without likes', DB::table('fan_posts')->where('idx', 50)->value('title'));
+        $this->assertSame('Updated text', DB::table('fan_posts')->where('idx', 50)->value('title'));
     }
 
     public function test_fan_post_edit_shows_youtube_media_as_a_read_only_preview(): void

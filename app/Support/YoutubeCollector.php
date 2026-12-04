@@ -165,11 +165,12 @@ final class YoutubeCollector
             $thumbnails = $snippet['thumbnails'] ?? [];
             $thumbnail = $thumbnails['maxres']['url'] ?? $thumbnails['high']['url']
                 ?? $thumbnails['medium']['url'] ?? $thumbnails['default']['url'] ?? null;
+            $title = FanPostTitle::make($description, $idol->name, $snippet['title'] ?? null);
             $postIdx = \App\Support\PublicIdentifier::insertFanPost([
                 'idol_idx' => $idol->idx, 'member_idx' => $author->idx, 'actor_member_idx' => $author->idx,
                 'media_type' => 'youtube', 'language_code' => $languageCode,
-                'language_is_auto' => 1, 'title' => mb_substr(trim(strip_tags((string) ($snippet['title'] ?? 'YouTube 영상'))), 0, 100),
-                'content' => mb_substr($description, 0, 2000), 'image_path' => null,
+                'language_is_auto' => 1, 'title' => $title,
+                'content' => mb_substr(FanPostTitle::displayContent($title, $description), 0, 2000), 'image_path' => null,
                 'youtube_video_id' => $id, 'status' => 'published', 'published_at' => $now,
                 'view_count' => 0, 'created_at' => $now, 'updated_at' => $now,
             ]);

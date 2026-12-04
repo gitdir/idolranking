@@ -18,36 +18,40 @@
             @if ($editing && $errors->any())<div class="fan-post-create-errors" role="alert"><strong>{{ __('ui.check_form') }}</strong><ul>@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
 
             @unless($editing)
-            <div class="fan-post-create-field idol-request-type-row">
-                <div class="fan-post-create-label">{{ __('ui.request_type') }} <span>*</span></div>
-                <div class="idol-request-type-options" data-idol-category-options data-idol-category-url="{{ route('fan-post.create.idols') }}" data-group-label="{{ __('ui.group_type') }}" data-idol-choose-category="{{ __('quiz.idol_choose_category') }}" data-idol-choose-option="{{ __('quiz.idol_choose_option') }}" data-idol-loading="{{ __('quiz.idol_loading') }}" data-idol-none-available="{{ __('quiz.idol_none_available') }}" data-idol-options-unavailable="{{ __('quiz.idol_options_unavailable') }}">
-                    @foreach (['boy' => __('ui.boy'), 'boy_group' => __('ui.boy_group'), 'girl' => __('ui.girl'), 'girl_group' => __('ui.girl_group'), 'other' => __('ui.fan_post_category_other')] as $value => $label)
-                        <label><input type="radio" name="idol_category" value="{{ $value }}" @checked($idolCategory === $value) required><span>{{ $label }}</span></label>
-                    @endforeach
+            <div class="fan-post-create-field fan-post-idol-target">
+                <div class="fan-post-create-label">{{ __('ui.idol') }} <span>*</span></div>
+                <div>
+                    <input type="hidden" name="idol_idx" value="{{ $selectedIdolIdx }}" data-post-idol-idx>
+                    <input type="hidden" name="idol_category" value="{{ $idolCategory === 'other' ? 'other' : '' }}" data-post-idol-category>
+                    <div class="fan-post-idol-selection" data-post-idol-selection data-choose-label="{{ __('fan_post_target.choose') }}" data-change-label="{{ __('fan_post_target.change') }}">
+                        <div class="fan-post-idol-placeholder" data-post-idol-placeholder @if($selectedIdol || $idolCategory === 'other') hidden @endif>
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg>
+                            <span>{{ __('fan_post_target.guidance') }}</span>
+                        </div>
+                        <div class="fan-post-idol-chosen" data-post-idol-chosen @unless($selectedIdol) hidden @endunless>
+                            <img @if($selectedIdol) src="{{ $selectedIdol['image_url'] }}" @endif alt="" width="56" height="56" data-post-idol-image>
+                            <span><strong data-post-idol-name>{{ $selectedIdol['name'] ?? '' }}</strong><small data-post-idol-group>{{ $selectedIdol['category'] ?? '' }}</small></span>
+                        </div>
+                        <div class="fan-post-idol-other" data-post-idol-other @unless($idolCategory === 'other') hidden @endunless>{{ __('ui.fan_post_category_other') }}</div>
+                        <button type="button" data-post-idol-open aria-haspopup="dialog" aria-controls="fan-post-idol-dialog">{{ $selectedIdol ? __('fan_post_target.change') : __('fan_post_target.choose') }}</button>
+                    </div>
+                    <label class="fan-post-idol-other-option"><input type="checkbox" data-post-idol-other-toggle @checked($idolCategory === 'other')> {{ __('ui.fan_post_category_other') }}</label>
+                    <small>{{ __('ui.choose_post_idol') }}</small>
+                    <x-idol-registration-prompt :approval-reward-amount="$approvalRewardAmount" />
                 </div>
             </div>
             @endunless
-            <div class="fan-post-create-field" data-idol-field @if(($editing && $editingPost['idol_idx'] === null) || (!$editing && $idolCategory === 'other')) hidden @endif>
+            @if($editing)
+            <div class="fan-post-create-field" data-idol-field @if($editingPost['idol_idx'] === null) hidden @endif>
                 <label for="fan-post-idol">{{ __('ui.idol') }} <span>*</span></label>
                 <div>
-                    @if($editing)
                         <select id="fan-post-idol" class="fan-post-sort-select" disabled aria-disabled="true">
                             <option translate="no" selected>{{ $editingPost['idol_name'] ?? __('ui.fan_post_category_other') }}{{ $editingPost['idol_type'] === 'group' ? ' ('.__('ui.group_type').')' : '' }}</option>
                         </select>
                         <small>{{ __('ui.fan_post_edit_fields_immutable') }}</small>
-                    @else
-                        <select id="fan-post-idol" class="fan-post-sort-select" name="idol_idx" required data-idol-select @disabled($idolCategory === null || $idols->isEmpty())><option value="" @selected(!$selectedIdolIdx)>{{ $idolCategory === null ? __('quiz.idol_choose_category') : ($idols->isEmpty() ? __('quiz.idol_none_available') : __('quiz.idol_choose_option')) }}</option>@foreach($idols as $idol)<option translate="no" value="{{ $idol->idx }}" @selected((string) $selectedIdolIdx === (string) $idol->idx)>{{ $idol->name }}{{ $idol->type === 'group' ? ' ('.__('ui.group_type').')' : '' }}</option>@endforeach</select><small>{{ __('ui.choose_post_idol') }}</small>
-                        <x-idol-registration-prompt :approval-reward-amount="$approvalRewardAmount" />
-                    @endif
                 </div>
             </div>
-            @unless($editing)
-            <div data-dependent-fields @if(!$idolCategory || ($idolCategory !== 'other' && !$selectedIdolIdx)) hidden @endif>
-            @endunless
-            <div class="fan-post-create-field">
-                <label for="fan-post-title">{{ __('ui.title') }} <span>*</span></label>
-                <div><input id="fan-post-title" name="title" maxlength="100" value="{{ old('title', $editingPost['title'] ?? '') }}" placeholder="{{ __('ui.title_placeholder') }}" required><output class="fan-post-counter" for="fan-post-title">{{ mb_strlen(old('title', $editingPost['title'] ?? '')) }}/100</output></div>
-            </div>
+            @endif
             <div class="fan-post-create-field">
                 <label for="fan-post-language">{{ __('ui.post_language') }} <span>*</span></label>
                 <div>
@@ -110,9 +114,6 @@
                 </div>
             @endif
             <div class="fan-post-create-actions"><button type="submit">{{ $editing ? __('ui.save_changes') : __('ui.post_fan_post') }}</button><a href="{{ $editing ? \App\Support\PublicUrl::fanPost((int) $editingPost['idx']) : \App\Support\PublicNavigation::url('home') }}">{{ __('ui.cancel') }}</a></div>
-            @unless($editing)
-            </div>
-            @endunless
         </form>
 
         <aside class="fan-post-guidelines" aria-label="{{ __('ui.fan_post_guidelines') }}">
@@ -128,6 +129,7 @@
 </div>
 
 @unless($editing)
+<x-idol-search-dialog id="fan-post-idol-dialog" :endpoint="route('my-page.favorite-idols.search')" />
 <dialog class="fan-post-crop-dialog" data-crop-dialog aria-labelledby="crop-image-title">
     <form method="dialog" class="fan-post-crop-modal">
         <header><h2 id="crop-image-title">{{ __('ui.crop_image') }}</h2><button type="button" data-crop-cancel aria-label="{{ __('ui.close_crop_image') }}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
@@ -145,7 +147,9 @@
             const firstErrorKey = @json($errors->keys()[0] ?? null);
             window.alert([@json(__('ui.fan_post_validation_alert')), '', ...errors.map((message) => `- ${message}`)].join('\n'));
             const field = firstErrorKey ? form?.elements.namedItem(firstErrorKey) : null;
-            const target = field instanceof RadioNodeList ? field[0] : field;
+            const target = firstErrorKey === 'idol_idx' || firstErrorKey === 'idol_category'
+                ? form?.querySelector('[data-post-idol-open], [data-post-idol-other-toggle]')
+                : field instanceof RadioNodeList ? field[0] : field;
             if (target instanceof HTMLElement && !target.disabled) {
                 target.focus({ preventScroll: true });
                 target.scrollIntoView({ behavior: 'smooth', block: 'center' });

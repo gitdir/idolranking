@@ -38,6 +38,11 @@ final class MemberFavoriteIdols
         return array_values($this->cards($query->orderBy('i.name')->orderBy('i.idx')->limit(15)->get()));
     }
 
+    public function card(int $idolIdx): ?array
+    {
+        return $this->cards($this->query()->where('i.idx', $idolIdx)->limit(1)->get())[$idolIdx] ?? null;
+    }
+
     private function query(): Builder
     {
         return self::eligible()->select(['i.idx', 'i.type', 'i.name', 'i.english_name', 'i.image_path'])

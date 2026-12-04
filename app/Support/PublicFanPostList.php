@@ -194,7 +194,7 @@ final class PublicFanPostList
         return [
             $this->profilePlaceholder($post->member_idx),
             $post->nickname,
-            $post->content ?? '',
+            FanPostTitle::displayContent($post->title, $post->content),
             (int) $post->view_count,
             (int) $post->like_count,
             (int) $post->comment_count,

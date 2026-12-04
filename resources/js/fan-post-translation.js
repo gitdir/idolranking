@@ -3,10 +3,9 @@ const control = document.querySelector('[data-fan-post-translation]');
 if (control) {
     const button = control.querySelector('[data-translation-toggle]');
     const status = control.querySelector('[data-translation-status]');
-    const title = document.querySelector('[data-fan-post-title]');
     const content = document.querySelector('[data-fan-post-content]');
     const image = document.querySelector('[data-fan-post-image-alt]');
-    const originalTitle = title.textContent;
+    const originalTitle = control.dataset.originalTitle;
     const originalContent = content.textContent;
     let cachedTranslation = null;
     let showingTranslation = false;
@@ -18,7 +17,6 @@ if (control) {
     };
 
     const showOriginal = () => {
-        title.textContent = originalTitle;
         if (image) image.alt = image.dataset.fanPostImageAlt.replace(':title', () => originalTitle);
         content.textContent = originalContent;
         showingTranslation = false;
@@ -28,9 +26,8 @@ if (control) {
     };
 
     const showTranslation = () => {
-        title.textContent = cachedTranslation.title;
         if (image) image.alt = image.dataset.fanPostImageAlt.replace(':title', () => cachedTranslation.title);
-        content.textContent = cachedTranslation.content ?? '';
+        content.textContent = cachedTranslation.display_content ?? cachedTranslation.content ?? '';
         showingTranslation = true;
         button.textContent = window.idolRankingT('show_original');
         button.setAttribute('aria-expanded', 'true');

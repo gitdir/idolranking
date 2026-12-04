@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Support\HeartRewardManager;
+use App\Support\MemberFavoriteIdols;
 use App\Support\FanPostLanguages;
+use App\Support\FanPostTitle;
 use App\Support\LanguageDetector;
 use App\Support\FanPostSourceHash;
 use App\Support\PublicFanPostList;
@@ -52,8 +54,9 @@ class FanPostController extends Controller
         }
 
         $selectedIdolIdx = old('idol_idx', $preselectedIdolIdx);
-        $idols = $category === null || $category === 'other' ? collect() : $this->activeIdolsForCategory($category);
-        if ($selectedIdolIdx !== null && !$idols->contains(fn (object $idol): bool => (int) $idol->idx === (int) $selectedIdolIdx)) {
+        $selectedIdol = $category === 'other' || !is_numeric($selectedIdolIdx) ? null
+            : app(MemberFavoriteIdols::class)->card((int) $selectedIdolIdx);
+        if ($selectedIdol === null) {
             $selectedIdolIdx = null;
         }
         $currentMember = $request->attributes->get('currentMember');
@@ -63,7 +66,8 @@ class FanPostController extends Controller
             && (bool) $fanPostRewardSetting->is_enabled
             && (int) $fanPostRewardSetting->heart_amount > 0;
 
-        return view('fan-posts.create', ['idols' => $idols, 'idolCategory' => $category, 'selectedIdolIdx' => $selectedIdolIdx,
+        return view('fan-posts.create', ['idolCategory' => $category, 'selectedIdolIdx' => $selectedIdolIdx,
+            'selectedIdol' => $selectedIdol,
             'idolCategories' => $idolCategories, 'editingPost' => null, 'postLanguages' => FanPostLanguages::all(),
             'approvalRewardAmount' => $heartRewards->enabledAmount('idol_registration_approved'),
             'fanPostRewardAmount' => $fanPostRewardEnabled ? (int) $fanPostRewardSetting->heart_amount : 0,
@@ -101,21 +105,32 @@ class FanPostController extends Controller
             'language_code' => $request->filled('language_code') ? $request->input('language_code') : 'auto',
         ]);
         $fieldNames = [
-            'idol_category' => __('ui.request_type'), 'idol_idx' => __('ui.idol'), 'title' => __('ui.title'),
+            'idol_category' => __('ui.request_type'), 'idol_idx' => __('ui.idol'),
             'content' => __('ui.content'), 'language_code' => __('ui.post_language'), 'media_type' => __('ui.media'),
             'image' => __('ui.image'), 'youtube_url' => __('ui.youtube_url'), 'tags' => __('ui.tags'),
         ];
-        $category = $request->validate(
-            ['idol_category' => ['required', Rule::in(['boy', 'boy_group', 'girl', 'girl_group', 'other'])]],
-            [],
-            $fieldNames
-        )['idol_category'];
+        if ($request->filled('idol_idx')) {
+            if ($request->input('idol_category') === 'other') {
+                $request->validate(['idol_idx' => ['prohibited']], [], $fieldNames);
+            }
+            $target = $request->validate(['idol_idx' => ['required', 'integer', Rule::exists('idols', 'idx')->where('status', 'active')]], [], $fieldNames);
+            $idol = DB::table('idols')->where('idx', $target['idol_idx'])->first(['type', 'gender']);
+            $category = $idol ? $this->idolCategory($idol) : null;
+            if ($category === null) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['idol_idx' => __('validation.exists', ['attribute' => $fieldNames['idol_idx']])]);
+            }
+        } else {
+            $category = $request->validate(
+                ['idol_category' => ['required', Rule::in(['boy', 'boy_group', 'girl', 'girl_group', 'other'])]],
+                [],
+                $fieldNames
+            )['idol_category'];
+        }
         [$idolType, $idolGender] = $category === 'other' ? [null, null] : $this->categoryParts($category);
         $validated = $request->validate([
             'idol_idx' => $category === 'other'
                 ? ['prohibited']
                 : ['required', 'integer', Rule::exists('idols', 'idx')->where('status', 'active')->where('type', $idolType)->where('gender', $idolGender)],
-            'title' => ['required', 'string', 'max:100'],
             'content' => [Rule::requiredIf($mediaType === 'text'), 'nullable', 'string', 'max:2000'],
             'language_code' => ['required', 'string', Rule::in([...array_keys(FanPostLanguages::all()), 'auto'])],
             'media_type' => ['required', Rule::in(['text', 'image', 'youtube'])],
@@ -128,6 +143,12 @@ class FanPostController extends Controller
             'language_code.required' => __('ui.post_language_required'),
             'language_code.in' => __('ui.post_language_invalid'),
         ], $fieldNames);
+
+        $targetName = isset($validated['idol_idx'])
+            ? DB::table('idols')->where('idx', $validated['idol_idx'])
+                ->value(DB::raw(app(\App\Support\IdolLocalizationResolver::class)->publicNameExpression('idols')))
+            : null;
+        $validated['title'] = FanPostTitle::make($validated['content'] ?? null, $targetName);
 
         $languageCode = $validated['language_code'] === 'auto'
             ? app(LanguageDetector::class)->detect($validated['content'] ?? null)
@@ -344,7 +365,7 @@ class FanPostController extends Controller
     {
         $member = $request->attributes->get('activityMember');
         $post = DB::table('fan_posts')->where('idx', $idx)->where('member_idx', $member->idx)
-            ->whereNull('deleted_at')->first(['idx', 'media_type', 'language_code', 'language_is_auto']);
+            ->whereNull('deleted_at')->first(['idx', 'idol_idx', 'title', 'media_type', 'language_code', 'language_is_auto']);
         abort_if($post === null, 404);
 
         $allowedFields = ['_token', '_method', 'title', 'content', 'tags'];
@@ -364,10 +385,16 @@ class FanPostController extends Controller
         }
 
         $validated = $request->validate([
-            'title' => ['required', 'string', 'max:100'],
             'content' => [Rule::requiredIf($post->media_type === 'text'), 'nullable', 'string', 'max:2000'],
             'tags' => ['sometimes', 'nullable', 'string', 'max:619'],
         ]);
+
+        $imported = collect(['youtube_imports', 'instagram_imports'])->contains(fn ($ledger) =>
+            Schema::hasTable($ledger) && DB::table($ledger)->where('fan_post_idx', $idx)->exists());
+        $targetName = $post->idol_idx === null ? null : DB::table('idols')->where('idx', $post->idol_idx)
+            ->value(DB::raw(app(\App\Support\IdolLocalizationResolver::class)->publicNameExpression('idols')));
+        $validated['title'] = $imported && filled($post->title)
+            ? $post->title : FanPostTitle::make($validated['content'] ?? null, $targetName);
 
         $tags = collect(explode(',', $validated['tags'] ?? ''))
             ->map(fn ($tag) => trim($tag))->filter()->unique(fn ($tag) => mb_strtolower($tag))->values();
@@ -484,7 +511,9 @@ class FanPostController extends Controller
         $post = [
             'idx' => (int) $record->idx, 'idol_idx' => $record->idol_idx === null ? null : (int) $record->idol_idx,
             'fan_post_code' => $record->fan_post_code,
-            'title' => $record->title, 'body' => $record->content, 'language_code' => $record->language_code,
+            'title' => $record->title, 'body' => $record->content,
+            'display_body' => FanPostTitle::displayContent($record->title, $record->content),
+            'language_code' => $record->language_code,
             'instagram_source_url' => $instagramImport?->permalink,
             'instagram_embed_url' => $instagramEmbedUrl,
             'country_name' => \App\Support\Countries::localizedName($record->country_code, app()->getLocale()), 'media_type' => $record->media_type,
@@ -645,8 +674,8 @@ class FanPostController extends Controller
                 && (int) $currentMember->member_level === 10 && (int) $currentMember->is_dummy === 0,
             'databasePost' => true,
             'seo' => [
-                'title' => $post['title'].' | IDOL RANKING',
-                'description' => mb_substr(trim(preg_replace('/\s+/u', ' ', strip_tags($post['body'] ?? ''))), 0, 180),
+                'title' => FanPostTitle::seoTitle($post['title'], $record->idol_name),
+                'description' => FanPostTitle::seoDescription($post['body'] ?? null, $post['title'], $record->idol_name),
                 'image' => (($post['media_type'] ?? 'image') === 'image' || $instagramEmbedUrl !== null)
                     && \App\Support\ManagedImageStorage::isAvailable($record->image_path)
                     ? \App\Support\ManagedImageStorage::publicUrl($record->image_path)
@@ -1103,6 +1132,7 @@ class FanPostController extends Controller
             'data' => [
                 'title' => $title,
                 'content' => $content,
+                'display_content' => FanPostTitle::displayContent($title, $content),
                 'language_code' => $targetLanguage,
             ],
         ])->header('Cache-Control', 'no-store');

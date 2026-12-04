@@ -241,7 +241,8 @@ class CommunityScraper
                         $images = $this->nodes($page, $source->image_selector ?? '');
                         $videos = $this->nodes($page, $source->video_selector ?? '');
                         $detail['title_count'] = count($titles);
-                        $detail['title'] = isset($titles[0]) ? trim($titles[0]->textContent) : null;
+                        $detail['title'] = FanPostTitle::make(isset($contents[0]) ? $this->cleanContent($page, $contents[0]) : null,
+                            null, isset($titles[0]) ? trim($titles[0]->textContent) : null);
                         $detail['content_count'] = count($contents);
                         $detail['image_count'] = count($images);
                         $detail['video_count'] = count($videos);
@@ -257,9 +258,7 @@ class CommunityScraper
                                 if ($resolved !== null) $detail['video_urls'][] = $resolved;
                             }
                         }
-                        if (! $titles) $detail['reason'] = '제목 선택자에 맞는 요소가 없습니다.';
-                        elseif (! $contents) $detail['reason'] = '본문 선택자에 맞는 요소가 없습니다.';
-                        elseif (trim($detail['title']) === '' || mb_strlen(trim($detail['title'])) > 90) $detail['reason'] = '제목이 비어 있거나 90자를 초과합니다.';
+                        if (! $contents) $detail['reason'] = '본문 선택자에 맞는 요소가 없습니다.';
                         elseif (! $images && ! $videos) $detail['reason'] = '이미지 또는 유튜브 요소가 없습니다.';
                         else $detail['reason'] = '선택자 요소를 찾았습니다. 미디어 URL과 게시물 적합성은 실제 수집 단계에서 검증합니다.';
                     }
@@ -343,14 +342,10 @@ class CommunityScraper
             'image_count' => count($images), 'video_count' => count($videos), 'images' => [], 'reasons' => []];
         $titleNode = $titles[0] ?? null;
         $contentNode = $contents[0] ?? null;
-        if (! $titleNode) $diagnostic['reasons'][] = '제목 선택자에 일치하는 요소가 없습니다.';
         if (! $contentNode) $diagnostic['reasons'][] = '본문 선택자에 일치하는 요소가 없습니다.';
-        if (! $titleNode || ! $contentNode) return null;
-        $title = $this->cleanContent($xpath, $titleNode);
-        if ($title === '' || mb_strlen($title) > 90) {
-            $diagnostic['reasons'][] = '추출한 제목이 비어 있거나 90자를 초과합니다.';
-            return null;
-        }
+        if (! $contentNode) return null;
+        $content = $this->cleanContent($xpath, $contentNode);
+        $title = FanPostTitle::make($content, null, $titleNode ? $this->cleanContent($xpath, $titleNode) : null);
         foreach ($videos as $node) {
             if (! $node instanceof DOMElement) continue;
             $video = $this->absoluteUrl($url, $node->getAttribute('href') ?: $node->getAttribute('src'));

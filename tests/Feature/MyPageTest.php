@@ -288,6 +288,7 @@ class MyPageTest extends TestCase
             ->assertViewHas('heartHistories', function ($histories) {
                 $this->assertSame(21, $histories->items()[0]->idx);
                 $this->assertSame(21, $histories->total());
+                $this->assertCount(15, $histories->items());
                 $this->assertStringContainsString('tab=hearts', $histories->url(2));
                 $this->assertStringEndsWith('#my-page-lower-tabs', $histories->url(2));
                 return true;
@@ -300,6 +301,7 @@ class MyPageTest extends TestCase
             ->assertDontSee('+9,000');
 
         $this->withSession(['member_idx' => 1])->get('/my-page?tab=hearts&page=2')->assertOk()
+            ->assertViewHas('heartHistories', fn ($histories) => count($histories->items()) === 6)
             ->assertSee('Write Comment')
             ->assertDontSee('Vote for Group');
     }
@@ -430,6 +432,7 @@ class MyPageTest extends TestCase
             ->assertViewHas('heartHistories', null)
             ->assertViewHas('invitedMembers', function ($invites) {
                 $this->assertSame(22, $invites->total());
+                $this->assertCount(15, $invites->items());
                 $this->assertSame(25, $invites->items()[0]->idx);
                 $this->assertSame(1250, $invites->items()[0]->reward_amount);
                 $this->assertNull($invites->items()[1]->reward_amount);
@@ -443,6 +446,7 @@ class MyPageTest extends TestCase
 
         $this->withSession(['member_idx' => 1])->get('/my-page?tab=invites&page=2')->assertOk()
             ->assertViewHas('activeTab', 'invites')
+            ->assertViewHas('invitedMembers', fn ($invites) => count($invites->items()) === 7)
             ->assertSee('friend_3')
             ->assertDontSee('friend_25');
     }
