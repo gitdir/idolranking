@@ -49,8 +49,9 @@ class CollectInstagramPosts extends Command
             $idols = DB::table('idols')->where('status', 'active')
                 ->where(fn ($query) => $query->where('sns_links', 'like', '%instagram.com%')
                     ->orWhere('sns', 'like', '%instagram.com%'))
-                ->orderBy('idx')->get(['idx', 'name', 'sns', 'sns_links']);
-            $accounts = $idols->map(fn ($idol) => [$idol, InstagramCollector::username($idol->sns_links, $idol->sns)])
+                ->orderBy('idx')->get(['idx', 'name', 'sns', 'sns_links', 'sns_account_metadata']);
+            $accounts = $idols->map(fn ($idol) => [$idol, InstagramCollector::username(null,
+                \App\Support\IdolSocialAccounts::preferred($idol->sns_links, $idol->sns, $idol->sns_account_metadata, 'instagram'))])
                 ->filter(fn ($pair) => $pair[1] !== null)->values();
             $next = $accounts->first(fn ($pair) => $pair[0]->idx > ($settings->last_idol_idx ?? 0)) ?? $accounts->first();
             DB::table('instagram_settings')->where('idx', 1)->update([

@@ -47,8 +47,8 @@ final class CollectYoutubePosts extends Command
             $accounts = DB::table('idols')->where('status', 'active')
                 ->where(fn ($query) => $query->where('sns_links', 'like', '%youtube.com%')
                     ->orWhere('sns', 'like', '%youtube.com%'))
-                ->orderBy('idx')->get(['idx', 'name', 'sns', 'sns_links'])
-                ->map(fn ($idol) => [$idol, YoutubeCollector::channelUrl($idol->sns_links, $idol->sns)])
+                ->orderBy('idx')->get(['idx', 'name', 'sns', 'sns_links', 'sns_account_metadata'])
+                ->map(fn ($idol) => [$idol, \App\Support\IdolSocialAccounts::preferred($idol->sns_links, $idol->sns, $idol->sns_account_metadata, 'youtube')])
                 ->filter(fn ($pair) => $pair[1] !== null)->values();
             $next = $accounts->first(fn ($pair) => $pair[0]->idx > ($settings->last_idol_idx ?? 0)) ?? $accounts->first();
             DB::table('youtube_settings')->where('idx', 1)->update([

@@ -5,15 +5,24 @@
 @section('content')
 @php
     $isIndividual = $idol->type === 'individual';
+    $koreanName = trim((string) $idol->name);
 @endphp
+@if (!$idolEditModal)
 <header class="admin-page-heading">
     <h1>{{ $isIndividual ? '아이돌 정보 수정' : '그룹 정보 수정' }}</h1>
 </header>
+@endif
+
+@if ($idolEditModal && session('admin_idol_modal_saved') === (int) $idol->idx)
+    <template data-idol-saved-row="{{ $idol->idx }}">
+        <table><tbody><tr>@include('admin.idols.partials.list-cells', ['item' => $idol])</tr></tbody></table>
+    </template>
+@endif
 
 @if(session('admin_success'))<div class="admin-alert-success">{{ session('admin_success') }}</div>@endif
 @if($errors->any())<div class="admin-alert-error"><strong>입력 내용을 확인해 주세요.</strong><ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
 
-<form class="admin-idol-request-form admin-idol-edit" method="post" enctype="multipart/form-data" action="{{ route('admin.idols.update', $idol->idx) }}" data-admin-image-crop="#admin-idol-crop-dialog" data-existing-image="{{ \App\Support\ManagedImageStorage::isAvailable($idol->image_path) ? asset($idol->image_path) : '' }}">
+<form class="admin-idol-request-form admin-idol-edit" method="post" enctype="multipart/form-data" action="{{ route('admin.idols.update', $idolEditModal ? ['idx' => $idol->idx, 'modal' => 1] : $idol->idx) }}" data-admin-image-crop="#admin-idol-crop-dialog" data-existing-image="{{ \App\Support\ManagedImageStorage::isAvailable($idol->image_path) ? asset($idol->image_path) : '' }}">
     @csrf
     @method('put')
     <section class="admin-idol-edit-profile" aria-labelledby="admin-idol-edit-name">
@@ -26,6 +35,14 @@
                 <span class="admin-status-badge admin-status-{{ $idol->status }}">{{ $idol->status === 'active' ? '공개' : '비공개' }}</span>
             </div>
         </div>
+        @if ($idolEditModal && $koreanName !== '')
+            <a class="admin-idol-wiki-link" data-idol-wiki-link href="https://namu.wiki/w/{{ rawurlencode($koreanName) }}" target="_blank" rel="noopener noreferrer">
+                나무위키
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M13 5h6v6m0-6-8 8m7 1v5H5V6h5" />
+                </svg>
+            </a>
+        @endif
     </section>
 
     <section class="admin-idol-edit-section" aria-labelledby="admin-idol-edit-basic">
@@ -75,7 +92,7 @@
                 <label><span>장르</span><input name="genre" value="{{ old('genre', $idol->genre) }}" maxlength="200"></label>
                 <label><span>리더</span><input name="leader" value="{{ old('leader', $idol->leader) }}" maxlength="200"></label>
             @endif
-            <div class="admin-review-full"><x-social-link-inputs :values="$idol->snsLinkValues" label="SNS" id-prefix="admin-idol-sns" :admin="true" /></div>
+            <div class="admin-review-full"><x-social-link-inputs :values="$idol->snsLinkValues" label="SNS" id-prefix="admin-idol-sns" :admin="true" :account-metadata="$idol->snsAccountMetadata" :collection-urls="$idol->snsCollectionUrls" :save-url="$idolEditModal && $isIndividual ? route('admin.idols.sns.update', $idol->idx) : null" /></div>
         </div>
     </section>
 
@@ -127,7 +144,9 @@
     </section>
 
     <div class="admin-review-actions">
-        <a class="admin-action-button" href="{{ route($isIndividual ? 'admin.idols.index' : 'admin.groups.index') }}">목록으로</a>
+        @unless ($idolEditModal)
+            <a class="admin-action-button" href="{{ route($isIndividual ? 'admin.idols.index' : 'admin.groups.index') }}">목록으로</a>
+        @endunless
         <button class="admin-primary-button" type="submit">저장</button>
     </div>
 </form>

@@ -99,6 +99,7 @@ CREATE TABLE idols (
     leader VARCHAR(200) NULL COMMENT '그룹 리더 이름; 자유 입력, 개인은 NULL',
     sns VARCHAR(1000) NULL COMMENT 'Legacy single SNS URL or handle',
     sns_links TEXT NULL COMMENT 'JSON array of up to ten validated public SNS URLs',
+    sns_account_metadata TEXT NULL COMMENT 'SNS 계정별 국가 코드와 설명 (NULL 국가는 공통)',
     image_path VARCHAR(1024) NULL COMMENT '대표 프로필 이미지 경로',
     content TEXT NULL COMMENT '공개 짧은 소개',
     status VARCHAR(16) NOT NULL DEFAULT 'active' COMMENT 'active 또는 inactive',

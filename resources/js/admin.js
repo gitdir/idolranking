@@ -475,6 +475,69 @@ document.querySelectorAll('.admin-dialog').forEach((dialog) => {
     });
 });
 
+document.querySelector('[data-idol-wiki-link]')?.addEventListener('click', (event) => {
+    document.getElementById('admin-idol-sns-0')?.scrollIntoView({ block: 'start' });
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+
+    event.preventDefault();
+    window.open(event.currentTarget.href, '_blank', 'popup,noopener,noreferrer,width=1000,height=800');
+});
+
+const idolEditDialog = document.querySelector('[data-idol-edit-dialog]');
+if (idolEditDialog) {
+    const frame = idolEditDialog.querySelector('[data-idol-edit-frame]');
+    const status = idolEditDialog.querySelector('[data-idol-edit-load-status]');
+    const notice = document.querySelector('[data-idol-save-notice]');
+    let activeRow = null;
+
+    document.addEventListener('click', (event) => {
+        const link = event.target.closest('[data-idol-edit-link]');
+        if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        const row = link.closest('[data-idol-list-row]');
+        if (!row) return;
+
+        event.preventDefault();
+        activeRow = row;
+        notice.hidden = true;
+        status.textContent = '수정 화면을 불러오는 중입니다.';
+        status.hidden = false;
+        const url = new URL(link.href);
+        url.searchParams.set('modal', '1');
+        frame.src = url.href;
+        idolEditDialog.showModal();
+    });
+
+    frame.addEventListener('load', () => {
+        const frameDocument = frame.contentDocument;
+        if (!idolEditDialog.open || !activeRow || frameDocument?.URL === 'about:blank') return;
+        const embedded = frameDocument?.querySelector('[data-idol-edit-embedded]');
+        if (!embedded) {
+            status.textContent = '수정 화면을 불러오지 못했습니다. 창을 닫고 다시 시도해 주세요.';
+            status.hidden = false;
+            return;
+        }
+
+        status.hidden = true;
+        const saved = embedded.querySelector('template[data-idol-saved-row]');
+        if (saved?.dataset.idolSavedRow !== activeRow.dataset.idolListRow) return;
+
+        const cells = saved.content.querySelector('tr')?.cells;
+        if (!cells?.length) return;
+        // 행 번호와 현재 목록 순서는 그대로 두고 서버에서 렌더링한 셀만 교체한다.
+        activeRow.replaceChildren(activeRow.cells[0], ...Array.from(cells, cell => document.importNode(cell, true)));
+        notice.textContent = '등록 정보를 저장했습니다.';
+        notice.hidden = false;
+        idolEditDialog.close();
+    });
+
+    idolEditDialog.addEventListener('close', () => {
+        if (idolEditDialog.open) return;
+        frame.removeAttribute('src');
+        activeRow?.querySelector('[data-idol-edit-link]')?.focus({ preventScroll: true });
+        activeRow = null;
+    });
+}
+
 const sidebarGroups = Array.from(document.querySelectorAll('[data-sidebar-group]'));
 
 const adminAccount = document.querySelector('[data-admin-account]');

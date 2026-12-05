@@ -2,6 +2,7 @@ document.querySelectorAll('[data-social-link-list]').forEach((list) => {
     const items = list.querySelector('[data-social-link-items]');
     const addButton = list.querySelector('[data-social-link-add]');
     const maxLinks = Number(list.dataset.maxLinks);
+    const accountTemplate = list.querySelector('[data-social-account-template]');
     const duplicateKey = (value) => {
         try {
             const url = new URL(value.trim());
@@ -72,6 +73,7 @@ document.querySelectorAll('[data-social-link-list]').forEach((list) => {
         remove.setAttribute('aria-label', list.dataset.removeLabel);
         remove.textContent = '×';
         row.append(input, remove);
+        if (accountTemplate) row.append(accountTemplate.content.cloneNode(true));
         items.append(row);
         updateControls();
         input.focus();
@@ -87,7 +89,61 @@ document.querySelectorAll('[data-social-link-list]').forEach((list) => {
     items.addEventListener('change', (event) => {
         if (event.target.matches('input[name="sns_links[]"]')) alertIfDuplicate();
     });
-    list.closest('form')?.addEventListener('submit', (event) => {
+    const form = list.closest('form');
+    const saveButton = list.querySelector('[data-social-link-save]');
+    const saveStatus = list.querySelector('[data-social-link-save-status]');
+    saveButton?.addEventListener('click', async () => {
+        const payload = new FormData();
+        for (const field of items.querySelectorAll('input[name], select[name]')) {
+            if (!field.reportValidity()) return;
+            payload.append(field.name, field.value);
+        }
+        if (alertIfDuplicate()) return;
+
+        saveButton.disabled = true;
+        saveStatus.dataset.error = 'false';
+        saveStatus.textContent = '저장 중…';
+        const failureMessage = 'SNS 링크를 저장하지 못했습니다. 다시 시도해 주세요.';
+        try {
+            const response = await fetch(saveButton.dataset.socialLinkSave, {
+                method: 'PATCH',
+                headers: {
+                    Accept: 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': form.elements._token.value,
+                },
+                body: JSON.stringify({
+                    sns_links: payload.getAll('sns_links[]'),
+                    sns_countries: payload.getAll('sns_countries[]'),
+                    sns_descriptions: payload.getAll('sns_descriptions[]'),
+                }),
+            });
+            const result = await response.json();
+            if (!response.ok) {
+                const validationMessage = Object.values(result.errors ?? {}).flat()[0];
+                saveStatus.textContent = validationMessage ?? failureMessage;
+                saveStatus.dataset.error = 'true';
+                return;
+            }
+
+            for (const row of items.querySelectorAll('[data-social-link-row]')) {
+                const badge = row.querySelector('[data-social-collection-status]');
+                const url = row.querySelector('input[name="sns_links[]"]').value.trim();
+                const status = result.collection_statuses[url] ?? '';
+                badge.textContent = status;
+                badge.hidden = !status;
+                badge.classList.toggle('admin-status-active', status === '수집 대상');
+            }
+            saveStatus.textContent = result.message;
+        } catch {
+            saveStatus.textContent = failureMessage;
+            saveStatus.dataset.error = 'true';
+        } finally {
+            saveButton.disabled = false;
+        }
+    });
+
+    form?.addEventListener('submit', (event) => {
         if (alertIfDuplicate()) event.preventDefault();
     });
 

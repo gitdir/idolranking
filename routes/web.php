@@ -393,6 +393,7 @@ Route::prefix('admin')->name('admin.')->middleware(RequireAdmin::class)->group(f
     Route::get('/groups', fn (Request $request) => app(AdminIdolController::class)->index($request, 'group'))->name('groups.index');
     Route::get('/idols/{idx}/edit', [AdminIdolController::class, 'edit'])->whereNumber('idx')->name('idols.edit');
     Route::put('/idols/{idx}', [AdminIdolController::class, 'update'])->whereNumber('idx')->name('idols.update');
+    Route::patch('/idols/{idx}/sns', [AdminIdolController::class, 'updateSns'])->whereNumber('idx')->name('idols.sns.update');
     Route::patch('/idols/{idx}/visibility', [AdminIdolController::class, 'updateVisibility'])->whereNumber('idx')->name('idols.visibility');
     Route::get('/members', [AdminMemberController::class, 'index'])->name('members.index');
     Route::get('/member-access-logs', AdminMemberAccessLogController::class)->name('member-access-logs.index');

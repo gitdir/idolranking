@@ -332,6 +332,13 @@ td.admin-table-empty, .admin-management-table td.admin-table-empty, .admin-distr
 .admin-idol-edit-profile, .admin-idol-edit-section, .admin-idol-edit > .admin-multilingual-editor { min-width: 0; padding: clamp(14px, 3vw, 24px); border: 1px solid #e2e8f2; border-radius: 9px; background: #fff; }
 .admin-idol-edit-profile { display: flex; align-items: center; gap: 16px; }
 .admin-idol-edit-profile > img { flex: none; border-radius: 8px; object-fit: cover; }
+.admin-idol-embedded .admin-idol-edit-profile { gap: clamp(8px, 2vw, 16px); }
+.admin-idol-embedded .admin-idol-edit-profile > img { width: clamp(48px, 14vw, 80px); height: auto; aspect-ratio: 1; }
+.admin-idol-embedded .admin-idol-edit-profile > div { min-width: 0; overflow-wrap: anywhere; }
+.admin-idol-embedded .admin-idol-edit-profile .admin-status-badge { min-width: 0; }
+.admin-idol-wiki-link { display: inline-flex; flex: none; align-items: center; gap: 6px; min-height: 34px; margin-inline-start: auto; padding: 6px 11px; border: 1px solid #c6e7dc; border-radius: 999px; background: #edf8f4; color: #14634f; font-size: 13px; font-weight: 700; line-height: 1.35; white-space: nowrap; }
+.admin-idol-wiki-link:hover { border-color: #96cdbb; background: #dff2eb; }
+.admin-idol-embedded #admin-idol-sns-0 { scroll-margin-block-start: 24px; }
 .admin-idol-edit-profile h2, .admin-idol-edit-section h2 { margin: 0; color: #17346f; overflow-wrap: anywhere; }
 .admin-idol-edit-profile h2 { font-size: 21px; }
 .admin-idol-edit-section h2 { margin-bottom: 16px; font-size: 17px; }
@@ -433,9 +440,21 @@ td.admin-table-empty, .admin-management-table td.admin-table-empty, .admin-distr
 .admin-review-grid :is(input, select, textarea):disabled { background: #f6f8fb; color: #60749a; opacity: 1; }
 .admin-review-grid textarea, .admin-dialog textarea { resize: vertical; }
 .social-link-fields { display: grid; gap: 8px; min-width: 0; color: #385487; font-size: 13px; font-weight: 700; }
+.admin-sns-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.admin-sns-save { min-height: 34px; padding: 6px 12px; border: 1px solid #31549a; border-radius: 6px; background: #31549a; color: #fff; font: inherit; cursor: pointer; }
+.admin-sns-save:disabled { opacity: .65; cursor: wait; }
+.admin-sns-actions [data-error="true"] { color: #a61b42; }
+.admin-sns-account-fields [hidden], .admin-sns-actions [hidden] { display: none; }
 .social-link-fields-label { color: #385487; font-size: 13px; font-weight: 700; }
 .social-link-items { display: grid; gap: 8px; width: 100%; }
 .social-link-input-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.social-link-input-row:has(.admin-sns-account-fields) { flex-wrap: wrap; padding: 10px; border: 1px solid #e2e8f2; border-radius: 8px; }
+.admin-idol-embedded .social-link-input-row:has(.admin-sns-account-fields) { border-color: #f6b6ce; background: #fff8fa; }
+.social-link-input-row:has(.admin-sns-account-fields) > input { flex: 1 1 0; }
+.admin-sns-account-fields { display: flex; flex: 1 1 100%; flex-wrap: wrap; align-items: flex-end; gap: 8px; min-width: 0; }
+.admin-sns-account-fields > label { flex: 1 1 150px; min-width: 0; }
+.admin-sns-account-fields select { min-height: 40px; }
+.admin-sns-account-fields .admin-status-badge { min-height: 28px; font-size: 12px; }
 .social-link-input-row input { flex: 1 1 auto; min-width: 0; min-height: 40px; border: 1px solid #d5deed; border-radius: 6px; background: #fff; padding: 9px 12px; color: #17346f; font: inherit; }
 .social-link-input-row input:disabled { background: #f6f8fb; color: #60749a; opacity: 1; }
 .social-link-add, .social-link-remove { display: inline-grid; place-items: center; min-height: 34px; justify-self: start; padding: 6px 12px; border: 1px solid #d5deed; border-radius: 6px; background: #fff; color: #385487; font: inherit; cursor: pointer; }
@@ -461,6 +480,17 @@ td.admin-table-empty, .admin-management-table td.admin-table-empty, .admin-distr
 .admin-dialog h2 { margin: 0; color: #17346f; font-size: 21px; }
 .admin-dialog p { margin: 8px 0 18px; color: #7185ad; font-size: 13px; line-height: 1.6; }
 .admin-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+.admin-idol-edit-dialog { width: min(920px, calc(100% - 24px)); max-height: calc(100dvh - 24px); }
+.admin-idol-edit-dialog > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; border-bottom: 1px solid #e2e8f2; }
+.admin-idol-edit-dialog > header button { min-width: 36px; padding: 4px 8px; font-size: 20px; }
+.admin-idol-edit-dialog > p { position: absolute; inset: 60px 0 0; z-index: 1; margin: 0; padding: 24px; background: #fbfcff; }
+.admin-idol-edit-dialog > iframe { display: block; width: 100%; height: min(75dvh, calc(100dvh - 104px)); border: 0; }
+.admin-main.admin-idol-embedded { padding: clamp(12px, 3vw, 24px); }
+.admin-idol-embedded-body { min-width: 0; }
+.admin-idol-embedded > .admin-idol-edit { margin-inline: auto; }
+.admin-idol-embedded .admin-image-field { position: relative; }
+.admin-idol-embedded .admin-image-field > .square-image-input { inset: 0 auto auto 0; width: 1px; height: 1px; margin: 0; padding: 0; border: 0; }
+.admin-idol-save-notice { position: fixed; right: 16px; bottom: 16px; z-index: 10; margin: 0; }
 .admin-sidebar-disabled { display: block; padding: 8px 12px; opacity: .65; }
 .admin-flower-table th { white-space: nowrap; }
 .admin-flower-table td { vertical-align: middle; }

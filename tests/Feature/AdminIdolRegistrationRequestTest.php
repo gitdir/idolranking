@@ -26,7 +26,7 @@ class AdminIdolRegistrationRequestTest extends TestCase
         DB::statement("CREATE TABLE heart_reward_settings (action_code TEXT PRIMARY KEY, heart_amount INTEGER, daily_limit INTEGER DEFAULT 0, is_enabled INTEGER DEFAULT 1)");
         DB::statement("CREATE TABLE fan_post_reports (idx INTEGER PRIMARY KEY, reason TEXT, status TEXT, created_at TEXT)");
         DB::statement("CREATE TABLE fan_post_comment_reports (idx INTEGER PRIMARY KEY, status TEXT)");
-        DB::statement("CREATE TABLE idols (idx INTEGER PRIMARY KEY AUTOINCREMENT, slug TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT ('test-' || lower(hex(randomblob(8)))), type TEXT, gender TEXT, name TEXT, english_name TEXT, agency TEXT, birth_date TEXT, height_cm REAL, weight_kg REAL, blood_type TEXT, position TEXT, genre TEXT, leader TEXT, sns TEXT, sns_links TEXT, image_path TEXT, content TEXT, status TEXT, view_count INTEGER DEFAULT 0, created_at TEXT, updated_at TEXT)");
+        DB::statement("CREATE TABLE idols (idx INTEGER PRIMARY KEY AUTOINCREMENT, slug TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT ('test-' || lower(hex(randomblob(8)))), type TEXT, gender TEXT, name TEXT, english_name TEXT, agency TEXT, birth_date TEXT, height_cm REAL, weight_kg REAL, blood_type TEXT, position TEXT, genre TEXT, leader TEXT, sns TEXT, sns_links TEXT, sns_account_metadata TEXT, image_path TEXT, content TEXT, status TEXT, view_count INTEGER DEFAULT 0, created_at TEXT, updated_at TEXT)");
         DB::statement("CREATE TABLE idol_debuts (idx INTEGER PRIMARY KEY AUTOINCREMENT, idol_idx INTEGER NOT NULL, country_code TEXT NOT NULL, debut_date TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE(idol_idx, country_code))");
         DB::statement("CREATE TABLE idol_localizations (idx INTEGER PRIMARY KEY AUTOINCREMENT, idol_idx INTEGER NOT NULL, language_code TEXT NOT NULL, localized_name TEXT, description TEXT, agency TEXT, position TEXT, genre TEXT, leader TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE(idol_idx, language_code))");
         DB::statement("CREATE TABLE idol_name_aliases (idx INTEGER PRIMARY KEY AUTOINCREMENT, idol_idx INTEGER NOT NULL, language_code TEXT NOT NULL, alias_name TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)");
@@ -143,6 +143,98 @@ class AdminIdolRegistrationRequestTest extends TestCase
         $this->assertSame(['https://x.com/hana', 'https://tiktok.com/@hana'], json_decode(
             DB::table('idols')->where('idx', $idolIdx)->value('sns_links'), true
         ));
+    }
+
+    public function test_admin_can_save_country_metadata_for_group_accounts(): void
+    {
+        $this->database();
+        DB::table('idols')->insert([
+            'idx' => 42, 'type' => 'group', 'gender' => 'female', 'name' => 'Demo', 'english_name' => 'Demo',
+            'status' => 'active', 'content' => 'Demo group',
+        ]);
+        $edit = '/admin/idols/42/edit';
+        $payload = [
+            'name' => 'Demo', 'english_name' => 'Demo', 'status' => 'active', 'content' => 'Demo group',
+            'sns_metadata_present' => '1',
+            'sns_links' => ['https://instagram.com/demo_jp', 'https://instagram.com/demo_kr', 'https://x.com/demo'],
+            'sns_countries' => ['JP', 'KR', null], 'sns_descriptions' => ['공식', '공식', null],
+        ];
+        $this->withSession(['member_idx' => 1])->put('/admin/idols/42', $payload)->assertRedirect($edit);
+        $response = $this->get($edit)->assertOk();
+        $response->assertSeeInOrder(['https://instagram.com/demo_jp', '수집 제외', 'https://instagram.com/demo_kr', '수집 대상']);
+        $this->assertSame($payload['sns_links'], json_decode(DB::table('idols')->where('idx', 42)->value('sns_links'), true));
+        $metadata = json_decode(DB::table('idols')->where('idx', 42)->value('sns_account_metadata'), true);
+        $this->assertSame(['country_code' => 'KR', 'description' => '공식'], $metadata['instagram:demo_kr']);
+        $payload['sns_links'][] = 'https://twitter.com/DEMO/';
+        $this->from($edit)->put('/admin/idols/42', $payload)->assertSessionHasErrors('sns_links');
+    }
+
+    public function test_admin_can_save_sns_from_the_idol_modal_without_saving_other_fields(): void
+    {
+        $this->database();
+        $idx = DB::table('idols')->insertGetId([
+            'type' => 'individual', 'gender' => 'female', 'name' => 'Demo', 'english_name' => 'Demo',
+            'status' => 'active', 'content' => 'Profile', 'position' => 'Vocal',
+            'sns' => 'https://x.com/legacy',
+        ]);
+        $action = route('admin.idols.sns.update', $idx);
+        $this->withSession(['member_idx' => 1])
+            ->get(route('admin.idols.edit', ['idx' => $idx, 'modal' => 1]))
+            ->assertOk()->assertSee('data-social-link-save="'.$action.'"', false);
+
+        $this->patchJson($action, [
+            'english_name' => '', 'position' => 'Dancer', 'status' => 'inactive',
+            'sns_links' => ['https://instagram.com/demo', 'https://x.com/demo'],
+            'sns_countries' => ['KR', null],
+            'sns_descriptions' => ['공식', null],
+        ])->assertOk()->assertJsonPath('collection_statuses', ['https://instagram.com/demo' => '수집 대상']);
+
+        $this->assertDatabaseHas('idols', [
+            'idx' => $idx, 'english_name' => 'Demo', 'position' => 'Vocal', 'status' => 'active',
+            'sns_links' => '["https://instagram.com/demo","https://x.com/demo"]',
+            'sns_account_metadata' => '{"instagram:demo":{"country_code":"KR","description":"공식"}}',
+        ]);
+        $this->patchJson($action, ['sns_links' => ['https://x.com/demo', 'https://twitter.com/DEMO/']])
+            ->assertUnprocessable()->assertJsonValidationErrors('sns_links');
+        $this->patchJson($action, ['sns_links' => ['']])->assertOk();
+        $this->assertDatabaseHas('idols', ['idx' => $idx, 'sns_links' => '[]', 'sns_account_metadata' => null]);
+    }
+
+    public function test_admin_list_modal_reuses_the_edit_form_and_returns_the_saved_row(): void
+    {
+        $this->database();
+        foreach (['individual' => 'idols', 'group' => 'groups'] as $type => $list) {
+            $idx = DB::table('idols')->insertGetId([
+                'type' => $type, 'gender' => 'female', 'name' => '아이즈원 / 테스트', 'english_name' => 'Original '.$type,
+                'status' => 'active', 'content' => 'Profile',
+                'sns_links' => '["https://www.instagram.com/group_demo/"]',
+                'sns_account_metadata' => '{"instagram:group_demo":{"country_code":"KR","description":"공식"}}',
+            ]);
+            $edit = route('admin.idols.edit', ['idx' => $idx, 'modal' => 1]);
+            $update = route('admin.idols.update', ['idx' => $idx, 'modal' => 1]);
+            $listing = $this->withSession(['member_idx' => 1])->get('/admin/'.$list.'?q=Original&sort=name');
+            $listing->assertOk()->assertSee('data-idol-edit-dialog', false)->assertSee('data-idol-list-row="'.$idx.'"', false);
+            $cookie = $listing->getCookie(config('session.cookie'), false);
+            $this->withUnencryptedCookie($cookie->getName(), $cookie->getValue());
+            $this->get($edit)->assertOk()->assertSee('data-idol-edit-embedded', false)
+                ->assertSee('action="'.$update.'"', false)->assertSee('수집 대상')->assertSee('공식')
+                ->assertSee('href="https://namu.wiki/w/'.rawurlencode('아이즈원 / 테스트').'" target="_blank" rel="noopener noreferrer"', false)
+                ->assertSee('name="sns_countries[]"', false)->assertDontSee('data-idol-saved-row', false);
+
+            $this->from($edit)->put($update, ['english_name' => ''])->assertRedirect($edit)
+                ->assertSessionHasErrors('english_name');
+            $this->get($edit)->assertOk()->assertSee('입력 내용을 확인해 주세요.')->assertDontSee('data-idol-saved-row', false);
+
+            $this->from($edit)->put($update, [
+                'name' => 'Updated '.$type, 'english_name' => 'Updated '.$type, 'status' => 'inactive',
+                'content' => 'Updated profile', 'visibility_reason' => '검토',
+                'sns_links' => ['https://www.youtube.com/@updated_profile'],
+            ])->assertRedirect($edit);
+            $this->get($edit)->assertOk()->assertSee('data-idol-saved-row="'.$idx.'"', false)
+                ->assertSee('Updated '.$type)->assertSee('유튜브 등록')->assertSee('공개 복원')->assertDontSee('인스타그램 등록');
+            DB::table('idols')->where('idx', $idx)->update(['name' => '']);
+            $this->get($edit)->assertOk()->assertDontSee('admin-idol-wiki-link', false);
+        }
     }
 
     public function test_approval_rejects_an_exact_name_found_only_in_an_existing_alias(): void

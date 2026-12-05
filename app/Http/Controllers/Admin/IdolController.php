@@ -4,10 +4,12 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Support\AdminActivityLogger;
+use App\Support\Countries;
 use App\Support\IdolDebutDates;
 use App\Support\IdolDuplicateMatcher;
 use App\Support\PartialIdolDate;
 use App\Support\IdolLocalizationResolver;
+use App\Support\IdolSocialAccounts;
 use App\Support\PublicRssFeed;
 use App\Support\ManagedImageStorage;
 use App\Support\SocialLinks;
@@ -53,11 +55,13 @@ class IdolController extends Controller
         return back()->with('admin_success', '공개 상태를 변경했습니다.');
     }
 
-    public function edit(int $idx)
+    public function edit(Request $request, int $idx)
     {
         $idol = DB::table('idols')->where('idx', $idx)->first();
         abort_if($idol === null, 404);
         $idol->snsLinkValues = SocialLinks::inputUrls($idol->sns_links ?? null, $idol->sns ?? null);
+        $idol->snsAccountMetadata = IdolSocialAccounts::metadata($idol->sns_account_metadata ?? null);
+        $idol->snsCollectionUrls = $this->snsCollectionUrls($idol);
         $debutDateRows = old('debut_dates');
         if (!is_array($debutDateRows)) {
             $debutDateRows = IdolDebutDates::forIdol($idx);
@@ -108,7 +112,9 @@ class IdolController extends Controller
                 'group_en.localized_name as localized_english_name', 'group_ko.localized_name as localized_korean_name',
             ]);
 
-        return view('admin.idols.edit', compact('idol', 'groupIdx', 'selectedGroup', 'multilingualLocalizations', 'debutDateRows'));
+        $idolEditModal = $request->boolean('modal');
+
+        return view('admin.idols.edit', compact('idol', 'groupIdx', 'selectedGroup', 'multilingualLocalizations', 'debutDateRows', 'idolEditModal'));
     }
 
     public function update(Request $request, int $idx)
@@ -123,15 +129,17 @@ class IdolController extends Controller
         if ($request->exists('multilingual_data_present')) {
             $rules = array_merge($rules, $this->multilingualRules($isIndividual));
         }
+        $rules += $this->snsRules($request->exists('sns_metadata_present'));
         $validated = $request->validate($rules, $this->messages(), $this->attributes($isIndividual));
         $debutDates = $request->exists('debut_dates')
             ? IdolDebutDates::validate($request->input('debut_dates'))
             : null;
-        $basicValidated = array_diff_key($validated, array_flip(['multilingual_data_present', 'localizations']));
+        $basicValidated = array_diff_key($validated, array_flip(['multilingual_data_present', 'localizations', 'sns_links', 'sns_countries', 'sns_descriptions']));
         $localizationRows = $request->exists('multilingual_data_present')
             ? $this->normalizeMultilingualRows($validated['localizations'] ?? [], (string) $validated['english_name'], $isIndividual)
             : null;
         $values = $this->normalize($basicValidated, $isIndividual);
+        $values += $this->snsValues($validated, $request->exists('sns_metadata_present'));
         $groupIdx = $values['group_idx'];
         $visibilityReason = trim((string) ($validated['visibility_reason'] ?? ''));
         unset($values['group_idx']);
@@ -145,6 +153,7 @@ class IdolController extends Controller
             DB::transaction(function () use ($idx, $idol, $values, $groupIdx, $visibilityReason, $newImagePath, $admin, $isIndividual, $localizationRows, $debutDates): void {
                 $locked = DB::table('idols')->where('idx', $idx)->lockForUpdate()->first();
                 abort_if($locked === null, 404);
+                IdolSocialAccounts::validateNewDuplicates($values['sns_links'], $locked->sns_links ?? null, $locked->sns ?? null);
                 $duplicate = app(IdolDuplicateMatcher::class)
                     ->matchingActive($locked->type, $locked->gender, [$values['english_name']])
                     ->contains(fn (object $candidate): bool => (int) $candidate->idx !== $idx && (bool) $candidate->exact_match);
@@ -194,7 +203,95 @@ class IdolController extends Controller
             ManagedImageStorage::deleteIfUnreferenced($idol->image_path);
         }
 
+        if ($request->boolean('modal')) {
+            return redirect()->route('admin.idols.edit', ['idx' => $idx, 'modal' => 1])
+                ->with('admin_idol_modal_saved', $idx);
+        }
+
         return redirect()->route('admin.idols.edit', $idx)->with('admin_success', '등록 정보를 저장했습니다.');
+    }
+
+    public function updateSns(Request $request, int $idx)
+    {
+        $validated = $request->validate($this->snsRules(true), $this->messages(), $this->attributes(true));
+        $values = $this->snsValues($validated, true);
+        $admin = $request->attributes->get('currentMember');
+
+        $statuses = DB::transaction(function () use ($idx, $values, $admin): array {
+            $idol = DB::table('idols')->where('idx', $idx)->lockForUpdate()->first();
+            abort_if($idol === null || $idol->type !== 'individual', 404);
+            IdolSocialAccounts::validateNewDuplicates($values['sns_links'], $idol->sns_links, $idol->sns);
+
+            DB::table('idols')->where('idx', $idx)->update($values + ['updated_at' => now()]);
+            AdminActivityLogger::record((int) $admin->idx, 'idol_sns_updated', 'idol', $idx, null, $idol->name);
+
+            $collectionUrls = $this->snsCollectionUrls((object) ($values + (array) $idol));
+            $statuses = [];
+            foreach (SocialLinks::inputUrls($values['sns_links']) as $url) {
+                $key = IdolSocialAccounts::key($url) ?? '';
+                if (str_starts_with($key, 'instagram:') || str_starts_with($key, 'youtube:')) {
+                    $statuses[$url] = in_array($url, $collectionUrls, true) ? '수집 대상' : '수집 제외';
+                }
+            }
+
+            return $statuses;
+        });
+
+        return response()->json(['message' => 'SNS 링크를 저장했습니다.', 'collection_statuses' => (object) $statuses]);
+    }
+
+    private function snsCollectionUrls(object $idol): array
+    {
+        return $idol->status === 'active'
+            ? array_map(fn ($platform) => IdolSocialAccounts::preferred(
+                $idol->sns_links, $idol->sns, $idol->sns_account_metadata ?? null, $platform,
+            ), ['instagram', 'youtube'])
+            : [];
+    }
+
+    private function snsRules(bool $includeMetadata): array
+    {
+        $rules = [
+            'sns_links' => ['nullable','array','max:10'],
+            'sns_links.*' => ['nullable','string','max:2048','url:http,https', static function ($attribute, $value, $fail): void {
+                $parts = parse_url((string) $value);
+                if (is_array($parts) && (isset($parts['user']) || isset($parts['pass']))) {
+                    $fail(__('ui.social_link_invalid'));
+                }
+            }],
+        ];
+        if ($includeMetadata) {
+            return $rules + [
+                'sns_countries' => ['nullable', 'array', 'max:10'],
+                'sns_countries.*' => ['nullable', Rule::in(Countries::codes())],
+                'sns_descriptions' => ['nullable', 'array', 'max:10'],
+                'sns_descriptions.*' => ['nullable', 'string', 'max:100'],
+            ];
+        }
+
+        return $rules;
+    }
+
+    private function snsValues(array $validated, bool $includeMetadata): array
+    {
+        $values = ['sns_links' => SocialLinks::encodeSubmitted($validated['sns_links'] ?? [])];
+        if ($includeMetadata) {
+            $metadata = [];
+            foreach ($validated['sns_links'] ?? [] as $index => $url) {
+                $key = IdolSocialAccounts::key(trim((string) $url));
+                if ($key === null) {
+                    continue;
+                }
+                $country = $validated['sns_countries'][$index] ?? null;
+                $description = trim($validated['sns_descriptions'][$index] ?? '');
+                if ($country !== null || $description !== '') {
+                    $metadata[$key] = ['country_code' => $country, 'description' => $description];
+                }
+            }
+            $values['sns_account_metadata'] = $metadata === [] ? null : json_encode($metadata, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+        }
+
+        return $values;
     }
 
     private function multilingualRules(bool $isIndividual): array
@@ -379,13 +476,6 @@ class IdolController extends Controller
             'agency' => ['nullable','string','max:200'],
             'position' => $isIndividual ? ['nullable','string','max:200'] : ['nullable'],
             'genre' => ['nullable','string','max:200'], 'leader' => ['nullable','string','max:200'],
-            'sns_links' => ['nullable','array','max:10'],
-            'sns_links.*' => ['nullable','string','max:2048','url:http,https', static function ($attribute, $value, $fail): void {
-                $parts = parse_url((string) $value);
-                if (is_array($parts) && (isset($parts['user']) || isset($parts['pass']))) {
-                    $fail(__('ui.social_link_invalid'));
-                }
-            }],
             'content' => ['required','string','max:1000'],
             'profile_image' => ['nullable','file','image','mimes:jpg,jpeg,png','max:5120'],
             'status' => ['required', Rule::in(['active','inactive'])],
@@ -404,7 +494,6 @@ class IdolController extends Controller
         $values['name'] = IdolDuplicateMatcher::trimName($values['name'] ?? '');
         if ($values['name'] === '') $values['name'] = $values['english_name'];
         foreach (['agency','position','genre','leader'] as $field) $values[$field] = isset($values[$field]) && trim((string)$values[$field]) !== '' ? trim((string)$values[$field]) : null;
-        $values['sns_links'] = SocialLinks::encodeSubmitted($values['sns_links'] ?? []);
         $values['group_idx'] = $isIndividual && !empty($values['group_idx']) ? (int) $values['group_idx'] : null;
         if (!$isIndividual) foreach (['birth_date','height_cm','weight_kg','blood_type','position','group_idx'] as $field) $values[$field] = null;
         else foreach (['genre','leader'] as $field) $values[$field] = null;

@@ -19,7 +19,7 @@ class YoutubeCollectionTest extends TestCase
         DB::statement('CREATE TABLE youtube_channels (idol_idx INTEGER PRIMARY KEY, source_url TEXT, channel_id TEXT, uploads_playlist_id TEXT, resolved_at TEXT)');
         DB::statement('CREATE TABLE youtube_imports (idx INTEGER PRIMARY KEY AUTOINCREMENT, video_id TEXT UNIQUE, idol_idx INTEGER, fan_post_idx INTEGER, channel_id TEXT, source_published_at TEXT, thumbnail_url TEXT, thumbnail_metadata TEXT, created_at TEXT)');
         DB::statement('CREATE TABLE youtube_collection_histories (idx INTEGER PRIMARY KEY AUTOINCREMENT, idol_idx INTEGER, status TEXT, message TEXT, video_id TEXT, fan_post_idx INTEGER, created_at TEXT)');
-        DB::statement('CREATE TABLE idols (idx INTEGER PRIMARY KEY, slug TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT (\'test-\' || lower(hex(randomblob(8)))), name TEXT, sns TEXT, sns_links TEXT, status TEXT)');
+        DB::statement('CREATE TABLE idols (idx INTEGER PRIMARY KEY, slug TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT (\'test-\' || lower(hex(randomblob(8)))), name TEXT, sns TEXT, sns_links TEXT, sns_account_metadata TEXT, status TEXT)');
         DB::statement('CREATE TABLE members (idx INTEGER PRIMARY KEY, member_code TEXT, email TEXT, nickname TEXT, country_code TEXT, profile_image_path TEXT, heart_balance INTEGER DEFAULT 0, is_dummy INTEGER, member_level INTEGER, favorite_idol_1_idx INTEGER, favorite_idol_2_idx INTEGER, favorite_idol_3_idx INTEGER, status TEXT, deleted_at TEXT)');
         DB::statement('CREATE TABLE fan_posts (idx INTEGER PRIMARY KEY AUTOINCREMENT, fan_post_code TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT (\'Fp\' || hex(randomblob(5))), idol_idx INTEGER, member_idx INTEGER, actor_member_idx INTEGER, media_type TEXT, language_code TEXT, language_is_auto INTEGER DEFAULT 0, title TEXT, content TEXT, image_path TEXT, is_cover_excluded INTEGER NOT NULL DEFAULT 0, youtube_video_id TEXT, status TEXT, published_at TEXT, view_count INTEGER, deleted_at TEXT, created_at TEXT, updated_at TEXT)');
         DB::statement('CREATE TABLE fan_post_likes (fan_post_idx INTEGER, member_idx INTEGER, created_at TEXT)');
@@ -172,6 +172,10 @@ class YoutubeCollectionTest extends TestCase
     public function test_quota_error_is_recorded_without_exposing_the_key(): void
     {
         $this->database();
+        DB::table('idols')->where('idx', 1)->update([
+            'sns_links' => '["https://www.youtube.com/@JapanChannel","https://www.youtube.com/@FirstChannel"]',
+            'sns_account_metadata' => '{"youtube:@japanchannel":{"country_code":"JP","description":"공식"}}',
+        ]);
         Http::fake(['www.googleapis.com/*' => Http::response([
             'error' => ['errors' => [['reason' => 'quotaExceeded']]],
         ], 403)]);
@@ -181,5 +185,7 @@ class YoutubeCollectionTest extends TestCase
         $this->assertStringContainsString('할당량', $history->message);
         $this->assertStringNotContainsString('fake-key', $history->message);
         $this->assertDatabaseCount('fan_posts', 0);
+        Http::assertSentCount(1);
+        Http::assertSent(fn ($request) => ($request['forHandle'] ?? null) === '@FirstChannel' || ($request['forHandle'] ?? null) === 'FirstChannel');
     }
 }

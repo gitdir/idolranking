@@ -19,7 +19,7 @@ class InstagramCollectionTest extends TestCase
         if (! in_array('sqlite', \PDO::getAvailableDrivers(), true)) $this->markTestSkipped('pdo_sqlite is required.');
         DB::statement('CREATE TABLE instagram_settings (idx INTEGER PRIMARY KEY, graph_version TEXT, account_id TEXT, access_token_encrypted TEXT, is_enabled INTEGER, interval_minutes INTEGER, next_run_at TEXT, last_idol_idx INTEGER, last_success_at TEXT, last_error TEXT, updated_at TEXT)');
         DB::statement('CREATE TABLE instagram_imports (idx INTEGER PRIMARY KEY AUTOINCREMENT, instagram_media_id TEXT UNIQUE, shortcode TEXT UNIQUE, idol_idx INTEGER, fan_post_idx INTEGER, username TEXT, media_type TEXT, permalink TEXT, source_published_at TEXT, created_at TEXT)');
-        DB::statement('CREATE TABLE idols (idx INTEGER PRIMARY KEY, slug TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT (\'test-\' || lower(hex(randomblob(8)))), name TEXT, sns TEXT, sns_links TEXT, status TEXT)');
+        DB::statement('CREATE TABLE idols (idx INTEGER PRIMARY KEY, slug TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT (\'test-\' || lower(hex(randomblob(8)))), name TEXT, sns TEXT, sns_links TEXT, sns_account_metadata TEXT, status TEXT)');
         DB::statement('CREATE TABLE members (idx INTEGER PRIMARY KEY, member_code TEXT, email TEXT, nickname TEXT, country_code TEXT, profile_image_path TEXT, heart_balance INTEGER DEFAULT 0, is_dummy INTEGER, member_level INTEGER, favorite_idol_1_idx INTEGER, favorite_idol_2_idx INTEGER, favorite_idol_3_idx INTEGER, status TEXT, deleted_at TEXT)');
         DB::statement('CREATE TABLE fan_posts (idx INTEGER PRIMARY KEY AUTOINCREMENT, fan_post_code TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT (\'Fp\' || hex(randomblob(5))), idol_idx INTEGER, member_idx INTEGER, actor_member_idx INTEGER, media_type TEXT, language_code TEXT, language_is_auto INTEGER DEFAULT 0, title TEXT, content TEXT, image_path TEXT, is_cover_excluded INTEGER NOT NULL DEFAULT 0, youtube_video_id TEXT, status TEXT, published_at TEXT, view_count INTEGER, deleted_at TEXT, created_at TEXT, updated_at TEXT)');
         DB::statement('CREATE TABLE fan_post_likes (fan_post_idx INTEGER, member_idx INTEGER, created_at TEXT)');
@@ -56,6 +56,10 @@ class InstagramCollectionTest extends TestCase
     public function test_round_robin_duplicate_prevention_and_image_eligibility(): void
     {
         $this->database();
+        DB::table('idols')->where('idx', 1)->update([
+            'sns_links' => '["https://www.instagram.com/image_japan/","https://www.instagram.com/image_idol/"]',
+            'sns_account_metadata' => '{"instagram:image_japan":{"country_code":"JP","description":"공식"},"instagram:image_idol":{"country_code":"KR"}}',
+        ]);
         Storage::fake('public');
         $this->travelTo(Carbon::parse('2026-11-29 00:00:00', 'UTC'));
         $collector = new class extends InstagramCollector {
@@ -112,6 +116,7 @@ class InstagramCollectionTest extends TestCase
         $this->assertDatabaseCount('fan_posts', 2);
         $this->assertDatabaseCount('instagram_imports', 2);
         $this->assertSame('abc123', DB::table('instagram_imports')->where('instagram_media_id', 'image-1')->value('shortcode'));
+        Http::assertNotSent(fn ($request) => str_contains($request->url(), 'image_japan'));
     }
 
     public function test_meta_error_is_korean_and_does_not_reveal_token(): void

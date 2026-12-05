@@ -49,6 +49,7 @@ CREATE TABLE `idols` (
   `leader` varchar(200) DEFAULT NULL COMMENT 'Leader name as free text; NULL for individuals',
   `sns` varchar(1000) DEFAULT NULL,
   `sns_links` text COMMENT 'JSON array of up to ten validated public SNS URLs',
+  `sns_account_metadata` text COMMENT 'SNS 계정별 국가 코드와 설명 (NULL 국가는 공통)',
   `image_path` varchar(1024) DEFAULT NULL,
   `content` text,
   `status` varchar(16) NOT NULL DEFAULT 'active' COMMENT 'active 또는 inactive',
