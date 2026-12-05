@@ -58,40 +58,25 @@
             @endphp
             <nav id="main-navigation" class="main-nav" aria-label="{{ __('ui.toggle_navigation') }}">
                 <div class="drawer-content">
-                @foreach (['idol' => __('ui.idol'), 'group' => __('ui.group')] as $key => $label)
-                    @php
-                        $routeName = 'ranking.'.$key;
-                        $isActive = $activeMainMenu === $key;
-                    @endphp
-                    <a class="drawer-category-link header-{{ $key }}" href="{{ \App\Support\PublicNavigation::url($routeName) }}" @if ($isActive) aria-current="page" @endif>
+                @foreach (\App\Support\PublicNavigation::mainMenu() as $key => $link)
+                    <a class="drawer-category-link header-{{ $key }}" href="{{ $link['url'] }}" @if ($activeMainMenu === $key) aria-current="page" @endif>
                         <svg class="drawer-category-icon" viewBox="0 0 24 24" aria-hidden="true">
                             @if ($key === 'idol')
                                 <path d="m4 8 4 3 4-7 4 7 4-3-2 10H6Z"/><path d="M6 21h12"/>
-                            @else
+                            @elseif ($key === 'group')
                                 <circle cx="9" cy="8" r="4"/><circle cx="16" cy="9" r="3"/><path d="M2.5 21c.5-5 2.8-7.5 6.5-7.5s6 2.5 6.5 7.5M14 14c4.3 0 6.7 2.3 7 7"/>
+                            @elseif ($key === 'fan-posts')
+                                <path d="M5 3h14v18H5Z"/><path d="M8 8h8M8 12h8M8 16h5"/>
+                            @elseif ($key === 'quizzes')
+                                <path d="M5 4.5A2.5 2.5 0 0 1 7.5 2H20v17H7.5A2.5 2.5 0 0 0 5 21.5Z"/><path d="M5 4.5v17M9 7h7m-7 4h7"/>
+                            @elseif ($key === 'get-hearts')
+                                <path d="M12 21S3 15.5 3 9.5A5 5 0 0 1 12 6a5 5 0 0 1 9 3.5C21 15.5 12 21 12 21Z"/>
                             @endif
                         </svg>
-                        <span translate="no">{{ $label }}</span>
+                        <span translate="no">{{ $link['label'] }}</span>
                         <svg class="drawer-category-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>
                     </a>
                 @endforeach
-                <a class="drawer-category-link header-fan-posts" href="{{ route('fan-posts.index') }}" @if ($activeMainMenu === 'fan-posts') aria-current="page" @endif>
-                    <svg class="drawer-category-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5Z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
-                    <span translate="no">{{ __('ui.nav_community') }}</span>
-                    <svg class="drawer-category-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>
-                </a>
-                @if(config('features.quizzes'))
-                <a class="drawer-category-link header-quizzes" href="{{ route('quizzes.index') }}" @if ($activeMainMenu === 'quizzes') aria-current="page" @endif>
-                    <svg class="drawer-category-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5A2.5 2.5 0 0 1 7.5 2H20v17H7.5A2.5 2.5 0 0 0 5 21.5Z"/><path d="M5 4.5v17M9 7h7m-7 4h7"/></svg>
-                    <span translate="no">{{ __('quiz.nav_label') }}</span>
-                    <svg class="drawer-category-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>
-                </a>
-                @endif
-                <a class="drawer-category-link header-get-hearts" href="{{ route('get-hearts') }}" @if ($activeMainMenu === 'get-hearts') aria-current="page" @endif>
-                    <svg class="drawer-category-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21S3 15.5 3 9.5A5 5 0 0 1 12 6a5 5 0 0 1 9 3.5C21 15.5 12 21 12 21Z"/></svg>
-                    <span translate="no">{{ __('ui.get_hearts') }}</span>
-                    <svg class="drawer-category-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>
-                </a>
                 <button class="header-search-trigger" type="button" data-search-open aria-label="{{ __('ui.search') }}" aria-haspopup="dialog" aria-controls="site-search-dialog">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>
                     <span class="header-search-label" translate="no">{{ __('ui.search') }}</span>

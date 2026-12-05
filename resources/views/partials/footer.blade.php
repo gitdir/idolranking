@@ -1,7 +1,7 @@
 @php
     $footerMember = request()->attributes->get('currentMember');
     $footerIsAdmin = (int) ($footerMember?->member_level ?? 0) === 10
-        && (int) ($footerMember?->is_dummy ?? 0) !== 1;
+        && (int) ($footerMember?->is_dummy ?? 0) === 0;
 @endphp
 <footer class="site-footer">
     <div class="page-width site-footer-inner">
@@ -18,16 +18,14 @@
 
             <div class="footer-navigation-group">
                 <nav class="footer-navigation" aria-label="{{ __('ui.footer_ranking_navigation') }}">
-                    <span class="footer-navigation-row">
-                        <a translate="no" href="{{ \App\Support\PublicNavigation::url('ranking.idol') }}">{{ __('ui.idol') }}</a>
-                        <a translate="no" href="{{ \App\Support\PublicNavigation::url('ranking.group') }}">{{ __('ui.group') }}</a>
-                        <a translate="no" href="{{ route('fan-posts.index') }}">{{ __('ui.fan_posts') }}</a>
-                    </span>
-                    <span class="footer-navigation-row">
-                        <a translate="no" href="{{ route('get-hearts') }}">{{ __('ui.get_hearts') }}</a>
-                        <a translate="no" href="{{ route('my-page', ['tab' => 'attendance']) }}#my-page-lower-tabs">{{ __('attendance_mission.tab') }}</a>
-                    </span>
-                    @if ((int) ($footerMember?->member_level ?? 0) === 10)
+                    @foreach (array_chunk(\App\Support\PublicNavigation::mainMenu(), 3) as $row)
+                        <span class="footer-navigation-row">
+                            @foreach ($row as $link)
+                                <a translate="no" href="{{ $link['url'] }}">{{ $link['label'] }}</a>
+                            @endforeach
+                        </span>
+                    @endforeach
+                    @if ($footerIsAdmin)
                         <span class="footer-navigation-row"><a translate="no" href="{{ route('admin.index') }}" target="_blank">{{ __('ui.admin') }}</a></span>
                     @endif
                 </nav>

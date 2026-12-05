@@ -14,6 +14,23 @@ final class PublicNavigation
     public const DETAIL_PATHS = ['idol.show' => 'idol', 'group.show' => 'group'];
     public const SLUG_PATTERN = '[a-z0-9][a-z0-9-]*';
 
+    public static function mainMenu(): array
+    {
+        $links = [
+            'idol' => ['url' => self::url('ranking.idol'), 'label' => __('ui.idol')],
+            'group' => ['url' => self::url('ranking.group'), 'label' => __('ui.group')],
+            'fan-posts' => ['url' => route('fan-posts.index'), 'label' => __('ui.nav_community')],
+        ];
+
+        if (config('features.quizzes')) {
+            $links['quizzes'] = ['url' => route('quizzes.index'), 'label' => __('quiz.nav_label')];
+        }
+
+        $links['get-hearts'] = ['url' => route('get-hearts'), 'label' => __('ui.get_hearts')];
+
+        return $links;
+    }
+
     public static function routeName(string $name, string $locale): string
     {
         $prefix = self::PREFIXES[$locale] ?? '';
