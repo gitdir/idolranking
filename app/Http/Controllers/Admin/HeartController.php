@@ -45,7 +45,7 @@ class HeartController extends Controller
         $settings = DB::table('heart_reward_settings')->get()->keyBy('action_code');
         $actions = collect(HeartRewardManager::ACTIONS)->map(function (array $definition, string $code) use ($settings) {
             $setting = $settings->get($code);
-            return (object) ($definition + [
+            return (object) array_merge($definition, [
                 'action_code' => $code, 'idx' => $setting?->idx,
                 'heart_amount' => (int) ($setting?->heart_amount ?? $definition['amount']),
                 'min_heart_amount' => (int) ($setting?->min_heart_amount ?? $definition['min_amount'] ?? $setting?->heart_amount ?? $definition['amount']),

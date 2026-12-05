@@ -844,6 +844,36 @@ td.admin-table-empty, .admin-management-table td.admin-table-empty, .admin-distr
 }
 .admin-heart-range-inputs { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; min-width: 190px; }
 .admin-heart-range-separator { color: #65799f; font-weight: 700; }
+.admin-heart-grant-page .admin-settings-card { margin-bottom: 24px; }
+.admin-heart-grant-page .admin-settings-card h2 { margin: 0 0 12px; font-size: 19px; }
+.admin-heart-grant-page .admin-settings-form { max-width: 620px; gap: 12px; padding: 18px; }
+.admin-heart-grant-page .admin-settings-grid { display: grid; grid-template-columns: 145px minmax(0, 1fr); gap: 12px; }
+.admin-heart-grant-page .admin-settings-grid label { display: grid; align-content: start; gap: 7px; color: #385487; font-size: 13px; font-weight: 700; }
+.admin-heart-grant-page .admin-settings-grid input { min-height: 40px; }
+.admin-heart-grant-page .admin-settings-actions { margin-top: 0; }
+.admin-heart-grant-page .admin-management-table { min-width: 980px !important; }
+.admin-heart-reward-page .admin-management-table { min-width: 1050px !important; }
+.admin-heart-reward-page .admin-management-table :is(th, td) { padding: 12px 14px; line-height: 1.5; vertical-align: middle; }
+.admin-heart-reward-page .admin-management-table th:last-child,
+.admin-heart-reward-page .admin-management-table td:last-child { width: 100px !important; text-align: center !important; }
+.admin-heart-reward-page .admin-heart-reward-save { min-width: 66px; min-height: 36px; white-space: nowrap; }
+.admin-heart-reward-page .admin-compact-input { width: 82px; min-width: 82px; padding-inline: 10px; }
+.admin-heart-reward-page .admin-heart-range-inputs { grid-template-columns: 82px auto 82px; min-width: 0; }
+.admin-heart-reward-page #weekly-mission-settings { margin-top: 24px; padding: 24px; }
+.admin-heart-reward-page #weekly-mission-settings .admin-settings-form { max-width: none; padding: 0; border: 0; background: transparent; }
+.admin-heart-reward-page #weekly-mission-settings .admin-settings-form header h2 { margin: 0 0 6px; font-size: 20px; }
+.admin-heart-reward-page #weekly-mission-settings .admin-settings-form header p { margin: 0; color: #6179a5; font-size: 13px; }
+.admin-heart-reward-page #weekly-mission-settings .admin-management-table { min-width: 620px !important; table-layout: fixed !important; }
+.admin-heart-reward-page #weekly-mission-settings .admin-management-table :is(th, td) { width: auto !important; padding: 12px 14px; }
+.admin-heart-reward-page #weekly-mission-settings .admin-management-table :is(th, td):first-child { width: 42% !important; }
+.admin-heart-reward-page #weekly-mission-settings .admin-compact-input { width: 88px; }
+.admin-heart-reward-page #weekly-mission-settings .admin-settings-form > label { max-width: 180px; }
+@media (max-width: 767px) {
+    .admin-heart-reward-page #weekly-mission-settings { padding: 18px; }
+}
+@media (max-width: 639px) {
+    .admin-heart-grant-page .admin-settings-grid { grid-template-columns: 1fr; }
+}
 
 .admin-inline-check {
     display: inline-flex;

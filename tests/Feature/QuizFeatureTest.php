@@ -351,6 +351,28 @@ class QuizFeatureTest extends TestCase
             ->assertSee('Quizzes that violate operating policies may be restricted or removed.');
     }
 
+    public function test_admin_reward_settings_show_saved_referral_limit(): void
+    {
+        DB::table('heart_reward_settings')->insert([
+            'action_code' => 'invite_friend', 'heart_amount' => 1000,
+            'daily_limit' => 30, 'is_enabled' => 1,
+        ]);
+
+        $settings = $this->withSession(['member_idx' => 3])->get(route('admin.hearts.settings'));
+        $settings->assertOk();
+        $invite = $settings->viewData('actions')->firstWhere('action_code', 'invite_friend');
+        $this->assertSame(30, $invite->daily_limit);
+
+        $this->withSession(['member_idx' => 3])->put(route('admin.hearts.settings.update', 'invite_friend'), [
+            'heart_amount' => 1200, 'daily_limit' => 12, 'is_enabled' => 1,
+        ])->assertRedirect();
+
+        $saved = $this->get(route('admin.hearts.settings'))->assertOk()
+            ->viewData('actions')->firstWhere('action_code', 'invite_friend');
+        $this->assertSame(1200, $saved->heart_amount);
+        $this->assertSame(12, $saved->daily_limit);
+    }
+
     public function test_admin_can_configure_question_count_creator_rewards_without_changing_perfect_rewards(): void
     {
         $this->withSession(['member_idx' => 3])->get(route('admin.hearts.settings'))

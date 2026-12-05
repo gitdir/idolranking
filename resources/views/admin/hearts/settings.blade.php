@@ -1,6 +1,7 @@
 @extends('layouts.admin')
 @section('title', '하트 지급 설정')
 @section('content')
+<div class="admin-heart-reward-page">
 <header class="admin-page-heading"><div><h1>하트 지급 설정</h1><p>앞으로 지급되는 하트의 금액, 일일 제한, 사용 여부를 관리합니다.</p></div></header>
 @if(session('admin_success'))<div class="admin-alert-success" role="status">{{ session('admin_success') }}</div>@endif
 @if($errors->any())<div class="admin-alert-error" role="alert">{{ $errors->first() }}</div>@endif
@@ -20,4 +21,5 @@
     </tbody></table></div>
 </section>
 @include('admin.hearts.weekly-mission-settings')
+</div>
 @endsection
