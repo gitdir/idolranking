@@ -46,10 +46,7 @@ class SearchResultsTest extends TestCase
             ->assertSee('id="main-navigation"', false);
 
         $this->assertSame(1, substr_count($response->getContent(), 'id="idol-search"'));
-        $this->assertLessThan(
-            strpos($response->getContent(), 'class="header-search-trigger"'),
-            strpos($response->getContent(), 'class="drawer-category-link header-attendance"')
-        );
+        $response->assertDontSee('class="drawer-category-link header-attendance"', false);
     }
 
     public function test_unknown_search_type_and_sort_are_normalized(): void

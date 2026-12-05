@@ -172,7 +172,7 @@ return array_merge(
   'activity_watch_ads' => 'Assistir a anúncios',
   'activity_watch_ads_desc' => 'Assista a anúncios curtos e ganhe corações grátis!',
   'activity_fan_post' => 'Criar publicação de fã',
-  'activity_fan_post_desc' => 'Compartilhe seu amor com fotos ou vídeos!',
+  'activity_fan_post_desc' => 'Escreva uma publicação de fã e mostre seu apoio!',
   'activity_comment' => 'Escreva um comentário',
   'activity_comment_desc' => 'Comentários válidos com pelo menos 5 caracteres (sem espaços em branco) em uma publicação de fã de outro membro podem ganhar corações.',
   'activity_quiz_creator_reward_1' => 'Recompensa do Criador do Quiz (1 Pergunta)',

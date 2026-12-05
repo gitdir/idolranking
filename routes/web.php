@@ -162,7 +162,7 @@ Route::post('/fan-garden/{member_code}/guestbook', [\App\Http\Controllers\FanGar
 Route::delete('/fan-garden/{member_code}/guestbook/{entry}', [\App\Http\Controllers\FanGardenController::class, 'deleteGuestbook'])->whereAlphaNumeric('member_code')->whereNumber('entry')->name('fan-garden.guestbook.destroy');
 Route::delete('/fan-garden/{member_code}/guestbook/{entry}/suspend', [\App\Http\Controllers\FanGardenController::class, 'suspendGuestbookAuthor'])->middleware(RequireAdmin::class)->whereAlphaNumeric('member_code')->whereNumber('entry')->name('fan-garden.guestbook.suspend');
 Route::post('/fan-garden/{member_code}/guestbook/{entry}/report', [\App\Http\Controllers\FanGardenController::class, 'reportGuestbook'])->whereAlphaNumeric('member_code')->whereNumber('entry')->name('fan-garden.guestbook.report');
-Route::get('/attendance', [AttendanceController::class, 'index'])->name('attendance');
+Route::get('/attendance', fn () => redirect()->to(route('my-page', ['tab' => 'attendance']).'#my-page-lower-tabs'))->name('attendance');
 Route::middleware(EnsureQuizzesEnabled::class)->group(function (): void {
     Route::get('/quizzes', [QuizController::class, 'index'])->name('quizzes.index');
     Route::get('/quizzes/create', [QuizController::class, 'create'])->middleware(RequireMember::class)->name('quizzes.create');
@@ -364,6 +364,7 @@ Route::prefix('admin')->name('admin.')->middleware(RequireAdmin::class)->group(f
         Route::post('/{idx}/images/{stage}', 'updateImage')->whereNumber(['idx', 'stage'])->name('images.update');
         Route::delete('/{idx}/images/{stage}', 'deleteImage')->whereNumber(['idx', 'stage'])->name('images.destroy');
     });
+    Route::get('/attendance', [AttendanceController::class, 'index'])->name('attendance.index');
     Route::delete('/attendance/{idx}', [AttendanceController::class, 'destroy'])->whereNumber('idx')->name('attendance.destroy');
     Route::delete('/attendance/{idx}/suspend', [AttendanceController::class, 'destroy'])->whereNumber('idx')->name('attendance.suspend');
     Route::get('/', AdminDashboardController::class)->name('index');
@@ -419,6 +420,7 @@ Route::prefix('admin')->name('admin.')->middleware(RequireAdmin::class)->group(f
     Route::delete('/partner-banners/{idx}', [AdminPartnerBannerController::class, 'destroy'])->whereNumber('idx')->name('partner-banners.destroy');
     Route::get('/hearts', [AdminHeartController::class, 'index'])->name('hearts.index');
     Route::get('/hearts/settings', [AdminHeartController::class, 'settings'])->name('hearts.settings');
+    Route::put('/hearts/settings/weekly-missions', [AdminHeartController::class, 'updateWeeklyMissions'])->name('hearts.settings.weekly-missions');
     Route::put('/hearts/settings/{actionCode}', [AdminHeartController::class, 'updateSetting'])->name('hearts.settings.update');
     Route::post('/hearts/{idx}/credit', [AdminHeartController::class, 'credit'])->whereNumber('idx')->name('hearts.credit');
     Route::get('/hearts/{idx}', [AdminHeartController::class, 'show'])->whereNumber('idx')->name('hearts.show');

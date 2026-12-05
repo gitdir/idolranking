@@ -25,8 +25,9 @@ MODE=$6
 coordinated=0
 if [[ $# -eq 10 || $# -eq 12 ]]; then
     coordinated=1
-    before_patch=$7
-    before_hash=$8
+    IFS=, read -r -a before_patches <<< "$7"
+    IFS=, read -r -a before_hashes <<< "$8"
+    [[ ${#before_patches[@]} -gt 0 && ${#before_patches[@]} -eq ${#before_hashes[@]} ]] || fail 'Patch and checksum counts differ.'
     after_patch=''
     after_hash=''
     if [[ $# -eq 12 ]]; then
@@ -38,12 +39,14 @@ if [[ $# -eq 10 || $# -eq 12 ]]; then
         verifier=$9
         backup_hash=${10}
     fi
-    for patch in "$before_patch" ${after_patch:+"$after_patch"}; do
+    previous_patch=''
+    for patch in "${before_patches[@]}" ${after_patch:+"$after_patch"}; do
         [[ "$patch" =~ ^[0-9]{8}_[0-9]{3}_[a-z0-9_]+\.sql$ ]] || fail 'Invalid release patch name.'
+        [[ "$previous_patch" < "$patch" ]] || fail 'Invalid patch order.'
+        previous_patch=$patch
     done
-    [[ -z "$after_patch" || "$before_patch" < "$after_patch" ]] || fail 'Invalid patch order.'
     [[ "$verifier" =~ ^[a-z0-9-]+\.php$ ]] || fail 'Invalid release verifier.'
-    for checksum in "$before_hash" ${after_hash:+"$after_hash"} "$backup_hash"; do
+    for checksum in "${before_hashes[@]}" ${after_hash:+"$after_hash"} "$backup_hash"; do
         [[ "$checksum" =~ ^[a-f0-9]{64}$ ]] || fail 'Invalid coordinated release checksum.'
     done
     [[ "$MODE" == deploy ]] || fail 'Coordinated release requires deploy mode.'
@@ -297,10 +300,12 @@ if (( coordinated )); then
     mkdir -m 700 -- "$release_stage"
     git show "$RELEASE_COMMIT:scripts/deploy/release-database.php" > "$release_stage/database.php"
     git show "$RELEASE_COMMIT:scripts/deploy/$verifier" > "$release_stage/verify.php"
-    for patch in "$before_patch" ${after_patch:+"$after_patch"}; do
+    for patch in "${before_patches[@]}" ${after_patch:+"$after_patch"}; do
         git show "$RELEASE_COMMIT:sql/patches/$patch" > "$release_stage/$patch"
     done
-    "$PHP" "$release_stage/database.php" check "$release_stage/$before_patch" "$before_hash"
+    for index in "${!before_patches[@]}"; do
+        "$PHP" "$release_stage/database.php" check "$release_stage/${before_patches[index]}" "${before_hashes[index]}"
+    done
     if [[ -n "$after_patch" ]]; then
         "$PHP" "$release_stage/database.php" check "$release_stage/$after_patch" "$after_hash"
     fi
@@ -324,7 +329,9 @@ if (( coordinated )); then
     "$PHP" "$release_stage/database.php" drain
     "$PHP" "$release_stage/verify.php" before "$release_stage/preservation.json"
     release_mutated=1
-    "$PHP" "$release_stage/database.php" apply "$release_stage/$before_patch" "$before_hash"
+    for index in "${!before_patches[@]}"; do
+        "$PHP" "$release_stage/database.php" apply "$release_stage/${before_patches[index]}" "${before_hashes[index]}"
+    done
 fi
 
 if [[ "$current_commit" != "$RELEASE_COMMIT" ]]; then

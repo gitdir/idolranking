@@ -213,7 +213,9 @@ CREATE TABLE heart_reward_settings (
 
 INSERT INTO heart_reward_settings (action_code, action_name, heart_amount, daily_limit, is_enabled) VALUES
 ('signup', '가입 완료', 1000, 0, 1), ('profile_complete', '프로필 완성', 100, 0, 1),
-('daily_attendance', '일일 출석', 100, 1, 1), ('fan_post_create', '팬포스트 작성', 30, 20, 1),
+('daily_attendance', '1~9일차 출석 보상', 10, 1, 1), ('attendance_mission_bonus', '10일차 지급 하트', 100, 0, 1),
+('attendance_days_11_19', '11~19일차 출석 보상', 100, 0, 1), ('attendance_day_20', '20일차 지급 하트', 500, 0, 1),
+('fan_post_create', '팬포스트 작성', 30, 20, 1),
 ('comment_create', '댓글 작성', 10, 20, 1), ('fan_post_recommend_received', '팬포스트 추천 받음', 1, 100, 1),
 ('idol_registration_approved', '아이돌/그룹 등록 승인', 3000, 0, 1);
 
@@ -221,14 +223,18 @@ INSERT INTO heart_reward_settings (action_code, action_name, heart_amount, daily
 ('watch_ads', 'Watch Ads', 50, 10, 1),
 ('invite_friend', 'Invite Friends', 1000, 0, 1);
 
-UPDATE heart_reward_settings
-SET min_heart_amount = heart_amount, max_heart_amount = heart_amount
-WHERE action_code = 'daily_attendance';
+INSERT INTO heart_reward_settings (action_code, action_name, heart_amount, daily_limit, is_enabled) VALUES
+('weekly_vote_days', '주간 투표 미션', 100, 5, 1),
+('weekly_likes', '주간 추천 미션', 100, 20, 1),
+('weekly_mission_bonus', '주간 미션 완료 보너스', 100, 0, 1);
 
 INSERT INTO heart_reward_settings (action_code, action_name, heart_amount, daily_limit, is_enabled) VALUES
 ('quiz_creator_reward_1', '퀴즈 제작자 보상 (1문항)', 3, 0, 1),
 ('quiz_creator_reward_2', '퀴즈 제작자 보상 (2문항)', 5, 0, 1),
 ('quiz_creator_reward_3', '퀴즈 제작자 보상 (3문항)', 10, 0, 1);
+
+UPDATE heart_reward_settings SET min_heart_amount = heart_amount, max_heart_amount = 30 WHERE action_code = 'daily_attendance';
+UPDATE heart_reward_settings SET min_heart_amount = heart_amount, max_heart_amount = 300 WHERE action_code = 'attendance_days_11_19';
 
 INSERT INTO heart_reward_settings (action_code, action_name, heart_amount, min_heart_amount, max_heart_amount, daily_limit, is_enabled) VALUES
 ('quiz_perfect', '퀴즈 만점 참여자 보상', 20, 10, 30, 0, 1);
@@ -602,7 +608,8 @@ CREATE TABLE daily_check_ins (
     language_code VARCHAR(10) CHARACTER SET ascii COLLATE ascii_bin NULL COMMENT 'Original message language; NULL when unknown',
     content VARCHAR(500) NOT NULL,
     awarded_hearts BIGINT UNSIGNED NOT NULL,
-    check_in_date DATE NOT NULL COMMENT 'UTC calendar date used for the daily uniqueness rule',
+    check_in_date DATE NOT NULL COMMENT 'KST calendar date for new attendance records',
+    mission_day TINYINT UNSIGNED NULL,
     created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     deleted_at DATETIME(6) NULL COMMENT '관리자 삭제 시각',

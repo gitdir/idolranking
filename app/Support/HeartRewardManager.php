@@ -13,8 +13,11 @@ final class HeartRewardManager
         'invite_friend' => ['name' => '친구 초대 성공', 'amount' => 1000, 'daily_limit' => 0, 'limit_type' => 'daily', 'reward_type' => 'fixed', 'reason' => 'invite_friend_reward', 'description' => '초대한 친구의 가입이 완료되면 초대한 회원에게 1회 지급합니다.'],
         'signup' => ['name' => '회원 가입 완료', 'amount' => 1000, 'daily_limit' => 0, 'limit_type' => 'account', 'reward_type' => 'fixed', 'reason' => 'signup_reward', 'description' => '회원 가입 완료 후 해당 회원에게 1회 지급합니다.'],
         'profile_complete' => ['name' => '프로필 완성', 'amount' => 100, 'daily_limit' => 0, 'limit_type' => 'account', 'reward_type' => 'fixed', 'reason' => 'profile_complete', 'description' => '회원이 프로필을 처음 완성하면 1회 지급합니다.'],
-        'daily_attendance' => ['name' => '일일 출석', 'amount' => 100, 'daily_limit' => 1, 'limit_type' => 'daily', 'reward_type' => 'range', 'reason' => 'daily_attendance', 'description' => '출석 글을 작성하면 설정한 범위에서 하루 1회 지급합니다.'],
-        'fan_post_create' => ['name' => '팬포스트 작성', 'amount' => 30, 'daily_limit' => 20, 'limit_type' => 'daily', 'reward_type' => 'fixed', 'reason' => 'fan_post_reward', 'description' => '사진 또는 YouTube 영상이 포함된 팬포스트 작성에 지급합니다.'],
+        'daily_attendance' => ['name' => '1~9일차 출석 보상', 'amount' => 10, 'min_amount' => 10, 'max_amount' => 30, 'daily_limit' => 1, 'limit_type' => 'daily', 'reward_type' => 'range', 'reason' => 'daily_attendance', 'description' => '1~9일차에 설정한 범위에서 무작위로 지급합니다. 이 항목의 사용 여부는 출석 미션 전체에 적용됩니다.'],
+        AttendanceMission::BONUS => ['name' => '10일차 지급 하트', 'amount' => 100, 'daily_limit' => 0, 'limit_type' => 'request', 'reward_type' => 'fixed', 'reason' => 'daily_attendance', 'description' => '10일차에 이 금액만 지급합니다.'],
+        AttendanceMission::LATE_RANGE => ['name' => '11~19일차 출석 보상', 'amount' => 100, 'min_amount' => 100, 'max_amount' => 300, 'daily_limit' => 0, 'limit_type' => 'request', 'reward_type' => 'range', 'reason' => 'daily_attendance', 'description' => '11~19일차에 설정한 범위에서 무작위로 지급합니다.'],
+        AttendanceMission::FINAL_DAY => ['name' => '20일차 지급 하트', 'amount' => 500, 'daily_limit' => 0, 'limit_type' => 'request', 'reward_type' => 'fixed', 'reason' => 'daily_attendance', 'description' => '20일차에 이 금액만 지급하고 미션을 완료합니다.'],
+        'fan_post_create' => ['name' => '팬포스트 작성', 'amount' => 30, 'daily_limit' => 20, 'limit_type' => 'daily', 'reward_type' => 'fixed', 'reason' => 'fan_post_reward', 'description' => '팬포스트 작성 시 형식에 관계없이 지급합니다.'],
         'comment_create' => ['name' => '댓글 작성', 'amount' => 10, 'daily_limit' => 20, 'limit_type' => 'daily', 'reward_type' => 'range', 'reason' => 'comment_reward', 'description' => '보상 기준에 맞는 댓글 작성에 설정한 범위에서 지급합니다.'],
         'quiz_creator_reward_1' => ['name' => '퀴즈 제작자 보상 (1문항)', 'amount' => 3, 'daily_limit' => 0, 'limit_type' => 'request', 'reward_type' => 'fixed', 'reason' => 'quiz_creator_reward_1', 'description' => '다른 회원이 1문항 퀴즈 전체를 처음 완료하면 정답과 관계없이 제작자에게 1회 지급합니다.'],
         'quiz_creator_reward_2' => ['name' => '퀴즈 제작자 보상 (2문항)', 'amount' => 5, 'daily_limit' => 0, 'limit_type' => 'request', 'reward_type' => 'fixed', 'reason' => 'quiz_creator_reward_2', 'description' => '다른 회원이 2문항 퀴즈 전체를 처음 완료하면 정답과 관계없이 제작자에게 1회 지급합니다.'],
@@ -98,35 +101,41 @@ final class HeartRewardManager
         return max(0, (int) $setting->heart_amount);
     }
 
-    public function award(int $memberIdx, string $actionCode, string $operationKey, array $references = [], ?int $amountOverride = null): int
+    public function award(int $memberIdx, string $actionCode, string $operationKey, array $references = []): int
     {
         // Ad rewards require verified completion from an ad provider; no such integration exists yet.
         if ($actionCode === 'watch_ads') return 0;
 
         $definition = self::ACTIONS[$actionCode] ?? null;
         if ($definition === null) return 0;
-        if ($amountOverride !== null && $actionCode !== 'daily_attendance') return 0;
-        if ($actionCode === 'daily_attendance' && $amountOverride === null) return 0;
         $setting = DB::table('heart_reward_settings')->where('action_code', $actionCode)->lockForUpdate()->first();
         if ($setting === null || ! (bool) $setting->is_enabled) return 0;
         $hasRandomRange = ($definition['reward_type'] ?? 'fixed') === 'range'
             && $setting->min_heart_amount !== null && $setting->max_heart_amount !== null;
-        if ($hasRandomRange) {
+        $isAttendanceReward = in_array($actionCode, AttendanceMission::REWARD_ACTIONS, true);
+        if ($isAttendanceReward) {
+            $range = app(AttendanceMission::class)->rewardRange($actionCode, $setting);
+            if ($range === null) return 0;
+            [$minimum, $maximum] = $range;
+            $amount = $minimum === $maximum ? $minimum : random_int($minimum, $maximum);
+        } elseif ($hasRandomRange) {
             $minimum = (int) $setting->min_heart_amount;
             $maximum = (int) $setting->max_heart_amount;
             $minimumAllowed = 0;
             if ($minimum < $minimumAllowed || $maximum < $minimum) return 0;
             $amount = random_int($minimum, $maximum);
         } else {
-            $amount = $amountOverride ?? (int) $setting->heart_amount;
+            $amount = (int) $setting->heart_amount;
         }
         // Configured ranges may award zero; fixed rewards remain positive-only except Daily Check-in.
-        if ($amount < 0 || ($amount === 0 && $actionCode !== 'daily_attendance' && ! $hasRandomRange)) return 0;
+        if ($amount < 0 || ($amount === 0 && !$isAttendanceReward && !$hasRandomRange)) return 0;
 
         // Selected-member mode is authorized by ResolveActivityMember; legacy random mode uses its reservation proof.
         $actorIdx = (int) ($references['actor_member_idx'] ?? 0);
-        $member = $this->lockRewardMember($memberIdx, $actorIdx);
-        if ($member === null && isset($references['random_dummy_request_idx'])) {
+        $member = $isAttendanceReward
+            ? $this->lockAttendanceRewardMember($memberIdx, $actorIdx)
+            : $this->lockRewardMember($memberIdx, $actorIdx);
+        if (!$isAttendanceReward && $member === null && isset($references['random_dummy_request_idx'])) {
             $manager = app(RandomDummyActivity::class);
             $eligible = $actionCode === 'fan_post_recommend_received'
                 ? $manager->permitsDummyRecommendationReward((int) $references['random_dummy_request_idx'], $memberIdx, $actorIdx)
@@ -141,7 +150,7 @@ final class HeartRewardManager
         $dailyLimit = max(0, (int) $setting->daily_limit);
         // Zero means unlimited. Account/request rewards are made one-time by their stable operation key.
         // Daily Check-in uniqueness is enforced by its KST date key/table row.
-        if ($actionCode !== 'daily_attendance' && $definition['limit_type'] === 'daily' && $dailyLimit > 0) {
+        if (!$isAttendanceReward && $definition['limit_type'] === 'daily' && $dailyLimit > 0) {
             [$startUtc, $endUtc] = BusinessTime::day();
             $count = DB::table('heart_histories')->where('member_idx', $memberIdx)->where('reason', $definition['reason'])
                 ->where('created_at', '>=', $startUtc)->where('created_at', '<', $endUtc)->count();
@@ -149,16 +158,30 @@ final class HeartRewardManager
         }
         if ($actionCode === 'comment_create' && ! $this->eligibleCommentReward($memberIdx, $references)) return 0;
 
-        $balance = (int) $member->heart_balance + $amount;
+        $this->recordReward($memberIdx, (int) $member->heart_balance, $amount, $definition['reason'], $operationKey, $references);
+
+        return $amount;
+    }
+
+    /** Call within a transaction with the recipient row locked and the weekly key checked. */
+    public function recordWeeklyReward(object $member, int $actorIdx, string $reason, string $key, int $amount): void
+    {
+        $member->heart_balance = $this->recordReward((int) $member->idx, (int) $member->heart_balance, $amount,
+            $reason, $key, ['actor_member_idx' => $actorIdx, 'memo' => '주간 미션 보상']);
+    }
+
+    private function recordReward(int $memberIdx, int $balance, int $amount, string $reason, string $operationKey, array $references): int
+    {
+        $balance += $amount;
         DB::table('members')->where('idx', $memberIdx)->update(['heart_balance' => $balance, 'updated_at' => now()]);
         DB::table('heart_histories')->insert([
             'member_idx' => $memberIdx, 'amount' => $amount, 'balance_after' => $balance,
-            'reason' => $definition['reason'], 'vote_idx' => $references['vote_idx'] ?? null,
+            'reason' => $reason, 'vote_idx' => $references['vote_idx'] ?? null,
             'comment_idx' => $references['comment_idx'] ?? null, 'reversal_of_history_idx' => null,
             'operation_key' => $operationKey, 'actor_member_idx' => $references['actor_member_idx'] ?? null,
             'memo' => $references['memo'] ?? null, 'created_at' => now(),
         ]);
-        return $amount;
+        return $balance;
     }
 
     private function eligibleCommentReward(int $memberIdx, array $references): bool
@@ -178,13 +201,8 @@ final class HeartRewardManager
 
         $content = $comment->content;
 
-        $normalized = $this->normalizeCommentForReward($content);
+        $normalized = $this->qualifyingCommentText($content);
         if ($normalized === null) return false;
-        $compact = preg_replace('/[\p{Z}\s]+/u', '', $normalized);
-        if (! is_string($compact) || preg_match_all('/\X/u', $compact) < 5
-            || preg_match('/^(\X{1,4})\1+$/u', $compact) === 1) {
-            return false;
-        }
 
         $previousComments = DB::table('heart_histories as history')
             ->join('fan_post_comments as previous_comment', 'previous_comment.idx', '=', 'history.comment_idx')
@@ -202,6 +220,17 @@ final class HeartRewardManager
         }
 
         return true;
+    }
+
+    public function qualifyingCommentText(string $content): ?string
+    {
+        $normalized = $this->normalizeCommentForReward($content);
+        if ($normalized === null) return null;
+
+        $compact = preg_replace('/[\p{Z}\s]+/u', '', $normalized);
+
+        return is_string($compact) && preg_match_all('/\X/u', $compact) >= 5
+            && preg_match('/^(\X{1,4})\1+$/u', $compact) !== 1 ? $normalized : null;
     }
 
     private function normalizeCommentForReward(string $content): ?string
@@ -283,6 +312,19 @@ final class HeartRewardManager
                 'heart_balance' => (int) DB::table('members')->where('idx', $memberIdx)->value('heart_balance'),
             ];
         }
+    }
+
+    private function lockAttendanceRewardMember(int $memberIdx, int $actorIdx): ?object
+    {
+        $actor = request()->attributes->get('activityActor');
+        $recipient = request()->attributes->get('activityMember');
+        // 출석에만 계정 유형 제한을 해제하고, 미들웨어가 정한 활동 대상과 실제 로그인 회원을 확인한다.
+        if ($actor === null || $recipient === null || (int) $actor->idx !== $actorIdx || (int) $recipient->idx !== $memberIdx) {
+            return null;
+        }
+
+        return DB::table('members')->where('idx', $memberIdx)->where('member_level', '>', 0)
+            ->where('status', 'active')->whereNull('deleted_at')->lockForUpdate()->first(['idx', 'heart_balance']);
     }
 
     private function lockRewardMember(int $memberIdx, int $actorIdx): ?object

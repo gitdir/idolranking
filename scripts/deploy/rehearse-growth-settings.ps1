@@ -5,14 +5,15 @@ param(
     [Parameter(Mandatory = $true)][int]$ExpectedTables,
     [int]$ExpectedAddedTables = 0,
     [Parameter(Mandatory = $true)][string]$AppRoot,
-    [ValidatePattern('^\d{8}_\d{3}_[a-z0-9_]+\.sql$')][string]$PatchName = '20261202_003_manage_fan_garden_growth_settings.sql',
+    [ValidatePattern('^\d{8}_\d{3}_[a-z0-9_]+\.sql$')][string[]]$PatchName = @('20261202_003_manage_fan_garden_growth_settings.sql'),
     [ValidatePattern('^\d{8}_\d{3}_[a-z0-9_]+\.sql$')][string]$AfterPatchName,
     [ValidatePattern('^[a-z0-9-]+\.php$')][string]$VerifierName = 'verify-fan-garden-growth-settings.php'
 )
 
 $ErrorActionPreference = 'Stop'
-if ($AfterPatchName -and [string]::CompareOrdinal($PatchName, $AfterPatchName) -ge 0) {
-    throw 'Release patches must be in ledger order.'
+$orderedPatches = @($PatchName) + @($AfterPatchName | Where-Object { $_ })
+for ($i = 1; $i -lt $orderedPatches.Count; $i++) {
+    if ([string]::CompareOrdinal($orderedPatches[$i - 1], $orderedPatches[$i]) -ge 0) { throw 'Release patches must be in ledger order.' }
 }
 $backupFile = Get-Item -LiteralPath $Backup
 $manifest = Get-Content -LiteralPath ($backupFile.FullName + '.json') -Raw | ConvertFrom-Json
@@ -99,14 +100,18 @@ try {
     $tableCount = Invoke-RehearsalQuery "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='$($cfg.DB_DATABASE)' AND table_type='BASE TABLE';"
     if ([int]$tableCount -ne $ExpectedTables) { throw "Unexpected restored table count: $tableCount" }
     Write-Host "Restored MariaDB $version with $tableCount base tables."
-    $patch = Join-Path $PSScriptRoot "../../sql/patches/$PatchName"
     $verifier = Join-Path $PSScriptRoot $VerifierName
     $snapshot = Join-Path $instance 'preservation.json'
     & php $verifier before $snapshot
     if ($LASTEXITCODE -ne 0) { throw 'Pre-patch verification failed.' }
-    Import-RehearsalSql $patch
-    $patchHash = (Get-FileHash $patch -Algorithm SHA256).Hash.ToLowerInvariant()
-    Invoke-RehearsalQuery "INSERT INTO idolranking_restore.schema_patch_history (patch_name, applied_by, notes) VALUES ('$PatchName', 'codex-rehearsal', 'SHA-256 $patchHash');"
+    $beforeHashes = @()
+    foreach ($beforePatch in $PatchName) {
+        $patch = Join-Path $PSScriptRoot "../../sql/patches/$beforePatch"
+        Import-RehearsalSql $patch
+        $patchHash = (Get-FileHash $patch -Algorithm SHA256).Hash.ToLowerInvariant()
+        Invoke-RehearsalQuery "INSERT INTO idolranking_restore.schema_patch_history (patch_name, applied_by, notes) VALUES ('$beforePatch', 'codex-rehearsal', 'SHA-256 $patchHash');"
+        $beforeHashes += $patchHash
+    }
     $afterHash = $null
     if ($AfterPatchName) {
         & php $verifier intermediate $snapshot
@@ -122,7 +127,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Post-patch verification failed.' }
     @{
         backupSha256 = $manifest.sha256
-        beforeSha256 = (Get-FileHash $patch -Algorithm SHA256).Hash
+        beforeSha256 = $beforeHashes
         afterSha256 = $afterHash
         verifierSha256 = (Get-FileHash $verifier).Hash
         databaseVersion = $version

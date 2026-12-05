@@ -171,7 +171,7 @@ return array_merge(require __DIR__.'/ui_extra.php', require __DIR__.'/ui_rights.
     'activity_watch_ads' => 'ดูโฆษณา',
     'activity_watch_ads_desc' => 'ดูโฆษณาสั้นและรับ Heart ฟรี!',
     'activity_fan_post' => 'สร้าง โพสต์แฟนคลับ',
-    'activity_fan_post_desc' => 'แบ่งปันความรักของคุณด้วยรูปถ่ายหรือวิดีโอ!',
+    'activity_fan_post_desc' => 'เขียนโพสต์แฟนคลับและส่งกำลังใจให้ศิลปินที่คุณชื่นชอบ!',
     'activity_comment' => 'เขียนความคิดเห็น',
     'activity_comment_desc' => 'ความคิดเห็นที่มีสิทธิ์ซึ่งมีอักขระที่ไม่ใช่ช่องว่างอย่างน้อย 5 ตัวบน โพสต์แฟนคลับ ของสมาชิกคนอื่นสามารถรับ Heart ได้',
     'activity_quiz_creator_reward_1' => 'รางวัลสำหรับครีเอเตอร์แบบทดสอบ (1 คำถาม)',

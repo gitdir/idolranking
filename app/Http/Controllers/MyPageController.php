@@ -128,7 +128,16 @@ class MyPageController extends Controller
     public function show(Request $request)
     {
         $member = $request->attributes->get('currentMember');
-        $activeTab = $request->query('tab') === 'invites' ? 'invites' : 'hearts';
+        $activeTab = match ($request->query('tab')) {
+            'hearts' => 'hearts',
+            'invites' => 'invites',
+            default => 'attendance',
+        };
+        $attendanceMember = $request->attributes->get('activityMember') ?? $member;
+        $attendanceMission = $activeTab === 'attendance'
+            ? app(\App\Support\AttendanceMission::class)->state((int) $attendanceMember->idx) : null;
+        $weeklyMission = $activeTab === 'attendance'
+            ? app(\App\Support\WeeklyMission::class)->state((int) $attendanceMember->idx) : null;
         $publishedPosts = DB::table('fan_posts as p')
             ->where('p.member_idx', $member->idx)
             ->where('p.status', 'published')
@@ -213,6 +222,7 @@ class MyPageController extends Controller
 
         return view('my-page', ['posts' => $posts, 'currentMember' => $member, 'memberStats' => $memberStats,
             'activeTab' => $activeTab, 'heartHistories' => $heartHistories, 'invitedMembers' => $invitedMembers,
+            'attendanceMission' => $attendanceMission, 'attendanceMember' => $attendanceMember, 'weeklyMission' => $weeklyMission,
             'favoriteIdols' => app(MemberFavoriteIdols::class)->rankedSlots((int) $member->idx)]);
     }
 
@@ -298,6 +308,11 @@ class MyPageController extends Controller
             'signup_reward' => [__('ui.history_signup'), 'heart'],
             'profile_complete' => [__('ui.history_profile'), 'heart'],
             'daily_attendance' => [__('ui.activity_daily_attendance'), 'heart'],
+            'attendance_mission_bonus' => [__('attendance_mission.bonus'), 'heart'],
+            'attendance_bonus_reversal' => [__('attendance_mission.bonus_reversal'), 'heart'],
+            'weekly_vote_days', 'weekly_likes' =>
+                [__('weekly_mission.history', ['mission' => __('weekly_mission.missions.'.$history->reason)]), 'heart'],
+            'weekly_mission_bonus' => [__('weekly_mission.bonus'), 'heart'],
             'fan_post_reward' => [__('ui.activity_fan_post'), 'post'],
             'comment_reward' => [__('ui.activity_comment'), 'comment'],
             'comment_reward_reversal' => [__('ui.history_comment_reversed'), 'comment'],

@@ -13,7 +13,10 @@ INSERT INTO site_settings (setting_key, setting_value) VALUES
 
 INSERT INTO heart_reward_settings (action_code, action_name, heart_amount, daily_limit, is_enabled) VALUES
 ('comment_create', '댓글 작성', 10, 20, 1),
-('daily_attendance', '일일 출석', 100, 1, 1),
+('daily_attendance', '1~9일차 출석 보상', 10, 1, 1),
+('attendance_mission_bonus', '10일차 지급 하트', 100, 0, 1),
+('attendance_days_11_19', '11~19일차 출석 보상', 100, 0, 1),
+('attendance_day_20', '20일차 지급 하트', 500, 0, 1),
 ('fan_post_create', '팬포스트 작성', 30, 20, 1),
 ('quiz_creator_reward_1', '퀴즈 제작자 보상 (1문항)', 3, 0, 1),
 ('quiz_creator_reward_2', '퀴즈 제작자 보상 (2문항)', 5, 0, 1),
@@ -28,10 +31,19 @@ INSERT INTO heart_reward_settings (action_code, action_name, heart_amount, daily
 ('signup', '가입 완료', 1000, 0, 1),
 ('watch_ads', 'Watch Ads', 50, 10, 0);
 
--- Existing fixed reward actions remain unchanged; Daily Check-in starts with its current 100-Heart fixed range.
+INSERT INTO heart_reward_settings (action_code, action_name, heart_amount, daily_limit, is_enabled) VALUES
+('weekly_vote_days', '주간 투표 미션', 100, 5, 1),
+('weekly_likes', '주간 추천 미션', 100, 20, 1),
+('weekly_mission_bonus', '주간 미션 완료 보너스', 100, 0, 1);
+
+-- Attendance uses two inclusive ranges and two fixed milestone rewards.
 UPDATE heart_reward_settings
-SET min_heart_amount = heart_amount, max_heart_amount = heart_amount
+SET min_heart_amount = heart_amount, max_heart_amount = 30
 WHERE action_code = 'daily_attendance';
+
+UPDATE heart_reward_settings
+SET min_heart_amount = heart_amount, max_heart_amount = 300
+WHERE action_code = 'attendance_days_11_19';
 
 INSERT INTO heart_reward_settings (action_code, action_name, heart_amount, min_heart_amount, max_heart_amount, daily_limit, is_enabled)
 SELECT 'quiz_perfect', 'Quiz Perfect Score', 20, 10, 30, 0, 1

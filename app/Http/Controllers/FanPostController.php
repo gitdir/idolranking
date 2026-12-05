@@ -214,9 +214,7 @@ class FanPostController extends Controller
                     $randomActivities->log($request, $reservation, 'fan_post_created', '랜덤 더미 회원이 팬포스트를 작성했습니다.');
                 }
                 $rewardedHearts = 0;
-                $hasEligibleMedia = ($mediaType === 'image' && filled($imagePath))
-                    || ($mediaType === 'youtube' && filled($youtubeId));
-                if ($reservation && $hasEligibleMedia) {
+                if ($reservation) {
                     $rewardedHearts = app(HeartRewardManager::class)->award(
                         (int) $activityMember->idx,
                         'fan_post_create',
@@ -250,30 +248,23 @@ class FanPostController extends Controller
         if ($mediaType === 'image') \App\Support\FanPostThumbnail::generate($imagePath);
 
         $rewardedHearts = (int) ($created['rewarded_hearts'] ?? 0);
-        $savedPost = DB::table('fan_posts')->where('idx', $postIdx)
-            ->first(['idx', 'media_type', 'image_path', 'youtube_video_id']);
-        $hasEligibleMedia = $savedPost !== null && (
-            ($savedPost->media_type === 'image' && filled($savedPost->image_path))
-            || ($savedPost->media_type === 'youtube' && filled($savedPost->youtube_video_id))
-        );
-
-        if ($hasEligibleMedia && ! $reservation) {
+        if (! $reservation) {
             try {
                 // The post ID makes this reward idempotent; the helper enforces settings and the daily limit.
                 $rewardedHearts = DB::transaction(fn () => app(HeartRewardManager::class)->award(
                     (int) $created['member_idx'],
                     'fan_post_create',
-                    'fan_post_reward:'.$savedPost->idx,
-                    ['actor_member_idx' => (int) $actor->idx, 'memo' => 'Eligible Fan Post creation reward'] + ($reservation ? ['random_dummy_request_idx' => $reservation->idx] : [])
+                    'fan_post_reward:'.$postIdx,
+                    ['actor_member_idx' => (int) $actor->idx, 'memo' => 'Eligible Fan Post creation reward']
                 ));
             } catch (\Throwable $exception) {
                 Log::error('Automatic Heart reward processing failed.', [
                     'reward_action' => 'fan_post_create',
                     'recipient_member_id' => (int) $created['member_idx'],
                     'actor_member_id' => (int) $actor->idx,
-                    'fan_post_id' => (int) $savedPost->idx,
+                    'fan_post_id' => (int) $postIdx,
                     'comment_id' => null,
-                    'operation_key' => 'fan_post_reward:'.$savedPost->idx,
+                    'operation_key' => 'fan_post_reward:'.$postIdx,
                     'exception_class' => $exception::class,
                     'exception_message' => $exception->getMessage(),
                 ]);
@@ -1627,6 +1618,10 @@ class FanPostController extends Controller
             }
         }
 
+        $likerIdx = (int) ($result['reservation']?->member_idx ?? $member->idx);
+        if ($result['author_member_idx'] !== $likerIdx) {
+            app(\App\Support\WeeklyMission::class)->afterActivity('weekly_likes', $likerIdx, (int) $actor->idx);
+        }
         unset($result['created'], $result['post_idx'], $result['author_member_idx']);
 
         return response()->json(['success' => true, 'data' => $result]);

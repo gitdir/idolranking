@@ -200,7 +200,9 @@ class MyPageTest extends TestCase
         );
         $response->assertSee(asset('images/flags/kr.svg'), false);
 
-        $this->get('/my-page')->assertOk()
+        $this->get('/my-page')->assertOk()->assertViewHas('activeTab', 'attendance')
+            ->assertSee('id="attendance-mission-title"', false);
+        $this->get('/my-page?tab=hearts')->assertOk()
             ->assertViewHas('activeTab', 'hearts')
             ->assertSee('id="my-heart-history-title"', false)
             ->assertSee(\App\Support\PublicUrl::fanPost((int) 11), false);
@@ -299,7 +301,7 @@ class MyPageTest extends TestCase
             'created_at' => now()->subMonthsNoOverflow(3)->subDay()->toDateTimeString(),
         ]);
 
-        $this->withSession(['member_idx' => 1])->get('/my-page')->assertOk()
+        $this->withSession(['member_idx' => 1])->get('/my-page?tab=hearts')->assertOk()
             ->assertViewHas('activeTab', 'hearts')
             ->assertViewHas('posts', [])
             ->assertViewHas('heartHistories', function ($histories) {
@@ -332,7 +334,7 @@ class MyPageTest extends TestCase
             'created_at' => now()->subMonthsNoOverflow(3)->subDay()->toDateTimeString(),
         ]);
 
-        $this->withSession(['member_idx' => 1])->get('/my-page')->assertOk()
+        $this->withSession(['member_idx' => 1])->get('/my-page?tab=hearts')->assertOk()
             ->assertViewHas('heartHistories', fn ($histories) => $histories->total() === 0)
             ->assertSee('No Heart history yet.');
     }

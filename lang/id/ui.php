@@ -172,7 +172,7 @@ return array_merge(
   'activity_watch_ads' => 'Tonton Iklan',
   'activity_watch_ads_desc' => 'Tonton iklan singkat dan dapatkan Hati gratis!',
   'activity_fan_post' => 'Buat Postingan Penggemar',
-  'activity_fan_post_desc' => 'Bagikan cintamu dengan foto atau video!',
+  'activity_fan_post_desc' => 'Tulis postingan penggemar dan tunjukkan dukunganmu!',
   'activity_comment' => 'Tulis Komentar',
   'activity_comment_desc' => 'Komentar yang memenuhi syarat dengan minimal 5 karakter (bukan spasi) pada Fan Post anggota lain dapat memperoleh Hati.',
   'activity_quiz_creator_reward_1' => 'Hadiah Pembuat Kuis (1 Pertanyaan)',

@@ -172,7 +172,7 @@ return array_merge(
   'activity_watch_ads' => 'Ver anuncios',
   'activity_watch_ads_desc' => '¡Mira anuncios cortos y consigue corazones gratis!',
   'activity_fan_post' => 'Crear publicación de fan',
-  'activity_fan_post_desc' => '¡Comparte tu amor con fotos o vídeos!',
+  'activity_fan_post_desc' => '¡Escribe una publicación de fan y demuestra tu apoyo!',
   'activity_comment' => 'Escribe un comentario',
   'activity_comment_desc' => 'Los comentarios que cumplan los requisitos y que contengan al menos 5 caracteres que no sean espacios en blanco en la publicación de otro miembro pueden ganar corazones.',
   'activity_quiz_creator_reward_1' => 'Recompensa del creador del cuestionario (1 pregunta)',

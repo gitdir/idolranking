@@ -249,6 +249,8 @@ Keep `public/llms.txt` in English and link only to current public features at th
 
 ## Coordinated schema and code deployment
 
+For Fan Missions, pass the four `20261205_001` through `20261205_004` SQL filenames in ledger order as an array to `-PatchName` during isolated rehearsal and to `-BeforeCodePatch` during deployment. Use `verify-fan-missions.php` and the same verified production backup for both steps. The coordinator keeps maintenance active while applying all four patches, deploying the exact code SHA, and verifying the preserved attendance, balances, Heart history, and votes before reopening. If a patch fails, inspect the actual schema and ledger under the existing deployment lock before attempting a forward repair.
+
 For the Fan Garden sales limit release, capture and verify the native dump in the restricted backup directory, then use the existing rehearsal runner with the sales limit patch and verifier. The verifier compares product, inventory, and transaction row hashes and checks the purchase ledger counts before and after deployment. Use the current production base table count and the matching MariaDB version.
 
 ```powershell

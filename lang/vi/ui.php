@@ -171,7 +171,7 @@ return array_merge(require __DIR__.'/ui_extra.php', require __DIR__.'/ui_rights.
     'activity_watch_ads' => 'Xem quảng cáo',
     'activity_watch_ads_desc' => 'Xem quảng cáo ngắn và nhận Heart miễn phí!',
     'activity_fan_post' => 'Tạo Bài đăng của fan',
-    'activity_fan_post_desc' => 'Chia sẻ tình yêu của bạn với hình ảnh hoặc video!',
+    'activity_fan_post_desc' => 'Hãy viết bài đăng của fan và chia sẻ tình cảm cổ vũ của bạn!',
     'activity_comment' => 'Viết bình luận',
     'activity_comment_desc' => 'Nhận xét đủ điều kiện có ít nhất 5 ký tự không phải khoảng trắng trên Bài đăng của fan của thành viên khác có thể kiếm được Heart.',
     'activity_quiz_creator_reward_1' => 'Phần thưởng cho người sáng tạo câu đố (1 câu hỏi)',

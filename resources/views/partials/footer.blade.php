@@ -25,7 +25,7 @@
                     </span>
                     <span class="footer-navigation-row">
                         <a translate="no" href="{{ route('get-hearts') }}">{{ __('ui.get_hearts') }}</a>
-                        <a translate="no" href="{{ route('attendance') }}">{{ __('ui.attendance') }}</a>
+                        <a translate="no" href="{{ route('my-page', ['tab' => 'attendance']) }}#my-page-lower-tabs">{{ __('attendance_mission.tab') }}</a>
                     </span>
                     @if ((int) ($footerMember?->member_level ?? 0) === 10)
                         <span class="footer-navigation-row"><a translate="no" href="{{ route('admin.index') }}" target="_blank">{{ __('ui.admin') }}</a></span>

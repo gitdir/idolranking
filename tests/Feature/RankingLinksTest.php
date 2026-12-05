@@ -84,14 +84,14 @@ class RankingLinksTest extends TestCase
                 ->assertViewHas('featured', fn ($row) => $row['idx'] === $baseId)
                 ->assertSee('class="home-fan-post-spinner"', false)
                 ->assertSee('class="number-pagination"', false)
-                ->assertSee('rel="next"', false);
+                ->assertSee('data-next-url="', false);
 
             $fallback = $this->get($category.'&page=2')->assertOk()
                 ->assertViewHas('firstRank', 21)
                 ->assertViewHas('featured', null)
                 ->assertViewHas('idols', fn ($rows) => array_column($rows, 'idx') === array_slice($ordered, 20, 20))
                 ->assertViewHas('structuredData', fn ($data) => $data['itemListElement'][0]['position'] === 21)
-                ->assertSee('rel="prev"', false);
+                ->assertSee('rel="first"', false);
             $this->assertStringContainsString('page=2', $fallback->viewData('seo')['url']);
             $this->assertStringNotContainsString('ranking_snapshot', $fallback->viewData('seo')['url']);
 
@@ -286,7 +286,9 @@ class RankingLinksTest extends TestCase
             $this->get('/quizzes')->assertOk()->assertSee('<html lang="'.$locale.'">', false)
                 ->assertSee(__('quiz.list_title', [], $locale))
                 ->assertSee('href="'.url('/'.$prefix).'"', false);
-            foreach (['/fan-posts', '/attendance', '/get-hearts', '/fan-garden'] as $functionalPage) {
+            $this->get('/attendance')->assertRedirect(route('my-page', ['tab' => 'attendance']).'#my-page-lower-tabs')
+                ->assertSessionHas('locale', $locale);
+            foreach (['/fan-posts', '/get-hearts', '/fan-garden'] as $functionalPage) {
                 $this->get($functionalPage)->assertOk()->assertSee('<html lang="'.$locale.'">', false)
                     ->assertSee('href="'.url('/'.$prefix).'"', false);
             }

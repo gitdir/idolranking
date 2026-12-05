@@ -3,6 +3,10 @@
 @section('title', $seo['title'])
 
 @section('content')
+    @php
+        $writePostUrl = route('fan-post.create', $post['idol_idx'] === null ? [] : ['idol_idx' => $post['idol_idx']], false);
+        $canWritePost = request()->attributes->get('currentMember') !== null;
+    @endphp
     <div class="fan-post-detail">
         <x-fan-posts-hero />
         <div class="fan-detail-columns">
@@ -116,6 +120,9 @@
                 </div>
                 <p class="fan-detail-report-success" data-fan-post-report-success role="status" hidden></p>
                 </article>
+                <div class="fan-detail-write-actions">
+                    @include('fan-posts.partials.detail-write-button')
+                </div>
                 <section id="comments" class="fan-detail-comments" aria-labelledby="comments-title">
                     <h2 id="comments-title">{{ __('ui.comments') }} <span data-fan-post-comment-count>{{ $comments->total() }}</span></h2>
                     @php($commentMember = request()->attributes->get('currentMember'))

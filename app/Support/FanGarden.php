@@ -248,6 +248,19 @@ final class FanGarden
 
     public function topVoted(int $ownerIdx): Collection
     {
+        return $this->affectionTargets($ownerIdx)->orderByDesc('hearts')->orderBy('i.idx')->limit(5)->get();
+    }
+
+    public function topAffectionTargets(int $ownerIdx): Collection
+    {
+        return DB::query()->fromSub($this->affectionTargets($ownerIdx), 'targets')
+            ->whereIn('type', ['individual', 'group'])
+            ->orderByRaw('CASE WHEN hearts > COALESCE(affection_baseline, 0) THEN hearts - COALESCE(affection_baseline, 0) ELSE 0 END DESC')
+            ->orderBy('idx')->limit(3)->get();
+    }
+
+    private function affectionTargets(int $ownerIdx): \Illuminate\Database\Query\Builder
+    {
         $flowers = DB::table('fan_garden_flowers as flower')
             ->join('fan_gardens as garden', 'garden.idx', '=', 'flower.garden_idx')
             ->where('garden.member_idx', $ownerIdx)->whereColumn('flower.idol_idx', 'i.idx');
@@ -259,8 +272,7 @@ final class FanGarden
             ->selectRaw('SUM(v.heart_amount) AS hearts')
             ->selectSub((clone $flowers)->whereNotNull('flower.deleted_at')->whereNotNull('flower.replant_vote_baseline')
                 ->orderByDesc('flower.deleted_at')->orderByDesc('flower.idx')->limit(1)->select('flower.replant_vote_baseline'), 'affection_baseline')
-            ->selectSub((clone $flowers)->whereNull('flower.deleted_at')->limit(1)->select('flower.idx'), 'active_flower_idx')
-            ->orderByDesc('hearts')->orderBy('i.idx')->limit(5)->get();
+            ->selectSub((clone $flowers)->whereNull('flower.deleted_at')->limit(1)->select('flower.idx'), 'active_flower_idx');
     }
 
     public function affection(object $target, bool $canPlant, bool $canTestPlanting = false): array

@@ -55,10 +55,23 @@
             </div>
             <div class="my-page-activity">
                 <nav id="my-page-lower-tabs" class="my-page-tabs" aria-label="{{ __('ui.my_page_activity') }}">
+                    <a href="{{ route('my-page', ['tab' => 'attendance']) }}#my-page-lower-tabs" @class(['is-active' => $activeTab === 'attendance']) @if($activeTab === 'attendance') aria-current="page" @endif><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-calendar-check"/></svg>{{ __('attendance_mission.tab') }}</a>
                     <a href="{{ route('my-page', ['tab' => 'hearts']) }}#my-page-lower-tabs" @class(['is-active' => $activeTab === 'hearts']) @if($activeTab === 'hearts') aria-current="page" @endif><svg aria-hidden="true"><use href="#icon-heart"/></svg>{{ __('ui.heart_tab') }}</a>
                     <a href="{{ route('my-page', ['tab' => 'invites']) }}#my-page-lower-tabs" @class(['is-active' => $activeTab === 'invites']) @if($activeTab === 'invites') aria-current="page" @endif><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2"/><path d="M3 20v-2a6 6 0 0 1 12 0v2m1-7a5 5 0 0 1 5 5v2"/></svg>{{ __('ui.invite_tab') }}</a>
                 </nav>
-                @if ($activeTab === 'hearts')
+                @if ($activeTab === 'attendance')
+                    <section class="attendance-mission" data-attendance-mission data-updates-balance="{{ (int) $attendanceMember->idx === (int) $currentMember->idx ? 'true' : 'false' }}" aria-labelledby="attendance-mission-title">
+                        <h2 id="attendance-mission-title">{{ __('attendance_mission.title') }}</h2>
+                        <p>{{ __('attendance_mission.mission_description') }}<br>{{ __('attendance_mission.mission_reset_description') }}</p>
+                        <div data-attendance-mission-content>
+                            @include('my-page.partials.attendance-mission', ['mission' => $attendanceMission])
+                        </div>
+                        <p class="attendance-mission-status" data-attendance-mission-status role="status">{{ session('attendance_mission_status') }}</p>
+                    </section>
+                    @if ($weeklyMission !== null)
+                        @include('my-page.partials.weekly-missions', ['weekly' => $weeklyMission])
+                    @endif
+                @elseif ($activeTab === 'hearts')
                     <section class="my-heart-history" aria-labelledby="my-heart-history-title">
                         <h2 id="my-heart-history-title">{{ __('ui.heart_history') }}</h2>
                         <p class="my-heart-history-note">{{ __('ui.heart_history_period') }}</p>

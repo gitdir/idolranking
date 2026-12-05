@@ -1,4 +1,38 @@
 const checkInForm = document.querySelector('[data-attendance-check-in-form]');
+const missionPanel = document.querySelector('[data-attendance-mission]');
+
+missionPanel?.addEventListener('submit', async event => {
+    const form = event.target.closest('[data-attendance-mission-form]');
+    if (!form) return;
+
+    event.preventDefault();
+    const button = form.querySelector('button');
+    const status = missionPanel.querySelector('[data-attendance-mission-status]');
+    if (button.disabled) return;
+
+    button.disabled = true;
+    status.textContent = '';
+    try {
+        const response = await fetch(form.action, {
+            method: 'POST',
+            headers: { Accept: 'application/json' },
+            body: new FormData(form),
+        });
+        const payload = await response.json();
+        if ((response.ok || payload.already_claimed) && typeof payload.data?.mission_html === 'string') {
+            missionPanel.querySelector('[data-attendance-mission-content]').innerHTML = payload.data.mission_html;
+            if (missionPanel.dataset.updatesBalance === 'true' && Number.isFinite(payload.data.heart_balance)) {
+                const balance = payload.data.heart_balance.toLocaleString('en-US');
+                document.querySelectorAll('[data-member-heart-balance]').forEach(value => { value.textContent = balance; });
+            }
+        }
+        status.textContent = payload.message || window.idolRankingT('attendance_error');
+    } catch {
+        status.textContent = window.idolRankingT('attendance_error');
+    } finally {
+        if (button.isConnected) button.disabled = false;
+    }
+});
 
 function insertAttendanceCard(cardHtml, checkInId) {
     if (typeof cardHtml !== 'string' || !/^\d+$/.test(String(checkInId))) return false;

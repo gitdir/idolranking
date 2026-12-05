@@ -419,7 +419,7 @@ return [
     'fan_post_registration_description' => 'ขอเพิ่มไอดอลหรือกลุ่มใหม่',
     'fan_post_registration_button' => 'ขอลงทะเบียนไอดอล/กลุ่ม',
     'fan_post_reward_tip_before' => 'รับ ',
-    'fan_post_reward_tip_after' => ' สำหรับสร้าง โพสต์แฟนคลับ ด้วยภาพถ่ายหรือวิดีโอ YouTube',
+    'fan_post_reward_tip_after' => ' เมื่อสร้างโพสต์แฟนคลับ',
     'fan_post_reward_daily_limit' => '(สูงสุด :limit ครั้งต่อวัน)',
     'fan_post_representative_image_tip' => 'ภาพที่ โพสต์แฟนคลับ ที่ได้รับการกดไลค์มากที่สุดในเดือนนี้อาจถูกนำเสนอเป็นภาพตัวแทนของไอดอลหรือกลุ่ม',
     'fan_post_validation_alert' => 'โปรดตรวจสอบช่องที่ต้องกรอก',

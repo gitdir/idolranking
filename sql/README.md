@@ -222,3 +222,13 @@ Apply `20261203_002_add_welcome_item_auto_placement.sql` after `20261203_001`. I
 ### Fan Post source language variants
 
 Patch `20261204_003_expand_fan_post_source_language_codes.sql` widens the source language columns for Fan Posts and comments to support `zh-CN` and `zh-TW`. Existing values, including `zh`, are preserved. Translation cache columns already support both regional codes. Apply the patch before running the updated application against an existing database.
+
+## Recurring attendance mission
+
+Apply 20261205_001_add_attendance_mission.sql after the attendance soft-deletion patch and before the new code. It adds nullable daily_check_ins.mission_day, sets the daily amount to 30 while preserving its enabled state, and seeds the 100-Heart bonus. Existing check-ins retain their original date keys, NULL mission days, and original rewards. The bonus uses the existing Heart history operation-key and reversal constraints. Fresh installations already include the column and settings.
+
+Patch 20261205_002_upgrade_attendance_mission_rewards.sql follows 20261205_001. It replaces the prior attendance amounts with the 20-day defaults, reuses the old bonus setting for the fixed Day 10 payout, and inserts the Days 11-19 and Day 20 settings. It changes settings only. The application keeps an ongoing cycle from its most recent recorded Day 1 and preserves original attendance and reward histories. Coordinate the settings patch and new code so the legacy attendance writer does not run while the settings change.
+
+## Weekly Missions
+
+Apply 20261205_004_simplify_weekly_missions.sql after the recorded 20261205_003_add_weekly_mission_settings.sql on existing databases. It removes the two retired settings and sets the enabled defaults to five voting days, 20 Fan Post likes, 100 Hearts per mission, and a 100-Heart completion bonus. The mission rows use daily_limit for the weekly target, and weekly_mission_bonus.is_enabled controls the feature. Fresh installation seeds already contain the final settings.

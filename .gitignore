@@ -69,6 +69,10 @@ Thumbs.db
 !/sql/schema/partner_banners.sql
 /sql/patches/*
 !/sql/patches/20261204_003_expand_fan_post_source_language_codes.sql
+!/sql/patches/20261205_001_add_attendance_mission.sql
+!/sql/patches/20261205_002_upgrade_attendance_mission_rewards.sql
+!/sql/patches/20261205_003_add_weekly_mission_settings.sql
+!/sql/patches/20261205_004_simplify_weekly_missions.sql
 !/sql/patches/20261203_003_add_fan_post_cover_exclusion.sql
 !/sql/patches/20261128_001_allow_other_fan_posts.sql
 !/sql/patches/20261128_002_create_weekly_dummy_member_creations.sql

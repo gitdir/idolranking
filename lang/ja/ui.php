@@ -172,7 +172,7 @@ return array_merge(
   'activity_watch_ads' => '広告を見る',
   'activity_watch_ads_desc' => '短い広告を見て、無料のハートをゲットしよう！',
   'activity_fan_post' => 'ファン投稿を作成する',
-  'activity_fan_post_desc' => '写真や動画であなたの愛を伝えましょう！',
+  'activity_fan_post_desc' => 'ファン投稿を書いて、応援する気持ちを伝えましょう！',
   'activity_comment' => 'コメントを書く',
   'activity_comment_desc' => '他のメンバーのファン投稿に、空白文字以外の文字が5文字以上含まれたコメントを投稿すると、ハートを獲得できます。',
   'activity_quiz_creator_reward_1' => 'クイズ作成者への報酬（問題1問）',

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Support\Countries;
 use App\Support\AdminActivityLogger;
+use App\Support\AttendanceMission;
 use App\Support\FanPostLanguages;
 use App\Support\ManagedImageStorage;
 use App\Support\PublicRssFeed;
@@ -45,10 +46,8 @@ class AttendanceController extends Controller
                 $todayCheckIn->awarded_hearts = (int) $reward->amount;
             }
         }
-        $attendanceReward = DB::table('heart_reward_settings')
-            ->where('action_code', 'daily_attendance')
-            ->first(['is_enabled', 'heart_amount', 'min_heart_amount', 'max_heart_amount']);
-        $checkInEnabled = (bool) ($attendanceReward?->is_enabled ?? false);
+        $checkInEnabled = (bool) DB::table('heart_reward_settings')
+            ->where('action_code', 'daily_attendance')->value('is_enabled');
 
         $checkIns = $this->checkIns($supportsDeletion, $isAdmin)
             ->select([
@@ -94,13 +93,13 @@ class AttendanceController extends Controller
             'member' => $member,
             'todayCheckIn' => $todayCheckIn,
             'checkInEnabled' => $checkInEnabled,
-            'attendanceReward' => $attendanceReward,
             'checkIns' => $checkIns,
             'showDelete' => $isAdmin && $supportsDeletion,
             'seo' => [
                 'title' => __('ui.attendance_title').' | IdolRanking',
                 'description' => __('ui.attendance_description'),
-                'url' => route('attendance'),
+                'url' => route('admin.attendance.index'),
+                'robots' => 'noindex, nofollow',
             ],
         ]);
     }
@@ -129,17 +128,26 @@ class AttendanceController extends Controller
                 ->first(['idx', 'amount']);
             abort_if($reward === null && (int) $checkIn->awarded_hearts > 0, 409);
 
-            if ($reward !== null) {
-                abort_if(DB::table('heart_histories')->where('reversal_of_history_idx', $reward->idx)->exists(), 409);
-                $balance = (int) $member->heart_balance - (int) $reward->amount;
+            $bonus = DB::table('heart_histories')->where('member_idx', $member->idx)
+                ->where('reason', AttendanceMission::BONUS)
+                ->where('operation_key', AttendanceMission::BONUS.':'.$member->idx.':'.$checkIn->check_in_date)
+                ->first(['idx', 'amount']);
+            $balance = (int) $member->heart_balance;
+            // 삭제하는 출석에 연결된 지급액만 원본 이력별로 회수한다.
+            foreach (['daily_attendance_reversal' => $reward, 'attendance_bonus_reversal' => $bonus] as $reason => $original) {
+                if ($original === null) {
+                    continue;
+                }
+                abort_if(DB::table('heart_histories')->where('reversal_of_history_idx', $original->idx)->exists(), 409);
+                $balance -= (int) $original->amount;
                 DB::table('members')->where('idx', $member->idx)
                     ->update(['heart_balance' => $balance, 'updated_at' => now('UTC')]);
                 DB::table('heart_histories')->insert([
-                    'member_idx' => $member->idx, 'amount' => -(int) $reward->amount,
-                    'balance_after' => $balance, 'reason' => 'daily_attendance_reversal',
+                    'member_idx' => $member->idx, 'amount' => -(int) $original->amount,
+                    'balance_after' => $balance, 'reason' => $reason,
                     'vote_idx' => null, 'comment_idx' => null,
-                    'reversal_of_history_idx' => $reward->idx,
-                    'operation_key' => 'daily_attendance_reversal:'.$checkIn->idx,
+                    'reversal_of_history_idx' => $original->idx,
+                    'operation_key' => $reason.':'.$checkIn->idx,
                     'actor_member_idx' => $adminIdx, 'memo' => 'Administrator deleted Daily Check-in',
                     'created_at' => now('UTC'),
                 ]);
@@ -154,10 +162,10 @@ class AttendanceController extends Controller
                     'Daily Check-in '.$idx.' deleted', 'Check-in and account suspended');
             }
             AdminActivityLogger::record($adminIdx, 'daily_check_in_deleted', 'daily_check_in', (int) $idx,
-                null, '출석 글 삭제 및 하트 '.number_format((int) ($reward->amount ?? 0)).'개 회수');
+                null, '출석 글 삭제 및 하트 '.number_format((int) ($reward->amount ?? 0) + (int) ($bonus->amount ?? 0)).'개 회수');
         });
 
-        return redirect()->route('attendance')->with('attendance_deleted', __('ui.attendance_delete_success'));
+        return redirect()->route('admin.attendance.index')->with('attendance_deleted', __('ui.attendance_delete_success'));
     }
 
     public function translation(Request $request, string $idx)

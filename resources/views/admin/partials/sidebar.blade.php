@@ -12,6 +12,7 @@
         ['admin.partner-banners.index', '파트너 배너 관리', 'document'],
         ['admin.members.index', '회원 관리', 'people', [], [
             ['admin.members.index', '회원 목록'],
+            ['admin.attendance.index', '출석 관리'],
         ]],
         ['admin.hearts.index', '하트 관리', 'heart', [], [
             ['admin.hearts.index', '회원 하트 내역'],

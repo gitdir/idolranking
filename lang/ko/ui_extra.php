@@ -208,7 +208,7 @@ return [
     'fan_post_registration_title' => '찾으시는 아이돌·그룹이 없나요?',
     'fan_post_registration_description' => '등록 신청을 통해 새로운 아이돌·그룹을 추가할 수 있습니다.',
     'fan_post_registration_button' => '아이돌·그룹 등록 신청',
-    'fan_post_reward_tip_before' => '사진 또는 YouTube 영상이 포함된 팬포스트 등록 시 ',
+    'fan_post_reward_tip_before' => '팬 포스트 등록 시 ',
     'fan_post_reward_tip_after' => '을 받을 수 있습니다.',
     'fan_post_reward_daily_limit' => '(하루 최대 :limit회)',
     'fan_post_representative_image_tip' => '이번 달 가장 많은 좋아요를 받은 팬포스트 이미지는 해당 아이돌·그룹의 대표 이미지로 사용될 수 있습니다.',

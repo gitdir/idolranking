@@ -89,6 +89,33 @@ class FanPostDetailTest extends TestCase
         ])->assertSessionHasErrors('idol_idx');
     }
 
+    public function test_detail_write_button_preserves_the_group_selection_through_sign_in(): void
+    {
+        $this->database();
+        DB::statement('ALTER TABLE members ADD COLUMN last_login_at TEXT');
+        DB::statement('CREATE TABLE member_login_histories (idx INTEGER PRIMARY KEY, member_idx INTEGER, login_type TEXT, result TEXT, ip_address TEXT, user_agent TEXT, failure_reason TEXT, created_at TEXT)');
+        DB::table('idols')->insert(['idx' => 2, 'name' => 'Sample Group', 'type' => 'group', 'gender' => 'female']);
+        $postIdx = DB::table('fan_posts')->insertGetId([
+            'idol_idx' => 2, 'member_idx' => 1, 'actor_member_idx' => 1, 'title' => 'Group story',
+            'content' => 'A post about the group.', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $detail = \App\Support\PublicUrl::fanPost($postIdx);
+        $destination = route('fan-post.create', ['idol_idx' => 2], false);
+        $guest = $this->get($detail)->assertOk()
+            ->assertSeeInOrder(['social-share-trigger', 'data-fan-post-recommend', '</article>', 'fan-detail-write-actions', 'fan-detail-recommend fan-detail-write', 'id="comments"'], false);
+        $this->assertSame(1, substr_count($guest->getContent(), 'data-sign-in-return-url="'.$destination.'"'));
+
+        $this->postJson('/login', ['email' => 'member@example.test', 'password' => 'Password1!', 'return_url' => $destination])
+            ->assertOk()->assertJsonPath('redirect', $destination);
+        $this->get($destination)->assertOk()->assertViewHas('idolCategory', 'girl_group')
+            ->assertViewHas('selectedIdolIdx', 2)->assertSee('Sample Group')
+            ->assertSee('data-post-idol-open', false)->assertSee('data-post-idol-other-toggle', false);
+        $member = $this->get($detail)->assertOk()->assertDontSee('data-sign-in-return-url="'.$destination.'"', false);
+        $this->assertSame(1, substr_count($member->getContent(), 'class="fan-detail-recommend fan-detail-write" href="'.$destination.'"'));
+        $this->get(route('fan-post.create', ['idol_idx' => 'invalid']))->assertNotFound();
+        $this->get(route('fan-post.create', ['idol_idx' => 999]))->assertNotFound();
+    }
+
     public function test_manual_post_without_body_uses_idol_name_and_edit_regenerates_title(): void
     {
         $this->database();
@@ -329,11 +356,20 @@ class FanPostDetailTest extends TestCase
             ->assertOk()->assertJsonPath('data.reward_recorded', true)->assertJsonPath('data.rewarded_hearts', 10);
         $this->assertSame(1, DB::table('fan_post_comments')->count());
         $this->assertSame(1, DB::table('heart_histories')->where('operation_key', 'comment_reward:'.$comment->idx)->count());
+
+        $this->postJson(route('fan-post.comments.store', ['idx' => $postIdx]), [
+            'request_key' => 'random-comment-action-key-02', 'content' => '좋아요', 'language_code' => 'ko',
+        ])->assertCreated()->assertJsonPath('data.rewarded_hearts', 0);
+        $this->assertDatabaseCount('heart_histories', 1);
     }
 
     public function test_random_dummy_recommendation_is_attributed_and_keeps_per_member_duplicate_protection(): void
     {
         $this->database();
+        DB::table('heart_reward_settings')->insert([
+            ['action_code' => 'weekly_likes', 'heart_amount' => 100, 'daily_limit' => 1, 'is_enabled' => 1],
+            ['action_code' => 'weekly_mission_bonus', 'heart_amount' => 100, 'daily_limit' => 0, 'is_enabled' => 1],
+        ]);
         DB::table('members')->insert([
             ['idx' => 2, 'member_code' => 'adminCode02', 'email' => 'admin@example.test', 'nickname' => 'Admin', 'country_code' => 'KR', 'profile_image_path' => null, 'heart_balance' => 0, 'member_level' => 10, 'is_dummy' => 0, 'status' => 'active', 'deleted_at' => null],
             ['idx' => 3, 'member_code' => 'dummyCode03', 'email' => 'dummy@example.test', 'nickname' => 'Dummy', 'country_code' => 'KR', 'profile_image_path' => null, 'heart_balance' => 5, 'member_level' => 1, 'is_dummy' => 1, 'status' => 'active', 'deleted_at' => null],
@@ -365,6 +401,51 @@ class FanPostDetailTest extends TestCase
         $this->assertSame(1, DB::table('fan_post_likes')->count());
         $this->assertSame(1, DB::table('heart_histories')->where('reason', 'fan_post_recommend_received')->count());
         $this->assertSame(2, DB::table('admin_dummy_activity_requests')->where('action_code', 'fan_post_recommend')->count());
+        $this->assertDatabaseHas('members', ['idx' => 3, 'heart_balance' => 205]);
+        $this->assertDatabaseHas('members', ['idx' => 2, 'heart_balance' => 0]);
+        $this->assertDatabaseHas('heart_histories', ['member_idx' => 3, 'actor_member_idx' => 2, 'reason' => 'weekly_likes', 'amount' => 100]);
+        $this->assertSame(1, DB::table('heart_histories')->where('reason', 'weekly_mission_bonus')->count());
+    }
+
+    public function test_weekly_missions_use_the_same_rewards_for_each_account_mode(): void
+    {
+        $this->database();
+        DB::table('heart_reward_settings')->insert([
+            ['action_code' => 'weekly_likes', 'heart_amount' => 100, 'daily_limit' => 1, 'is_enabled' => 1],
+            ['action_code' => 'weekly_mission_bonus', 'heart_amount' => 100, 'daily_limit' => 0, 'is_enabled' => 1],
+        ]);
+        foreach ([2 => [10, 0], 3 => [1, 1], 4 => [1, 1], 5 => [1, 0]] as $idx => [$level, $dummy]) {
+            DB::table('members')->insert([
+                'idx' => $idx, 'member_code' => 'WeeklyMember'.$idx, 'email' => "weekly$idx@example.test",
+                'nickname' => 'Weekly '.$idx, 'country_code' => 'KR', 'heart_balance' => 0,
+                'member_level' => $level, 'is_dummy' => $dummy, 'status' => 'active',
+            ]);
+        }
+        $postIdx = DB::table('fan_posts')->insertGetId([
+            'idol_idx' => 1, 'member_idx' => 1, 'actor_member_idx' => 1, 'title' => 'Weekly target',
+            'language_code' => 'en', 'content' => 'Post body', 'status' => 'published', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $route = route('fan-post.recommendation', ['idx' => $postIdx]);
+        foreach ([[5, 5], [3, 3], [2, 2], [2, 4]] as [$actor, $member]) {
+            $this->flushSession();
+            $this->withSession([
+                'member_idx' => $actor,
+                \App\Http\Middleware\ResolveActivityMember::MODE_ACTOR_SESSION_KEY => $actor,
+                \App\Http\Middleware\ResolveActivityMember::MODE_ENABLED_SESSION_KEY => $actor !== $member,
+                \App\Http\Middleware\ResolveActivityMember::SESSION_KEY => $member,
+            ]);
+            $this->postJson($route)->assertOk();
+            $this->postJson($route)->assertOk();
+            $this->assertDatabaseHas('members', ['idx' => $member, 'heart_balance' => 200]);
+            foreach (['weekly_likes' => 100, 'weekly_mission_bonus' => 100] as $reason => $amount) {
+                $this->assertSame(1, DB::table('heart_histories')->where([
+                    'member_idx' => $member, 'actor_member_idx' => $actor, 'reason' => $reason, 'amount' => $amount,
+                ])->count());
+            }
+            $state = app(\App\Support\WeeklyMission::class)->state($member);
+            $this->assertSame(1, $state['rows']['weekly_likes']['progress']);
+            $this->assertTrue($state['bonus_paid']);
+        }
     }
 
     public function test_detail_shows_the_associated_monthly_ranking_card_for_guests(): void
@@ -1266,28 +1347,52 @@ class FanPostDetailTest extends TestCase
         ]);
     }
 
-    public function test_text_posts_and_media_posts_past_the_daily_limit_are_not_rewarded(): void
+    public function test_all_valid_post_formats_share_the_creation_reward_and_daily_progress(): void
     {
         $this->database();
+        Storage::fake('public');
+        DB::statement('CREATE TABLE daily_check_ins (member_idx INTEGER, check_in_date TEXT, created_at TEXT)');
+        DB::statement('CREATE TABLE partner_banners (idx INTEGER PRIMARY KEY, title TEXT, image_path TEXT, target_url TEXT, heart_reward INTEGER, reward_enabled INTEGER, is_active INTEGER, display_order INTEGER, starts_at TEXT, ends_at TEXT)');
         DB::table('heart_reward_settings')->where('action_code', 'fan_post_create')
-            ->update(['heart_amount' => 45, 'daily_limit' => 1]);
+            ->update(['heart_amount' => 45, 'daily_limit' => 4]);
 
-        $this->withSession(['member_idx' => 1])->post('/fan-post', [
-            'idol_category' => 'boy', 'idol_idx' => 1, 'title' => 'Text post', 'content' => 'No eligible media.',
-            'media_type' => 'text', 'tags' => '',
-        ])->assertRedirect()->assertSessionMissing('global_notification');
+        $existing = DB::table('fan_posts')->insertGetId([
+            'member_idx' => 1, 'title' => 'Existing text post', 'content' => 'Already published.',
+            'created_at' => now('UTC'),
+        ]);
+        $this->withSession(['member_idx' => 1, 'locale' => 'en']);
+        $this->get('/get-hearts')->assertOk()->assertViewHas('activities',
+            fn ($activities) => $activities->firstWhere('code', 'fan_post_create')->progress === 0);
 
-        foreach (['First video', 'Second video'] as $title) {
-            $this->withSession(['member_idx' => 1])->post('/fan-post', [
-                'idol_category' => 'boy', 'idol_idx' => 1, 'title' => $title, 'content' => 'Eligible video post.',
-                'media_type' => 'youtube',
-                'youtube_url' => 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'tags' => '',
-            ])->assertRedirect();
+        $formats = [
+            ['media_type' => 'text', 'content' => 'A text-only post.'],
+            ['media_type' => 'image', 'image' => UploadedFile::fake()->image('fan.png')],
+            ['media_type' => 'youtube', 'youtube_url' => 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'],
+            ['media_type' => 'youtube', 'youtube_url' => 'https://youtu.be/dQw4w9WgXcQ', 'content' => 'Text with video.'],
+        ];
+
+        foreach ($formats as $index => $post) {
+            $this->post('/fan-post', $post + ['idol_idx' => 1, 'language_code' => 'en'])
+                ->assertRedirect()
+                ->assertSessionHas('global_notification.message', 'Fan Post created! +45 Hearts');
+            $postIdx = DB::table('fan_posts')->orderByDesc('idx')->value('idx');
+            $this->assertDatabaseHas('heart_histories', [
+                'member_idx' => 1, 'amount' => 45, 'reason' => 'fan_post_reward',
+                'operation_key' => 'fan_post_reward:'.$postIdx,
+            ]);
+            $this->get('/get-hearts')->assertOk()->assertViewHas('activities',
+                fn ($activities) => $activities->firstWhere('code', 'fan_post_create')->progress === $index + 1);
         }
 
-        $this->assertSame(3, DB::table('fan_posts')->count());
-        $this->assertSame(1, DB::table('heart_histories')->where('reason', 'fan_post_reward')->count());
-        $this->assertSame(45, (int) DB::table('members')->where('idx', 1)->value('heart_balance'));
+        $this->post('/fan-post', ['idol_idx' => 1, 'media_type' => 'text', 'content' => 'Still valid above the limit.'])
+            ->assertRedirect()->assertSessionMissing('global_notification');
+
+        $this->assertDatabaseCount('fan_posts', 6);
+        $this->assertDatabaseMissing('heart_histories', ['operation_key' => 'fan_post_reward:'.$existing]);
+        $this->assertDatabaseCount('heart_histories', 4);
+        $this->assertDatabaseHas('members', ['idx' => 1, 'heart_balance' => 180]);
+        $this->get('/get-hearts')->assertOk()->assertViewHas('activities',
+            fn ($activities) => $activities->firstWhere('code', 'fan_post_create')->progress === 4);
     }
 
     public function test_shared_cards_link_content_and_known_member_authors_but_not_statistics(): void

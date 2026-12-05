@@ -160,6 +160,13 @@ class HeartVoteController extends Controller
             return $this->result($idol, $heartAmount, $balanceAfter, (int) $voteIdx, false, $includeRanking);
         }, 3);
 
+        $weeklyBalance = app(\App\Support\WeeklyMission::class)->afterActivity(
+            'weekly_vote_days', (int) ($reservation?->member_idx ?? $memberIdx), $actorMemberIdx,
+        );
+        if ($weeklyBalance !== null) {
+            $result['heart_balance'] = $weeklyBalance;
+        }
+
         if (isset($result['ranking'])) {
             $result['ranking']['badge_html'] = Blade::render('<x-ranking-badge :rank="$rank" />', ['rank' => $result['ranking']['rank']]);
         }

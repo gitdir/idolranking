@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Support\AdminActivityLogger;
 use App\Support\HeartRewardManager;
+use App\Support\WeeklyMission;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -53,7 +54,57 @@ class HeartController extends Controller
                 'is_enabled' => (bool) ($setting?->is_enabled ?? true),
             ]);
         });
-        return view('admin.hearts.settings', compact('actions'));
+        return view('admin.hearts.settings', ['actions' => $actions, 'weeklySettings' => $settings]);
+    }
+
+    public function updateWeeklyMissions(Request $request)
+    {
+        $rules = [
+            'weekly_enabled' => ['sometimes', 'boolean'],
+            'bonus_amount' => ['required', 'integer', 'min:0', 'max:2147483647'],
+        ];
+        $labels = ['weekly_enabled' => '주간 미션 사용 여부', 'bonus_amount' => '전체 미션 달성 보너스'];
+        foreach (array_keys(WeeklyMission::MISSIONS) as $code) {
+            $label = __('weekly_mission.missions.'.$code, [], 'ko');
+            $rules["missions.$code.enabled"] = ['sometimes', 'boolean'];
+            $rules["missions.$code.count"] = ['required', 'integer', 'min:1', $code === 'weekly_vote_days' ? 'max:7' : 'max:2147483647'];
+            $rules["missions.$code.amount"] = ['required', 'integer', 'min:0', 'max:2147483647'];
+            $labels["missions.$code.enabled"] = $label.' 사용 여부';
+            $labels["missions.$code.count"] = $code === 'weekly_vote_days' ? '투표 참여 목표 일수' : '팬포스트 추천 목표 수';
+            $labels["missions.$code.amount"] = $label.' 지급 하트';
+        }
+        $values = $request->validate($rules, [
+            'required' => ':attribute 항목을 입력해 주세요.',
+            'integer' => ':attribute 항목은 정수로 입력해 주세요.',
+            'boolean' => ':attribute 항목을 확인해 주세요.',
+            'min' => ':attribute 항목은 :min 이상이어야 합니다.',
+            'max' => ':attribute 항목은 :max 이하여야 합니다.',
+        ], $labels);
+
+        $rows = [[
+            'action_code' => WeeklyMission::BONUS, 'action_name' => __('weekly_mission.bonus', [], 'ko'),
+            'is_enabled' => $request->boolean('weekly_enabled'), 'daily_limit' => 0,
+            'heart_amount' => (int) $values['bonus_amount'], 'updated_at' => now(),
+        ]];
+        foreach (array_keys(WeeklyMission::MISSIONS) as $code) {
+            $mission = $values['missions'][$code];
+            $rows[] = [
+                'action_code' => $code, 'action_name' => __('weekly_mission.missions.'.$code, [], 'ko'),
+                'is_enabled' => $request->boolean("missions.$code.enabled"), 'daily_limit' => (int) $mission['count'],
+                'heart_amount' => (int) $mission['amount'], 'updated_at' => now(),
+            ];
+        }
+        DB::transaction(function () use ($request, $rows): void {
+            // 기존 보상 설정 테이블을 재사용하며, 주간 항목의 제한 열은 주간 목표 횟수로 사용한다.
+            DB::table('heart_reward_settings')->upsert($rows, ['action_code'],
+                ['action_name', 'is_enabled', 'daily_limit', 'heart_amount', 'updated_at']);
+            $idx = DB::table('heart_reward_settings')->where('action_code', WeeklyMission::BONUS)->value('idx');
+            AdminActivityLogger::record((int) $request->attributes->get('currentMember')->idx,
+                'heart_reward_setting_updated', 'heart_reward_setting', (int) $idx, null, '주간 미션 설정 변경');
+        }, 3);
+
+        return redirect()->to(route('admin.hearts.settings').'#weekly-mission-settings')
+            ->with('admin_success', '주간 미션 설정을 저장했습니다.');
     }
 
     public function updateSetting(Request $request, string $actionCode)
@@ -61,10 +112,12 @@ class HeartController extends Controller
         $definition = HeartRewardManager::ACTIONS[$actionCode] ?? null;
         abort_if($definition === null, 404);
         $isRangeAction = $definition['reward_type'] === 'range';
+        $isDailyAttendance = $actionCode === 'daily_attendance';
+        $isAttendanceReward = in_array($actionCode, \App\Support\AttendanceMission::REWARD_ACTIONS, true);
         $minimumAmount = (int) ($definition['minimum_amount'] ?? 0);
         $validated = $request->validate([
             'heart_amount' => ['required', 'integer', 'min:0', 'max:2147483647'],
-            'daily_limit' => [Rule::requiredIf($definition['limit_type'] === 'daily'), 'nullable', 'integer', 'min:0'],
+            'daily_limit' => [Rule::requiredIf($definition['limit_type'] === 'daily' && !$isDailyAttendance), 'nullable', 'integer', 'min:0'],
             'is_enabled' => ['nullable', 'boolean'],
         ], [
             'heart_amount.required' => '지급 하트를 입력해 주세요.',
@@ -73,7 +126,7 @@ class HeartController extends Controller
             'daily_limit.required' => '1일 제한을 입력해 주세요.',
             'daily_limit.integer' => '1일 제한은 0 이상의 정수여야 합니다.',
             'daily_limit.min' => '1일 제한은 0 이상이어야 합니다.',
-        ]);
+        ] + ($isAttendanceReward ? ['heart_amount.max' => '지급 하트는 2,147,483,647 이하여야 합니다.'] : []));
         if ($isRangeAction) {
             $range = $request->validate([
                 'min_heart_amount' => ['required', 'integer', 'min:'.$minimumAmount, 'max:2147483647'],
@@ -98,12 +151,16 @@ class HeartController extends Controller
         abort_if($setting === null, 404);
         $values = [
             'heart_amount' => $isRangeAction ? (int) $setting->heart_amount : (int) $validated['heart_amount'],
-            'daily_limit' => $definition['limit_type'] === 'daily' ? (int) $validated['daily_limit'] : 0,
-            'is_enabled' => $request->boolean('is_enabled'), 'updated_at' => now(),
+            'daily_limit' => $isDailyAttendance ? 1
+                : ($definition['limit_type'] === 'daily' ? (int) $validated['daily_limit'] : 0),
+            'is_enabled' => ($isAttendanceReward && !$isDailyAttendance) || $request->boolean('is_enabled'), 'updated_at' => now(),
         ];
         if ($isRangeAction) {
             $values['min_heart_amount'] = (int) $validated['min_heart_amount'];
             $values['max_heart_amount'] = (int) $validated['max_heart_amount'];
+        } elseif ($isAttendanceReward) {
+            $values['min_heart_amount'] = null;
+            $values['max_heart_amount'] = null;
         }
         DB::transaction(function () use ($request, $setting, $values, $actionCode, $isRangeAction): void {
             DB::table('heart_reward_settings')->where('idx', $setting->idx)->update($values);

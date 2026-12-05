@@ -150,19 +150,6 @@ if (form) {
             renderComment(result.data?.comment, result.data?.reward_recorded === true, result.data?.rewarded_hearts ?? 0);
             updateCount(result.data?.comment_count ?? 0);
             textarea.value = '';
-            showMessage(result.message ?? window.idolRankingT('comment_posted'));
-
-            if (Number(result.data?.rewarded_hearts) > 0) {
-                try {
-                    sessionStorage.setItem('idolranking:notification', JSON.stringify({
-                        title: window.idolRankingT('comment_posted'),
-                        message: result.message,
-                        type: 'success',
-                    }));
-                } catch (error) {
-                    // The inline success state remains available when browser storage is disabled.
-                }
-            }
         } catch (error) {
             showMessage(window.idolRankingT('comment_try_again'), true);
         } finally {

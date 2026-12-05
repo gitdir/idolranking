@@ -172,7 +172,7 @@ return array_merge(
   'activity_watch_ads' => '观看广告',
   'activity_watch_ads_desc' => '观看短广告即可获得免费爱心！',
   'activity_fan_post' => '创建粉丝帖子',
-  'activity_fan_post_desc' => '用照片或视频分享你的爱！',
+  'activity_fan_post_desc' => '写一篇粉丝帖子，分享你的支持与喜爱！',
   'activity_comment' => '发表评论',
   'activity_comment_desc' => '在其他成员的粉丝帖子下发表至少包含 5 个非空格字符的合格评论即可获得爱心。',
   'activity_quiz_creator_reward_1' => '测验创建者奖励（1 道题）',

@@ -89,7 +89,9 @@
                             <span class="get-hearts-unlimited">@if($activity->is_enabled)??<small>{{ __('ui.no_daily_limit') }}</small>@else<small>{{ __('ui.unavailable') }}</small>@endif</span>
                         </div>
                     @endif
-                    @if($activity->code === 'invite_friend')
+                    @if($activity->code === 'daily_attendance')
+                        <a class="get-hearts-action" href="{{ route('my-page', ['tab' => 'attendance']) }}#my-page-lower-tabs">{{ __('attendance_mission.tab') }}</a>
+                    @elseif($activity->code === 'invite_friend')
                         <button class="get-hearts-action" type="button" data-invite-friends-open
                             data-signed-in="{{ $member ? 'true' : 'false' }}"
                             @unless($member) data-sign-in-open aria-controls="sign-in-modal" @else aria-controls="invite-friends-dialog" @endunless

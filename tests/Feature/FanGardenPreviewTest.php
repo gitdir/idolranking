@@ -313,6 +313,34 @@ class FanGardenPreviewTest extends TestCase
         $this->assertStringNotContainsString('/fan-garden', $this->get('/sitemap.xml')->assertOk()->streamedContent());
     }
 
+    public function test_garden_ranking_displays_three_highest_current_affection_scores(): void
+    {
+        $this->database();
+        DB::table('members')->insert(['idx' => 1, 'member_code' => 'memberCode01', 'nickname' => 'Owner']);
+        $gardenIdx = DB::table('fan_gardens')->insertGetId(['member_idx' => 1]);
+
+        foreach ([1 => 900, 2 => 800, 3 => 700, 4 => 600, 5 => 600, 6 => 550, 7 => 1000] as $idx => $hearts) {
+            DB::table('idols')->insert([
+                'idx' => $idx, 'slug' => 'target-'.$idx, 'type' => $idx === 4 ? 'group' : 'individual',
+                'status' => $idx === 7 ? 'inactive' : 'active', 'name' => 'Target '.$idx, 'english_name' => 'Target '.$idx,
+            ]);
+            DB::table('idol_votes')->insert(['idol_idx' => $idx, 'member_idx' => 1, 'heart_amount' => $hearts]);
+        }
+
+        foreach ([1 => 850, 2 => 750, 3 => 650, 5 => 50] as $idx => $baseline) {
+            DB::table('fan_garden_flowers')->insert([
+                'garden_idx' => $gardenIdx, 'idol_idx' => $idx, 'item_idx' => 2, 'name' => 'Deleted flower',
+                'species_code' => '', 'color_code' => '', 'rarity_code' => '', 'growth_stage' => 1,
+                'planted_at' => now(), 'deleted_at' => now(), 'replant_vote_baseline' => $baseline,
+            ]);
+        }
+
+        $response = $this->get(route('fan-garden.show', ['member_code' => 'memberCode01']))->assertOk()
+            ->assertSeeInOrder(['data-garden-affection="4"', 'data-garden-affection="5"', 'data-garden-affection="6"'], false);
+        $this->assertSame(3, substr_count($response->getContent(), 'data-garden-affection='));
+        $this->assertEquals([1, 2, 3, 4, 5], app(FanGarden::class)->topVoted(1)->pluck('idx')->all());
+    }
+
     public function test_another_member_code_cannot_expose_a_garden_balance(): void
     {
         $this->database();
@@ -656,7 +684,7 @@ class FanGardenPreviewTest extends TestCase
             ->assertSee(route('member.fan-posts', ['member_code' => 'memberCode01']))
             ->assertSee('class="member-post-avatar"', false)
             ->assertSee('class="fan-garden-edit-button"', false)
-            ->assertSeeInOrder(['Garden Idol 2', 'Garden Idol 1', 'Garden Idol 3', 'Garden Idol 4', 'Garden Idol 5'])
+            ->assertSeeInOrder(['Garden Idol 2', 'Garden Idol 1', 'Garden Idol 3'])
             ->assertSee('/group/garden-2')
             ->assertSee(\App\Support\FanPostThumbnail::url('storage/first-representative.jpg'))
             ->assertSee(asset('storage/idol-profile.jpg'))
@@ -665,6 +693,7 @@ class FanGardenPreviewTest extends TestCase
             ->assertDontSee('data-garden-ripe="true"', false)
             ->assertSee('data-garden-ripe="false"', false)
             ->assertSee('images/fan-garden/seeds.webp', false)
+            ->assertDontSee('Garden Idol 4')->assertDontSee('Garden Idol 5')
             ->assertDontSee('Garden Idol 6')->assertDontSee('Garden Idol 7')
             ->assertDontSee('data-sign-in-return-url="'.route('fan-garden.index').'"', false);
     }

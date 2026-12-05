@@ -172,7 +172,7 @@ return array_merge(
   'activity_watch_ads' => '觀看廣告',
   'activity_watch_ads_desc' => '觀看短廣告即可獲得免費愛心！',
   'activity_fan_post' => '建立粉絲貼文',
-  'activity_fan_post_desc' => '用照片或影片分享你的愛！',
+  'activity_fan_post_desc' => '寫一篇粉絲貼文，分享你的支持與喜愛！',
   'activity_comment' => '發表評論',
   'activity_comment_desc' => '在其他會員的粉絲貼文下發表至少包含 5 個非空格字元的合格評論即可領取愛心。',
   'activity_quiz_creator_reward_1' => '問答建立者獎勵（1 題）',

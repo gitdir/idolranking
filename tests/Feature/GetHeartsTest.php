@@ -25,14 +25,12 @@ class GetHeartsTest extends TestCase
         DB::statement('CREATE TABLE partner_banner_clicks (idx INTEGER PRIMARY KEY AUTOINCREMENT, banner_idx INTEGER NOT NULL, member_idx INTEGER NULL, clicked_at TEXT NOT NULL)');
 
         foreach ([
-            ['daily_attendance', 100, 1], ['watch_ads', 50, 10], ['fan_post_create', 30, 20],
+            ['daily_attendance', 30, 1], ['attendance_mission_bonus', 100, 0], ['attendance_days_11_19', 100, 0], ['attendance_day_20', 500, 0], ['watch_ads', 50, 10], ['fan_post_create', 30, 20],
             ['comment_create', 10, 20], ['fan_post_recommend_received', 1, 100],
             ['invite_friend', 1000, 0], ['idol_registration_approved', 3000, 0],
         ] as [$code, $amount, $limit]) {
             DB::table('heart_reward_settings')->insert([
                 'action_code' => $code, 'heart_amount' => $amount,
-                'min_heart_amount' => $code === 'daily_attendance' ? $amount : null,
-                'max_heart_amount' => $code === 'daily_attendance' ? $amount : null,
                 'daily_limit' => $limit, 'is_enabled' => 1,
             ]);
         }
@@ -131,7 +129,7 @@ class GetHeartsTest extends TestCase
         }
 
         $this->assertSame([
-            __('ui.activity_daily_attendance'),
+            __('attendance_mission.tab'),
             __('ui.activity_watch_ads'),
             __('ui.activity_fan_post'),
             __('ui.activity_comment'),
@@ -180,7 +178,7 @@ class GetHeartsTest extends TestCase
             ->assertDontSee('href="'.route('quizzes.create').'"', false)
             ->assertDontSee('Quiz Creator Reward')
             ->assertDontSee('Solve Quizzes')
-            ->assertSee(__('ui.activity_daily_attendance'))
+            ->assertSee(__('attendance_mission.tab'))
             ->assertSee(__('ui.activity_fan_post'));
     }
 
@@ -268,7 +266,7 @@ class GetHeartsTest extends TestCase
         ]);
         $this->withSession(['member_idx' => 7])->get('/get-hearts')->assertOk()
             ->assertSee('5,320')->assertSee('+171')->assertSee('1 / 1')->assertSee('2 / 20')
-            ->assertSee('href="'.route('attendance').'"', false)->assertDontSee('data-watch-ad-open', false)
+            ->assertSee('href="'.route('my-page', ['tab' => 'attendance']).'#my-page-lower-tabs"', false)->assertDontSee('data-watch-ad-open', false)
             ->assertDontSee('id="watch-ad-dialog"', false)
             ->assertViewHas('activities', fn ($activities) =>
                 $activities->firstWhere('code', 'comment_create')->progress === 1
@@ -286,7 +284,7 @@ class GetHeartsTest extends TestCase
         ]);
 
         $this->withSession(['member_idx' => 7])->get('/get-hearts')->assertOk()
-            ->assertSee('href="'.route('attendance').'"', false)
+            ->assertSee('href="'.route('my-page', ['tab' => 'attendance']).'#my-page-lower-tabs"', false)
             ->assertDontSee('data-daily-check-in-form', false);
         $this->assertSame(0, DB::table('daily_check_ins')->count());
         $this->assertSame(0, DB::table('heart_histories')->count());
@@ -324,7 +322,7 @@ class GetHeartsTest extends TestCase
     {
         $this->database();
         DB::table('heart_reward_settings')->where('action_code', 'daily_attendance')
-            ->update(['heart_amount' => 175, 'min_heart_amount' => 174, 'max_heart_amount' => 176, 'daily_limit' => 1]);
+            ->update(['heart_amount' => 175, 'min_heart_amount' => 175, 'max_heart_amount' => 175, 'daily_limit' => 1]);
         DB::table('members')->insert([
             'idx' => 7, 'member_code' => 'HeartMember7', 'email' => 'heart@example.test',
             'nickname' => 'heart_fan', 'country_code' => 'KR', 'heart_balance' => 500,
@@ -335,10 +333,10 @@ class GetHeartsTest extends TestCase
             ->postJson('/get-hearts/daily-check-in', ['content' => 'A lovely day with my favorite group.', 'language_code' => 'en']);
 
         $response->assertOk()->assertJsonPath('success', true)->assertJsonPath('data.progress', 1);
-        $this->assertContains((int) $response->json('data.heart_balance'), [674, 675, 676]);
+        $this->assertSame(675, $response->json('data.heart_balance'));
         $history = DB::table('heart_histories')->where('member_idx', 7)->first();
         $checkIn = DB::table('daily_check_ins')->where('member_idx', 7)->first();
-        $this->assertContains((int) $history->amount, [174, 175, 176]);
+        $this->assertSame(175, (int) $history->amount);
         $this->assertSame('daily_attendance', $history->reason);
         $this->assertSame('daily_attendance:7:'.\App\Support\BusinessTime::today(), $history->operation_key);
         $this->assertSame((int) $history->amount, (int) $checkIn->awarded_hearts);
@@ -372,7 +370,7 @@ class GetHeartsTest extends TestCase
         $this->assertSame(500, (int) DB::table('members')->where('idx', 7)->value('heart_balance'));
     }
 
-    public function test_check_in_requires_message_and_stores_zero_or_maximum_range_boundary(): void
+    public function test_check_in_requires_message_and_stores_the_configured_fixed_amount(): void
     {
         $this->database();
         DB::table('members')->insert([
@@ -390,14 +388,14 @@ class GetHeartsTest extends TestCase
             ->assertUnprocessable()->assertJsonValidationErrors('language_code');
 
         DB::table('heart_reward_settings')->where('action_code', 'daily_attendance')
-            ->update(['min_heart_amount' => 0, 'max_heart_amount' => 0]);
+            ->update(['heart_amount' => 0]);
         $zero = $this->withSession($session)->postJson('/get-hearts/daily-check-in', ['content' => 'Zero boundary', 'language_code' => 'en']);
         $zero->assertOk()->assertJsonPath('data.amount', 0)->assertJsonPath('data.progress', 1);
         $this->assertDatabaseHas('heart_histories', ['amount' => 0, 'operation_key' => 'daily_attendance:7:'.\App\Support\BusinessTime::today()]);
 
         $this->travelTo(now('UTC')->addDay());
         DB::table('heart_reward_settings')->where('action_code', 'daily_attendance')
-            ->update(['min_heart_amount' => 500, 'max_heart_amount' => 500]);
+            ->update(['heart_amount' => 500]);
         $maximum = $this->withSession($session)->postJson('/get-hearts/daily-check-in', ['content' => 'Maximum boundary', 'language_code' => 'en']);
         $maximum->assertOk()->assertJsonPath('data.amount', 500);
         $this->assertSame(2, DB::table('daily_check_ins')->count());
@@ -421,26 +419,38 @@ class GetHeartsTest extends TestCase
         $this->assertSame(0, DB::table('daily_check_ins')->count());
     }
 
-    public function test_admin_can_configure_valid_daily_check_in_range_only(): void
+    public function test_admin_can_configure_all_attendance_reward_stages(): void
     {
         $this->database();
         DB::table('members')->insert([
             'idx' => 8, 'member_code' => 'AdminMember08', 'email' => 'admin@example.test',
             'nickname' => 'admin', 'country_code' => 'KR', 'member_level' => 10, 'status' => 'active',
         ]);
-        $payload = [
-            'heart_amount' => 100, 'daily_limit' => 1, 'min_heart_amount' => 25,
-            'max_heart_amount' => 75, 'is_enabled' => 1,
-        ];
-
-        $this->withSession(['member_idx' => 8])->put('/admin/hearts/settings/daily_attendance', $payload)->assertRedirect();
-        $this->assertSame(25, (int) DB::table('heart_reward_settings')->where('action_code', 'daily_attendance')->value('min_heart_amount'));
-        $this->assertSame(75, (int) DB::table('heart_reward_settings')->where('action_code', 'daily_attendance')->value('max_heart_amount'));
-
-        $this->withSession(['member_idx' => 8])->put('/admin/hearts/settings/daily_attendance', array_replace($payload, [
-            'min_heart_amount' => 80, 'max_heart_amount' => 50,
-        ]))->assertSessionHasErrors('max_heart_amount');
-        $this->assertSame(75, (int) DB::table('heart_reward_settings')->where('action_code', 'daily_attendance')->value('max_heart_amount'));
+        $this->withSession(['member_idx' => 8])->get('/admin/hearts/settings')->assertOk()
+            ->assertSee('aria-label="1~9일차 최소 하트"', false)
+            ->assertSee('aria-label="1~9일차 최대 하트"', false)
+            ->assertSee('aria-label="10일차 지급 하트"', false)
+            ->assertSee('aria-label="11~19일차 최소 하트"', false)
+            ->assertSee('aria-label="11~19일차 최대 하트"', false)
+            ->assertSee('aria-label="20일차 지급 하트"', false);
+        $this->withSession(['member_idx' => 8])->put('/admin/hearts/settings/daily_attendance', [
+            'heart_amount' => 30, 'min_heart_amount' => 25, 'max_heart_amount' => 30, 'is_enabled' => 1,
+        ])->assertRedirect();
+        $this->put('/admin/hearts/settings/attendance_mission_bonus', ['heart_amount' => 75, 'is_enabled' => 1])
+            ->assertRedirect();
+        $this->assertDatabaseHas('heart_reward_settings', ['action_code' => 'daily_attendance', 'min_heart_amount' => 25, 'max_heart_amount' => 30, 'daily_limit' => 1]);
+        $this->assertDatabaseHas('heart_reward_settings', ['action_code' => 'attendance_mission_bonus', 'heart_amount' => 75, 'daily_limit' => 0]);
+        $this->put('/admin/hearts/settings/attendance_mission_bonus', ['heart_amount' => -1])->assertSessionHasErrors('heart_amount');
+        $this->put('/admin/hearts/settings/daily_attendance', ['heart_amount' => '2.5'])->assertSessionHasErrors('heart_amount');
+        $this->put('/admin/hearts/settings/attendance_days_11_19', [
+            'heart_amount' => 100, 'min_heart_amount' => 301, 'max_heart_amount' => 300,
+        ])->assertSessionHasErrors('max_heart_amount');
+        $this->put('/admin/hearts/settings/attendance_days_11_19', [
+            'heart_amount' => 100, 'min_heart_amount' => 110, 'max_heart_amount' => 290,
+        ])->assertRedirect();
+        $this->put('/admin/hearts/settings/attendance_day_20', ['heart_amount' => 550])->assertRedirect();
+        $this->assertDatabaseHas('heart_reward_settings', ['action_code' => 'attendance_days_11_19', 'min_heart_amount' => 110, 'max_heart_amount' => 290]);
+        $this->assertDatabaseHas('heart_reward_settings', ['action_code' => 'attendance_day_20', 'heart_amount' => 550]);
     }
 
     public function test_admin_comment_range_defaults_to_fixed_amount_and_validates_before_saving(): void
@@ -455,8 +465,8 @@ class GetHeartsTest extends TestCase
             ->assertSee('name="heart_amount"', false);
         $this->assertMatchesRegularExpression('/name="min_heart_amount"[^>]*value="10"/', $settingsPage->getContent());
         $this->assertMatchesRegularExpression('/name="max_heart_amount"[^>]*value="10"/', $settingsPage->getContent());
-        $this->assertSame(3, substr_count($settingsPage->getContent(), 'name="min_heart_amount"'));
-        $this->assertSame(3, substr_count($settingsPage->getContent(), 'name="max_heart_amount"'));
+        $this->assertSame(4, substr_count($settingsPage->getContent(), 'name="min_heart_amount"'));
+        $this->assertSame(4, substr_count($settingsPage->getContent(), 'name="max_heart_amount"'));
 
         $payload = ['heart_amount' => 10, 'daily_limit' => 20, 'min_heart_amount' => 4, 'max_heart_amount' => 8, 'is_enabled' => 1];
         $this->withSession(['member_idx' => 8])->put('/admin/hearts/settings/comment_create', $payload)->assertRedirect();
@@ -602,17 +612,19 @@ class GetHeartsTest extends TestCase
         $checkIn = DB::table('daily_check_ins')->first();
         $this->assertSame(7, (int) $checkIn->member_idx);
         $this->assertSame(8, (int) $checkIn->actor_member_idx);
-        $this->assertSame(100, (int) $checkIn->awarded_hearts);
+        $this->assertSame(30, (int) $checkIn->awarded_hearts);
         $this->assertDatabaseHas('heart_histories', [
-            'member_idx' => 7, 'actor_member_idx' => 8, 'reason' => 'daily_attendance', 'amount' => 100,
+            'member_idx' => 7, 'actor_member_idx' => 8, 'reason' => 'daily_attendance', 'amount' => 30,
         ]);
 
         $this->post(route('admin.acting-dummy-mode'), ['enabled' => '0'])->assertRedirect();
-        $this->postJson('/get-hearts/daily-check-in', ['content' => 'Admin check-in without a reward.', 'language_code' => 'en'])
-            ->assertOk()->assertJsonPath('data.reward_awarded', false)->assertJsonPath('data.amount', null);
+        $this->postJson('/get-hearts/daily-check-in', ['content' => 'Admin check-in for their own account.', 'language_code' => 'en'])
+            ->assertOk()->assertJsonPath('data.reward_awarded', true)->assertJsonPath('data.amount', 30);
         $adminCheckIn = DB::table('daily_check_ins')->where('member_idx', 8)->first();
-        $this->assertSame(0, (int) $adminCheckIn->awarded_hearts);
-        $this->assertSame(1, DB::table('heart_histories')->count());
+        $this->assertSame(30, (int) $adminCheckIn->awarded_hearts);
+        $this->assertSame(8, (int) $adminCheckIn->actor_member_idx);
+        $this->assertDatabaseHas('heart_histories', ['member_idx' => 8, 'actor_member_idx' => 8, 'reason' => 'daily_attendance', 'amount' => 30]);
+        $this->assertDatabaseCount('heart_histories', 2);
     }
 
     public function test_admin_dummy_mode_claims_partner_banner_reward_for_selected_member_once(): void

@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Support\HeartRewardManager;
+use App\Support\AttendanceMission;
+use App\Support\BusinessTime;
 use App\Support\Countries;
 use App\Support\FanPostLanguages;
 use App\Support\ManagedImageStorage;
@@ -26,7 +28,7 @@ class GetHeartsController extends Controller
         $watchAdAdminTest = app()->isProduction() && config('services.google_ad_manager.rewarded_production_test')
             && filled($productionAdUnit) && $actor !== null && (int) $actor->member_level === 10 && (int) $actor->is_dummy === 0;
         $definitions = [
-            'daily_attendance' => ['name' => __('ui.activity_daily_attendance'), 'description' => __('ui.activity_daily_attendance_desc'), 'icon' => 'calendar'],
+            'daily_attendance' => ['name' => __('attendance_mission.tab'), 'description' => __('attendance_mission.description'), 'icon' => 'calendar'],
             'watch_ads' => ['name' => __('ui.activity_watch_ads'), 'description' => __('ui.activity_watch_ads_desc'), 'icon' => 'play'],
             'fan_post_create' => ['name' => __('ui.activity_fan_post'), 'description' => __('ui.activity_fan_post_desc'), 'icon' => 'post'],
             'comment_create' => ['name' => __('ui.activity_comment'), 'description' => __('ui.activity_comment_desc'), 'icon' => 'comment'],
@@ -208,7 +210,7 @@ class GetHeartsController extends Controller
         ]);
     }
 
-    public function claimDailyCheckIn(Request $request, HeartRewardManager $heartRewards)
+    public function claimDailyCheckIn(Request $request, HeartRewardManager $heartRewards, AttendanceMission $mission)
     {
         $member = $request->attributes->get('activityMember');
         $actor = $request->attributes->get('activityActor');
@@ -223,67 +225,58 @@ class GetHeartsController extends Controller
             'language_code.in' => __('messages.daily_language_invalid'),
         ]);
 
-        $today = \App\Support\BusinessTime::today();
-        [$todayStart, $tomorrowStart] = \App\Support\BusinessTime::day();
+        $day = BusinessTime::now();
+        $today = $day->toDateString();
+        [$todayStart, $tomorrowStart] = BusinessTime::day($day);
         $operationKey = 'daily_attendance:'.$member->idx.':'.$today;
-        $activityDummyMode = (bool) $request->attributes->get('activityDummyMode', false);
+        $bonusKey = AttendanceMission::BONUS.':'.$member->idx.':'.$today;
+        $supportsMission = $mission->supportsMission();
+        $missionRequest = $request->boolean('return_to_mission');
 
-        $result = DB::transaction(function () use ($member, $actor, $heartRewards, $operationKey, $today, $todayStart, $tomorrowStart, $validated, $activityDummyMode) {
-            // Serialize same-member submissions before checking either unique daily record.
+        $result = DB::transaction(function () use ($member, $actor, $heartRewards, $mission, $operationKey, $day, $today, $validated, $supportsMission, $missionRequest) {
+            // 회원 행을 먼저 잠가 동시에 들어온 출석 요청과 관리자 회수를 직렬화한다.
             $lockedMember = DB::table('members')->where('idx', $member->idx)
                 ->where('member_level', '>', 0)->where('status', 'active')->whereNull('deleted_at')
-                ->lockForUpdate()->first(['idx', 'member_level', 'is_dummy']);
-            if ($lockedMember === null) {
+                ->lockForUpdate()->first(['idx']);
+            if ($lockedMember === null || ($missionRequest && !$supportsMission)) {
                 return ['status' => 'unavailable'];
             }
 
-            if (DB::table('daily_check_ins')->where('member_idx', $member->idx)
-                    ->where(fn ($query) => $query->where('check_in_date', $today)
-                        ->orWhere(fn ($legacy) => $legacy->where('created_at', '>=', $todayStart)->where('created_at', '<', $tomorrowStart)))
-                    ->exists()
-                || DB::table('heart_histories')->where('member_idx', $member->idx)->where('operation_key', $operationKey)->exists()) {
+            if ($mission->alreadyClaimed((int) $member->idx, $day)) {
                 return ['status' => 'already_claimed'];
             }
 
             $setting = DB::table('heart_reward_settings')
                 ->where('action_code', 'daily_attendance')
                 ->lockForUpdate()
-                ->first(['heart_amount', 'min_heart_amount', 'max_heart_amount', 'daily_limit', 'is_enabled']);
+                ->first(['heart_amount', 'min_heart_amount', 'max_heart_amount', 'is_enabled']);
 
-            if ($setting === null || ! (bool) $setting->is_enabled) {
+            if (!$mission->dailyRewardEnabled($setting)) {
                 return ['status' => 'unavailable'];
             }
 
-            $minimum = (int) ($setting->min_heart_amount ?? $setting->heart_amount);
-            $maximum = (int) ($setting->max_heart_amount ?? $setting->heart_amount);
-            if ($minimum < 0 || $maximum < $minimum) {
+            $missionDay = $supportsMission ? $mission->state((int) $member->idx, $day)['progress'] + 1 : null;
+            $rewardAction = AttendanceMission::rewardAction($missionDay ?? 1);
+            $rewardSetting = $rewardAction === 'daily_attendance'
+                ? $setting : DB::table('heart_reward_settings')->where('action_code', $rewardAction)->lockForUpdate()->first();
+            if ($mission->rewardRange($rewardAction, $rewardSetting) === null) {
                 return ['status' => 'unavailable'];
             }
-            $rewardEligibleMember = (int) $lockedMember->member_level === 1
-                && ((int) $lockedMember->is_dummy === 0
-                    || ($activityDummyMode && (int) $lockedMember->is_dummy === 1));
-            $amount = $rewardEligibleMember ? random_int($minimum, $maximum) : 0;
-            $rewardAwarded = false;
+            // 출석 일차에 해당하는 금액만 한 번 지급하고 기존 일일 출석 이력 키를 유지한다.
+            $heartRewards->award(
+                (int) $member->idx,
+                $rewardAction,
+                $operationKey,
+                ['actor_member_idx' => (int) $actor->idx, 'memo' => '일일 출석 보상'],
+            );
 
-            if ($rewardEligibleMember) {
-                $heartRewards->award(
-                    (int) $member->idx,
-                    'daily_attendance',
-                    $operationKey,
-                    ['actor_member_idx' => (int) $actor->idx, 'memo' => 'Daily check-in reward'],
-                    $amount
-                );
-
-                $rewardHistory = DB::table('heart_histories')
-                    ->where('member_idx', $member->idx)->where('reason', 'daily_attendance')
-                    ->where('operation_key', $operationKey)->first(['amount']);
-                if ($rewardHistory === null) {
-                    throw new \RuntimeException('Eligible Daily Check-in reward was not recorded.');
-                }
-                // A history row, not a positive amount, distinguishes a valid zero reward from no reward.
-                $amount = (int) $rewardHistory->amount;
-                $rewardAwarded = true;
+            $rewardHistory = DB::table('heart_histories')
+                ->where('member_idx', $member->idx)->where('reason', 'daily_attendance')
+                ->where('operation_key', $operationKey)->first(['amount']);
+            if ($rewardHistory === null) {
+                throw new \RuntimeException('Daily Check-in reward was not recorded.');
             }
+            $amount = (int) $rewardHistory->amount;
 
             DB::table('daily_check_ins')->insert([
                 'member_idx' => (int) $member->idx,
@@ -292,12 +285,12 @@ class GetHeartsController extends Controller
                 'content' => $validated['content'],
                 'awarded_hearts' => $amount,
                 'check_in_date' => $today,
-                'created_at' => now('UTC'),
-                'updated_at' => now('UTC'),
-            ]);
+                'created_at' => $day->utc(),
+                'updated_at' => $day->utc(),
+            ] + ($supportsMission ? ['mission_day' => $missionDay] : []));
 
-            return ['status' => 'checked_in', 'amount' => $rewardAwarded ? $amount : null, 'reward_awarded' => $rewardAwarded];
-        });
+            return ['status' => 'checked_in'];
+        }, 3);
 
         $dailyLimit = 1;
         $progress = DB::table('daily_check_ins')->where('member_idx', $member->idx)
@@ -307,6 +300,10 @@ class GetHeartsController extends Controller
         $heartBalance = (int) DB::table('members')->where('idx', $member->idx)->value('heart_balance');
 
         if ($result['status'] === 'unavailable') {
+            if ($request->boolean('return_to_mission') && !$request->expectsJson()) {
+                return redirect()->to(route('my-page', ['tab' => 'attendance']).'#my-page-lower-tabs')
+                    ->with('attendance_mission_status', __('messages.daily_unavailable'));
+            }
             return response()->json([
                 'success' => false,
                 'message' => __('messages.daily_unavailable'),
@@ -330,6 +327,8 @@ class GetHeartsController extends Controller
         // Use the saved check-in and history as the response source, including for idempotent retries.
         $rewardAwarded = $savedCheckIn !== null && $rewardHistory !== null;
         $amount = $rewardAwarded ? (int) $rewardHistory->amount : null;
+        $bonusAmount = $rewardAwarded ? (int) DB::table('heart_histories')->where('member_idx', $member->idx)
+            ->where('operation_key', $bonusKey)->where('reason', AttendanceMission::BONUS)->value('amount') : 0;
         $cardHtml = null;
         if ($savedCheckIn !== null) {
             $cardHtml = view('components.attendance-card', ['checkIn' => [
@@ -348,16 +347,28 @@ class GetHeartsController extends Controller
                 && (int) ($actor?->is_dummy ?? 0) === 0])->render();
         }
 
+        $message = match (true) {
+            $alreadyClaimed => __('messages.daily_claimed'),
+            $rewardAwarded => __($missionRequest ? 'attendance_mission.reward_received' : 'messages.daily_awarded', [
+                'amount' => number_format((int) $amount + $bonusAmount),
+            ]),
+            default => __('messages.daily_checked_in'),
+        };
+        if ($request->boolean('return_to_mission') && !$request->expectsJson()) {
+            return redirect()->to(route('my-page', ['tab' => 'attendance']).'#my-page-lower-tabs')->with('attendance_mission_status', $message);
+        }
+        $missionState = $mission->state((int) $member->idx, $day);
+
         return response()->json([
             'success' => ! $alreadyClaimed,
             'already_claimed' => $alreadyClaimed,
-            'message' => $alreadyClaimed
-                ? __('messages.daily_claimed')
-                : ($rewardAwarded
-                    ? __('messages.daily_awarded', ['amount' => number_format((int) $amount)])
-                    : __('messages.daily_checked_in')),
+            'message' => $message,
             'data' => [
                 'amount' => $amount,
+                'bonus_amount' => $bonusAmount,
+                'mission' => $missionState,
+                'mission_html' => $request->boolean('return_to_mission')
+                    ? view('my-page.partials.attendance-mission', ['mission' => $missionState])->render() : null,
                 'reward_awarded' => $rewardAwarded,
                 'content' => $savedCheckIn?->content ?? $validated['content'],
                 'language_code' => $savedCheckIn?->language_code ?? $validated['language_code'],

@@ -53,7 +53,6 @@
                     request()->routeIs('fan-posts.index', 'fan-post.*') => 'fan-posts',
                     request()->routeIs('quizzes.*') => 'quizzes',
                     request()->routeIs('get-hearts', 'get-hearts.*') => 'get-hearts',
-                    request()->routeIs('attendance', 'attendance.*') => 'attendance',
                     default => null,
                 };
             @endphp
@@ -91,11 +90,6 @@
                 <a class="drawer-category-link header-get-hearts" href="{{ route('get-hearts') }}" @if ($activeMainMenu === 'get-hearts') aria-current="page" @endif>
                     <svg class="drawer-category-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21S3 15.5 3 9.5A5 5 0 0 1 12 6a5 5 0 0 1 9 3.5C21 15.5 12 21 12 21Z"/></svg>
                     <span translate="no">{{ __('ui.get_hearts') }}</span>
-                    <svg class="drawer-category-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>
-                </a>
-                <a class="drawer-category-link header-attendance" href="{{ route('attendance') }}" @if ($activeMainMenu === 'attendance') aria-current="page" @endif>
-                    <svg class="drawer-category-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4m8-4v4M3 9h18m-13 5 2 2 4-4"/></svg>
-                    <span translate="no">{{ __('ui.attendance') }}</span>
                     <svg class="drawer-category-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>
                 </a>
                 <button class="header-search-trigger" type="button" data-search-open aria-label="{{ __('ui.search') }}" aria-haspopup="dialog" aria-controls="site-search-dialog">

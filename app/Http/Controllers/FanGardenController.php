@@ -79,7 +79,7 @@ class FanGardenController extends Controller
         $systemItems = $gardens->systemItems($isAdmin);
         $topVoted = [];
         if ($ownerIdx !== null) {
-            $rows = $gardens->topVoted((int) $ownerIdx);
+            $rows = $gardens->topAffectionTargets((int) $ownerIdx);
             $names = $localizations->resolveMany($rows);
             $images = $ranking->representativeImageUrls($rows->pluck('idx')->all(), ...BusinessTime::month());
             $canPlant = $canEdit && $gardenState['active_flower_count'] < FanGarden::MAX_FLOWERS;

@@ -22,6 +22,7 @@ function createElement(tagName) {
         classList: createClassList(),
         setAttribute(name, value) { this.attributes[name] = value; },
         appendChild(child) { this.children.push(child); },
+        append(...children) { this.children.push(...children); },
     };
 }
 
@@ -65,7 +66,11 @@ async function submitWith(payload, responseOk = true, fetchRequest = async () =>
     };
     const notifications = [];
     const document = {
-        querySelector(selector) { return selector === '[data-attendance-feed]' ? feed : form; },
+        querySelector(selector) {
+            if (selector === '[data-attendance-feed]') return feed;
+            if (selector === '[data-attendance-check-in-form]') return form;
+            return null;
+        },
         querySelectorAll() { return []; },
         createElement(tagName) {
             const element = createElement(tagName);
@@ -81,6 +86,8 @@ async function submitWith(payload, responseOk = true, fetchRequest = async () =>
             return element;
         },
         getElementById(id) { return cards.get(id) || null; },
+        createElementNS(_namespace, tagName) { return createElement(tagName); },
+        createTextNode(textContent) { return { textContent }; },
         dispatchEvent(event) { notifications.push(event); },
     };
     const context = {
@@ -114,7 +121,7 @@ test('successful check-in replaces the active form with the saved completion and
     assert.equal(ui.submit.textContent, 'Post Check-in');
     assert.equal(ui.form.replacedWith.className, 'attendance-complete');
     assert.equal(ui.form.replacedWith.children[0].textContent, 'Checked in today');
-    assert.equal(ui.form.replacedWith.children[1].textContent, '+57 Heart');
+    assert.equal(ui.form.replacedWith.children[1].children[1].textContent, '+57');
     assert.equal(ui.form.replacedWith.children[2].textContent, 'Saved message');
     assert.match(ui.getGrid().insertedHtml[0], /attendance-card-41/);
 });
@@ -144,7 +151,7 @@ test('recorded zero-Heart reward remains visible as +0 Heart', async () => {
         data: { content: 'Zero reward message', reward_awarded: true, amount: 0 },
     });
 
-    assert.equal(ui.form.replacedWith.children[1].textContent, '+0 Heart');
+    assert.equal(ui.form.replacedWith.children[1].children[1].textContent, '+0');
 });
 
 test('failed request restores the submit button and shows an error', async () => {
@@ -197,5 +204,5 @@ test('feed insertion failure does not undo the completed check-in state', async 
     }, true, undefined, { hasGrid: true, failInsertion: true });
 
     assert.equal(ui.form.isConnected, false);
-    assert.equal(ui.form.replacedWith.children[1].textContent, '+12 Heart');
+    assert.equal(ui.form.replacedWith.children[1].children[1].textContent, '+12');
 });
