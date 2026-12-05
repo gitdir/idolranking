@@ -827,14 +827,25 @@ td.admin-table-empty, .admin-management-table td.admin-table-empty, .admin-distr
 .admin-distribution-settings form { display: grid; grid-template-columns: repeat(4, minmax(120px, 1fr)); align-items: end; gap: 14px; margin-top: 18px; }
 .admin-distribution-settings label { display: grid; gap: 7px; color: #425d91; font-size: 13px; font-weight: 700; }
 .admin-distribution-settings input { min-width: 0; height: 40px; padding: 8px 10px; border: 1px solid #d5deed; border-radius: 6px; color: #15316b; }
-.admin-distribution-settings form > p { grid-column: 1 / -1; margin: 0; color: #7185ad; font-size: 12px; }
+.admin-distribution-settings-footer { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-top: 14px; border-top: 1px solid #e5eaf2; }
+.admin-distribution-settings-footer p { margin: 0; color: #536c9e; font-size: 12px; }
+.admin-distribution-settings-footer button { margin-inline-start: auto; }
 .admin-distribution-settings button, .admin-distribution-actions button, .admin-distribution-actions > a { min-height: 36px; padding: 8px 12px; border: 1px solid #d5deed; border-radius: 6px; background: #fff; color: #17367a; font: inherit; font-size: 12px; cursor: pointer; }
 .admin-distribution-settings button, .admin-distribution-actions form:first-of-type button { border-color: #6c45ef; background: #6c45ef; color: #fff; }
 .admin-distribution-list-heading { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; }
-.admin-distribution-list-heading > span { color: #7185ad; font-size: 13px; }
+.admin-distribution-list-heading > span { padding: 3px 8px; border-radius: 999px; background: #edf1fa; color: #536c9e; font-size: 12px; }
 .admin-distribution-table table { width: 100%; min-width: 820px; border-collapse: collapse; font-size: 13px; }
 .admin-distribution-table th { padding: 12px; background: #f9faff; color: #536c9e; text-align: left; }
 .admin-distribution-table td { padding: 12px; border-top: 1px solid #e5eaf2; color: #112d68; }
+.admin-distribution-table :is(th, td):nth-child(2) { width: auto; }
+.admin-distribution-table td:nth-child(2) { overflow-wrap: anywhere; }
+.admin-distribution-table :is(th, td):nth-child(3) { width: 110px; overflow-wrap: anywhere; }
+.admin-distribution-table :is(th, td):nth-child(4) { width: 165px; white-space: nowrap; }
+.admin-distribution-table :is(th, td):nth-child(6) { width: 234px; white-space: nowrap; }
+.admin-distribution-table td:nth-child(4) { font-variant-numeric: tabular-nums; }
+.admin-distribution-table .admin-distribution-actions { flex-wrap: nowrap; }
+.admin-distribution-table .admin-distribution-actions :is(a, button) { display: inline-flex; align-items: center; }
+.admin-distribution-table tbody tr:hover { background: #f9faff; }
 .admin-distribution-status { display: inline-block; padding: 5px 9px; border-radius: 999px; background: #fff1d9; color: #ac6500; }
 .admin-distribution-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
 .admin-distribution-actions form { margin: 0; }
@@ -849,7 +860,6 @@ td.admin-table-empty, .admin-management-table td.admin-table-empty, .admin-distr
     .admin-idol-request-form .idol-debut-date-row { grid-template-columns: minmax(0, 1fr) minmax(125px, 1fr) 32px; gap: 6px; }
     .admin-distribution-settings { padding: 16px; }
     .admin-distribution-settings form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .admin-distribution-settings form > p { grid-column: 1 / -1; }
     .admin-distribution-preview { padding: 16px; }
     .admin-distribution-preview dl { grid-template-columns: 100px minmax(0, 1fr); gap: 11px; }
 }
