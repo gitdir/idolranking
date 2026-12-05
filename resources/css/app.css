@@ -800,7 +800,7 @@ html.drawer-open { overflow: hidden; }
 .ranking-leader-month { display: block; width: fit-content; max-width: 100%; margin: 0 0 7px; padding: 4px 8px; border-radius: 7px 7px 18px 7px; background: #f8dfa5; color: #8a5c13; font-size: 11px; font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; text-transform: uppercase; }
 @media (max-width: 1279px) { .ranking-panel { padding-inline: 12px; } }
 
-.fan-posts { margin-top: 2px; }
+.fan-posts { margin-top: 15px; }
 .home-fan-post-loader { display: flex; justify-content: center; min-height: 72px; padding: 22px; cursor: pointer; }
 .home-fan-post-loader[hidden] { display: none; }
 .home-fan-post-more { margin: 24px 0 0; text-align: center; }
