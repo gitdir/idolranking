@@ -191,7 +191,8 @@
                 </section>
             </div>
             <aside class="fan-detail-sidebar">
-                <x-fan-post-sidebar-list :posts="$morePosts" :title="__('ui.more_posts_author')" heading-id="more-posts-title" />
+                <x-fan-post-sidebar-list :posts="$morePosts" :title="__('ui.more_posts_author')" heading-id="more-posts-title"
+                    :see-all-url="isset($post['author']['member_code']) ? \App\Support\PublicNavigation::url('member.fan-posts', ['member_code' => $post['author']['member_code']]) : null" />
                 <x-fan-post-sidebar-list :posts="$trendingPosts" :title="__('ui.trending_fan_posts')" heading-id="trending-posts-title" :see-all-url="route('fan-posts.index')" />
                 @production
                     <div class="fan-detail-sidebar-ad">

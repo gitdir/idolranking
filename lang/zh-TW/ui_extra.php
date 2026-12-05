@@ -214,6 +214,8 @@ return array (
   'vote_hearts_for' => '為 :name 按讚',
   'fan_posts_count_aria' => ':amount 粉絲貼文',
   'rank_label' => '排名 :rank',
+  'first_page' => '第一頁',
+  'last_page' => '最後一頁',
   'previous_page' => '上一頁',
   'next_page' => '下一頁',
   'go_to_page' => '前往頁面 :page',

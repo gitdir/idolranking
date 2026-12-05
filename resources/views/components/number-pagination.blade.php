@@ -6,7 +6,7 @@
 @if ($paginator->hasPages() || $sample)
     @if ($sample && !$paginator->hasPages())
         <nav class="number-pagination number-pagination--sample" aria-label="{{ __('ui.sample_fan_post_pagination') }}">
-            <span class="number-pagination-arrow" aria-disabled="true">&lsaquo;</span>
+            <span class="number-pagination-arrow" role="link" aria-disabled="true" aria-label="{{ __('ui.first_page') }}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m9 5-5 5 5 5m7-10-5 5 5 5"/></svg></span>
             <span class="number-pagination-current" aria-current="page">1</span>
             <span>2</span>
             <span>3</span>
@@ -14,7 +14,7 @@
             <span class="number-pagination-sample-extra">5</span>
             <span class="number-pagination-ellipsis" aria-hidden="true">&hellip;</span>
             <span>12</span>
-            <span class="number-pagination-arrow">&rsaquo;</span>
+            <span class="number-pagination-arrow"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4 5 5 5-5 5m7-10 5 5-5 5"/></svg></span>
         </nav>
     @else
     @php
@@ -28,9 +28,9 @@
     @endphp
     <nav class="number-pagination" aria-label="{{ $label }}">
         @if ($paginator->onFirstPage())
-            <span class="number-pagination-arrow" aria-disabled="true">&lsaquo;</span>
+            <span class="number-pagination-arrow" role="link" aria-disabled="true" aria-label="{{ __('ui.first_page') }}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m9 5-5 5 5 5m7-10-5 5 5 5"/></svg></span>
         @else
-            <a class="number-pagination-arrow" href="{{ $paginator->previousPageUrl() }}" rel="prev" aria-label="{{ __('ui.previous_page') }}">&lsaquo;</a>
+            <a class="number-pagination-arrow" href="{{ $paginator->url(1) }}" rel="first" aria-label="{{ __('ui.first_page') }}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m9 5-5 5 5 5m7-10-5 5 5 5"/></svg></a>
         @endif
 
         @foreach ($pages as $page)
@@ -46,9 +46,9 @@
         @endforeach
 
         @if ($paginator->hasMorePages())
-            <a class="number-pagination-arrow" href="{{ $paginator->nextPageUrl() }}" rel="next" aria-label="{{ __('ui.next_page') }}">&rsaquo;</a>
+            <a class="number-pagination-arrow" href="{{ $paginator->url($paginator->lastPage()) }}" rel="last" aria-label="{{ __('ui.last_page') }}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4 5 5 5-5 5m7-10 5 5-5 5"/></svg></a>
         @else
-            <span class="number-pagination-arrow" aria-disabled="true">&rsaquo;</span>
+            <span class="number-pagination-arrow" role="link" aria-disabled="true" aria-label="{{ __('ui.last_page') }}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4 5 5 5-5 5m7-10 5 5-5 5"/></svg></span>
         @endif
     </nav>
     @endif

@@ -1742,6 +1742,7 @@ html.fan-post-report-open { overflow: hidden; }
 .fan-detail-box-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 12px; border-bottom: 1px solid #edf1f7; }
 .fan-detail-box-heading button, .fan-detail-box-heading > a { display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0; padding: 0; border: 0; background: none; color: #9945fa; font-size: 12px; }
 .fan-detail-box-heading button svg, .fan-detail-box-heading > a svg { width: 12px; height: 12px; flex-shrink: 0; }
+.fan-detail-box[aria-labelledby="more-posts-title"] .fan-detail-box-heading > a:hover { cursor: pointer; }
 .fan-detail-statistics-group > span:nth-child(2) { color: var(--pink); }
 .fan-detail-statistics-group > span:nth-child(2) svg { color: inherit; }
 @media (max-width: 639px) {
@@ -2316,6 +2317,9 @@ body:has(.my-page) { min-width: 0; }
 .fan-post-empty { margin: 0; padding: 44px 20px; border: 1px dashed #dce4f4; border-radius: 8px; color: #7183ae; text-align: center; }
 .number-pagination { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 5px; clear: both; margin-top: 24px; }
 .number-pagination :is(a, span) { display: inline-grid; place-items: center; min-width: 36px; height: 36px; padding: 0 8px; border: 1px solid #dfe6f4; border-radius: 6px; background: #fff; color: #36528e; text-decoration: none; font-size: 13px; }
+.number-pagination-arrow { position: relative; }
+.number-pagination-arrow svg { position: absolute; inset: 0; width: 16px; height: 16px; margin: auto; fill: none; stroke: currentColor; stroke-width: 1.5px; stroke-linecap: round; stroke-linejoin: round; }
+.number-pagination-arrow svg path { vector-effect: non-scaling-stroke; }
 .number-pagination .number-pagination-current { border-color: #ff168a; background: #ff168a; color: #fff; }
 .number-pagination .number-pagination-ellipsis { min-width: 28px; padding: 0 3px; border-color: transparent; }
 .number-pagination [aria-disabled="true"] { opacity: .45; }

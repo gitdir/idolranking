@@ -97,6 +97,8 @@ return [
     'search_country' => 'Search country...', 'countries' => 'Countries', 'no_countries' => 'No countries found.', 'select_country' => 'Select your country',
     'popular_rank_details' => 'View :name details', 'top_voters_for' => 'Top voters for :name in :month', 'voter_hearts_aria' => ':amount Hearts',
     'vote_hearts_for' => 'Vote Hearts for :name', 'fan_posts_count_aria' => ':amount fan posts', 'rank_label' => 'Rank :rank',
+    'first_page' => 'First page',
+    'last_page' => 'Last page',
     'previous_page' => 'Previous page', 'next_page' => 'Next page', 'go_to_page' => 'Go to page :page',
     'daily_votes_chart_aria' => 'Daily votes over the last 30 days. Each point includes its date and vote count.',
     'fan_post_guidelines' => 'Fan Post guidelines', 'image_zoom' => 'Image zoom', 'choose_profile_image' => 'Choose profile image',

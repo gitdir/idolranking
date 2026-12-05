@@ -214,6 +214,8 @@ return array (
   'vote_hearts_for' => 'Berikan suara hati untuk :name',
   'fan_posts_count_aria' => 'Postingan penggemar :amount',
   'rank_label' => 'Peringkat :rank',
+  'first_page' => 'Halaman pertama',
+  'last_page' => 'Halaman terakhir',
   'previous_page' => 'Halaman sebelumnya',
   'next_page' => 'Halaman berikutnya',
   'go_to_page' => 'Buka halaman :page',

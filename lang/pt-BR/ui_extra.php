@@ -214,6 +214,8 @@ return array (
   'vote_hearts_for' => 'Vote com corações para :name',
   'fan_posts_count_aria' => 'Postagens de fãs de :amount',
   'rank_label' => 'Classificação :rank',
+  'first_page' => 'Primeira página',
+  'last_page' => 'Última página',
   'previous_page' => 'Página anterior',
   'next_page' => 'Próxima página',
   'go_to_page' => 'Acesse a página :page',

@@ -214,6 +214,8 @@ return array (
   'vote_hearts_for' => '为 :name 点赞',
   'fan_posts_count_aria' => ':amount 粉丝帖子',
   'rank_label' => '排名 :rank',
+  'first_page' => '第一页',
+  'last_page' => '最后一页',
   'previous_page' => '上一页',
   'next_page' => '下一页',
   'go_to_page' => '前往页面 :page',

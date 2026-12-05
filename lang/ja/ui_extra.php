@@ -214,6 +214,8 @@ return array (
   'vote_hearts_for' => ':nameにハートを投票してください',
   'fan_posts_count_aria' => ':amountのファン投稿',
   'rank_label' => 'ランク :rank',
+  'first_page' => '最初のページ',
+  'last_page' => '最後のページ',
   'previous_page' => '前のページ',
   'next_page' => '次のページ',
   'go_to_page' => ':pageのページへ移動してください',

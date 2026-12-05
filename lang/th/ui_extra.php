@@ -214,6 +214,8 @@ return [
     'vote_hearts_for' => 'โหวต Heart สำหรับ :name',
     'fan_posts_count_aria' => 'แฟนโพสต์ :amount',
     'rank_label' => 'อันดับ :rank',
+    'first_page' => 'หน้าแรก',
+    'last_page' => 'หน้าสุดท้าย',
     'previous_page' => 'หน้าก่อน',
     'next_page' => 'หน้าถัดไป',
     'go_to_page' => 'ไปที่หน้า :page',

@@ -112,6 +112,8 @@ return [
     'search_country' => '국가 검색...', 'countries' => '국가', 'no_countries' => '국가를 찾을 수 없습니다.', 'select_country' => '국가를 선택하세요',
     'popular_rank_details' => ':name 상세 보기', 'top_voters_for' => ':name :month 상위 투표자', 'voter_hearts_aria' => '하트 :amount개',
     'vote_hearts_for' => ':name에게 하트 투표', 'fan_posts_count_aria' => '팬 포스트 :amount개', 'rank_label' => ':rank위',
+    'first_page' => '첫 페이지',
+    'last_page' => '마지막 페이지',
     'previous_page' => '이전 페이지', 'next_page' => '다음 페이지', 'go_to_page' => ':page 페이지로 이동',
     'daily_votes_chart_aria' => '최근 30일 일별 투표입니다. 각 점에서 날짜와 투표 수를 확인할 수 있습니다.',
     'fan_post_guidelines' => '팬 포스트 안내', 'image_zoom' => '이미지 확대/축소', 'choose_profile_image' => '프로필 이미지 선택',

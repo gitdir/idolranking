@@ -214,6 +214,8 @@ return array (
   'vote_hearts_for' => 'Vota corazones por :name',
   'fan_posts_count_aria' => 'Publicaciones de fans de :amount',
   'rank_label' => 'Rango :rank',
+  'first_page' => 'Primera página',
+  'last_page' => 'Última página',
   'previous_page' => 'Página anterior',
   'next_page' => 'Página siguiente',
   'go_to_page' => 'Ir a la página :page',

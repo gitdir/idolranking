@@ -214,6 +214,8 @@ return [
     'vote_hearts_for' => 'Hãy bình chọn Heart cho :name',
     'fan_posts_count_aria' => 'Bài đăng của người hâm mộ :amount',
     'rank_label' => 'Xếp hạng :rank',
+    'first_page' => 'Trang đầu',
+    'last_page' => 'Trang cuối',
     'previous_page' => 'Trang trước',
     'next_page' => 'Trang tiếp theo',
     'go_to_page' => 'Vào trang :page',
