@@ -54,7 +54,9 @@ final class IdolLocalizationResolver
                     $english->description ?? null,
                     $fallback['content'],
                 ),
-                'agency' => $this->firstNonEmpty($current->agency ?? null, $english->agency ?? null, $fallback['agency']),
+                'agency' => $locale === 'ko'
+                    ? $this->firstNonEmpty($current->agency ?? null, $fallback['agency'])
+                    : $this->firstNonEmpty($english->agency ?? null, AgencyName::english($fallback['agency']), $fallback['agency']),
                 'position' => $this->firstNonEmpty($current->position ?? null, $english->position ?? null, $fallback['position']),
                 'genre' => $this->firstNonEmpty($current->genre ?? null, $english->genre ?? null, $fallback['genre']),
                 'leader' => $this->firstNonEmpty($current->leader ?? null, $english->leader ?? null, $fallback['leader']),

@@ -1,7 +1,7 @@
 @props(['values' => [], 'disabled' => false, 'label' => null, 'idPrefix' => 'social-link', 'admin' => false, 'accountMetadata' => null, 'collectionUrls' => [], 'saveUrl' => null])
 @php
     $values = old('sns_links', $values);
-    $countryCodes = $accountMetadata !== null ? \App\Support\Countries::codes() : [];
+    $countryCodes = $accountMetadata !== null ? \App\Support\IdolSocialAccounts::EDITABLE_COUNTRIES : [];
     $values = is_array($values) ? array_slice(array_values($values), 0, 10) : [];
     if ($values === []) $values = [''];
     $addLabel = $admin ? '링크 추가' : __('ui.social_add_link');

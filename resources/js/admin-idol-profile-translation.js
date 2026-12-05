@@ -44,6 +44,7 @@ for (const controls of document.querySelectorAll('[data-profile-translation]')) 
             if (target === source || (targetRow && row !== targetRow)) continue;
             const submitted = JSON.parse(row.dataset.submitted ?? '{}');
             for (const field of fields) {
+                if (field === 'agency' && target === 'ko') continue;
                 const base = form.elements.namedItem(field === 'description' ? 'content' : field);
                 const readSource = () => getField(sourceRow, field)?.value.trim() || sourceSubmitted[field]?.trim()
                     || (useBase ? base?.value.trim() : '');

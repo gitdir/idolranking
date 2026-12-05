@@ -6,6 +6,8 @@ use Illuminate\Validation\ValidationException;
 
 final class IdolSocialAccounts
 {
+    public const EDITABLE_COUNTRIES = ['KR', 'JP', 'CN', 'US'];
+
     public static function key(string $url): ?string
     {
         if (!SocialLinks::isHttpUrl($url)) {

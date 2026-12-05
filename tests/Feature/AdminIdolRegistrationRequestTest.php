@@ -169,6 +169,46 @@ class AdminIdolRegistrationRequestTest extends TestCase
         $this->from($edit)->put('/admin/idols/42', $payload)->assertSessionHasErrors('sns_links');
     }
 
+    public function test_sns_country_choices_reject_other_countries_and_preserve_legacy_metadata(): void
+    {
+        $this->database();
+        DB::table('idols')->insert([
+            'idx' => 43, 'type' => 'group', 'gender' => 'female', 'name' => 'Demo',
+            'english_name' => 'Demo', 'status' => 'active', 'content' => 'Demo group',
+            'sns_links' => '["https://instagram.com/demo"]',
+            'sns_account_metadata' => '{"instagram:demo":{"country_code":"TH","description":"Official"}}',
+        ]);
+        $edit = '/admin/idols/43/edit';
+        $page = $this->withSession(['member_idx' => 1])->get($edit)->assertOk();
+        $page->assertSee('기존 국가 코드 TH: 검토 필요')
+            ->assertSeeInOrder(['value=""', 'value="KR"', 'value="JP"', 'value="CN"', 'value="US"'], false)
+            ->assertDontSee('value="TH"', false);
+        preg_match_all('/<select name="sns_countries\[\]">(.*?)<\/select>/s', $page->getContent(), $selects);
+        $this->assertCount(2, $selects[1]); // New-row template and existing account.
+        foreach ($selects[1] as $select) {
+            preg_match_all('/<option value="([^"]*)"/', $select, $options);
+            $this->assertSame(['', 'KR', 'JP', 'CN', 'US'], $options[1]);
+        }
+
+        $action = route('admin.idols.sns.update', 43);
+        $payload = ['sns_links' => ['https://instagram.com/demo'],
+            'sns_countries' => [null], 'sns_descriptions' => ['Official']];
+        $this->patchJson($action, array_replace($payload, ['sns_countries' => ['TH']]))
+            ->assertUnprocessable()->assertJsonValidationErrors('sns_countries.0');
+        $this->patchJson($action, $payload)->assertOk();
+        $this->assertSame('{"instagram:demo":{"country_code":"TH","description":"Official"}}',
+            DB::table('idols')->where('idx', 43)->value('sns_account_metadata'));
+        $this->put('/admin/idols/43', $payload + [
+            'name' => 'Demo', 'english_name' => 'Demo', 'status' => 'active', 'content' => 'Demo group',
+            'sns_metadata_present' => '1',
+        ])->assertRedirect($edit);
+        $this->assertSame('TH', json_decode(DB::table('idols')->where('idx', 43)
+            ->value('sns_account_metadata'), true)['instagram:demo']['country_code']);
+        $this->patchJson($action, array_replace($payload, ['sns_countries' => ['JP']]))->assertOk();
+        $this->assertSame('JP', json_decode(DB::table('idols')->where('idx', 43)
+            ->value('sns_account_metadata'), true)['instagram:demo']['country_code']);
+    }
+
     public function test_admin_can_save_sns_from_the_idol_modal_without_saving_other_fields(): void
     {
         $this->database();
@@ -645,6 +685,31 @@ class AdminIdolRegistrationRequestTest extends TestCase
         $this->assertSame(10, substr_count($editor, 'data-localization-row data-row-index'));
     }
 
+    public function test_agency_translation_reuses_one_english_result_for_every_non_korean_locale(): void
+    {
+        $this->database();
+        config(['cache.stores.idol-profile-translations.driver' => 'array', 'services.google_translate.api_key' => 'fixture']);
+        $http = \Illuminate\Support\Facades\Http::class;
+        $http::fake(function ($request) use ($http) {
+            $this->assertSame('en', $request['target']);
+            return $http::response(['data' => ['translations' => [['translatedText' => 'New Label']]]]);
+        });
+
+        foreach (array_diff(array_keys(config('locales.public')), ['ko']) as $locale) {
+            $this->withSession(['member_idx' => 1])->postJson('/admin/idol-profile-translations', [
+                'source' => 'ko', 'target' => $locale, 'field' => 'agency', 'text' => '새기획사',
+            ])->assertOk()->assertJsonPath('text', 'New Label');
+        }
+        $http::assertSentCount(1);
+        $this->postJson('/admin/idol-profile-translations', [
+            'source' => 'ko', 'target' => 'ja', 'field' => 'agency', 'text' => '빌리프랩',
+        ])->assertOk()->assertJsonPath('text', 'BELIFT LAB');
+        $this->postJson('/admin/idol-profile-translations', [
+            'source' => 'en', 'target' => 'ja', 'field' => 'agency', 'text' => 'WAKEONE',
+        ])->assertOk()->assertJsonPath('text', 'WAKEONE');
+        $http::assertSentCount(1);
+    }
+
     public function test_translation_preview_protects_names_and_reuses_a_translation_without_saving(): void
     {
         $this->database();
@@ -668,6 +733,35 @@ class AdminIdolRegistrationRequestTest extends TestCase
         $this->assertDatabaseCount('idol_localizations', 0);
     }
 
+    public function test_profile_backfill_translates_agency_once_and_preserves_korean_source(): void
+    {
+        $this->database();
+        config(['cache.stores.idol-profile-translations.driver' => 'array', 'services.google_translate.api_key' => 'fixture']);
+        DB::table('idols')->insert([
+            'idx' => 75, 'type' => 'group', 'name' => '새 그룹', 'english_name' => 'New Group',
+            'agency' => '새기획사', 'status' => 'active',
+        ]);
+        DB::table('idol_localizations')->insert([
+            'idol_idx' => 75, 'language_code' => 'ko', 'agency' => '새기획사',
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $http = \Illuminate\Support\Facades\Http::class;
+        $http::fake(fn ($request) => $http::response(['data' => ['translations' => [[
+            'translatedText' => 'New Agency',
+        ]]]]));
+
+        $this->artisan('idols:translate-profiles', ['--after' => 74, '--limit' => 1])->assertSuccessful();
+
+        $http::assertSentCount(1);
+        $this->assertSame('새기획사', DB::table('idol_localizations')
+            ->where('idol_idx', 75)->where('language_code', 'ko')->value('agency'));
+        foreach (array_diff(array_keys(config('locales.public')), ['ko']) as $locale) {
+            $this->assertDatabaseHas('idol_localizations', [
+                'idol_idx' => 75, 'language_code' => $locale, 'agency' => 'New Agency',
+            ]);
+        }
+    }
+
     public function test_backfill_estimates_retries_and_saves_only_missing_fields(): void
     {
         $this->database();
@@ -677,7 +771,7 @@ class AdminIdolRegistrationRequestTest extends TestCase
             'status' => 'active', 'content' => '한국어 원문 소개',
         ]);
         DB::table('idol_localizations')->insert(array_map(fn (array $row) => $row + ['created_at' => now(), 'updated_at' => now()], [
-            ['idol_idx' => 74, 'language_code' => 'ko', 'description' => '한국어 원문 소개', 'agency' => '원본 소속사'],
+            ['idol_idx' => 74, 'language_code' => 'ko', 'description' => '한국어 원문 소개', 'agency' => '빌리프랩'],
             ['idol_idx' => 74, 'language_code' => 'ja', 'description' => null, 'agency' => '公式事務所'],
         ]));
         $http = \Illuminate\Support\Facades\Http::class;
@@ -694,7 +788,7 @@ class AdminIdolRegistrationRequestTest extends TestCase
         $this->artisan('idols:translate-profiles', $options)->assertSuccessful();
         $http::assertSentCount(2);
         $this->assertDatabaseHas('idol_localizations', [
-            'idol_idx' => 74, 'language_code' => 'ja', 'agency' => '公式事務所', 'description' => '日本語で保存したグループ紹介',
+            'idol_idx' => 74, 'language_code' => 'ja', 'agency' => 'BELIFT LAB', 'description' => '日本語で保存したグループ紹介',
         ]);
         $this->assertDatabaseHas('idols', ['idx' => 74, 'name' => '하나', 'english_name' => 'HANA']);
     }

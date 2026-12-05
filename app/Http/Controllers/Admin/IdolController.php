@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Support\AdminActivityLogger;
-use App\Support\Countries;
+use App\Support\AgencyName;
 use App\Support\IdolDebutDates;
 use App\Support\IdolDuplicateMatcher;
 use App\Support\PartialIdolDate;
@@ -139,7 +139,7 @@ class IdolController extends Controller
             ? $this->normalizeMultilingualRows($validated['localizations'] ?? [], (string) $validated['english_name'], $isIndividual)
             : null;
         $values = $this->normalize($basicValidated, $isIndividual);
-        $values += $this->snsValues($validated, $request->exists('sns_metadata_present'));
+        $values += $this->snsValues($validated, $request->exists('sns_metadata_present'), $idol->sns_account_metadata ?? null);
         $groupIdx = $values['group_idx'];
         $visibilityReason = trim((string) ($validated['visibility_reason'] ?? ''));
         unset($values['group_idx']);
@@ -174,6 +174,11 @@ class IdolController extends Controller
                             'localized_name' => $values['english_name'], 'updated_at' => now(),
                         ]);
                 }
+                $agencyChanged = (string) ($locked->agency ?? '') !== (string) ($values['agency'] ?? '');
+                $reviewedAgency = $localizationRows['en']['agency']
+                    ?? ($agencyChanged ? null : DB::table('idol_localizations')->where('idol_idx', $idx)
+                        ->where('language_code', 'en')->value('agency'));
+                AgencyName::synchronize($idx, $values['agency'], $reviewedAgency, $agencyChanged);
                 if ($isIndividual) {
                     DB::table('idol_group_members')->where('individual_idx', $idx)->delete();
                     if ($groupIdx !== null) {
@@ -214,12 +219,12 @@ class IdolController extends Controller
     public function updateSns(Request $request, int $idx)
     {
         $validated = $request->validate($this->snsRules(true), $this->messages(), $this->attributes(true));
-        $values = $this->snsValues($validated, true);
         $admin = $request->attributes->get('currentMember');
 
-        $statuses = DB::transaction(function () use ($idx, $values, $admin): array {
+        $statuses = DB::transaction(function () use ($idx, $validated, $admin): array {
             $idol = DB::table('idols')->where('idx', $idx)->lockForUpdate()->first();
             abort_if($idol === null, 404);
+            $values = $this->snsValues($validated, true, $idol->sns_account_metadata ?? null);
             IdolSocialAccounts::validateNewDuplicates($values['sns_links'], $idol->sns_links, $idol->sns);
 
             DB::table('idols')->where('idx', $idx)->update($values + ['updated_at' => now()]);
@@ -264,7 +269,7 @@ class IdolController extends Controller
         if ($includeMetadata) {
             return $rules + [
                 'sns_countries' => ['nullable', 'array', 'max:10'],
-                'sns_countries.*' => ['nullable', Rule::in(Countries::codes())],
+                'sns_countries.*' => ['nullable', Rule::in(IdolSocialAccounts::EDITABLE_COUNTRIES)],
                 'sns_descriptions' => ['nullable', 'array', 'max:10'],
                 'sns_descriptions.*' => ['nullable', 'string', 'max:100'],
             ];
@@ -273,17 +278,22 @@ class IdolController extends Controller
         return $rules;
     }
 
-    private function snsValues(array $validated, bool $includeMetadata): array
+    private function snsValues(array $validated, bool $includeMetadata, ?string $existingMetadata = null): array
     {
         $values = ['sns_links' => SocialLinks::encodeSubmitted($validated['sns_links'] ?? [])];
         if ($includeMetadata) {
             $metadata = [];
+            $previous = IdolSocialAccounts::metadata($existingMetadata);
             foreach ($validated['sns_links'] ?? [] as $index => $url) {
                 $key = IdolSocialAccounts::key(trim((string) $url));
                 if ($key === null) {
                     continue;
                 }
                 $country = $validated['sns_countries'][$index] ?? null;
+                if ($country === null && isset($previous[$key]['country_code'])
+                    && !in_array($previous[$key]['country_code'], IdolSocialAccounts::EDITABLE_COUNTRIES, true)) {
+                    $country = $previous[$key]['country_code'];
+                }
                 $description = trim($validated['sns_descriptions'][$index] ?? '');
                 if ($country !== null || $description !== '') {
                     $metadata[$key] = ['country_code' => $country, 'description' => $description];

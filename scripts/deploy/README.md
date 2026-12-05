@@ -375,3 +375,15 @@ php artisan fan-gardens:backfill-welcome --dry-run
 ```
 
 명령은 활성 비탈퇴 회원의 기존 정원만 대상으로 합니다. 비어 있는 정원에는 중앙 배치하고 기존 배치가 있는 정원에는 인벤토리만 지급합니다. 기존 거래 이력의 회원별 고정 키로 삭제하거나 웰컴 상품을 변경해도 다시 지급하지 않습니다. 자동 지급이 꺼져 있으면 지급 없이 종료합니다.
+
+## Agency localization data update (future production release)
+
+This is a data update using the existing `idols.agency` and `idol_localizations.agency` columns; there is no schema patch. Do not run it as part of an unrelated deployment. Review the mappings in `app/Support/AgencyName.php` against official company spellings first, especially any names newly appearing in the production read-only audit. The command preserves the base and Korean-locale source values, writes one English value to all nine non-Korean locales, and reports unresolved sources without changing them.
+
+1. Deploy the reviewed code and built assets using the normal SHA-based release procedure. Before changing production data, use the existing database backup procedure above to create and verify a consistent full production backup in the restricted backup directory. Record its SHA-256, size and database identity. Retain the verified backup for recovery.
+2. During the maintenance window, with the scheduler drained and the existing shared deploy lock held, run `php artisan idols:normalize-agencies` from that exact release to list resolved and unresolved records. Compare the list and counts with a read-only snapshot of `idols` and `idol_localizations`. Stop if the resolved mapping is inaccurate.
+3. Run `php artisan idols:normalize-agencies --apply --backup=/private/restricted/agency-before-YYYYMMDD.json` using a new protected path outside the public tree. The command refuses to overwrite an existing backup and prints its SHA-256. Save the checksum and file size with the release record. This JSON is an additional affected-row backup; it does not replace the full database backup.
+4. Run the read-only command again. Confirm it reports the same unresolved entries and that no resolved rows still need modification. Query all nine non-Korean `idol_localizations.agency` values for every resolved profile and confirm they match the selected English name. Compare all Korean-locale and base source values with the pre-update backup. Keep unresolved and empty agency values unchanged.
+5. Verify the idol and group detail pages in Korean, English and another non-Korean locale, including SEO metadata, before reopening. On failure, keep maintenance active and use the verified backup plus a reviewed recovery procedure; do not replay an old schema patch.
+
+The command is idempotent. Run it again only after checking its audit output and using a new backup path. Never put its JSON backup, the full database dump, credentials, or temporary verification files into Git or the public web root.

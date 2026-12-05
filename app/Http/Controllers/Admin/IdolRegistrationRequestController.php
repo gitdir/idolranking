@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Support\AdminActivityLogger;
+use App\Support\AgencyName;
 use App\Support\IdolDebutDates;
 use App\Support\HeartRewardManager;
 use App\Support\IdolDuplicateMatcher;
@@ -247,6 +248,7 @@ class IdolRegistrationRequestController extends Controller
                     'updated_at' => $now,
                 ]);
             }
+            AgencyName::synchronize($idolIdx, $values['agency'], $approvedLocalizations['en']['agency'] ?? null, true);
 
             DB::table('idol_registration_requests')->where('idx', $idx)->update($values + [
                 'image_path' => $finalImagePath,

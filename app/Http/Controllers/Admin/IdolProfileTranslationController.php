@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Support\IdolProfileTranslation;
+use App\Support\AgencyName;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -24,7 +25,16 @@ final class IdolProfileTranslationController extends Controller
             'official_name' => ['nullable', 'string', 'max:200'],
             'retry_failed' => ['sometimes', 'boolean'],
         ]);
-        $job = $translator->prepare($data['text'], $data['source'], $data['target'], $data['names'] ?? [], $data['official_name'] ?? null);
+        if ($data['field'] === 'agency' && $data['target'] === 'ko') {
+            return response()->json(['message' => '한국어 소속사 원본은 자동 번역하지 않습니다.'], 422);
+        }
+        $english = $data['field'] === 'agency' ? AgencyName::english($data['text']) : null;
+        if ($english !== null) {
+            return response()->json(['text' => $english]);
+        }
+        $job = $data['field'] === 'agency'
+            ? $translator->prepare($data['text'], $data['source'], 'en', [])
+            : $translator->prepare($data['text'], $data['source'], $data['target'], $data['names'] ?? [], $data['official_name'] ?? null);
         try {
             $text = $translator->generate($job, $data['retry_failed'] ?? false);
         } catch (RuntimeException|LockTimeoutException) {

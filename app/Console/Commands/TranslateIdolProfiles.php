@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Support\IdolProfileTranslation;
+use App\Support\AgencyName;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\DB;
@@ -35,12 +36,6 @@ final class TranslateIdolProfiles extends Command
 
             return self::INVALID;
         }
-        if (!$dry && blank(config('services.google_translate.api_key'))) {
-            $this->error('Google Cloud Translation is not configured.');
-
-            return self::FAILURE;
-        }
-
         $selected = $saved = $failed = $characters = 0;
         $last = $after;
         $estimated = [];
@@ -57,6 +52,7 @@ final class TranslateIdolProfiles extends Command
                     $original = $rows->get($source);
                     $jobs = [];
                     foreach (IdolProfileTranslation::fields($idol->type) as $field) {
+                        if ($field === 'agency') continue;
                         $value = $original?->$field;
                         if (blank($value) && $useBase) {
                             $value = $idol->{$field === 'description' ? 'content' : $field};
@@ -73,7 +69,11 @@ final class TranslateIdolProfiles extends Command
                             $jobs[] = [$target, $field, $translator->prepare(trim($value), $source, $target, $names, $official)];
                         }
                     }
-                    if (!$jobs) {
+                    $agencySource = $rows->get('ko')?->agency ?: $idol->agency;
+                    $agencyEnglish = AgencyName::english($agencySource, $rows->get('en')?->agency);
+                    $agencyJob = filled($agencySource) && !AgencyName::requiresManualReview($agencySource) && $agencyEnglish === null
+                        ? $translator->prepare(trim($agencySource), 'ko', 'en', []) : null;
+                    if (!$jobs && blank($agencySource)) {
                         continue;
                     }
                     $selected++;
@@ -101,6 +101,27 @@ final class TranslateIdolProfiles extends Command
                             $saved++;
                         }
                     }
+                    if ($agencyJob !== null) {
+                        if (!isset($estimated[$agencyJob['key']])) {
+                            $characters += $translator->billableCharacters($agencyJob, $retryFailed);
+                            $estimated[$agencyJob['key']] = true;
+                        }
+                        if (!$dry) {
+                            try {
+                                $agencyEnglish = $translator->generate($agencyJob, $retryFailed);
+                            } catch (LockTimeoutException) {
+                                $agencyEnglish = null;
+                            }
+                        }
+                    }
+                    if (!$dry && filled($agencySource) && !AgencyName::requiresManualReview($agencySource)) {
+                        if (blank($agencyEnglish) || mb_strlen($agencyEnglish) > 200) {
+                            $this->warn("Unable to fill {$idol->idx} English agency");
+                            $failed++;
+                        } else {
+                            $saved += $this->saveAgency((int) $idol->idx, trim($agencySource), $agencyEnglish);
+                        }
+                    }
                     if ($selected >= $limit) {
                         return false;
                     }
@@ -109,6 +130,22 @@ final class TranslateIdolProfiles extends Command
         $this->info("Profiles: {$selected}. Estimated API characters: {$characters}. Saved fields: {$saved}. Failed fields: {$failed}. Last idx: {$last}.");
 
         return $failed ? self::FAILURE : self::SUCCESS;
+    }
+
+    private function saveAgency(int $idx, string $source, string $english): int
+    {
+        return DB::transaction(function () use ($idx, $source, $english): int {
+            $idol = DB::table('idols')->where('idx', $idx)->where('status', 'active')
+                ->lockForUpdate()->first(['agency']);
+            $korean = DB::table('idol_localizations')->where('idol_idx', $idx)
+                ->where('language_code', 'ko')->value('agency');
+            if ($idol === null || trim((string) ($korean ?: $idol->agency)) !== $source) return 0;
+            $before = DB::table('idol_localizations')->where('idol_idx', $idx)
+                ->whereIn('language_code', array_diff(array_keys(config('locales.public')), ['ko']))
+                ->where('agency', $english)->count();
+            AgencyName::synchronize($idx, $source, $english, false);
+            return count(config('locales.public')) - 1 - $before;
+        });
     }
 
     private function saveMissing(int $idx, string $locale, string $field, string $value, string $source, string $original, bool $useBase): bool
