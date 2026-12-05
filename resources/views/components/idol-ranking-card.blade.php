@@ -25,6 +25,16 @@
                     <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.5"/><path d="m4 17 5-5 4 4 3-3 5 5"/></svg>{{ number_format($idol['posts']) }}
                 </a>
             @endif
+            @if ($rank !== null && $rank > 1 && isset($idol['previous_hearts']))
+                <span class="idol-ranking-gap-wrap" data-ranking-previous-hearts="{{ $idol['previous_hearts'] }}">
+                    <span class="idol-ranking-gap">
+                        <span class="idol-ranking-gap-label idol-ranking-gap-label--desktop">{{ __('ui.ranking_gap_to', ['rank' => $rank - 1]) }}</span>
+                        <span class="idol-ranking-gap-label idol-ranking-gap-label--mobile">{{ __('ui.ranking_gap_to_mobile', ['rank' => $rank - 1]) }}</span>
+                        <strong data-ranking-gap-amount>+{{ number_format($idol['previous_hearts'] - $idol['hearts']) }}</strong>
+                        <svg aria-hidden="true"><use href="#icon-heart"/></svg>
+                    </span>
+                </span>
+            @endif
         </div>
         @if ($rank !== null)
             <progress class="idol-ranking-progress" aria-hidden="true"

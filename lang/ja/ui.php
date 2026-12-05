@@ -3,6 +3,8 @@
 return array_merge(
     array (
   'my_profile_cancel_changes' => '変更を取り消す',
+  'ranking_gap_to' => ':rank位との差',
+  'ranking_gap_to_mobile' => ':rank位',
   'my_page_activity' => 'ハートと招待の履歴',
   'my_page_posts_description' => '自分が書いたファン投稿です。',
   'nav_community' => 'コミュニティ',

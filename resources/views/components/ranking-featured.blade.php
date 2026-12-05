@@ -42,7 +42,7 @@
                 <h2 id="ranking-featured-name" translate="no">@if ($detailImage){{ $idol['name'] }}@else<a href="{{ $detailUrl }}">{{ $idol['name'] }}</a>@endif</h2>
             @endif
             @if ($lead !== null)
-                <p class="ranking-featured-lead"><span>{{ __('ranking_featured.lead') }}</span><strong>+{{ number_format($lead) }}</strong><svg viewBox="0 0.5 24 24" aria-hidden="true"><use href="#icon-heart"/></svg></p>
+                <p class="ranking-featured-lead"><span>{{ __('ranking_featured.lead') }}</span><strong>{{ number_format($lead) }}</strong><svg viewBox="0 0.5 24 24" aria-hidden="true"><use href="#icon-heart"/></svg></p>
             @endif
             <div class="ranking-featured-support">
                 <h3>{{ __('ranking_featured.countries') }}</h3>

@@ -2,6 +2,8 @@
 
 return array_merge(
     array (
+  'ranking_gap_to' => '與第:rank名的差距',
+  'ranking_gap_to_mobile' => '第:rank名',
   'my_profile_cancel_changes' => '取消變更',
   'my_page_activity' => '愛心和邀請紀錄',
   'my_page_posts_description' => '你釋出的粉絲貼文。',

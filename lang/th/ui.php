@@ -1,6 +1,8 @@
 <?php
 
 return array_merge(require __DIR__.'/ui_extra.php', require __DIR__.'/ui_rights.php', [
+    'ranking_gap_to' => 'ห่างจากอันดับ :rank',
+    'ranking_gap_to_mobile' => 'อันดับ :rank',
     'my_profile_cancel_changes' => 'ยกเลิกการเปลี่ยนแปลง',
     'my_page_activity' => 'กิจกรรมหัวใจและการเชิญ',
     'my_page_posts_description' => 'โพสต์แฟนคลับที่คุณเขียน',

@@ -336,6 +336,8 @@ td.admin-table-empty, .admin-management-table td.admin-table-empty, .admin-distr
 .admin-idol-embedded .admin-idol-edit-profile > img { width: clamp(48px, 14vw, 80px); height: auto; aspect-ratio: 1; }
 .admin-idol-embedded .admin-idol-edit-profile > div { min-width: 0; overflow-wrap: anywhere; }
 .admin-idol-embedded .admin-idol-edit-profile .admin-status-badge { min-width: 0; }
+.admin-idol-profile-links { display: grid; justify-items: start; gap: 8px; margin-inline-start: auto; }
+.admin-idol-profile-links .admin-idol-wiki-link { margin-inline-start: 0; }
 .admin-idol-wiki-link { display: inline-flex; flex: none; align-items: center; gap: 6px; min-height: 34px; margin-inline-start: auto; padding: 6px 11px; border: 1px solid #c6e7dc; border-radius: 999px; background: #edf8f4; color: #14634f; font-size: 13px; font-weight: 700; line-height: 1.35; white-space: nowrap; }
 .admin-idol-wiki-link:hover { border-color: #96cdbb; background: #dff2eb; }
 .admin-idol-embedded #admin-idol-sns-0 { scroll-margin-block-start: 24px; }
@@ -482,6 +484,7 @@ td.admin-table-empty, .admin-management-table td.admin-table-empty, .admin-distr
 .admin-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
 .admin-idol-edit-dialog { width: min(920px, calc(100% - 24px)); max-height: calc(100dvh - 24px); }
 .admin-idol-edit-dialog > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; border-bottom: 1px solid #e2e8f2; }
+.admin-idol-edit-dialog > header h2 { min-width: 0; overflow-wrap: anywhere; }
 .admin-idol-edit-dialog > header button { min-width: 36px; padding: 4px 8px; font-size: 20px; }
 .admin-idol-edit-dialog > p { position: absolute; inset: 60px 0 0; z-index: 1; margin: 0; padding: 24px; background: #fbfcff; }
 .admin-idol-edit-dialog > iframe { display: block; width: 100%; height: min(75dvh, calc(100dvh - 104px)); border: 0; }

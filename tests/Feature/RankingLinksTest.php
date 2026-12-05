@@ -33,6 +33,12 @@ class RankingLinksTest extends TestCase
     {
         $this->database();
         $this->addRealRecords();
+        DB::table('idols')->insert([
+            ['idx' => 31, 'type' => 'individual', 'gender' => 'male', 'name' => 'Second Boy', 'status' => 'active'],
+            ['idx' => 32, 'type' => 'individual', 'gender' => 'female', 'name' => 'Second Girl', 'status' => 'active'],
+            ['idx' => 33, 'type' => 'group', 'gender' => 'male', 'name' => 'Second Boy Group', 'status' => 'active'],
+            ['idx' => 34, 'type' => 'group', 'gender' => 'female', 'name' => 'Second Girl Group', 'status' => 'active'],
+        ]);
         foreach (array_keys(config('locales.public')) as $locale) {
             foreach (['idol', 'group'] as $type) {
                 foreach (['boy', 'girl'] as $gender) {
@@ -44,6 +50,7 @@ class RankingLinksTest extends TestCase
                     $this->assertSame(1, $xpath->query('//a[contains(@class, "ranking-featured-portrait")]/img')->length);
                     $this->assertSame(1, $xpath->query('//section[contains(@class, "ranking-featured")]//button[@data-heart-vote-open]')->length);
                     $this->assertSame(1, $xpath->query('//aside[contains(@class, "ranking-top-voters")]')->length);
+                    $this->assertSame(1, $xpath->query('//ol[contains(@class, "idol-ranking-grid")]//span[contains(@class, "idol-ranking-gap-wrap")]')->length);
                     $response->assertDontSee('ranking_featured.');
                 }
             }
@@ -118,6 +125,36 @@ class RankingLinksTest extends TestCase
         preg_match_all('/data-ranking-id="(\d+)"/', $html, $matches);
 
         return array_map('intval', $matches[1]);
+    }
+
+    public function test_ranking_gap_uses_adjacent_hearts_across_page_boundaries(): void
+    {
+        $this->database();
+        $this->travelTo(Carbon::parse('2026-12-15 00:00:00', 'UTC'));
+        DB::table('members')->insert(['idx' => 1, 'nickname' => 'voter', 'member_level' => 1, 'status' => 'active']);
+        for ($rank = 1; $rank <= 21; $rank++) {
+            DB::table('idols')->insert([
+                'idx' => $rank, 'type' => 'individual', 'gender' => 'male',
+                'name' => 'Idol '.$rank, 'status' => 'active',
+            ]);
+            DB::table('idol_votes')->insert([
+                'idx' => $rank, 'member_idx' => 1, 'idol_idx' => $rank,
+                'heart_amount' => $rank === 1 ? 5000 : 2100 - $rank * 100,
+                'created_at' => now(),
+            ]);
+        }
+
+        $first = $this->withSession(['locale' => 'en'])->get('/ranking/idol?gender=boy')->assertOk();
+        $first->assertSee('Gap to #1')->assertSee('data-ranking-gap-amount>+3,100</strong>', false)
+            ->assertDontSee('Gap to #0');
+        $pageTwo = $this->get('/ranking/idol?gender=boy&page=2')->assertOk();
+        $pageTwo->assertSee('Gap to #20')->assertSee('data-ranking-gap-amount>+100</strong>', false);
+        $this->assertSame(100, $pageTwo->viewData('rankedRows')[0]['previous_hearts'] - $pageTwo->viewData('rankedRows')[0]['hearts']);
+
+        foreach (array_keys(config('locales.public')) as $locale) {
+            $this->assertNotSame('ui.ranking_gap_to', __('ui.ranking_gap_to', ['rank' => 1], $locale));
+            $this->assertNotSame('ui.ranking_gap_to_mobile', __('ui.ranking_gap_to_mobile', ['rank' => 1], $locale));
+        }
     }
 
     public function test_public_fan_post_cards_use_localized_image_alts_and_name_text_only_links(): void

@@ -475,18 +475,22 @@ document.querySelectorAll('.admin-dialog').forEach((dialog) => {
     });
 });
 
-document.querySelector('[data-idol-wiki-link]')?.addEventListener('click', (event) => {
-    document.getElementById('admin-idol-sns-0')?.scrollIntoView({ block: 'start' });
-    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+document.querySelectorAll('[data-idol-sns-scroll]').forEach((link) => {
+    link.addEventListener('click', (event) => {
+        document.getElementById('admin-idol-sns-0')?.scrollIntoView({ block: 'start' });
+        if (!link.hasAttribute('data-idol-popup-link') || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
 
-    event.preventDefault();
-    window.open(event.currentTarget.href, '_blank', 'popup,noopener,noreferrer,width=1000,height=800');
+        event.preventDefault();
+        window.open(link.href, '_blank', 'popup,noopener,noreferrer,width=1000,height=800');
+    });
 });
 
 const idolEditDialog = document.querySelector('[data-idol-edit-dialog]');
 if (idolEditDialog) {
     const frame = idolEditDialog.querySelector('[data-idol-edit-frame]');
     const status = idolEditDialog.querySelector('[data-idol-edit-load-status]');
+    const title = idolEditDialog.querySelector('#admin-idol-edit-dialog-title');
+    const baseTitle = title.textContent;
     const notice = document.querySelector('[data-idol-save-notice]');
     let activeRow = null;
 
@@ -498,6 +502,7 @@ if (idolEditDialog) {
 
         event.preventDefault();
         activeRow = row;
+        title.textContent = baseTitle;
         notice.hidden = true;
         status.textContent = '수정 화면을 불러오는 중입니다.';
         status.hidden = false;
@@ -518,6 +523,12 @@ if (idolEditDialog) {
         }
 
         status.hidden = true;
+        const profile = embedded.querySelector('[data-idol-modal-name]');
+        if (profile) {
+            const name = profile.dataset.idolModalName;
+            const group = profile.dataset.idolModalGroup;
+            title.textContent = name ? `${baseTitle} · ${name}${group ? ` (${group})` : ''}` : baseTitle;
+        }
         const saved = embedded.querySelector('template[data-idol-saved-row]');
         if (saved?.dataset.idolSavedRow !== activeRow.dataset.idolListRow) return;
 

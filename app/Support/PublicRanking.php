@@ -96,7 +96,14 @@ final class PublicRanking
         $query = $this->rankedQuery($type, $gender, $month, $asOf)->orderBy('monthly_rank');
         $paginator = $query->paginate(self::PAGE_SIZE, page: $page, total: $total);
         $leaderHearts = (int) ($paginator->getCollection()->first()?->leader_hearts ?? 0);
-        $paginator->setCollection(collect($this->rankingDetails($paginator->getCollection(), $month)));
+        $rankedRows = $paginator->getCollection()->values();
+        $details = $this->rankingDetails($rankedRows, $month);
+        foreach ($details as $index => &$idol) {
+            $idol['previous_hearts'] = $rankedRows[$index]->previous_hearts === null
+                ? null : (int) $rankedRows[$index]->previous_hearts;
+        }
+        unset($idol);
+        $paginator->setCollection(collect($details));
 
         return [$paginator, $leaderHearts];
     }
@@ -151,8 +158,11 @@ final class PublicRanking
             );
             $hash = 'ranking_seed_hash(?, i.idx)';
         }
+        $rankingOrder = "COALESCE(v.hearts, 0) DESC, CASE WHEN COALESCE(v.hearts, 0) = 0 THEN $hash END, i.idx";
         $query->selectRaw('MAX(COALESCE(v.hearts, 0)) OVER (PARTITION BY i.type) AS leader_hearts')
-            ->selectRaw("ROW_NUMBER() OVER (PARTITION BY i.type ORDER BY COALESCE(v.hearts, 0) DESC, CASE WHEN COALESCE(v.hearts, 0) = 0 THEN $hash END, i.idx) AS monthly_rank",
+            ->selectRaw("ROW_NUMBER() OVER (PARTITION BY i.type ORDER BY $rankingOrder) AS monthly_rank",
+                [$asOf->avoidMutation()->setTimezone(BusinessTime::ZONE)->toDateString()])
+            ->selectRaw("LAG(COALESCE(v.hearts, 0)) OVER (PARTITION BY i.type ORDER BY $rankingOrder) AS previous_hearts",
                 [$asOf->avoidMutation()->setTimezone(BusinessTime::ZONE)->toDateString()]);
 
         return DB::query()->fromSub($query, 'ranked_idols');

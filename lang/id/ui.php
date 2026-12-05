@@ -2,6 +2,8 @@
 
 return array_merge(
     array (
+  'ranking_gap_to' => 'Selisih dari peringkat :rank',
+  'ranking_gap_to_mobile' => 'No. :rank',
   'my_profile_cancel_changes' => 'Batalkan perubahan',
   'my_page_activity' => 'Aktivitas Hati dan undangan',
   'my_page_posts_description' => 'Unggahan penggemar yang kamu tulis.',

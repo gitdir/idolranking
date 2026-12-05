@@ -166,6 +166,7 @@ if (modal) {
                     });
                 }
             }
+            let reloadRanking = false;
             if (target.month === payload.data?.vote_month) {
                 document.querySelectorAll('[data-heart-vote-open]').forEach((trigger) => {
                     if (trigger.dataset.voteTargetId === String(target.idx)) {
@@ -194,6 +195,23 @@ if (modal) {
                         const vote = progress.closest('.idol-ranking-card').querySelector('[data-heart-vote-open]');
                         progress.value = leaderTotal > 0 ? Math.min(1, number(vote.dataset.voteTotal) / leaderTotal) : 0;
                     });
+                    if (rankingRows.closest('.ranking-page')) {
+                        rankingRows.querySelectorAll('[data-ranking-id]').forEach((row) => {
+                            const gap = row.querySelector('[data-ranking-previous-hearts]');
+                            if (!gap) return;
+                            const previousVote = row.previousElementSibling?.querySelector('[data-heart-vote-open]') ?? leaderVote;
+                            const previousHearts = previousVote
+                                ? number(previousVote.dataset.voteTotal)
+                                : number(gap.dataset.rankingPreviousHearts);
+                            const currentHearts = number(row.querySelector('[data-heart-vote-open]')?.dataset.voteTotal);
+                            if (currentHearts > previousHearts) {
+                                // The voted idol has moved above its displayed predecessor; reload the ordered list.
+                                reloadRanking = true;
+                                return;
+                            }
+                            gap.querySelector('[data-ranking-gap-amount]').textContent = `+${formatter.format(previousHearts - currentHearts)}`;
+                        });
+                    }
                 }
             }
 
@@ -215,6 +233,7 @@ if (modal) {
             isSubmitting = false;
             form.removeAttribute('aria-busy');
             modal.close();
+            if (reloadRanking) window.location.reload();
         }).catch((exception) => {
             error.textContent = exception instanceof TypeError
                 ? window.idolRankingT('vote_failed')

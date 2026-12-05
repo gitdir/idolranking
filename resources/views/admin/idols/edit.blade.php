@@ -6,6 +6,9 @@
 @php
     $isIndividual = $idol->type === 'individual';
     $koreanName = trim((string) $idol->name);
+    $groupKoreanName = $isIndividual && $selectedGroup
+        ? trim((string) ($selectedGroup->localized_korean_name ?: $selectedGroup->name))
+        : '';
 @endphp
 @if (!$idolEditModal)
 <header class="admin-page-heading">
@@ -25,7 +28,7 @@
 <form class="admin-idol-request-form admin-idol-edit" method="post" enctype="multipart/form-data" action="{{ route('admin.idols.update', $idolEditModal ? ['idx' => $idol->idx, 'modal' => 1] : $idol->idx) }}" data-admin-image-crop="#admin-idol-crop-dialog" data-existing-image="{{ \App\Support\ManagedImageStorage::isAvailable($idol->image_path) ? asset($idol->image_path) : '' }}">
     @csrf
     @method('put')
-    <section class="admin-idol-edit-profile" aria-labelledby="admin-idol-edit-name">
+    <section class="admin-idol-edit-profile" aria-labelledby="admin-idol-edit-name" data-idol-modal-name="{{ $koreanName }}" data-idol-modal-group="{{ $groupKoreanName }}">
         <img src="{{ \App\Support\ManagedImageStorage::publicUrl($idol->image_path) }}" alt="{{ $idol->name }} 프로필 이미지" width="80" height="80">
         <div>
             <h2 id="admin-idol-edit-name" translate="no">{{ $idol->english_name ?: $idol->name }}</h2>
@@ -36,12 +39,19 @@
             </div>
         </div>
         @if ($idolEditModal && $koreanName !== '')
-            <a class="admin-idol-wiki-link" data-idol-wiki-link href="https://namu.wiki/w/{{ rawurlencode($koreanName) }}" target="_blank" rel="noopener noreferrer">
+            <div class="admin-idol-profile-links">
+            <a class="admin-idol-wiki-link" data-idol-sns-scroll data-idol-popup-link href="https://namu.wiki/w/{{ rawurlencode($koreanName) }}" target="_blank" rel="noopener noreferrer">
                 나무위키
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M13 5h6v6m0-6-8 8m7 1v5H5V6h5" />
                 </svg>
             </a>
+            @if (!$isIndividual || $groupKoreanName !== '')
+                <a class="admin-idol-wiki-link" data-idol-sns-scroll data-idol-popup-link href="https://www.google.com/search?q={{ rawurlencode($isIndividual ? $koreanName.'('.$groupKoreanName.')' : $koreanName) }}" target="_blank" rel="noopener noreferrer">구글검색
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 5h6v6m0-6-8 8m7 1v5H5V6h5" /></svg>
+                </a>
+            @endif
+            </div>
         @endif
     </section>
 

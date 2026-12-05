@@ -1,6 +1,8 @@
 <?php
 
 return array_merge(require __DIR__.'/ui_extra.php', require __DIR__.'/ui_rights.php', [
+    'ranking_gap_to' => 'Cách hạng :rank',
+    'ranking_gap_to_mobile' => 'Hạng :rank',
     'my_profile_cancel_changes' => 'Hủy thay đổi',
     'my_page_activity' => 'Hoạt động Tim và lời mời',
     'my_page_posts_description' => 'Các bài đăng của fan do bạn viết.',

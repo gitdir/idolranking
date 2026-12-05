@@ -237,6 +237,28 @@ class AdminIdolRegistrationRequestTest extends TestCase
         }
     }
 
+    public function test_idol_modal_exposes_korean_name_and_group_search_link(): void
+    {
+        $this->database();
+        $groupIdx = DB::table('idols')->insertGetId([
+            'type' => 'group', 'gender' => 'female', 'name' => '아일릿', 'english_name' => 'ILLIT', 'status' => 'active',
+        ]);
+        $idolIdx = DB::table('idols')->insertGetId([
+            'type' => 'individual', 'gender' => 'female', 'name' => '이로하', 'english_name' => 'IROHA', 'status' => 'active',
+        ]);
+        DB::table('idol_group_members')->insert(['individual_idx' => $idolIdx, 'group_idx' => $groupIdx]);
+
+        $edit = route('admin.idols.edit', ['idx' => $idolIdx, 'modal' => 1]);
+        $this->withSession(['member_idx' => 1])->get($edit)->assertOk()
+            ->assertSee('data-idol-modal-name="이로하" data-idol-modal-group="아일릿"', false)
+            ->assertSee('https://www.google.com/search?q='.rawurlencode('이로하(아일릿)'), false)
+            ->assertSee('구글검색');
+
+        DB::table('idol_group_members')->where('individual_idx', $idolIdx)->delete();
+        $this->get($edit)->assertOk()->assertSee('data-idol-modal-group=""', false)
+            ->assertDontSee('https://www.google.com/search?q=', false);
+    }
+
     public function test_approval_rejects_an_exact_name_found_only_in_an_existing_alias(): void
     {
         $this->database();
