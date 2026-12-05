@@ -113,18 +113,17 @@ class IdolProfileImageReportController extends Controller
                     return 'shared';
                 }
 
-                if (Storage::disk('public')->exists($publicPath)) {
-                    $privateEvidencePath = 'idol-rights-evidence/'.$idx.'-'.Str::random(40).'.'.(pathinfo($publicPath, PATHINFO_EXTENSION) ?: 'image');
-                    if (!Storage::disk('local')->put($privateEvidencePath, Storage::disk('public')->get($publicPath))) {
-                        throw new RuntimeException('Could not retain private profile-image evidence.');
-                    }
-                    if (!Storage::disk('public')->delete($publicPath)) {
-                        throw new RuntimeException('Could not remove the reported public profile image.');
-                    }
-                    $publicFileRemoved = true;
-                } else {
-                    $privateEvidencePath = null;
+                if (!Storage::disk('public')->exists($publicPath)) {
+                    return 'missing';
                 }
+                $privateEvidencePath = 'idol-rights-evidence/'.$idx.'-'.Str::random(40).'.'.(pathinfo($publicPath, PATHINFO_EXTENSION) ?: 'image');
+                if (!Storage::disk('local')->put($privateEvidencePath, Storage::disk('public')->get($publicPath))) {
+                    throw new RuntimeException('Could not retain private profile-image evidence.');
+                }
+                if (!Storage::disk('public')->delete($publicPath)) {
+                    throw new RuntimeException('Could not remove the reported public profile image.');
+                }
+                $publicFileRemoved = true;
 
                 DB::table('idols')->where('idx', $idol->idx)->where('image_path', $report->reported_image_path)
                     ->update(['image_path' => null, 'updated_at' => now()]);
@@ -147,7 +146,9 @@ class IdolProfileImageReportController extends Controller
             });
         } catch (Throwable $exception) {
             if ($publicFileRemoved && $privateEvidencePath && Storage::disk('local')->exists($privateEvidencePath)) {
-                Storage::disk('public')->put($publicPath, Storage::disk('local')->get($privateEvidencePath));
+                if (!Storage::disk('public')->put($publicPath, Storage::disk('local')->get($privateEvidencePath))) {
+                    throw $exception;
+                }
             }
             if ($privateEvidencePath) {
                 Storage::disk('local')->delete($privateEvidencePath);
@@ -163,6 +164,7 @@ class IdolProfileImageReportController extends Controller
             'removed' => back()->with('admin_success', '프로필 이미지를 비공개 처리하고 증거 파일을 보관했습니다.'),
             'changed' => back()->withErrors(['image' => '신고 접수 후 프로필 이미지가 변경되어 현재 이미지는 제거하지 않았습니다.']),
             'shared' => back()->withErrors(['image' => '이 이미지 파일을 다른 자료에서도 사용 중이어서 안전하게 제거할 수 없습니다.']),
+            'missing' => back()->withErrors(['image' => '신고된 이미지 파일을 찾을 수 없어 증거를 보관하거나 비공개 처리할 수 없습니다.']),
             default => back()->withErrors(['image' => '관리 대상 저장소의 이미지가 아니어서 자동으로 제거할 수 없습니다.']),
         };
     }

@@ -246,6 +246,54 @@ class FanPostDetailTest extends TestCase
         $this->assertNull($this->fanPostJsonLd($postIdx));
     }
 
+    public function test_admin_can_review_hidden_post_body_and_attachments(): void
+    {
+        $this->database();
+        $this->insertOtherMember(2);
+        DB::table('members')->where('idx', 2)->update(['member_level' => 10]);
+        Storage::fake('public');
+        Storage::disk('public')->put('fan-posts/review.jpg', 'image');
+        DB::statement('CREATE TABLE instagram_imports (idx INTEGER PRIMARY KEY, fan_post_idx INTEGER, media_type TEXT, shortcode TEXT, permalink TEXT)');
+
+        $idx = DB::table('fan_posts')->insertGetId([
+            'idol_idx' => 1, 'member_idx' => 1, 'actor_member_idx' => 1,
+            'title' => 'Hidden attachment', 'content' => "Review line\n<script>alert(1)</script>",
+            'media_type' => 'image', 'image_path' => 'storage/fan-posts/review.jpg', 'status' => 'hidden',
+            'created_at' => '2026-12-05 06:53:28', 'updated_at' => now(),
+        ]);
+        $url = route('admin.fan-posts.show', $idx);
+        $commentRows = [];
+        for ($number = 1; $number <= 21; $number++) {
+            $commentRows[] = [
+                'fan_post_idx' => $idx, 'member_idx' => 1, 'status' => $number === 21 ? 'hidden' : 'published',
+                'content' => sprintf('Review comment %02d', $number), 'created_at' => '2026-12-05 07:00:00', 'deleted_at' => null,
+            ];
+        }
+        $commentRows[] = [
+            'fan_post_idx' => $idx, 'member_idx' => 1, 'status' => 'published',
+            'content' => 'Deleted review comment', 'created_at' => '2026-12-05 07:00:00', 'deleted_at' => now(),
+        ];
+        DB::table('fan_post_comments')->insert($commentRows);
+        $this->withSession(['member_idx' => 1])->get($url)->assertForbidden();
+        $this->withSession(['member_idx' => 2])->get($url)->assertOk()
+            ->assertSee('storage/fan-posts/review.jpg', false)->assertSee('2026-12-05 15:53 KST')
+            ->assertSee("Review line\n<script>alert(1)</script>")->assertDontSee('<script>alert(1)</script>', false)
+            ->assertSeeInOrder(['2026-12-05 16:00 KST', '비공개', 'Review comment 21', 'Review comment 20'])
+            ->assertDontSee('Review comment 01')->assertDontSee('Deleted review comment')
+            ->assertSee('comments_page=2#admin-fan-post-comments', false);
+        $this->get($url.'?comments_page=2')->assertOk()->assertSee('Review comment 01')->assertDontSee('Review comment 21');
+
+        DB::table('fan_posts')->where('idx', $idx)->update(['media_type' => 'youtube', 'youtube_video_id' => 'dQw4w9WgXcQ', 'image_path' => null]);
+        $this->get($url)->assertOk()->assertSee('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ', false);
+
+        DB::table('fan_posts')->where('idx', $idx)->update(['media_type' => 'text', 'youtube_video_id' => null]);
+        DB::table('instagram_imports')->insert([
+            'fan_post_idx' => $idx, 'media_type' => 'VIDEO', 'shortcode' => 'Reel123',
+            'permalink' => 'https://www.instagram.com/reel/Reel123/',
+        ]);
+        $this->get($url)->assertOk()->assertSee('https://www.instagram.com/reel/Reel123/embed/', false);
+    }
+
     public function test_legacy_title_only_and_distinct_title_body_render_consistently(): void
     {
         $this->database();
@@ -2260,6 +2308,44 @@ class FanPostDetailTest extends TestCase
             ->assertUnprocessable()->assertJsonPath('message', 'You cannot report your own Fan Post.');
     }
 
+    public function test_admin_fan_post_report_filters_and_moderation_actions(): void
+    {
+        $this->database();
+        $this->insertCommentReportMember(2);
+        $this->insertCommentReportMember(3, 10);
+        $this->createCommentReportFixture();
+        $this->withSession(['member_idx' => 2])->postJson('/fan-post/50/report', ['reason' => 'spam'])->assertCreated();
+
+        $list = route('admin.fan-post-reports.index');
+        $detail = route('admin.fan-posts.show', 50);
+        $status = route('admin.fan-post-reports.status', 1);
+        $visibility = route('admin.fan-posts.visibility', 50);
+        $this->get($list)->assertForbidden();
+        $this->patch($visibility, ['status' => 'hidden', 'reason' => 'Review'])->assertForbidden();
+        $this->withSession(['member_idx' => 3])->get($list.'?q=reporter_2&status=pending&reason=spam&sort%5B%5D=status')
+            ->assertOk()->assertSee('Reportable post')->assertSee($detail, false);
+        $this->get($list.'?q=Reportable&reason=other')->assertOk()->assertDontSee('Reportable post');
+        $this->get($list.'?status=reviewed')->assertOk()->assertDontSee('Reportable post');
+
+        $this->patch($status, ['status' => 'reviewed', 'reason' => 'Reviewed'])->assertRedirect();
+        $this->assertDatabaseHas('fan_post_reports', ['idx' => 1, 'status' => 'reviewed']);
+        $this->patchJson($visibility, ['status' => 'hidden'])->assertUnprocessable()->assertJsonValidationErrors('reason');
+        $this->patch($visibility, ['status' => 'hidden', 'reason' => 'Moderation'])->assertRedirect();
+        $this->get($list.'?status=reviewed')->assertOk()->assertSee('공개 복원');
+        $this->get($detail)->assertOk()->assertSee('Public post body');
+        $this->get(\App\Support\PublicUrl::fanPost(50))->assertRedirect();
+
+        $this->patch($visibility, ['status' => 'published', 'reason' => 'Restored'])->assertRedirect();
+        $this->get(\App\Support\PublicUrl::fanPost(50))->assertOk();
+        $this->assertDatabaseHas('admin_activity_logs', ['action' => 'report_status_changed', 'target_idx' => 1]);
+        $this->assertDatabaseHas('admin_activity_logs', ['action' => 'fan_post_hidden', 'target_idx' => 50]);
+        $this->assertDatabaseHas('admin_activity_logs', ['action' => 'fan_post_restored', 'target_idx' => 50]);
+
+        DB::table('fan_posts')->where('idx', 50)->update(['deleted_at' => now()]);
+        $this->get($list)->assertOk()->assertSee('삭제된 게시물')->assertDontSee($visibility, false);
+        $this->patch($visibility, ['status' => 'hidden', 'reason' => 'Moderation'])->assertNotFound();
+    }
+
     private function createCommentReportFixture(int $commentMemberIdx = 1, array $postChanges = [], array $commentChanges = []): int
     {
         $post = array_replace([
@@ -2370,11 +2456,18 @@ class FanPostDetailTest extends TestCase
             'reason' => 'spam', 'status' => 'pending', 'created_at' => now(), 'updated_at' => now(),
         ]);
         $historyCount = DB::table('heart_histories')->count();
+        $reportUrl = route('admin.fan-post-comment-reports.index');
+        $postIdx = DB::table('fan_post_comments')->where('idx', $commentIdx)->value('fan_post_idx');
+        $adminPostUrl = route('admin.fan-posts.show', $postIdx);
 
         $this->get('/admin/fan-post-comment-reports')->assertRedirect('/');
         $this->withSession(['member_idx' => 2])->get('/admin/fan-post-comment-reports')->assertForbidden();
         $this->withSession(['member_idx' => 3])->get('/admin/fan-post-comment-reports')
-            ->assertOk()->assertSee('reporter_2')->assertSee('A public comment to review.');
+            ->assertOk()->assertSee('reporter_2')->assertSee('A public comment to review.')
+            ->assertSee($adminPostUrl.'#admin-fan-post-comments', false);
+        $this->get($reportUrl.'?q=reporter_2&status=pending')->assertOk()->assertSee('A public comment to review.');
+        $this->get($reportUrl.'?q=reporter_2&status=reviewed')->assertOk()->assertDontSee('A public comment to review.');
+        $this->get($reportUrl.'?q=no-matching-comment')->assertOk()->assertDontSee('A public comment to review.');
         $this->withSession(['member_idx' => 3])->patch('/admin/fan-post-comment-reports/1/status', [
             'status' => 'reviewing', 'reason' => '검토 시작',
         ])->assertRedirect();
@@ -2388,6 +2481,9 @@ class FanPostDetailTest extends TestCase
         $this->assertNotNull(DB::table('fan_post_comments')->where('idx', $commentIdx)->value('deleted_at'));
         $this->assertSame($historyCount, DB::table('heart_histories')->count());
         $this->assertDatabaseHas('admin_activity_logs', ['action' => 'fan_post_comment_hidden']);
+        $this->get($reportUrl.'?status=reviewing')->assertOk()
+            ->assertSee('관리자 비공개 처리')->assertSee(route('admin.fan-post-comments.restore', $commentIdx), false);
+        $this->get($adminPostUrl)->assertOk()->assertSeeInOrder(['댓글', '비공개', 'A public comment to review.']);
     }
 
     public function test_admin_can_restore_moderator_hidden_comment_without_changing_related_records(): void

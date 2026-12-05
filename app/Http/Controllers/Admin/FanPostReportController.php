@@ -4,9 +4,12 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Support\AdminActivityLogger;
+use App\Support\InstagramVideo;
+use App\Support\ManagedImageStorage;
 use App\Support\PublicRssFeed;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 
 class FanPostReportController extends Controller
@@ -16,8 +19,10 @@ class FanPostReportController extends Controller
         $status = $request->string('status')->toString();
         $reason = $request->string('reason')->toString();
         $search = trim($request->string('q')->toString());
-        $allowed=['created_at'=>'r.created_at','status'=>'r.status'];
-        $sort=array_key_exists($request->query('sort'),$allowed)?$request->query('sort'):'created_at'; $direction=$request->query('direction')==='asc'?'asc':'desc';
+        $allowed = ['created_at' => 'r.created_at', 'status' => 'r.status'];
+        $requestedSort = $request->query('sort');
+        $sort = is_string($requestedSort) && isset($allowed[$requestedSort]) ? $requestedSort : 'created_at';
+        $direction = $request->query('direction') === 'asc' ? 'asc' : 'desc';
         $reports = DB::table('fan_post_reports as r')
             ->join('fan_posts as p', 'p.idx', '=', 'r.fan_post_idx')
             ->join('members as reporter', 'reporter.idx', '=', 'r.member_idx')
@@ -27,7 +32,7 @@ class FanPostReportController extends Controller
             ->when($search !== '', fn ($q) => $q->where(function ($inner) use ($search) {
                 $inner->where('p.title', 'like', '%'.$search.'%')->orWhere('reporter.nickname', 'like', '%'.$search.'%');
             }))
-            ->select('r.*', 'p.title', 'p.status as post_status', 'reporter.nickname as reporter_nickname', 'author.nickname as author_nickname')
+            ->select('r.*', 'p.title', 'p.status as post_status', 'p.deleted_at as post_deleted_at', 'reporter.nickname as reporter_nickname', 'author.nickname as author_nickname')
             ->orderBy($allowed[$sort],$direction)->orderByDesc('r.idx')
             ->paginate(20)->withQueryString();
 
@@ -41,7 +46,36 @@ class FanPostReportController extends Controller
             ->first(['p.*', 'm.nickname', 'i.name as idol_name']);
         abort_if($post === null, 404);
 
-        return view('admin.fan-posts.show', compact('post'));
+        $instagramImport = Schema::hasTable('instagram_imports')
+            ? DB::table('instagram_imports')->where('fan_post_idx', $idx)->first(['permalink', 'media_type', 'shortcode'])
+            : null;
+        $instagramEmbedUrl = InstagramVideo::embedUrl($instagramImport);
+        $youtubeId = $post->youtube_video_id ?? '';
+        $youtubeEmbedUrl = preg_match('/^[A-Za-z0-9_-]{11}$/D', $youtubeId)
+            ? 'https://www.youtube-nocookie.com/embed/'.$youtubeId : null;
+        $imageUrl = filled($post->image_path ?? null) ? ManagedImageStorage::publicUrl($post->image_path) : null;
+        if ($imageUrl === ManagedImageStorage::defaultUrl()) {
+            $imageUrl = null;
+        }
+
+        $comments = DB::table('fan_post_comments as c')
+            ->join('members as m', 'm.idx', '=', 'c.member_idx')
+            ->where('c.fan_post_idx', $idx)
+            ->where(function ($query) {
+                $query->whereNull('c.deleted_at')->orWhere(function ($hidden) {
+                    $hidden->where('c.status', 'hidden')->where(function ($latestModeration) {
+                        $latestModeration->from('admin_activity_logs')->select('action')
+                            ->where('target_type', 'fan_post_comment')->whereColumn('target_idx', 'c.idx')
+                            ->whereIn('action', ['fan_post_comment_hidden', 'fan_post_comment_restored'])
+                            ->orderByDesc('idx')->limit(1);
+                    }, 'fan_post_comment_hidden');
+                });
+            })
+            ->orderByDesc('c.created_at')->orderByDesc('c.idx')
+            ->paginate(20, ['c.content', 'c.status', 'c.created_at', 'm.nickname'], 'comments_page')
+            ->fragment('admin-fan-post-comments');
+
+        return view('admin.fan-posts.show', compact('post', 'instagramEmbedUrl', 'youtubeEmbedUrl', 'imageUrl', 'comments'));
     }
 
     public function updateStatus(Request $request, int $idx)

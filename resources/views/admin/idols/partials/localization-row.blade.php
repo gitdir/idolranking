@@ -16,6 +16,9 @@
         @if($isExistingLanguage)
             <span>기존 언어</span>
         @endif
+        @if($predefined)
+            <button class="admin-action-button" type="button" data-translate-localization aria-label="{{ $languageLabel }} 재번역">재번역</button>
+        @endif
     </summary>
     <div class="admin-multilingual-fields">
         <label class="admin-multilingual-language-field">
@@ -32,7 +35,7 @@
         </label>
         <label>
             <span>선호 이름</span>
-            <input name="localizations[{{ $index }}][localized_name]" value="{{ $localizedName }}" maxlength="200" @readonly($isEnglish) data-localized-name>
+            <input name="localizations[{{ $index }}][localized_name]" value="{{ $localizedName }}" maxlength="200" placeholder="해당 언어의 이름" @readonly($isEnglish) data-localized-name>
             <small data-english-name-help @if(!$isEnglish) hidden @endif>영어 선호 이름은 위 기본 정보의 영문 이름과 동일하게 저장됩니다.</small>
         </label>
         <label class="admin-multilingual-description">
@@ -64,15 +67,18 @@
         <div data-alias-items>
             @foreach($aliases as $alias)
                 <div class="admin-multilingual-alias" data-alias-row>
-                    <input name="localizations[{{ $index }}][aliases][]" value="{{ $alias }}" maxlength="200" aria-label="별칭 이름">
+                    <input name="localizations[{{ $index }}][aliases][]" value="{{ $alias }}" maxlength="200" placeholder="별칭 입력" aria-label="별칭 이름">
                     <button class="admin-alias-remove" type="button" data-remove-alias aria-label="별칭 삭제" title="별칭 삭제">×</button>
                 </div>
             @endforeach
         </div>
     </section>
-    @if(!$predefined && !$isEnglish)
+    @if($predefined)
+        <footer class="admin-multilingual-row-actions admin-multilingual-translate-actions">
+            @if($isEnglish)<small>영어 이름은 기본 정보에서 관리합니다.</small>@endif
+            <p data-localization-translation-status role="status"></p>
+        </footer>
+    @else
         <footer class="admin-multilingual-row-actions"><button class="admin-multilingual-delete" type="button" data-remove-localization>이 언어 삭제</button></footer>
-    @elseif($isEnglish)
-        <footer class="admin-multilingual-row-actions"><small>영어 이름은 기본 정보에서 관리합니다.</small></footer>
     @endif
 </details>

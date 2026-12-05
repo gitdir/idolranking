@@ -189,6 +189,12 @@ td.admin-table-empty, .admin-management-table td.admin-table-empty, .admin-distr
 .admin-management-table th, .admin-management-table td { width: auto !important; text-align: left !important; }
 .admin-management-table td { height: auto; min-height: 62px; }
 .admin-management-table td > small { max-width: 280px; white-space: normal; }
+.admin-fan-post-table :is(th, td) { white-space: nowrap; }
+.admin-fan-post-table .admin-fan-post-title { min-width: 200px; white-space: normal; overflow-wrap: anywhere; }
+.admin-fan-post-table th small { color: #6278a7; font-size: 10px; }
+.admin-fan-post-table .admin-status-badge { min-width: 0; min-height: 26px; padding: 3px 9px; font-size: 12px; }
+.admin-fan-post-cover-action { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #53678e; font-size: 12px; }
+.admin-fan-post-cover-action .admin-action-button { min-height: 28px; padding: 4px 8px; font-size: 12px; }
 .admin-inline-action { display: flex; flex-wrap: wrap; gap: 6px; min-width: 230px; }
 .admin-inline-action input { flex: 1 1 120px; padding: 7px 9px; }
 .admin-inline-action select { padding: 7px 26px 7px 9px; }
@@ -253,6 +259,27 @@ td.admin-table-empty, .admin-management-table td.admin-table-empty, .admin-distr
 .admin-detail-card dl { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 14px 18px; margin: 0; }
 .admin-detail-card dt { color: #7185ad; font-weight: 700; }
 .admin-detail-card dd { margin: 0; color: #17346f; }
+.admin-fan-post-detail { display: grid; gap: 20px; max-width: 860px; padding: clamp(14px, 3vw, 24px); }
+.admin-fan-post-detail > header { padding-bottom: 16px; border-bottom: 1px solid #e2e8f2; }
+.admin-fan-post-detail h2, .admin-fan-post-detail h3 { margin: 0 0 10px; color: #17346f; overflow-wrap: anywhere; }
+.admin-fan-post-detail h2 { font-size: 22px; }
+.admin-fan-post-detail h3 { font-size: 16px; }
+.admin-fan-post-detail dl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; font-size: 13px; }
+.admin-fan-post-detail dl > div { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.admin-fan-post-detail p { margin: 0; line-height: 1.65; overflow-wrap: anywhere; }
+.admin-fan-post-media { display: grid; gap: 8px; justify-items: start; min-width: 0; }
+.admin-fan-post-media img { display: block; max-width: 100%; max-height: 620px; border-radius: 8px; object-fit: contain; }
+.admin-fan-post-media iframe { display: block; width: 100%; border: 0; border-radius: 8px; background: #f6f8fb; }
+.admin-fan-post-youtube { aspect-ratio: 16 / 9; }
+.admin-fan-post-instagram { max-width: 420px; height: 560px; }
+.admin-fan-post-comments { padding-top: 16px; border-top: 1px solid #e2e8f2; }
+.admin-fan-post-comments h3 > span { color: #6278a7; font-size: 13px; }
+.admin-fan-post-comments > ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.admin-fan-post-comments li { min-width: 0; padding: 12px; border: 1px solid #e2e8f2; border-radius: 8px; background: #f9faff; }
+.admin-fan-post-comment-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 10px; margin-bottom: 6px; overflow-wrap: anywhere; }
+.admin-fan-post-comment-meta time { color: #6278a7; font-size: 12px; }
+.admin-fan-post-comment-meta .admin-status-badge { min-width: 0; min-height: 22px; padding: 2px 7px; font-size: 11px; }
+.admin-fan-post-comments > .admin-pagination { margin-top: 12px; }
 .admin-member-detail-card dl { grid-template-columns: 150px minmax(0, 1fr) 150px minmax(0, 1fr); gap: 17px 20px; }
 .admin-member-detail-card dt { font-size: 14px; white-space: nowrap; }
 .admin-member-detail-card dd { min-width: 0; overflow-wrap: anywhere; }
@@ -301,6 +328,15 @@ td.admin-table-empty, .admin-management-table td.admin-table-empty, .admin-distr
 .admin-duplicate-candidate-detail { color: #d92578; font-size: 11px; font-weight: 700; white-space: nowrap; }
 .admin-duplicate-empty { margin: 0; padding: 12px 0 2px; border-top: 1px solid #e8edf5; color: #7185ad; font-size: 12px; }
 .admin-idol-request-form { padding: 24px; border: 1px solid #e2e8f2; border-radius: 9px; background: #fff; }
+.admin-idol-request-form.admin-idol-edit { display: grid; gap: 16px; width: 100%; max-width: 760px; padding: 0; border: 0; background: transparent; }
+.admin-idol-edit-profile, .admin-idol-edit-section, .admin-idol-edit > .admin-multilingual-editor { min-width: 0; padding: clamp(14px, 3vw, 24px); border: 1px solid #e2e8f2; border-radius: 9px; background: #fff; }
+.admin-idol-edit-profile { display: flex; align-items: center; gap: 16px; }
+.admin-idol-edit-profile > img { flex: none; border-radius: 8px; object-fit: cover; }
+.admin-idol-edit-profile h2, .admin-idol-edit-section h2 { margin: 0; color: #17346f; overflow-wrap: anywhere; }
+.admin-idol-edit-profile h2 { font-size: 21px; }
+.admin-idol-edit-section h2 { margin-bottom: 16px; font-size: 17px; }
+.admin-idol-edit-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 6px; color: #53678e; font-size: 13px; }
+.admin-idol-edit > .admin-multilingual-editor, .admin-idol-edit > .admin-review-actions { margin-top: 0; }
 .admin-request-localization-panel { margin-bottom: 16px; }
 .admin-request-localization-panel h2, .admin-reviewed-localizations h2 { margin: 0 0 7px; color: #17346f; font-size: 17px; }
 .admin-request-localization-panel > p, .admin-reviewed-localizations > p { margin: 0 0 16px; color: #7185ad; font-size: 13px; line-height: 1.55; }
@@ -342,6 +378,9 @@ td.admin-table-empty, .admin-management-table td.admin-table-empty, .admin-distr
 .admin-alias-remove:hover, .admin-alias-remove:focus-visible { border-color: #efb5c1; background: #fff7f8; color: #bd445b; }
 .admin-multilingual-row-actions { display: flex; justify-content: flex-end; margin-top: 12px; }
 .admin-multilingual-row-actions > small { color: #7185ad; font-size: 11px; }
+.admin-multilingual-translate-actions { align-items: center; flex-wrap: wrap; gap: 8px; }
+.admin-multilingual-translate-actions > p { flex: 1 1 100%; margin: 0; color: #385487; font-size: 12px; }
+.admin-multilingual-translate-actions > p:empty { display: none; }
 .admin-multilingual-delete { padding: 3px 0; border: 0; background: transparent; color: #b85568; font: inherit; font-size: 11px; cursor: pointer; }
 .admin-multilingual-delete:hover, .admin-multilingual-delete:focus-visible { color: #92374a; text-decoration: underline; }
 .admin-multilingual-delete[hidden] { display: none; }
@@ -359,6 +398,18 @@ td.admin-table-empty, .admin-management-table td.admin-table-empty, .admin-distr
 .admin-multilingual-row[open] > summary::before { content: '▾'; }
 [data-profile-translation] { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 12px 0; }
 [data-profile-translation] > p { flex-basis: 100%; margin: 0; }
+.admin-idol-edit [data-profile-translation] { gap: 10px 16px; margin: 0 0 14px; padding: 14px; border: 1px solid #e2e8f2; border-radius: 8px; background: #f6f8fb; color: #385487; font-size: 13px; }
+.admin-idol-edit [data-profile-translation] > label { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.admin-idol-edit [data-translation-source] { max-width: 100%; padding: 6px 8px; border: 1px solid #d5deed; border-radius: 6px; background: #fff; color: inherit; font: inherit; }
+.admin-idol-edit [data-profile-translation-status]:empty { display: none; }
+.admin-idol-edit .admin-multilingual-rows { gap: 8px; margin-bottom: 0; }
+.admin-idol-edit .admin-multilingual-row { padding: 0; }
+.admin-idol-edit .admin-multilingual-row > summary { min-height: 44px; margin: 0; padding: 8px 12px; }
+.admin-idol-edit .admin-multilingual-row > summary button { flex: none; min-height: 30px; margin-inline-start: auto; padding: 4px 9px; font-size: 12px; }
+.admin-idol-edit .admin-multilingual-row > summary > span { white-space: nowrap; }
+.admin-idol-edit .admin-multilingual-row[open] > summary { border-bottom: 1px solid #e2e8f2; }
+.admin-idol-edit .admin-multilingual-row > :not(summary) { margin: 12px; }
+.admin-idol-edit .admin-multilingual-row:has(.admin-multilingual-fields :is(input, textarea)[placeholder]:not([readonly], [data-custom-language-code], :placeholder-shown), [data-alias-row] input:not(:placeholder-shown)) > summary h3 { color: #dc2626; }
 .admin-reviewed-language label { display: grid; gap: 7px; color: #385487; font-size: 13px; font-weight: 700; }
 .admin-review-notice { margin-bottom: 20px; padding: 11px 14px; border-radius: 7px; background: #f3f0ff; color: #5e46ad; font-size: 13px; }
 .admin-review-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 20px; }

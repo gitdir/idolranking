@@ -493,17 +493,7 @@ class FanPostController extends Controller
         $recommendationCounts = $this->recommendationCounts($idx);
         $instagramImport = Schema::hasTable('instagram_imports')
             ? DB::table('instagram_imports')->where('fan_post_idx', $idx)->first(['permalink', 'media_type', 'shortcode', 'source_published_at']) : null;
-        $instagramEmbedUrl = null;
-        $instagramParts = $instagramImport ? parse_url((string) $instagramImport->permalink) : null;
-        if ($instagramImport?->media_type === 'VIDEO'
-            && is_array($instagramParts)
-            && ($instagramParts['scheme'] ?? null) === 'https'
-            && in_array(strtolower($instagramParts['host'] ?? ''), ['instagram.com', 'www.instagram.com'], true)
-            && preg_match('/^[A-Za-z0-9_-]+$/', (string) $instagramImport->shortcode)
-            && preg_match('~^/(reel|p|tv)/'.preg_quote($instagramImport->shortcode, '~').'/?$~',
-                $instagramParts['path'] ?? '', $matches)) {
-            $instagramEmbedUrl = 'https://www.instagram.com/'.$matches[1].'/'.$instagramImport->shortcode.'/embed/';
-        }
+        $instagramEmbedUrl = \App\Support\InstagramVideo::embedUrl($instagramImport);
         $post = [
             'idx' => (int) $record->idx, 'idol_idx' => $record->idol_idx === null ? null : (int) $record->idol_idx,
             'fan_post_code' => $record->fan_post_code,

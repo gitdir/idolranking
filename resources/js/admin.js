@@ -310,6 +310,7 @@ if (localizationEditor) {
         input.name = `localizations[${row.dataset.rowIndex}][aliases][]`;
         input.value = value;
         input.maxLength = 200;
+        input.placeholder = '별칭 입력';
         input.setAttribute('aria-label', '별칭 이름');
 
         const remove = document.createElement('button');

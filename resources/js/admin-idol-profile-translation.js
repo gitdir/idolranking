@@ -5,10 +5,22 @@ for (const controls of document.querySelectorAll('[data-profile-translation]')) 
     const form = controls.closest('form');
     const button = controls.querySelector('[data-profile-translate]');
     const sourceSelect = controls.querySelector('[data-translation-source]');
-    const status = controls.querySelector('[data-profile-translation-status]');
+    form.addEventListener('click', async (event) => {
+        const translateButton = event.target.closest('[data-profile-translate], [data-translate-localization]');
+        if (!translateButton || button.disabled) return;
 
-    button.addEventListener('click', async () => {
+        const targetRow = translateButton.closest('[data-localization-row]');
+        if (targetRow) {
+            event.preventDefault();
+            targetRow.open = true;
+        }
+        const status = targetRow?.querySelector('[data-localization-translation-status]')
+            ?? controls.querySelector('[data-profile-translation-status]');
         const source = sourceSelect.value;
+        if (targetRow?.querySelector('[data-language-code]')?.value === source) {
+            status.textContent = '번역 원문 언어를 다른 언어로 선택해 주세요.';
+            return;
+        }
         const locales = new Set([...sourceSelect.options].map(option => option.value));
         const rows = new Map();
         for (const row of form.querySelectorAll('[data-localization-row], [data-review-locale]')) {
@@ -19,7 +31,7 @@ for (const controls of document.querySelectorAll('[data-profile-translation]')) 
         const sourceSubmitted = JSON.parse(sourceRow?.dataset.submitted ?? '{}');
         const useBase = controls.querySelector('[data-translation-base]').checked;
         const replace = controls.querySelector('[data-translation-replace]').checked;
-        const retry = controls.querySelector('[data-translation-retry]').checked;
+        const retry = Boolean(targetRow) || controls.querySelector('[data-translation-retry]').checked;
         const englishName = form.elements.namedItem('english_name')?.value.trim();
         const koreanName = getField(rows.get('ko'), 'localized_name')?.value.trim()
             || form.elements.namedItem('name')?.value.trim();
@@ -29,7 +41,7 @@ for (const controls of document.querySelectorAll('[data-profile-translation]')) 
         ].filter(Boolean))];
         const jobs = [];
         for (const [target, row] of rows) {
-            if (target === source) continue;
+            if (target === source || (targetRow && row !== targetRow)) continue;
             const submitted = JSON.parse(row.dataset.submitted ?? '{}');
             for (const field of fields) {
                 const base = form.elements.namedItem(field === 'description' ? 'content' : field);
@@ -46,7 +58,7 @@ for (const controls of document.querySelectorAll('[data-profile-translation]')) 
             status.textContent = '입력된 원문에서 번역할 항목이 없습니다.';
             return;
         }
-        if (useBase && sourceRow) {
+        if (useBase && sourceRow && !targetRow) {
             for (const field of fields) {
                 const input = getField(sourceRow, field);
                 const base = form.elements.namedItem(field === 'description' ? 'content' : field)?.value.trim();
@@ -57,7 +69,8 @@ for (const controls of document.querySelectorAll('[data-profile-translation]')) 
                 }
             }
         }
-        button.disabled = true;
+        const translationButtons = form.querySelectorAll('[data-profile-translate], [data-translate-localization]');
+        translationButtons.forEach((control) => { control.disabled = true; });
         let completed = 0;
         let failed = 0;
         let skipped = 0;
@@ -108,7 +121,7 @@ for (const controls of document.querySelectorAll('[data-profile-translation]')) 
             }
         } finally {
             status.textContent = `완료 ${completed}개, 실패 ${failed}개, 건너뜀 ${skipped}개. 내용을 확인한 뒤 저장하세요.`;
-            button.disabled = false;
+            translationButtons.forEach((control) => { control.disabled = false; });
         }
     });
 }

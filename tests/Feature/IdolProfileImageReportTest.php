@@ -106,6 +106,10 @@ class IdolProfileImageReportTest extends TestCase
 
         $this->withSession(['member_idx' => 1])->get(route('admin.idol-profile-image-reports.index'))
             ->assertOk()->assertSee('이미지 권리 신고')->assertSee('Reporter');
+        $this->get(route('admin.idol-profile-image-reports.index', ['status' => 'rejected']))
+            ->assertOk()->assertDontSee('Reporter');
+        $this->get(route('admin.idol-profile-image-reports.show', $reportIdx))
+            ->assertOk()->assertSee(route('admin.idol-profile-image-reports.evidence', $reportIdx), false);
         $this->withSession(['member_idx' => 1])->patch(route('admin.idol-profile-image-reports.status', $reportIdx), [
             'status' => 'reviewing', 'moderation_note' => '증빙 확인 중',
         ])->assertRedirect();
@@ -172,6 +176,23 @@ class IdolProfileImageReportTest extends TestCase
         ])->assertRedirect()->assertSessionHasErrors('image');
         $this->assertSame('storage/idol-profiles/test.png', DB::table('idols')->where('idx', 10)->value('image_path'));
         Storage::disk('public')->assertExists('idol-profiles/test.png');
+    }
+
+    public function test_admin_cannot_complete_image_removal_without_evidence(): void
+    {
+        $this->database();
+        Storage::fake('public');
+        Storage::fake('local');
+        Storage::disk('public')->put('idol-profiles/test.png', 'image-bytes');
+        $reportIdx = $this->report();
+        Storage::disk('public')->delete('idol-profiles/test.png');
+
+        $this->withSession(['member_idx' => 1])->patch(route('admin.idol-profile-image-reports.hide-image', $reportIdx), [
+            'moderation_note' => '권리자 요청 확인',
+        ])->assertRedirect()->assertSessionHasErrors('image')->assertSessionMissing('admin_success');
+        $this->assertDatabaseHas('idol_profile_image_reports', ['idx' => $reportIdx, 'status' => 'pending', 'evidence_path' => null]);
+        $this->assertDatabaseHas('idols', ['idx' => 10, 'image_path' => 'storage/idol-profiles/test.png']);
+        $this->assertDatabaseMissing('admin_activity_logs', ['action' => 'idol_profile_image_removed_for_rights']);
     }
 
     public function test_non_admin_cannot_access_or_change_report_moderation(): void
