@@ -139,7 +139,9 @@
                                 @include('partials.acting-dummy-mode-toggle', ['location' => 'drawer', 'activityDummyModeEnabled' => $activityDummyModeEnabled])
                             @endif
                             <span title="{{ $headerMember->email }}">{{ $headerMember->email }}</span>
-                            <div @class(['drawer-member-actions', 'drawer-member-actions--admin' => $isHeaderAdmin])>
+                        </div>
+                        <div class="drawer-member-controls">
+                            <div class="drawer-member-actions">
                                 <a href="{{ route('my-page') }}">
                                     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c.7-4.2 3.4-6.3 8-6.3s7.3 2.1 8 6.3"/></svg>
                                     {{ __('ui.my_page') }}
