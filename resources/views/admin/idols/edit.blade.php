@@ -102,7 +102,7 @@
                 <label><span>장르</span><input name="genre" value="{{ old('genre', $idol->genre) }}" maxlength="200"></label>
                 <label><span>리더</span><input name="leader" value="{{ old('leader', $idol->leader) }}" maxlength="200"></label>
             @endif
-            <div class="admin-review-full"><x-social-link-inputs :values="$idol->snsLinkValues" label="SNS" id-prefix="admin-idol-sns" :admin="true" :account-metadata="$idol->snsAccountMetadata" :collection-urls="$idol->snsCollectionUrls" :save-url="$idolEditModal && $isIndividual ? route('admin.idols.sns.update', $idol->idx) : null" /></div>
+            <div class="admin-review-full"><x-social-link-inputs :values="$idol->snsLinkValues" label="SNS" id-prefix="admin-idol-sns" :admin="true" :account-metadata="$idol->snsAccountMetadata" :collection-urls="$idol->snsCollectionUrls" :save-url="$idolEditModal ? route('admin.idols.sns.update', $idol->idx) : null" /></div>
         </div>
     </section>
 

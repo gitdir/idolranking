@@ -200,6 +200,33 @@ class AdminIdolRegistrationRequestTest extends TestCase
         $this->assertDatabaseHas('idols', ['idx' => $idx, 'sns_links' => '[]', 'sns_account_metadata' => null]);
     }
 
+    public function test_admin_can_save_group_sns_from_modal_without_saving_other_fields(): void
+    {
+        $this->database();
+        $idx = DB::table('idols')->insertGetId([
+            'type' => 'group', 'gender' => 'female', 'name' => 'Bestie', 'english_name' => 'Bestie',
+            'status' => 'active', 'content' => 'Group profile',
+        ]);
+        $action = route('admin.idols.sns.update', $idx);
+
+        $this->withSession(['member_idx' => 1])
+            ->get(route('admin.idols.edit', ['idx' => $idx, 'modal' => 1]))
+            ->assertOk()->assertSee('data-social-link-save="'.$action.'"', false);
+
+        $this->patchJson($action, [
+            'content' => 'Unsaved change',
+            'sns_links' => ['https://www.instagram.com/bestie_ofcl'],
+            'sns_countries' => ['KR'],
+            'sns_descriptions' => ['공식'],
+        ])->assertOk()->assertJsonPath('collection_statuses', ['https://www.instagram.com/bestie_ofcl' => '수집 대상']);
+
+        $this->assertDatabaseHas('idols', [
+            'idx' => $idx, 'content' => 'Group profile',
+            'sns_links' => '["https://www.instagram.com/bestie_ofcl"]',
+            'sns_account_metadata' => '{"instagram:bestie_ofcl":{"country_code":"KR","description":"공식"}}',
+        ]);
+    }
+
     public function test_admin_list_modal_reuses_the_edit_form_and_returns_the_saved_row(): void
     {
         $this->database();

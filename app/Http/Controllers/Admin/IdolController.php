@@ -219,11 +219,12 @@ class IdolController extends Controller
 
         $statuses = DB::transaction(function () use ($idx, $values, $admin): array {
             $idol = DB::table('idols')->where('idx', $idx)->lockForUpdate()->first();
-            abort_if($idol === null || $idol->type !== 'individual', 404);
+            abort_if($idol === null, 404);
             IdolSocialAccounts::validateNewDuplicates($values['sns_links'], $idol->sns_links, $idol->sns);
 
             DB::table('idols')->where('idx', $idx)->update($values + ['updated_at' => now()]);
-            AdminActivityLogger::record((int) $admin->idx, 'idol_sns_updated', 'idol', $idx, null, $idol->name);
+            $target = $idol->type === 'group' ? 'group' : 'idol';
+            AdminActivityLogger::record((int) $admin->idx, $target.'_sns_updated', $target, $idx, null, $idol->name);
 
             $collectionUrls = $this->snsCollectionUrls((object) ($values + (array) $idol));
             $statuses = [];
