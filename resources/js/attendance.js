@@ -1,6 +1,21 @@
 const checkInForm = document.querySelector('[data-attendance-check-in-form]');
 const missionPanel = document.querySelector('[data-attendance-mission]');
 
+function refreshAttendanceBalance(balance) {
+    if (!Number.isSafeInteger(balance)) return;
+    const formatted = balance.toLocaleString('en-US');
+    document.querySelectorAll('[data-attendance-member-heart-balance], [data-get-hearts-balance]')
+        .forEach(value => { value.textContent = formatted; });
+    const voteModal = document.querySelector('#heart-vote-modal');
+    if (voteModal && voteModal.dataset.randomDummyMode !== 'true') {
+        voteModal.dataset.myHearts = String(balance);
+        voteModal.querySelectorAll('[data-heart-vote-balance]').forEach(value => { value.textContent = formatted; });
+    }
+    if (document.body.dataset.activityMemberIsAuthenticated === 'true') {
+        document.querySelectorAll('[data-member-heart-balance]').forEach(value => { value.textContent = formatted; });
+    }
+}
+
 missionPanel?.addEventListener('submit', async event => {
     const form = event.target.closest('[data-attendance-mission-form]');
     if (!form) return;
@@ -21,10 +36,7 @@ missionPanel?.addEventListener('submit', async event => {
         const payload = await response.json();
         if ((response.ok || payload.already_claimed) && typeof payload.data?.mission_html === 'string') {
             missionPanel.querySelector('[data-attendance-mission-content]').innerHTML = payload.data.mission_html;
-            if (missionPanel.dataset.updatesBalance === 'true' && Number.isFinite(payload.data.heart_balance)) {
-                const balance = payload.data.heart_balance.toLocaleString('en-US');
-                document.querySelectorAll('[data-member-heart-balance]').forEach(value => { value.textContent = balance; });
-            }
+            refreshAttendanceBalance(payload.data.heart_balance);
         }
         status.textContent = payload.message || window.idolRankingT('attendance_error');
     } catch {
@@ -150,6 +162,7 @@ if (checkInForm) {
 
             if (response.ok || payload.already_claimed) {
                 const data = payload.data || {};
+                refreshAttendanceBalance(data.heart_balance);
                 const completedPanel = document.createElement('div');
                 completedPanel.className = 'attendance-complete';
                 completedPanel.setAttribute('data-attendance-completed', '');

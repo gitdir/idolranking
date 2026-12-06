@@ -212,7 +212,7 @@ class MyPageTest extends TestCase
             ->assertSee(\App\Support\PublicUrl::fanPost((int) 11), false);
     }
 
-    public function test_admin_my_page_and_profile_always_use_the_authenticated_admin_in_dummy_mode(): void
+    public function test_admin_profile_stays_authenticated_while_heart_history_uses_the_selected_dummy(): void
     {
         $this->database();
         DB::table('members')->insert([
@@ -246,6 +246,10 @@ class MyPageTest extends TestCase
             'acting_dummy_member_actor_idx' => 10,
         ];
 
+        $this->withSession($dummyModeSession)->get('/my-page?tab=attendance')->assertOk()
+            ->assertSee('data-attendance-member-heart-balance>900</strong>', false)
+            ->assertSee('data-member-heart-balance>150</strong>', false);
+
         $this->withSession($dummyModeSession)->get('/my-page?tab=posts')->assertOk()
             ->assertViewHas('currentMember', fn ($member) => (int) $member->idx === 10)
             ->assertViewHas('posts', fn ($posts) => count($posts) === 1 && $posts[0][2] === 'Admin own post')
@@ -253,11 +257,16 @@ class MyPageTest extends TestCase
             ->assertSee('150')
             ->assertDontSee('Selected dummy post');
 
+        $this->withSession($dummyModeSession)->get('/my-page?tab=hearts')->assertOk()
+            ->assertViewHas('heartHistories', fn ($histories) => $histories->total() === 1
+                && (int) $histories->items()[0]->amount === 90)
+            ->assertSee('dummy_user')->assertSee('900')->assertSee('+90');
+
         $this->withSession($dummyModeSession)->get('/my-page/heart-history')->assertOk()
             ->assertViewHas('currentMember', fn ($member) => (int) $member->idx === 10)
             ->assertViewHas('heartHistories', fn ($histories) => $histories->total() === 1
-                && (int) $histories->items()[0]->amount === 15)
-            ->assertDontSee('+90 Heart');
+                && (int) $histories->items()[0]->amount === 90)
+            ->assertSee('900 Heart')->assertSee('+90');
 
         $this->withSession($dummyModeSession)->get('/my-page/fan-posts')
             ->assertRedirect('/member/adminCode10/fan-posts');
@@ -424,6 +433,22 @@ class MyPageTest extends TestCase
         $this->withSession(['member_idx' => 1, 'locale' => 'ko'])->get(route('my-page.heart-history'))->assertOk()
             ->assertSee('하트 내역')->assertSee('현재 하트 잔액')->assertSee('전체')
             ->assertSee('하트');
+    }
+
+    public function test_new_attendance_reward_appears_first_with_the_localized_activity_label(): void
+    {
+        $this->database();
+        DB::table('members')->where('idx', 1)->update(['heart_balance' => 18]);
+        DB::table('heart_histories')->insert([
+            ['idx' => 1, 'member_idx' => 1, 'amount' => 18, 'reason' => 'daily_attendance', 'created_at' => now()->toDateTimeString()],
+        ]);
+
+        $this->withSession(['member_idx' => 1, 'locale' => 'ko'])->get('/my-page?tab=hearts')->assertOk()
+            ->assertViewHas('heartHistories', fn ($histories) => $histories->total() === 1
+                && $histories->items()[0]->activity === '일일 출석')
+            ->assertSee('일일 출석')->assertSee('>+18</strong>', false);
+        $this->withSession(['member_idx' => 1, 'locale' => 'ko'])->get(route('my-page.heart-history'))->assertOk()
+            ->assertSee('일일 출석')->assertSee('>+18</strong>', false);
     }
 
     public function test_invites_show_actual_referrals_and_only_their_paid_rewards(): void

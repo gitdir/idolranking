@@ -60,9 +60,12 @@
                     <a href="{{ route('my-page', ['tab' => 'invites']) }}#my-page-lower-tabs" @class(['is-active' => $activeTab === 'invites']) @if($activeTab === 'invites') aria-current="page" @endif><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2"/><path d="M3 20v-2a6 6 0 0 1 12 0v2m1-7a5 5 0 0 1 5 5v2"/></svg>{{ __('ui.invite_tab') }}</a>
                 </nav>
                 @if ($activeTab === 'attendance')
-                    <section class="attendance-mission" data-attendance-mission data-updates-balance="{{ (int) $attendanceMember->idx === (int) $currentMember->idx ? 'true' : 'false' }}" aria-labelledby="attendance-mission-title">
+                    <section class="attendance-mission" data-attendance-mission aria-labelledby="attendance-mission-title">
                         <h2 id="attendance-mission-title">{{ __('attendance_mission.title') }}</h2>
                         <p>{{ __('attendance_mission.mission_description') }}<br>{{ __('attendance_mission.mission_reset_description') }}</p>
+                        @if ((int) $attendanceMember->idx !== (int) $currentMember->idx)
+                            <p class="attendance-mission-effective-balance">{{ $attendanceMember->nickname }} · {{ __('ui.balance_hearts') }} <strong data-attendance-member-heart-balance>{{ number_format($attendanceMember->heart_balance) }}</strong></p>
+                        @endif
                         <div data-attendance-mission-content>
                             @include('my-page.partials.attendance-mission', ['mission' => $attendanceMission])
                         </div>
@@ -74,6 +77,9 @@
                 @elseif ($activeTab === 'hearts')
                     <section class="my-heart-history" aria-labelledby="my-heart-history-title">
                         <h2 id="my-heart-history-title">{{ __('ui.heart_history') }}</h2>
+                        @if ((int) $heartHistoryMember->idx !== (int) $currentMember->idx)
+                            <p class="my-heart-history-note">{{ $heartHistoryMember->nickname }} · {{ __('ui.balance_hearts') }} <strong>{{ number_format($heartHistoryMember->heart_balance) }}</strong></p>
+                        @endif
                         <p class="my-heart-history-note">{{ __('ui.heart_history_period') }}</p>
                         @include('my-page.partials.heart-history-entries', ['heartHistories' => $heartHistories])
                     </section>

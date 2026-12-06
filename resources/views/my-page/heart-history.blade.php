@@ -10,8 +10,8 @@
             <a class="heart-history-back" href="{{ route('my-page') }}">{{ __('ui.back_to_my_page') }}</a>
             <section class="heart-history-balance" aria-label="{{ __('ui.current_heart_balance') }}">
                 <span class="my-hearts-icon"><svg aria-hidden="true"><use href="#icon-heart"/></svg></span>
-                <span>{{ __('ui.current_heart_balance') }}</span>
-                <strong>{{ number_format((int) $currentMember->heart_balance) }} {{ __('ui.heart_unit') }}</strong>
+                <span>@if ((int) $heartHistoryMember->idx !== (int) $currentMember->idx){{ $heartHistoryMember->nickname }} · @endif{{ __('ui.current_heart_balance') }}</span>
+                <strong>{{ number_format((int) $heartHistoryMember->heart_balance) }} {{ __('ui.heart_unit') }}</strong>
             </section>
             <nav class="heart-history-filters" aria-label="{{ __('ui.heart_history_filters') }}">
                 @foreach (['all', 'earned', 'spent'] as $option)

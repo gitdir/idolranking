@@ -237,7 +237,7 @@ class GetHeartsController extends Controller
             // 회원 행을 먼저 잠가 동시에 들어온 출석 요청과 관리자 회수를 직렬화한다.
             $lockedMember = DB::table('members')->where('idx', $member->idx)
                 ->where('member_level', '>', 0)->where('status', 'active')->whereNull('deleted_at')
-                ->lockForUpdate()->first(['idx']);
+                ->lockForUpdate()->first(['idx', 'heart_balance']);
             if ($lockedMember === null || ($missionRequest && !$supportsMission)) {
                 return ['status' => 'unavailable'];
             }
@@ -272,11 +272,16 @@ class GetHeartsController extends Controller
 
             $rewardHistory = DB::table('heart_histories')
                 ->where('member_idx', $member->idx)->where('reason', 'daily_attendance')
-                ->where('operation_key', $operationKey)->first(['amount']);
+                ->where('operation_key', $operationKey)->first(['amount', 'balance_after']);
             if ($rewardHistory === null) {
                 throw new \RuntimeException('Daily Check-in reward was not recorded.');
             }
             $amount = (int) $rewardHistory->amount;
+            $creditedBalance = (int) DB::table('members')->where('idx', $member->idx)->value('heart_balance');
+            if ($creditedBalance - (int) $lockedMember->heart_balance !== $amount
+                || (int) $rewardHistory->balance_after !== $creditedBalance) {
+                throw new \RuntimeException('Daily Check-in reward balance does not match the recorded amount.');
+            }
 
             DB::table('daily_check_ins')->insert([
                 'member_idx' => (int) $member->idx,

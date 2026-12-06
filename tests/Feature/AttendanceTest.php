@@ -410,6 +410,7 @@ class AttendanceTest extends TestCase
                 ->assertJsonPath('data.amount', 100)->assertJsonPath('data.bonus_amount', 0)
                 ->assertJsonPath('data.heart_balance', 100)->assertJsonPath('data.mission.progress', 10);
             $this->assertStringContainsString('+100', $response->json('data.mission_html'));
+            $this->assertSame(100, (int) DB::table('members')->where('idx', $memberIdx)->value('heart_balance'));
             $this->assertDatabaseHas('daily_check_ins', [
                 'member_idx' => $memberIdx, 'actor_member_idx' => $actorIdx, 'check_in_date' => '2026-12-15', 'mission_day' => 10,
             ]);
@@ -417,12 +418,57 @@ class AttendanceTest extends TestCase
                 $this->assertDatabaseHas('heart_histories', [
                     'member_idx' => $memberIdx, 'actor_member_idx' => $actorIdx,
                     'operation_key' => "$reason:$memberIdx:2026-12-15", 'reason' => $reason, 'amount' => $amount,
+                    'balance_after' => 100,
                 ]);
             }
             $this->postJson($endpoint, $payload)->assertConflict()->assertJsonPath('data.heart_balance', 100);
         }
         $this->assertDatabaseCount('heart_histories', 3);
         $this->assertDatabaseCount('daily_check_ins', 30);
+    }
+
+    public function test_day_one_reward_credits_the_effective_member_and_retry_cannot_credit_it_again(): void
+    {
+        DB::table('heart_reward_settings')->where('action_code', 'daily_attendance')
+            ->update(['heart_amount' => 18, 'min_heart_amount' => 18, 'max_heart_amount' => 18]);
+        DB::table('members')->insert([
+            ['idx' => 3, 'member_code' => 'AdminAttendance3', 'nickname' => 'admin', 'heart_balance' => 80, 'member_level' => 10, 'is_dummy' => 0, 'status' => 'active'],
+            ['idx' => 4, 'member_code' => 'DummyAttendance4', 'nickname' => 'dummy', 'heart_balance' => 40, 'member_level' => 1, 'is_dummy' => 1, 'status' => 'active'],
+            ['idx' => 5, 'member_code' => 'DummyAttendance5', 'nickname' => 'direct_dummy', 'heart_balance' => 50, 'member_level' => 1, 'is_dummy' => 1, 'status' => 'active'],
+        ]);
+        DB::table('members')->where('idx', 1)->update(['heart_balance' => 30]);
+
+        $cases = [
+            [1, 1, 30, ['member_idx' => 1]],
+            [4, 3, 40, ['member_idx' => 3, 'acting_dummy_member_idx' => 4, 'acting_dummy_member_actor_idx' => 3, 'acting_dummy_member_enabled' => true]],
+            [5, 5, 50, ['member_idx' => 5]],
+            [3, 3, 80, ['member_idx' => 3, 'acting_dummy_member_enabled' => false, 'acting_dummy_member_actor_idx' => 3]],
+        ];
+        foreach ($cases as [$recipientIdx, $actorIdx, $before, $session]) {
+            $this->withSession($session);
+            $response = $this->postJson(route('get-hearts.daily-check-in'), [
+                'content' => 'Day one', 'language_code' => 'en', 'return_to_mission' => '1',
+            ])->assertOk()->assertJsonPath('data.amount', 18)
+                ->assertJsonPath('data.heart_balance', $before + 18)
+                ->assertJsonPath('data.mission.progress', 1);
+            $this->assertStringContainsString('+18', $response->json('data.mission_html'));
+            $this->assertSame($before + 18, (int) DB::table('members')->where('idx', $recipientIdx)->value('heart_balance'));
+            $this->assertDatabaseHas('heart_histories', [
+                'member_idx' => $recipientIdx, 'actor_member_idx' => $actorIdx,
+                'operation_key' => 'daily_attendance:'.$recipientIdx.':'.\App\Support\BusinessTime::today(),
+                'amount' => 18, 'balance_after' => $before + 18,
+            ]);
+            $this->assertDatabaseHas('daily_check_ins', [
+                'member_idx' => $recipientIdx, 'actor_member_idx' => $actorIdx, 'awarded_hearts' => 18,
+            ]);
+            $this->postJson(route('get-hearts.daily-check-in'), [
+                'content' => 'Retry', 'language_code' => 'en', 'return_to_mission' => '1',
+            ])->assertConflict()->assertJsonPath('data.heart_balance', $before + 18);
+            $this->assertSame($before + 18, (int) DB::table('members')->where('idx', $recipientIdx)->value('heart_balance'));
+        }
+        $this->assertSame(4, DB::table('daily_check_ins')->count());
+        $this->assertSame(4, DB::table('heart_histories')->count());
+        $this->assertSame(98, (int) DB::table('members')->where('idx', 3)->value('heart_balance'));
     }
 
     public function test_reward_history_failure_rolls_back_check_in_instead_of_recording_a_zero_reward(): void
@@ -436,6 +482,19 @@ class AttendanceTest extends TestCase
         $this->assertSame(0, DB::table('daily_check_ins')->count());
         $this->assertSame(0, DB::table('heart_histories')->count());
         $this->assertSame(0, (int) DB::table('members')->where('idx', 1)->value('heart_balance'));
+    }
+
+    public function test_uncredited_balance_rolls_back_attendance_and_reward_history(): void
+    {
+        DB::statement('CREATE TRIGGER ignore_attendance_balance BEFORE UPDATE OF heart_balance ON members BEGIN SELECT RAISE(IGNORE); END');
+
+        $this->withSession(['member_idx' => 1])->postJson(route('get-hearts.daily-check-in'), [
+            'content' => 'Do not show a reward without a credit', 'language_code' => 'en',
+        ])->assertServerError();
+
+        $this->assertSame(0, (int) DB::table('members')->where('idx', 1)->value('heart_balance'));
+        $this->assertDatabaseCount('heart_histories', 0);
+        $this->assertDatabaseCount('daily_check_ins', 0);
     }
 
     public function test_attendance_card_shows_member_flag_by_nickname_and_language_code_only(): void

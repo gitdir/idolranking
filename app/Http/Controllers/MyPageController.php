@@ -172,7 +172,7 @@ class MyPageController extends Controller
             $heartHistories = DB::table('heart_histories as h')
                 ->leftJoin('idol_votes as v', 'v.idx', '=', 'h.vote_idx')
                 ->leftJoin('idols as i', 'i.idx', '=', 'v.idol_idx')
-                ->where('h.member_idx', $member->idx)
+                ->where('h.member_idx', $attendanceMember->idx)
                 ->where('h.created_at', '>=', now()->subMonthsNoOverflow(3))
                 ->select('h.idx', 'h.created_at', 'h.reason', 'h.amount', 'i.type as voted_idol_type')
                 ->orderByDesc('h.created_at')->orderByDesc('h.idx')
@@ -222,7 +222,8 @@ class MyPageController extends Controller
 
         return view('my-page', ['posts' => $posts, 'currentMember' => $member, 'memberStats' => $memberStats,
             'activeTab' => $activeTab, 'heartHistories' => $heartHistories, 'invitedMembers' => $invitedMembers,
-            'attendanceMission' => $attendanceMission, 'attendanceMember' => $attendanceMember, 'weeklyMission' => $weeklyMission,
+            'attendanceMission' => $attendanceMission, 'attendanceMember' => $attendanceMember,
+            'heartHistoryMember' => $attendanceMember, 'weeklyMission' => $weeklyMission,
             'favoriteIdols' => app(MemberFavoriteIdols::class)->rankedSlots((int) $member->idx)]);
     }
 
@@ -274,13 +275,14 @@ class MyPageController extends Controller
     public function heartHistory(Request $request)
     {
         $member = $request->attributes->get('currentMember');
+        $historyMember = $request->attributes->get('activityMember') ?? $member;
         $filter = in_array($request->query('filter'), ['all', 'earned', 'spent'], true)
             ? $request->query('filter') : 'all';
 
         $histories = DB::table('heart_histories as h')
             ->leftJoin('idol_votes as v', 'v.idx', '=', 'h.vote_idx')
             ->leftJoin('idols as i', 'i.idx', '=', 'v.idol_idx')
-            ->where('h.member_idx', $member->idx)
+            ->where('h.member_idx', $historyMember->idx)
             ->when($filter === 'earned', fn ($query) => $query->where('h.amount', '>=', 0))
             ->when($filter === 'spent', fn ($query) => $query->where('h.amount', '<', 0))
             ->select('h.idx', 'h.created_at', 'h.reason', 'h.amount', 'i.type as voted_idol_type')
@@ -290,6 +292,7 @@ class MyPageController extends Controller
 
         return view('my-page.heart-history', [
             'currentMember' => $member,
+            'heartHistoryMember' => $historyMember,
             'heartHistories' => $histories,
             'filter' => $filter,
             'seo' => [
