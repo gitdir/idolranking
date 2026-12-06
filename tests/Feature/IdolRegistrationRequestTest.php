@@ -205,6 +205,37 @@ class IdolRegistrationRequestTest extends TestCase
         );
     }
 
+    public function test_group_registration_trims_unicode_edges_of_short_fields_only(): void
+    {
+        $this->database();
+        Storage::fake('public');
+        $key = str_repeat('e', 64);
+        $this->withSession(['member_idx' => 7, 'idol_registration_request_key' => $key])
+            ->post('/idol-registration/request', [
+                'request_key' => $key, 'request_type' => 'girl_group',
+                'english_name' => "\u{00A0}New  Group\u{3000}",
+                'name' => "\t새  그룹\u{00A0}",
+                'duplicate_search_token' => $this->duplicateSearchToken('girl_group', 'New  Group'),
+                'agency' => "\t빌리프랩\u{3000}", 'genre' => "\u{00A0}Dance  Pop\t",
+                'leader' => "\u{3000}민  수\u{00A0}", 'source_language_code' => 'ko',
+                'content' => "First line\nSecond line",
+                'profile_image' => UploadedFile::fake()->image('group.png'),
+            ])->assertRedirect(route('idol-registration.create'));
+
+        $saved = DB::table('idol_registration_requests')->first();
+        $this->assertSame('New  Group', $saved->english_name);
+        $this->assertSame('새  그룹', $saved->name);
+        $this->assertSame('빌리프랩', $saved->agency);
+        $this->assertSame('Dance  Pop', $saved->genre);
+        $this->assertSame('민  수', $saved->leader);
+        $this->assertSame("First line\nSecond line", $saved->content);
+        $this->assertDatabaseHas('idol_registration_request_localizations', [
+            'request_idx' => $saved->idx, 'language_code' => 'ko', 'text_role' => 'submitted',
+            'localized_name' => '새  그룹', 'agency' => '빌리프랩',
+            'genre' => 'Dance  Pop', 'leader' => '민  수',
+        ]);
+    }
+
     public function test_member_profile_fields_are_preserved_under_the_selected_source_language(): void
     {
         $this->database();

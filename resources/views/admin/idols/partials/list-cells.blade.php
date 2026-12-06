@@ -11,6 +11,11 @@
 </td>
 <td>{{ $item->gender === 'male' ? '남자' : '여자' }} {{ $item->type === 'group' ? '그룹' : '아이돌' }}</td>
 <td>{{ $item->created_at }}</td>
+<td><select class="admin-auto-vote-weight-select" aria-label="{{ $item->name }} 자동투표 가중치" data-auto-vote-weight data-save-url="{{ route('admin.idols.auto-vote-weight', $item->idx) }}" data-saved-value="{{ $item->auto_vote_weight }}">
+    @for ($weight = 0; $weight <= 5; $weight++)
+        <option value="{{ $weight }}" @selected((int) $item->auto_vote_weight === $weight)>{{ $weight }}</option>
+    @endfor
+</select></td>
 <td><span class="admin-status-badge admin-status-{{ $item->status }}">{{ $item->status === 'active' ? '공개' : '비공개' }}</span></td>
 <td>
     <form class="admin-inline-action" method="post" action="{{ route('admin.idols.visibility', $item->idx) }}">

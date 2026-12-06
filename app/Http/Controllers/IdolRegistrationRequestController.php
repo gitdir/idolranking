@@ -8,6 +8,7 @@ use App\Support\IdolDuplicateMatcher;
 use App\Support\PartialIdolDate;
 use App\Support\IdolLocalizationResolver;
 use App\Support\SocialLinks;
+use App\Support\ShortProfileText;
 use App\Support\RandomDummyActivity;
 use App\Mail\IdolRegistrationRequestNotification;
 use Illuminate\Database\QueryException;
@@ -218,6 +219,9 @@ class IdolRegistrationRequestController extends Controller
         $validated['name'] = $submittedLocalizedName !== ''
             ? $submittedLocalizedName
             : $validated['english_name'];
+        foreach (['agency', 'position', 'genre', 'leader'] as $field) {
+            $validated[$field] = ShortProfileText::nullable($validated[$field] ?? null);
+        }
         $legacyName = trim($validated['name']);
         $legacyEnglishName = trim($validated['english_name']);
         $legacyContent = trim($validated['content']);

@@ -15,7 +15,7 @@ class DummyAutoVoteTest extends TestCase
         }
 
         DB::statement("CREATE TABLE members (idx INTEGER PRIMARY KEY, member_code TEXT, email TEXT, nickname TEXT, country_code TEXT, profile_image_path TEXT, heart_balance INTEGER DEFAULT 0, member_level INTEGER DEFAULT 1, is_dummy INTEGER DEFAULT 0, status TEXT DEFAULT 'active', deleted_at TEXT, favorite_idol_1_idx INTEGER, favorite_idol_2_idx INTEGER, favorite_idol_3_idx INTEGER, created_by_member_idx INTEGER, created_at TEXT, updated_at TEXT)");
-        DB::statement("CREATE TABLE idols (idx INTEGER PRIMARY KEY, slug TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT ('test-' || lower(hex(randomblob(8)))), name TEXT, type TEXT DEFAULT 'individual', status TEXT DEFAULT 'active')");
+        DB::statement("CREATE TABLE idols (idx INTEGER PRIMARY KEY, slug TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT ('test-' || lower(hex(randomblob(8)))), name TEXT, type TEXT DEFAULT 'individual', status TEXT DEFAULT 'active', auto_vote_weight INTEGER NOT NULL DEFAULT 0)");
         DB::statement("CREATE TABLE idol_votes (idx INTEGER PRIMARY KEY AUTOINCREMENT, member_idx INTEGER, actor_member_idx INTEGER, idol_idx INTEGER, heart_amount INTEGER, country_code_at_vote TEXT, request_key TEXT, created_at TEXT, UNIQUE(member_idx, request_key))");
         DB::statement("CREATE TABLE heart_histories (idx INTEGER PRIMARY KEY AUTOINCREMENT, member_idx INTEGER, amount INTEGER, balance_after INTEGER, reason TEXT, vote_idx INTEGER, comment_idx INTEGER, reversal_of_history_idx INTEGER, operation_key TEXT, actor_member_idx INTEGER, memo TEXT, created_at TEXT, UNIQUE(member_idx, operation_key))");
         DB::statement("CREATE TABLE site_settings (setting_key TEXT PRIMARY KEY, setting_value TEXT, updated_by_member_idx INTEGER, updated_at TEXT)");
@@ -97,5 +97,29 @@ class DummyAutoVoteTest extends TestCase
         $this->assertDatabaseHas('members', [
             'idx' => 2, 'favorite_idol_1_idx' => 10, 'favorite_idol_2_idx' => 11,
         ]);
+    }
+
+    public function test_weighted_candidate_selection_uses_weight_plus_one_for_active_idols_and_groups(): void
+    {
+        $this->database();
+        DB::table('idols')->where('idx', 11)->update(['auto_vote_weight' => 5]);
+        DB::table('idols')->insert([
+            ['idx' => 12, 'name' => 'Group', 'type' => 'group', 'status' => 'active', 'auto_vote_weight' => 2],
+            ['idx' => 13, 'name' => 'Hidden', 'type' => 'group', 'status' => 'inactive', 'auto_vote_weight' => 5],
+        ]);
+        $this->assertSame(10, \App\Support\AutoVote::selectIdol(1));
+        foreach (range(2, 7) as $draw) $this->assertSame(11, \App\Support\AutoVote::selectIdol($draw));
+        foreach (range(8, 10) as $draw) $this->assertSame(12, \App\Support\AutoVote::selectIdol($draw));
+
+        foreach (range(0, 5) as $weight) {
+            DB::table('idols')->where('idx', 11)->update(['auto_vote_weight' => $weight]);
+            $this->assertSame(11, \App\Support\AutoVote::selectIdol($weight + 2));
+            $this->assertSame(12, \App\Support\AutoVote::selectIdol($weight + 3));
+        }
+
+        DB::table('idols')->where('idx', 11)->update(['auto_vote_weight' => 5]);
+        DB::table('idols')->where('idx', 10)->update(['auto_vote_weight' => 5]);
+        $this->assertSame(10, \App\Support\AutoVote::selectIdol(6));
+        $this->assertSame(11, \App\Support\AutoVote::selectIdol(7));
     }
 }

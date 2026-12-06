@@ -22,7 +22,7 @@ class RankingLinksTest extends TestCase
         DB::statement("CREATE TABLE idol_localizations (idx INTEGER PRIMARY KEY AUTOINCREMENT, idol_idx INTEGER NOT NULL, language_code TEXT NOT NULL, localized_name TEXT, description TEXT, agency TEXT, position TEXT, genre TEXT, leader TEXT, created_at TEXT, updated_at TEXT, UNIQUE(idol_idx, language_code))");
         DB::statement("CREATE TABLE idol_name_aliases (idx INTEGER PRIMARY KEY AUTOINCREMENT, idol_idx INTEGER NOT NULL, language_code TEXT NOT NULL, alias_name TEXT NOT NULL, created_at TEXT, updated_at TEXT)");
         DB::statement('CREATE TABLE idol_group_members (individual_idx INTEGER, group_idx INTEGER, PRIMARY KEY (individual_idx, group_idx))');
-        DB::statement('CREATE TABLE idol_votes (idx INTEGER PRIMARY KEY, member_idx INTEGER, idol_idx INTEGER, heart_amount INTEGER, country_code_at_vote TEXT, created_at TEXT)');
+        DB::statement('CREATE TABLE idol_votes (idx INTEGER PRIMARY KEY, member_idx INTEGER, idol_idx INTEGER, heart_amount INTEGER, country_code_at_vote TEXT, request_key TEXT, created_at TEXT)');
         DB::statement("CREATE TABLE fan_posts (idx INTEGER PRIMARY KEY, fan_post_code TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT ('Fp' || hex(randomblob(5))), idol_idx INTEGER, member_idx INTEGER, title TEXT, media_type TEXT, language_code TEXT, image_path TEXT, is_cover_excluded INTEGER NOT NULL DEFAULT 0, youtube_video_id TEXT, content TEXT, view_count INTEGER DEFAULT 0, status TEXT, queued_at TEXT, published_at TEXT, deleted_at TEXT, created_at TEXT)");
         DB::statement('CREATE TABLE fan_post_likes (fan_post_idx INTEGER, member_idx INTEGER, created_at TEXT)');
         DB::statement('CREATE TABLE fan_post_comments (idx INTEGER PRIMARY KEY, fan_post_idx INTEGER, member_idx INTEGER, content TEXT, language_code TEXT, status TEXT, deleted_at TEXT, created_at TEXT)');
@@ -51,10 +51,70 @@ class RankingLinksTest extends TestCase
                     $this->assertSame(1, $xpath->query('//section[contains(@class, "ranking-featured")]//button[@data-heart-vote-open]')->length);
                     $this->assertSame(1, $xpath->query('//aside[contains(@class, "ranking-top-voters")]')->length);
                     $this->assertSame(1, $xpath->query('//ol[contains(@class, "idol-ranking-grid")]//span[contains(@class, "idol-ranking-gap-wrap")]')->length);
+                    $gapLabels = $xpath->query('//ol[contains(@class, "idol-ranking-grid")]//span[contains(@class, "idol-ranking-gap-label")]');
+                    $this->assertSame(1, $gapLabels->length);
+                    $this->assertSame(__('ui.ranking_gap_to', ['rank' => 1], $locale), $gapLabels->item(0)->textContent);
                     $response->assertDontSee('ranking_featured.');
                 }
             }
         }
+    }
+
+    public function test_home_ranking_panels_show_adjacent_heart_gaps_in_every_locale(): void
+    {
+        $this->database();
+        DB::table('members')->insert(['idx' => 1, 'nickname' => 'voter', 'member_level' => 1, 'status' => 'active']);
+        $categories = ['boy' => ['individual', 'male'], 'boy-group' => ['group', 'male'],
+            'girl' => ['individual', 'female'], 'girl-group' => ['group', 'female']];
+        $totals = [100, 78, 50, 49, 42];
+        $idx = 0;
+        foreach ($categories as [$type, $gender]) {
+            foreach ($totals as $hearts) {
+                $idx++;
+                DB::table('idols')->insert(['idx' => $idx, 'type' => $type, 'gender' => $gender,
+                    'name' => 'Ranked '.$idx, 'status' => 'active']);
+                DB::table('idol_votes')->insert(['idx' => $idx, 'idol_idx' => $idx, 'member_idx' => 1,
+                    'heart_amount' => $hearts, 'created_at' => now()]);
+            }
+        }
+
+        foreach (array_keys(config('locales.public')) as $locale) {
+            $this->withSession(['locale' => $locale]);
+            $xpath = $this->page('/');
+            foreach (array_keys($categories) as $category) {
+                $rows = $xpath->query('//section[@id="ranking-'.$category.'"]//li[contains(@class,"ranking-entry")]');
+                $this->assertCount(5, $rows);
+                $this->assertSame(0, $xpath->query('.//*[@data-ranking-gap-amount]', $rows->item(0))->length);
+                foreach ([22, 28, 1, 7] as $index => $gap) {
+                    $row = $rows->item($index + 1);
+                    $this->assertSame(__('ui.ranking_gap_to', ['rank' => $index + 1], $locale),
+                        $xpath->evaluate('string(.//span[contains(@class,"idol-ranking-gap-label")])', $row));
+                    $this->assertSame('+'.$gap,
+                        $xpath->evaluate('string(.//strong[@data-ranking-gap-amount])', $row));
+                    $this->assertSame(1, $xpath->query('.//span[contains(@class,"idol-ranking-gap")]//use[@href="#icon-heart"]', $row)->length);
+                }
+            }
+        }
+    }
+
+    public function test_scheduled_auto_votes_do_not_change_genuine_public_rankings(): void
+    {
+        $this->database();
+        $this->addRealRecords();
+        DB::table('idol_votes')->insert([
+            ['idx' => 10, 'member_idx' => 3, 'idol_idx' => 12, 'heart_amount' => 50000,
+                'request_key' => \App\Support\AutoVote::REQUEST_KEY_PREFIX.'100', 'country_code_at_vote' => 'US', 'created_at' => now()],
+            ['idx' => 11, 'member_idx' => 3, 'idol_idx' => 11, 'heart_amount' => 50000,
+                'request_key' => \App\Support\AutoVote::REQUEST_KEY_PREFIX.'101', 'country_code_at_vote' => 'US', 'created_at' => now()],
+        ]);
+
+        $ranking = app(\App\Support\PublicRanking::class);
+        $ranked = $ranking->ranking('individual', null, \App\Support\BusinessTime::now());
+        $this->assertSame([11, 12], array_column($ranked, 'idx'));
+        $this->assertSame([9180, 0], array_column($ranked, 'hearts'));
+        $this->assertSame(9000, $ranking->topVoters(11, \App\Support\BusinessTime::now())[0]['hearts']);
+        $this->get('/')->assertOk()->assertViewHas('publicRankings',
+            fn ($panels) => $panels['girl'][0]['hearts'] === 0);
     }
 
     public function test_ranking_pages_batch_twenty_entries_and_keep_the_order_when_votes_change(): void
@@ -153,7 +213,6 @@ class RankingLinksTest extends TestCase
 
         foreach (array_keys(config('locales.public')) as $locale) {
             $this->assertNotSame('ui.ranking_gap_to', __('ui.ranking_gap_to', ['rank' => 1], $locale));
-            $this->assertNotSame('ui.ranking_gap_to_mobile', __('ui.ranking_gap_to_mobile', ['rank' => 1], $locale));
         }
     }
 
@@ -880,7 +939,13 @@ class RankingLinksTest extends TestCase
         ]);
 
         $this->get('/ranking/idol')->assertOk()
-            ->assertSee('src="'.$fanPostImage.'"', false);
+            ->assertDontSee('src="'.$fanPostImage.'"', false);
+        DB::table('fan_post_likes')->insert(['fan_post_idx' => 22, 'member_idx' => 2, 'created_at' => now('UTC')]);
+        $this->get('/ranking/idol')->assertOk()->assertSee('src="'.$fanPostImage.'"', false);
+        DB::table('fan_post_likes')->where('fan_post_idx', 22)->delete();
+        $this->get('/ranking/idol')->assertOk()
+            ->assertSee('src="'.$profileImage.'"', false)
+            ->assertDontSee('src="'.$fanPostImage.'"', false);
     }
 
     public function test_home_and_full_ranking_use_global_crown_when_profile_and_fan_post_images_are_absent(): void

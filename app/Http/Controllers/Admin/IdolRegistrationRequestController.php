@@ -12,6 +12,7 @@ use App\Support\PartialIdolDate;
 use App\Support\ManagedImageStorage;
 use App\Support\RandomDummyActivity;
 use App\Support\SocialLinks;
+use App\Support\ShortProfileText;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -457,7 +458,9 @@ class IdolRegistrationRequestController extends Controller
                 if ($field === 'localized_name' && is_string($value)) {
                     $value = IdolDuplicateMatcher::trimName($value);
                 }
-                $validated[$languageCode][$field] = is_string($value) && trim($value) !== '' ? $value : null;
+                $validated[$languageCode][$field] = $field === 'description'
+                    ? (is_string($value) && trim($value) !== '' ? $value : null)
+                    : ShortProfileText::nullable($value);
             }
         }
 
@@ -595,10 +598,11 @@ class IdolRegistrationRequestController extends Controller
             $reviewed = $rows->get('reviewed:'.$languageCode);
             $result[$languageCode] = [];
             foreach (['localized_name', 'description', 'agency', 'position', 'genre', 'leader'] as $field) {
-                $result[$languageCode][$field] = $this->preferredLocalizedValue(
+                $value = $this->preferredLocalizedValue(
                     $reviewed->{$field} ?? null,
                     $submitted->{$field} ?? null
                 );
+                $result[$languageCode][$field] = $field === 'description' ? $value : ShortProfileText::nullable($value);
             }
         }
 
@@ -670,9 +674,7 @@ class IdolRegistrationRequestController extends Controller
         }
 
         foreach (['agency', 'position', 'genre', 'leader'] as $field) {
-            $values[$field] = isset($values[$field]) && trim((string) $values[$field]) !== ''
-                ? trim((string) $values[$field])
-                : null;
+            $values[$field] = ShortProfileText::nullable($values[$field]);
         }
         $values['sns'] = $registrationRequest->sns;
         $values['sns_links'] = SocialLinks::encodeSubmitted($values['sns_links'] ?? []);

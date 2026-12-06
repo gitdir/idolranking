@@ -51,6 +51,17 @@ if (modal) {
         const parsed = Number.parseInt(value, 10);
         return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : 0;
     };
+    const updateHomeRankingGaps = (panel) => {
+        const rows = [...panel.querySelectorAll('.ranking-entry')];
+        rows.slice(1).forEach((row, index) => {
+            const previousHearts = number(rows[index].querySelector('[data-heart-vote-open]')?.dataset.voteTotal);
+            const currentHearts = number(row.querySelector('[data-heart-vote-open]')?.dataset.voteTotal);
+            const gap = row.querySelector('[data-ranking-previous-hearts]');
+            if (!gap) return;
+            gap.dataset.rankingPreviousHearts = String(previousHearts);
+            gap.querySelector('[data-ranking-gap-amount]').textContent = `+${formatter.format(Math.max(0, previousHearts - currentHearts))}`;
+        });
+    };
     const open = (trigger) => {
         target = {
             idx: trigger.dataset.voteTargetId,
@@ -181,6 +192,30 @@ if (modal) {
                         label?.setAttribute('aria-label', label.dataset.voteTotalLabel.replace(':amount', formatted));
                     }
                 });
+                const homePanel = returnFocus?.closest('.ranking-panel');
+                if (homePanel) {
+                    const rows = [...homePanel.querySelectorAll('.ranking-entry')];
+                    const votedIndex = rows.indexOf(returnFocus.closest('.ranking-entry'));
+                    const predecessor = rows[votedIndex - 1]?.querySelector('[data-heart-vote-open]');
+                    const orderMayChange = predecessor && monthlyTotal >= number(predecessor.dataset.voteTotal);
+                    updateHomeRankingGaps(homePanel);
+                    if (orderMayChange) {
+                        const panelId = homePanel.id;
+                        const votedId = String(target.idx);
+                        fetch(window.location.href, { cache: 'no-store', headers: { Accept: 'text/html' } })
+                            .then((response) => {
+                                if (!response.ok) throw new Error('Unable to refresh ranking panel');
+                                return response.text();
+                            })
+                            .then((html) => {
+                                const replacement = new DOMParser().parseFromString(html, 'text/html').getElementById(panelId);
+                                if (!replacement) return;
+                                homePanel.replaceWith(replacement);
+                                [...replacement.querySelectorAll('[data-vote-target-id]')]
+                                    .find((button) => button.dataset.voteTargetId === votedId)?.focus({ preventScroll: true });
+                            }).catch(() => {});
+                    }
+                }
                 const updatedRanking = payload.data?.ranking;
                 if (ranking && updatedRanking) {
                     ranking.start = updatedRanking.rank;

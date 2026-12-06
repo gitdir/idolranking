@@ -139,7 +139,7 @@ final class PublicRanking
             ->orderBy('idx')->get()->keyBy('idx');
         $voteMonth = $asOf->avoidMutation()->setTimezone(BusinessTime::ZONE)->format('Y-m');
 
-        return collect($this->rankingDetails($rows, $asOf, requireImageRecommendations: true))->keyBy('idx')->map(fn (array $idol) => [
+        return collect($this->rankingDetails($rows, $asOf))->keyBy('idx')->map(fn (array $idol) => [
             'idol' => $idol,
             'rank' => (int) $rows[$idol['idx']]->monthly_rank,
             'leaderHearts' => (int) $rows[$idol['idx']]->leader_hearts,
@@ -183,15 +183,15 @@ final class PublicRanking
             ->selectRaw('iv.idol_idx, SUM(iv.heart_amount) hearts')
             ->where('iv.created_at', '>=', $monthStart)->where('iv.created_at', '<', $nextMonthStart)
             ->when($asOf, fn (Builder $query) => $query->where('iv.created_at', '<=', $asOf->avoidMutation()->utc()->format('Y-m-d H:i:s.u')))
-            ->where('vm.member_level', '>', 0)->where('vm.status', 'active')->whereNull('vm.deleted_at')
-            ->groupBy('iv.idol_idx');
+            ->where('vm.member_level', '>', 0)->where('vm.status', 'active')->whereNull('vm.deleted_at');
+        $votes = AutoVote::excludeFromGenuineRanking($votes, 'iv')->groupBy('iv.idol_idx');
 
         return $this->eligibleIdols($type, $gender)->leftJoinSub($votes, 'v', 'v.idol_idx', '=', 'i.idx')
             ->select('i.idx', 'i.slug', 'i.type', 'i.name', 'i.english_name', 'i.content', 'i.gender', 'i.image_path')
             ->selectRaw('COALESCE(v.hearts, 0) hearts')->orderByDesc('hearts');
     }
 
-    private function rankingDetails(Collection $rows, CarbonInterface $month, bool $requireImageRecommendations = false): array
+    private function rankingDetails(Collection $rows, CarbonInterface $month): array
     {
         if ($rows->isEmpty()) {
             return [];
@@ -199,7 +199,7 @@ final class PublicRanking
 
         $ids = $rows->pluck('idx')->map(fn ($idx) => (int) $idx)->all();
         [$monthStart, $nextMonthStart] = BusinessTime::month($month);
-        $representativeImages = $this->representativeImageUrls($ids, $monthStart, $nextMonthStart, $requireImageRecommendations);
+        $representativeImages = $this->representativeImageUrls($ids, $monthStart, $nextMonthStart);
         $postCounts = DB::table('fan_posts as fp')->join('members as pm', 'pm.idx', '=', 'fp.member_idx')
             ->whereIn('fp.idol_idx', $ids)->where('fp.status', 'published')->whereNull('fp.deleted_at')
             ->where('pm.member_level', '>', 0)->where('pm.status', 'active')->whereNull('pm.deleted_at')
@@ -248,6 +248,8 @@ final class PublicRanking
 
         // Use lifetime popularity when no eligible image received a like this month.
         $posts = $monthly->isNotEmpty() ? $monthly : $this->eligibleImagePosts($idolIdx)
+            ->whereExists(fn ($query) => $query->selectRaw('1')->from('fan_post_likes as l')
+                ->whereColumn('l.fan_post_idx', 'p.idx'))
             ->selectSub(DB::table('fan_post_likes as l')->selectRaw('COUNT(*)')
                 ->whereColumn('l.fan_post_idx', 'p.idx'), 'recommendations')
             ->orderByDesc('recommendations')->orderByRaw('COALESCE(p.published_at, p.created_at) DESC')->orderByDesc('p.idx')
@@ -295,7 +297,6 @@ final class PublicRanking
         array $idolIds,
         CarbonInterface $monthStart,
         CarbonInterface $nextMonthStart,
-        bool $requireRecommendations = false,
     ): array
     {
         if ($idolIds === []) return [];
@@ -328,10 +329,9 @@ final class PublicRanking
             ->whereIn('fan_post_idx', (clone $fallbackPosts)->select('p.idx'))
             ->select('fan_post_idx')->selectRaw('COUNT(*) as like_count')->groupBy('fan_post_idx');
         $lifetimeCandidates = $fallbackPosts
-            ->leftJoinSub($lifetimeLikes, 'likes', 'likes.fan_post_idx', '=', 'p.idx')
+            ->joinSub($lifetimeLikes, 'likes', 'likes.fan_post_idx', '=', 'p.idx')
             ->select('p.idol_idx', 'p.media_type', 'p.image_path', 'p.youtube_video_id')
-            ->when($requireRecommendations, fn (Builder $query) => $query->whereNotNull('likes.like_count'))
-            ->selectRaw('ROW_NUMBER() OVER (PARTITION BY p.idol_idx ORDER BY COALESCE(likes.like_count, 0) DESC, COALESCE(p.published_at, p.created_at) DESC, p.idx DESC) as image_rank');
+            ->selectRaw('ROW_NUMBER() OVER (PARTITION BY p.idol_idx ORDER BY likes.like_count DESC, COALESCE(p.published_at, p.created_at) DESC, p.idx DESC) as image_rank');
         $lifetime = DB::query()->fromSub($lifetimeCandidates, 'ranked')
             ->where('ranked.image_rank', 1)->get(['ranked.idol_idx', 'ranked.media_type', 'ranked.image_path', 'ranked.youtube_video_id']);
 
@@ -374,9 +374,10 @@ final class PublicRanking
         if ($totalHearts <= 0) return [];
 
         [$start, $end] = BusinessTime::month($month);
-        return DB::table('idol_votes')->where('idol_idx', $idolIdx)
+        $votes = DB::table('idol_votes')->where('idol_idx', $idolIdx)
             ->where('created_at', '>=', $start)->where('created_at', '<', $end)
-            ->whereNotNull('country_code_at_vote')
+            ->whereNotNull('country_code_at_vote');
+        return AutoVote::excludeFromGenuineRanking($votes, 'idol_votes')
             ->groupBy('country_code_at_vote')
             ->select('country_code_at_vote')->selectRaw('SUM(heart_amount) AS hearts')
             ->orderByDesc('hearts')->orderBy('country_code_at_vote')->get()
@@ -391,10 +392,11 @@ final class PublicRanking
     public function topVoters(int $idolIdx, CarbonInterface $month): array
     {
         [$monthStart, $nextMonthStart] = BusinessTime::month($month);
-        return DB::table('idol_votes as v')->join('members as m', 'm.idx', '=', 'v.member_idx')
+        $votes = DB::table('idol_votes as v')->join('members as m', 'm.idx', '=', 'v.member_idx')
             ->where('v.idol_idx', $idolIdx)->where('m.member_level', '>', 0)
             ->where('m.status', 'active')->whereNull('m.deleted_at')
-            ->where('v.created_at', '>=', $monthStart)->where('v.created_at', '<', $nextMonthStart)
+            ->where('v.created_at', '>=', $monthStart)->where('v.created_at', '<', $nextMonthStart);
+        return AutoVote::excludeFromGenuineRanking($votes, 'v')
             ->groupBy('m.idx', 'm.member_code', 'm.nickname', 'm.country_code', 'm.profile_image_path')
             ->orderByDesc(DB::raw('SUM(v.heart_amount)'))->orderBy('m.idx')->limit(5)
             ->get(['m.member_code','m.nickname','m.country_code','m.profile_image_path', DB::raw('SUM(v.heart_amount) hearts')])

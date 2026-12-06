@@ -53,6 +53,7 @@ CREATE TABLE `idols` (
   `image_path` varchar(1024) DEFAULT NULL,
   `content` text,
   `status` varchar(16) NOT NULL DEFAULT 'active' COMMENT 'active 또는 inactive',
+  `auto_vote_weight` tinyint unsigned NOT NULL DEFAULT '0' COMMENT '아이돌·그룹 자동투표 대상 선택 가중치(0~5, 실제 추첨 가중치는 값+1)',
   `view_count` bigint unsigned NOT NULL DEFAULT '0' COMMENT '누적 조회수; 랭킹 점수와 무관',
   `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '등록 승인으로 생성된 시각',
   `updated_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '정보 수정 시각; 조회수 증가 시 유지',

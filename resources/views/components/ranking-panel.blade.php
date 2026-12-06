@@ -38,6 +38,15 @@
                                     <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.5"/><path d="m4 17 5-5 4 4 3-3 5 5"/></svg><span>{{ number_format($member[2]) }}</span>
                                 </a>
                             @endif
+                            @if (!$loop->first)
+                                <span class="ranking-home-gap-wrap" data-ranking-previous-hearts="{{ $member['previous_hearts'] }}">
+                                    <span class="idol-ranking-gap">
+                                        <span class="idol-ranking-gap-label">{{ __('ui.ranking_gap_to', ['rank' => $loop->iteration - 1]) }}</span>
+                                        <strong data-ranking-gap-amount>+{{ number_format($member['previous_hearts'] - $member[1]) }}</strong>
+                                        <svg aria-hidden="true"><use href="#icon-heart"/></svg>
+                                    </span>
+                                </span>
+                            @endif
                         </div>
                 </div>
                 <button type="button" class="heart-vote" data-heart-vote-open data-vote-target-id="{{ $member['idx'] }}" data-vote-name="{{ $member[0] }}" data-vote-meta="{{ $member['group'] }}" data-vote-image="{{ $voteImage }}" data-vote-total="{{ $member[1] }}" data-vote-posts="{{ $member[2] ?? 0 }}" data-vote-month="{{ \App\Support\BusinessTime::now()->format('Y-m') }}" aria-label="{{ __('ui.vote_hearts_for', ['name' => $member[0]]) }}" aria-haspopup="dialog" aria-controls="heart-vote-modal">

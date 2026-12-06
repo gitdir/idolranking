@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Support\IdolProfileTranslation;
 use App\Support\AgencyName;
+use App\Support\ShortProfileText;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -40,7 +41,11 @@ final class IdolProfileTranslationController extends Controller
         } catch (RuntimeException|LockTimeoutException) {
             $text = null;
         }
-        if ($text === null || mb_strlen($text) > ($data['field'] === 'description' ? 10000 : 200)) {
+        if ($text !== null && $data['field'] !== 'description') {
+            $text = ShortProfileText::trim($text);
+        }
+        if ($text === null || ($data['field'] !== 'description' && $text === '')
+            || mb_strlen($text) > ($data['field'] === 'description' ? 10000 : 200)) {
             return response()->json(['message' => '자동 번역을 완료하지 못했습니다. 실패 항목을 다시 시도하거나 직접 입력해 주세요.'], 503);
         }
 

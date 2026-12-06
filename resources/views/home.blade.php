@@ -24,11 +24,15 @@
         ];
         foreach ($panels as $panelIndex => $panel) {
             $visible = $publicRankings[$panel['key']] ?? [];
-            $panels[$panelIndex]['members'] = array_map(fn (array $idol) => [
-                $idol['name'], $idol['hearts'], $idol['posts'], 'idx' => $idol['idx'],
-                'slug' => $idol['slug'], 'type' => $idol['type'],
-                'group' => $idol['group'], 'image_url' => $idol['image_url'] ?? null,
-            ], array_slice($visible, 0, 5));
+            $panels[$panelIndex]['members'] = [];
+            foreach (array_slice($visible, 0, 5) as $rankIndex => $idol) {
+                $panels[$panelIndex]['members'][] = [
+                    $idol['name'], $idol['hearts'], $idol['posts'], 'idx' => $idol['idx'],
+                    'slug' => $idol['slug'], 'type' => $idol['type'],
+                    'group' => $idol['group'], 'image_url' => $idol['image_url'] ?? null,
+                    'previous_hearts' => $rankIndex > 0 ? $visible[$rankIndex - 1]['hearts'] : null,
+                ];
+            }
             $panels[$panelIndex]['images'] = isset($visible[0])
                 ? [$visible[0]['representative_image_url'] ?? \App\Support\ManagedImageStorage::defaultUrl()]
                 : [];

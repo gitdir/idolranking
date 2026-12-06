@@ -103,6 +103,7 @@ CREATE TABLE idols (
     image_path VARCHAR(1024) NULL COMMENT '대표 프로필 이미지 경로',
     content TEXT NULL COMMENT '공개 짧은 소개',
     status VARCHAR(16) NOT NULL DEFAULT 'active' COMMENT 'active 또는 inactive',
+    auto_vote_weight TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '아이돌·그룹 자동투표 대상 선택 가중치(0~5, 실제 추첨 가중치는 값+1)',
     view_count BIGINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '누적 조회수; 랭킹 점수와 무관',
     created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '등록 승인으로 생성된 시각',
     updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '정보 수정 시각; 조회수 증가 시 유지',

@@ -13,6 +13,7 @@ use App\Support\IdolSocialAccounts;
 use App\Support\PublicRssFeed;
 use App\Support\ManagedImageStorage;
 use App\Support\SocialLinks;
+use App\Support\ShortProfileText;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -23,7 +24,7 @@ class IdolController extends Controller
     {
         abort_unless(in_array($kind, ['individual', 'group'], true), 404);
         $search = IdolDuplicateMatcher::trimName($request->string('q')->toString());
-        $allowed=['name'=>'name','created_at'=>'created_at','status'=>'status'];
+        $allowed=['name'=>'name','created_at'=>'created_at','auto_vote_weight'=>'auto_vote_weight','status'=>'status'];
         $sort=array_key_exists($request->query('sort'),$allowed)?$request->query('sort'):'created_at'; $direction=$request->query('direction')==='asc'?'asc':'desc';
         $items = DB::table('idols as i')->where('type', $kind);
         if ($search !== '') {
@@ -53,6 +54,27 @@ class IdolController extends Controller
         });
 
         return back()->with('admin_success', '공개 상태를 변경했습니다.');
+    }
+
+    public function updateAutoVoteWeight(Request $request, int $idx)
+    {
+        $validated = $request->validate([
+            'auto_vote_weight' => ['required', 'integer', Rule::in([0, 1, 2, 3, 4, 5])],
+        ]);
+        $admin = $request->attributes->get('currentMember');
+
+        DB::transaction(function () use ($idx, $validated, $admin): void {
+            $idol = DB::table('idols')->where('idx', $idx)->lockForUpdate()->first(['idx', 'type', 'name']);
+            abort_if($idol === null, 404);
+            DB::table('idols')->where('idx', $idx)->update([
+                'auto_vote_weight' => (int) $validated['auto_vote_weight'], 'updated_at' => now(),
+            ]);
+            $target = $idol->type === 'group' ? 'group' : 'idol';
+            AdminActivityLogger::record((int) $admin->idx, $target.'_auto_vote_weight_updated',
+                $target, $idx, null, $idol->name.' / '.(int) $validated['auto_vote_weight']);
+        });
+
+        return response()->json(['auto_vote_weight' => (int) $validated['auto_vote_weight']]);
     }
 
     public function edit(Request $request, int $idx)
@@ -368,13 +390,16 @@ class IdolController extends Controller
             if (array_key_exists('localized_name', $row) || $languageCode === 'en') {
                 $normalized[$languageCode]['localized_name'] = $localizedName;
             }
-            foreach (['description', 'agency', $isIndividual ? 'position' : 'genre'] as $field) {
+            if (array_key_exists('description', $row)) {
+                $normalized[$languageCode]['description'] = $this->nullableText($row['description']);
+            }
+            foreach (['agency', $isIndividual ? 'position' : 'genre'] as $field) {
                 if (array_key_exists($field, $row)) {
-                    $normalized[$languageCode][$field] = $this->nullableText($row[$field]);
+                    $normalized[$languageCode][$field] = ShortProfileText::nullable($row[$field]);
                 }
             }
             if (!$isIndividual && array_key_exists('leader', $row)) {
-                $normalized[$languageCode]['leader'] = $this->nullableText($row['leader']);
+                $normalized[$languageCode]['leader'] = ShortProfileText::nullable($row['leader']);
             }
             $normalized[$languageCode]['aliases'] = $aliases;
         }
@@ -504,7 +529,7 @@ class IdolController extends Controller
         $values['english_name'] = IdolDuplicateMatcher::trimName($values['english_name']);
         $values['name'] = IdolDuplicateMatcher::trimName($values['name'] ?? '');
         if ($values['name'] === '') $values['name'] = $values['english_name'];
-        foreach (['agency','position','genre','leader'] as $field) $values[$field] = isset($values[$field]) && trim((string)$values[$field]) !== '' ? trim((string)$values[$field]) : null;
+        foreach (['agency','position','genre','leader'] as $field) $values[$field] = ShortProfileText::nullable($values[$field]);
         $values['group_idx'] = $isIndividual && !empty($values['group_idx']) ? (int) $values['group_idx'] : null;
         if (!$isIndividual) foreach (['birth_date','height_cm','weight_kg','blood_type','position','group_idx'] as $field) $values[$field] = null;
         else foreach (['genre','leader'] as $field) $values[$field] = null;

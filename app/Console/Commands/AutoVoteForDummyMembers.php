@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Support\AutoVote;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
@@ -56,8 +57,7 @@ class AutoVoteForDummyMembers extends Command
                 return;
             }
 
-            $idolIdx = DB::table('idols')->where('status', 'active')
-                ->whereIn('type', ['individual', 'group'])->inRandomOrder()->value('idx');
+            $idolIdx = AutoVote::selectIdol();
             if ($idolIdx === null) {
                 return;
             }
@@ -83,7 +83,7 @@ class AutoVoteForDummyMembers extends Command
                 'member_idx' => $member->idx, 'actor_member_idx' => null,
                 'idol_idx' => $idolIdx, 'heart_amount' => $amount,
                 'country_code_at_vote' => $member->country_code,
-                'request_key' => 'auto-dummy-vote-'.$minute, 'created_at' => $now,
+                'request_key' => AutoVote::REQUEST_KEY_PREFIX.$minute, 'created_at' => $now,
             ]);
             $balanceAfter = $balance - $amount;
             DB::table('members')->where('idx', $member->idx)->update([

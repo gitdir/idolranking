@@ -395,6 +395,7 @@ Route::prefix('admin')->name('admin.')->middleware(RequireAdmin::class)->group(f
     Route::put('/idols/{idx}', [AdminIdolController::class, 'update'])->whereNumber('idx')->name('idols.update');
     Route::patch('/idols/{idx}/sns', [AdminIdolController::class, 'updateSns'])->whereNumber('idx')->name('idols.sns.update');
     Route::patch('/idols/{idx}/visibility', [AdminIdolController::class, 'updateVisibility'])->whereNumber('idx')->name('idols.visibility');
+    Route::patch('/idols/{idx}/auto-vote-weight', [AdminIdolController::class, 'updateAutoVoteWeight'])->whereNumber('idx')->name('idols.auto-vote-weight');
     Route::get('/members', [AdminMemberController::class, 'index'])->name('members.index');
     Route::get('/member-access-logs', AdminMemberAccessLogController::class)->name('member-access-logs.index');
     Route::get('/members/dummy/create', [AdminMemberController::class, 'createDummy'])->name('members.dummy.create');

@@ -28,8 +28,7 @@
             @if ($rank !== null && $rank > 1 && isset($idol['previous_hearts']))
                 <span class="idol-ranking-gap-wrap" data-ranking-previous-hearts="{{ $idol['previous_hearts'] }}">
                     <span class="idol-ranking-gap">
-                        <span class="idol-ranking-gap-label idol-ranking-gap-label--desktop">{{ __('ui.ranking_gap_to', ['rank' => $rank - 1]) }}</span>
-                        <span class="idol-ranking-gap-label idol-ranking-gap-label--mobile">{{ __('ui.ranking_gap_to_mobile', ['rank' => $rank - 1]) }}</span>
+                        <span class="idol-ranking-gap-label">{{ __('ui.ranking_gap_to', ['rank' => $rank - 1]) }}</span>
                         <strong data-ranking-gap-amount>+{{ number_format($idol['previous_hearts'] - $idol['hearts']) }}</strong>
                         <svg aria-hidden="true"><use href="#icon-heart"/></svg>
                     </span>

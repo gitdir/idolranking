@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Support\IdolProfileTranslation;
 use App\Support\AgencyName;
+use App\Support\ShortProfileText;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\DB;
@@ -91,7 +92,11 @@ final class TranslateIdolProfiles extends Command
                         } catch (LockTimeoutException) {
                             $value = null;
                         }
-                        if ($value === null || mb_strlen($value) > ($field === 'description' ? 10000 : 200)) {
+                        if ($value !== null && $field !== 'description') {
+                            $value = ShortProfileText::trim($value);
+                        }
+                        if ($value === null || ($field !== 'description' && $value === '')
+                            || mb_strlen($value) > ($field === 'description' ? 10000 : 200)) {
                             if ($value === null) {
                                 $failedJobs[$job['key']] = true;
                             }
@@ -115,11 +120,12 @@ final class TranslateIdolProfiles extends Command
                         }
                     }
                     if (!$dry && filled($agencySource) && !AgencyName::requiresManualReview($agencySource)) {
+                        $agencyEnglish = ShortProfileText::nullable($agencyEnglish);
                         if (blank($agencyEnglish) || mb_strlen($agencyEnglish) > 200) {
                             $this->warn("Unable to fill {$idol->idx} English agency");
                             $failed++;
                         } else {
-                            $saved += $this->saveAgency((int) $idol->idx, trim($agencySource), $agencyEnglish);
+                            $saved += $this->saveAgency((int) $idol->idx, ShortProfileText::trim($agencySource), $agencyEnglish);
                         }
                     }
                     if ($selected >= $limit) {

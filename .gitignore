@@ -216,3 +216,4 @@ Thumbs.db
 !/sql/patches/20261203_001_create_fan_garden_item_refunds.sql
 !/scripts/deploy/verify-fan-garden-refunds-and-stage-seven.php
 !/sql/patches/20261204_002_add_fan_garden_product_soft_deletion.sql
+!/sql/patches/20261206_001_add_idol_auto_vote_weight.sql

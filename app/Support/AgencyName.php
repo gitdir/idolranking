@@ -35,7 +35,7 @@ final class AgencyName
 
     public static function english(?string $original, ?string $reviewedEnglish = null): ?string
     {
-        $original = trim((string) $original);
+        $original = ShortProfileText::trim((string) $original);
         if ($original === '') {
             return null;
         }
@@ -46,19 +46,20 @@ final class AgencyName
             return $original;
         }
 
-        $reviewedEnglish = trim((string) $reviewedEnglish);
+        $reviewedEnglish = ShortProfileText::trim((string) $reviewedEnglish);
         return $reviewedEnglish !== '' && preg_match('/^[\p{Latin}\p{N}\p{P}\p{Zs}&]+$/u', $reviewedEnglish)
             ? $reviewedEnglish : null;
     }
 
     public static function requiresManualReview(?string $original): bool
     {
-        return in_array(trim((string) $original), ['빅히트 뮤직[1]', '태용'], true);
+        return in_array(ShortProfileText::trim((string) $original), ['빅히트 뮤직[1]', '태용'], true);
     }
 
     public static function synchronize(int $idolIdx, ?string $original, ?string $reviewedEnglish, bool $sourceChanged): void
     {
-        $original = trim((string) $original);
+        $original = ShortProfileText::trim((string) $original);
+        $reviewedEnglish = ShortProfileText::nullable($reviewedEnglish);
         if ($original === '') return;
         $english = self::english($original, $reviewedEnglish);
         if (self::requiresManualReview($original) || ($english === null && !$sourceChanged)) return;

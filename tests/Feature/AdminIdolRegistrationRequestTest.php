@@ -26,7 +26,7 @@ class AdminIdolRegistrationRequestTest extends TestCase
         DB::statement("CREATE TABLE heart_reward_settings (action_code TEXT PRIMARY KEY, heart_amount INTEGER, daily_limit INTEGER DEFAULT 0, is_enabled INTEGER DEFAULT 1)");
         DB::statement("CREATE TABLE fan_post_reports (idx INTEGER PRIMARY KEY, reason TEXT, status TEXT, created_at TEXT)");
         DB::statement("CREATE TABLE fan_post_comment_reports (idx INTEGER PRIMARY KEY, status TEXT)");
-        DB::statement("CREATE TABLE idols (idx INTEGER PRIMARY KEY AUTOINCREMENT, slug TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT ('test-' || lower(hex(randomblob(8)))), type TEXT, gender TEXT, name TEXT, english_name TEXT, agency TEXT, birth_date TEXT, height_cm REAL, weight_kg REAL, blood_type TEXT, position TEXT, genre TEXT, leader TEXT, sns TEXT, sns_links TEXT, sns_account_metadata TEXT, image_path TEXT, content TEXT, status TEXT, view_count INTEGER DEFAULT 0, created_at TEXT, updated_at TEXT)");
+        DB::statement("CREATE TABLE idols (idx INTEGER PRIMARY KEY AUTOINCREMENT, slug TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT ('test-' || lower(hex(randomblob(8)))), type TEXT, gender TEXT, name TEXT, english_name TEXT, agency TEXT, birth_date TEXT, height_cm REAL, weight_kg REAL, blood_type TEXT, position TEXT, genre TEXT, leader TEXT, sns TEXT, sns_links TEXT, sns_account_metadata TEXT, image_path TEXT, content TEXT, status TEXT, auto_vote_weight INTEGER NOT NULL DEFAULT 0, view_count INTEGER DEFAULT 0, created_at TEXT, updated_at TEXT)");
         DB::statement("CREATE TABLE idol_debuts (idx INTEGER PRIMARY KEY AUTOINCREMENT, idol_idx INTEGER NOT NULL, country_code TEXT NOT NULL, debut_date TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE(idol_idx, country_code))");
         DB::statement("CREATE TABLE idol_localizations (idx INTEGER PRIMARY KEY AUTOINCREMENT, idol_idx INTEGER NOT NULL, language_code TEXT NOT NULL, localized_name TEXT, description TEXT, agency TEXT, position TEXT, genre TEXT, leader TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE(idol_idx, language_code))");
         DB::statement("CREATE TABLE idol_name_aliases (idx INTEGER PRIMARY KEY AUTOINCREMENT, idol_idx INTEGER NOT NULL, language_code TEXT NOT NULL, alias_name TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)");
@@ -106,7 +106,7 @@ class AdminIdolRegistrationRequestTest extends TestCase
         $saved = DB::table('idol_registration_requests')->where('idx', 12)->first();
         $this->assertSame('approved', $saved->status);
         $this->assertSame('2000-01', $saved->birth_date);
-        $this->assertDatabaseHas('idols', ['idx' => $saved->approved_idol_idx, 'birth_date' => '2000-01']);
+        $this->assertDatabaseHas('idols', ['idx' => $saved->approved_idol_idx, 'birth_date' => '2000-01', 'auto_vote_weight' => 0]);
         $this->assertNotNull($saved->approved_idol_idx);
         $this->assertSame($saved->image_path, DB::table('idols')->where('idx', $saved->approved_idol_idx)->value('image_path'));
         $expectedSocialLinks = array_map(static fn (int $number): string => 'https://example.com/hana/'.$number, range(1, 10));
@@ -407,6 +407,7 @@ class AdminIdolRegistrationRequestTest extends TestCase
         $approved = DB::table('idol_registration_requests')->where('idx', 12)->first();
         $this->assertSame('approved', $approved->status);
         $this->assertSame('group', DB::table('idols')->where('idx', $approved->approved_idol_idx)->value('type'));
+        $this->assertSame(0, (int) DB::table('idols')->where('idx', $approved->approved_idol_idx)->value('auto_vote_weight'));
         $this->assertSame('Alternative Pop', DB::table('idols')->where('idx', $approved->approved_idol_idx)->value('genre'));
         $this->assertSame('Free Text Leader', DB::table('idols')->where('idx', $approved->approved_idol_idx)->value('leader'));
         $this->assertDatabaseHas('idol_localizations', [
@@ -731,6 +732,134 @@ class AdminIdolRegistrationRequestTest extends TestCase
             ->assertUnprocessable();
         $http::assertSentCount(1);
         $this->assertDatabaseCount('idol_localizations', 0);
+    }
+
+    public function test_registration_approval_trims_short_fields_and_keeps_korean_agency_source(): void
+    {
+        $this->database();
+        $description = "첫 줄\n  둘째 줄";
+        $this->withSession(['member_idx' => 1])->post('/admin/idol-requests/12/approve', [
+            'name' => "\u{00A0}하나\u{3000}", 'english_name' => "\tHANA\u{3000}",
+            'agency' => "\t빌리프랩\u{00A0}", 'position' => "\u{3000}Lead  Vocal\t",
+            'content' => 'Intro',
+            'reviewed_localizations' => [
+                'ko' => [
+                    'localized_name' => "\u{00A0}하나\u{3000}",
+                    'description' => $description,
+                    'agency' => "\t빌리프랩\u{00A0}",
+                    'position' => "\u{3000}Lead  Vocal\t",
+                ],
+                'en' => ['agency' => "\u{00A0}BELIFT LAB\u{3000}"],
+            ],
+        ])->assertRedirect('/admin/idol-requests/12');
+
+        $idx = DB::table('idol_registration_requests')->where('idx', 12)->value('approved_idol_idx');
+        $this->assertDatabaseHas('idols', [
+            'idx' => $idx, 'name' => '하나', 'english_name' => 'HANA',
+            'agency' => '빌리프랩', 'position' => 'Lead  Vocal',
+        ]);
+        $this->assertDatabaseHas('idol_localizations', [
+            'idol_idx' => $idx, 'language_code' => 'ko', 'localized_name' => '하나',
+            'agency' => '빌리프랩', 'position' => 'Lead  Vocal', 'description' => $description,
+        ]);
+        foreach (array_diff(array_keys(config('locales.public')), ['ko']) as $locale) {
+            $this->assertDatabaseHas('idol_localizations', [
+                'idol_idx' => $idx, 'language_code' => $locale, 'agency' => 'BELIFT LAB',
+            ]);
+        }
+    }
+
+    public function test_admin_group_edit_trims_short_fields_in_all_locales_without_changing_descriptions(): void
+    {
+        $this->database();
+        DB::table('idols')->insert([
+            'idx' => 77, 'type' => 'group', 'gender' => 'female', 'name' => '기존 그룹',
+            'english_name' => 'Old Group', 'status' => 'active', 'content' => 'Original content',
+        ]);
+        $localizations = [];
+        foreach (array_keys(config('locales.public')) as $locale) {
+            $localizations[] = [
+                'language_code' => $locale,
+                'localized_name' => "\u{00A0}Name  {$locale}\u{3000}",
+                'description' => "Description {$locale}\n  line",
+                'agency' => $locale === 'ko' ? "\t빌리프랩\u{3000}" : "\u{00A0}Other Agency\u{3000}",
+                'genre' => "\tDance  Pop\u{00A0}",
+                'leader' => "\u{3000}Leader  Name\t",
+                'aliases' => ["\u{00A0}Alias  {$locale}\u{3000}"],
+            ];
+        }
+
+        $this->withSession(['member_idx' => 1])->put('/admin/idols/77', [
+            'name' => "\u{00A0}새  그룹\u{3000}", 'english_name' => "\tNew  Group\u{3000}",
+            'agency' => "\t빌리프랩\u{3000}", 'genre' => "\u{00A0}Dance  Pop\t",
+            'leader' => "\u{3000}Leader  Name\u{00A0}", 'content' => 'Original content',
+            'status' => 'active', 'multilingual_data_present' => '1', 'localizations' => $localizations,
+        ])->assertRedirect('/admin/idols/77/edit');
+
+        $this->assertDatabaseHas('idols', [
+            'idx' => 77, 'name' => '새  그룹', 'english_name' => 'New  Group',
+            'agency' => '빌리프랩', 'genre' => 'Dance  Pop', 'leader' => 'Leader  Name',
+        ]);
+        foreach (array_keys(config('locales.public')) as $locale) {
+            $row = DB::table('idol_localizations')->where('idol_idx', 77)
+                ->where('language_code', $locale)->first();
+            $this->assertSame($locale === 'en' ? 'New  Group' : "Name  {$locale}", $row->localized_name);
+            $this->assertSame($locale === 'ko' ? '빌리프랩' : 'BELIFT LAB', $row->agency);
+            $this->assertSame('Dance  Pop', $row->genre);
+            $this->assertSame('Leader  Name', $row->leader);
+            $this->assertSame("Description {$locale}\n  line", $row->description);
+            $this->assertDatabaseHas('idol_name_aliases', [
+                'idol_idx' => 77, 'language_code' => $locale, 'alias_name' => "Alias  {$locale}",
+            ]);
+        }
+    }
+
+    public function test_profile_backfill_trims_translated_position_edges(): void
+    {
+        $this->database();
+        config(['cache.stores.idol-profile-translations.driver' => 'array', 'services.google_translate.api_key' => 'fixture']);
+        DB::table('idols')->insert([
+            'idx' => 76, 'type' => 'individual', 'name' => '예시', 'english_name' => 'Example',
+            'status' => 'active',
+        ]);
+        DB::table('idol_localizations')->insert([
+            'idol_idx' => 76, 'language_code' => 'ko', 'position' => '보컬',
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $http = \Illuminate\Support\Facades\Http::class;
+        $http::fake(fn () => $http::response(['data' => ['translations' => [[
+            'translatedText' => "\u{00A0}Lead  Vocal\u{3000}",
+        ]]]]));
+
+        $this->artisan('idols:translate-profiles', [
+            '--source' => 'ko', '--target' => ['ja'], '--after' => 75, '--limit' => 1,
+        ])->assertSuccessful();
+
+        $http::assertSentCount(1);
+        $this->assertDatabaseHas('idol_localizations', [
+            'idol_idx' => 76, 'language_code' => 'ja', 'position' => 'Lead  Vocal',
+        ]);
+        $this->assertDatabaseHas('idol_localizations', [
+            'idol_idx' => 76, 'language_code' => 'ko', 'position' => '보컬',
+        ]);
+    }
+
+    public function test_translation_preview_trims_short_fields_without_trimming_descriptions(): void
+    {
+        $this->database();
+        config(['cache.stores.idol-profile-translations.driver' => 'array', 'services.google_translate.api_key' => 'fixture']);
+        $http = \Illuminate\Support\Facades\Http::class;
+        $http::fakeSequence()
+            ->push(['data' => ['translations' => [['translatedText' => "\u{00A0}Dance  Pop\u{3000}"]]]])
+            ->push(['data' => ['translations' => [['translatedText' => "\u{00A0}First line\n  second line\u{3000}"]]]]);
+
+        $this->withSession(['member_idx' => 1])->postJson('/admin/idol-profile-translations', [
+            'source' => 'ko', 'target' => 'ja', 'field' => 'genre', 'text' => '댄스',
+        ])->assertOk()->assertJsonPath('text', 'Dance  Pop');
+        $this->postJson('/admin/idol-profile-translations', [
+            'source' => 'ko', 'target' => 'ja', 'field' => 'description', 'text' => '첫 문장',
+        ])->assertOk()->assertJsonPath('text', "\u{00A0}First line\n  second line\u{3000}");
+        $http::assertSentCount(2);
     }
 
     public function test_profile_backfill_translates_agency_once_and_preserves_korean_source(): void

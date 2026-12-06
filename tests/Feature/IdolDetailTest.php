@@ -269,7 +269,7 @@ class IdolDetailTest extends TestCase
             ->assertDontSee('no_fan_post_images');
     }
 
-    public function test_eligible_fan_post_images_remain_primary_without_profile_fillers(): void
+    public function test_zero_like_fan_post_images_do_not_replace_profile_image(): void
     {
         $this->database();
         $profileImage = 'https://images.example.test/idols/test-profile.jpg';
@@ -281,10 +281,10 @@ class IdolDetailTest extends TestCase
             'status' => 'published', 'created_at' => '2026-09-06 10:00:00',
         ]);
 
-        $response = $this->get(\App\Support\PublicUrl::idol(101))->assertOk()->assertSee('src="'.$fanPostImage.'"', false);
+        $response = $this->get(\App\Support\PublicUrl::idol(101))->assertOk()->assertSee('src="'.$profileImage.'"', false);
         $images = $response->viewData('idol')['popular_images'];
-        $this->assertSame([['fan_post_idx' => 1005, 'url' => $fanPostImage, 'original_url' => $fanPostImage]], $images);
-        $this->assertNotContains($profileImage, array_column($images, 'original_url'));
+        $this->assertSame([['url' => $profileImage, 'original_url' => $profileImage]], $images);
+        $this->assertNotContains($fanPostImage, array_column($images, 'original_url'));
     }
 
     public function test_representative_images_prefer_monthly_likes_fall_back_to_lifetime_and_respect_rank_limit(): void
@@ -330,6 +330,10 @@ class IdolDetailTest extends TestCase
                 ->assertViewHas('rankingSummary', fn ($featured) => $featured['countries'][0]['code'] === 'KR'
                     && $featured['lead'] === 1 && $featured['voteMonth'] === '2026-10');
             $this->assertCount(1, $rankOnePage->viewData('idol')['popular_images']);
+            $this->assertSame([
+                'https://images.example.test/monthly-first.jpg',
+                'https://images.example.test/monthly-second.jpg',
+            ], app(\App\Support\PublicRanking::class)->popularImages(101, 3));
 
             $rankTwo = $this->get(\App\Support\PublicUrl::idol(103))->assertOk()
                 ->assertSee('class="ranking-featured ranking-featured--neutral"', false)
@@ -361,6 +365,8 @@ class IdolDetailTest extends TestCase
             DB::table('fan_post_likes')->whereIn('fan_post_idx', [1005, 1006])->delete();
             $lifetimeFallback = $this->get(\App\Support\PublicUrl::idol(101))->assertOk()->viewData('idol')['popular_images'];
             $this->assertStringEndsWith('lifetime-first.jpg', $lifetimeFallback[0]['original_url']);
+            $this->assertSame(['https://images.example.test/lifetime-first.jpg'],
+                app(\App\Support\PublicRanking::class)->popularImages(101, 3));
         } finally {
             Carbon::setTestNow();
         }

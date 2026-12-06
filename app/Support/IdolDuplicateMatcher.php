@@ -124,7 +124,7 @@ class IdolDuplicateMatcher
     /** Keep the submitted spelling intact apart from surrounding Unicode whitespace. */
     public static function trimName(string $value): string
     {
-        return preg_replace('/\A\p{White_Space}+|\p{White_Space}+\z/u', '', $value) ?? trim($value);
+        return ShortProfileText::trim($value);
     }
 
     /** Validation rule shared by member submission, admin approval, and canonical edits. */

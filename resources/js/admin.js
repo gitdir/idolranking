@@ -486,6 +486,35 @@ document.querySelectorAll('[data-idol-sns-scroll]').forEach((link) => {
 });
 
 const idolEditDialog = document.querySelector('[data-idol-edit-dialog]');
+const autoVoteWeights = document.querySelector('[data-idol-auto-vote-weights]');
+if (autoVoteWeights) {
+    autoVoteWeights.addEventListener('change', async (event) => {
+        const select = event.target.closest('[data-auto-vote-weight]');
+        if (!select || select.disabled) return;
+        const previous = select.dataset.savedValue;
+        if (select.value === previous) return;
+        select.disabled = true;
+        try {
+            const response = await fetch(select.dataset.saveUrl, {
+                method: 'PATCH',
+                headers: {
+                    Accept: 'application/json', 'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': autoVoteWeights.dataset.csrfToken,
+                },
+                body: JSON.stringify({ auto_vote_weight: Number(select.value) }),
+            });
+            if (!response.ok) throw new Error('자동투표 가중치를 저장하지 못했습니다.');
+            const result = await response.json();
+            select.value = String(result.auto_vote_weight);
+            select.dataset.savedValue = select.value;
+        } catch (error) {
+            select.value = previous;
+            window.alert(error.message || '자동투표 가중치를 저장하지 못했습니다.');
+        } finally {
+            select.disabled = false;
+        }
+    });
+}
 if (idolEditDialog) {
     const frame = idolEditDialog.querySelector('[data-idol-edit-frame]');
     const status = idolEditDialog.querySelector('[data-idol-edit-load-status]');
