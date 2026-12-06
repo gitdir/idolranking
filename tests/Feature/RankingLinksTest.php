@@ -97,24 +97,35 @@ class RankingLinksTest extends TestCase
         }
     }
 
-    public function test_scheduled_auto_votes_do_not_change_genuine_public_rankings(): void
+    public function test_scheduled_auto_votes_count_in_current_and_historical_public_rankings(): void
     {
-        $this->database();
-        $this->addRealRecords();
-        DB::table('idol_votes')->insert([
-            ['idx' => 10, 'member_idx' => 3, 'idol_idx' => 12, 'heart_amount' => 50000,
-                'request_key' => \App\Support\AutoVote::REQUEST_KEY_PREFIX.'100', 'country_code_at_vote' => 'US', 'created_at' => now()],
-            ['idx' => 11, 'member_idx' => 3, 'idol_idx' => 11, 'heart_amount' => 50000,
-                'request_key' => \App\Support\AutoVote::REQUEST_KEY_PREFIX.'101', 'country_code_at_vote' => 'US', 'created_at' => now()],
-        ]);
+        $this->travelTo(Carbon::parse('2026-12-06 04:00:00', 'UTC'), function (): void {
+            $this->database();
+            $this->addRealRecords();
+            DB::table('idol_votes')->insert([
+                ['idx' => 10, 'member_idx' => 3, 'idol_idx' => 11, 'heart_amount' => 50,
+                    'request_key' => 'auto-dummy-vote-100', 'country_code_at_vote' => 'US', 'created_at' => '2026-11-30 14:59:59'],
+                ['idx' => 11, 'member_idx' => 3, 'idol_idx' => 11, 'heart_amount' => 50000,
+                    'request_key' => 'auto-dummy-vote-101', 'country_code_at_vote' => 'US', 'created_at' => '2026-11-30 15:00:00'],
+                ['idx' => 12, 'member_idx' => 3, 'idol_idx' => 13, 'heart_amount' => 200,
+                    'request_key' => 'auto-dummy-vote-102', 'country_code_at_vote' => 'US', 'created_at' => '2026-11-30 15:00:00'],
+            ]);
 
-        $ranking = app(\App\Support\PublicRanking::class);
-        $ranked = $ranking->ranking('individual', null, \App\Support\BusinessTime::now());
-        $this->assertSame([11, 12], array_column($ranked, 'idx'));
-        $this->assertSame([9180, 0], array_column($ranked, 'hearts'));
-        $this->assertSame(9000, $ranking->topVoters(11, \App\Support\BusinessTime::now())[0]['hearts']);
-        $this->get('/')->assertOk()->assertViewHas('publicRankings',
-            fn ($panels) => $panels['girl'][0]['hearts'] === 0);
+            $this->get('/')->assertOk()->assertViewHas('publicRankings',
+                fn ($panels) => $panels['boy'][0]['hearts'] === 59180 && $panels['boy-group'][0]['hearts'] === 200);
+            $this->get('/ranking/idol?gender=boy&month=2026-12')->assertOk()
+                ->assertViewHas('featured', fn ($idol) => $idol['hearts'] === 59180)
+                ->assertViewHas('topVoters', fn ($voters) => $voters[0]['hearts'] === 59000)
+                ->assertViewHas('featuredCountries', fn ($countries) => $countries[0]['code'] === 'US');
+            $this->get('/ranking/idol?gender=boy&month=2026-11')->assertOk()
+                ->assertViewHas('featured', fn ($idol) => $idol['hearts'] === 50)
+                ->assertViewHas('topVoters', fn ($voters) => $voters[0]['hearts'] === 50)
+                ->assertViewHas('featuredCountries', fn ($countries) => $countries[0]['percentage'] === 100.0);
+            $this->get('/ranking/group?gender=boy')->assertOk()
+                ->assertViewHas('featured', fn ($group) => $group['hearts'] === 200);
+            $this->get('/search?q=Actual+Idol')->assertOk()
+                ->assertViewHas('idols', fn ($idols) => $idols[0]['hearts'] === 59180);
+        });
     }
 
     public function test_ranking_pages_batch_twenty_entries_and_keep_the_order_when_votes_change(): void

@@ -183,8 +183,8 @@ final class PublicRanking
             ->selectRaw('iv.idol_idx, SUM(iv.heart_amount) hearts')
             ->where('iv.created_at', '>=', $monthStart)->where('iv.created_at', '<', $nextMonthStart)
             ->when($asOf, fn (Builder $query) => $query->where('iv.created_at', '<=', $asOf->avoidMutation()->utc()->format('Y-m-d H:i:s.u')))
-            ->where('vm.member_level', '>', 0)->where('vm.status', 'active')->whereNull('vm.deleted_at');
-        $votes = AutoVote::excludeFromGenuineRanking($votes, 'iv')->groupBy('iv.idol_idx');
+            ->where('vm.member_level', '>', 0)->where('vm.status', 'active')->whereNull('vm.deleted_at')
+            ->groupBy('iv.idol_idx');
 
         return $this->eligibleIdols($type, $gender)->leftJoinSub($votes, 'v', 'v.idol_idx', '=', 'i.idx')
             ->select('i.idx', 'i.slug', 'i.type', 'i.name', 'i.english_name', 'i.content', 'i.gender', 'i.image_path')
@@ -374,10 +374,9 @@ final class PublicRanking
         if ($totalHearts <= 0) return [];
 
         [$start, $end] = BusinessTime::month($month);
-        $votes = DB::table('idol_votes')->where('idol_idx', $idolIdx)
+        return DB::table('idol_votes')->where('idol_idx', $idolIdx)
             ->where('created_at', '>=', $start)->where('created_at', '<', $end)
-            ->whereNotNull('country_code_at_vote');
-        return AutoVote::excludeFromGenuineRanking($votes, 'idol_votes')
+            ->whereNotNull('country_code_at_vote')
             ->groupBy('country_code_at_vote')
             ->select('country_code_at_vote')->selectRaw('SUM(heart_amount) AS hearts')
             ->orderByDesc('hearts')->orderBy('country_code_at_vote')->get()
@@ -392,11 +391,10 @@ final class PublicRanking
     public function topVoters(int $idolIdx, CarbonInterface $month): array
     {
         [$monthStart, $nextMonthStart] = BusinessTime::month($month);
-        $votes = DB::table('idol_votes as v')->join('members as m', 'm.idx', '=', 'v.member_idx')
+        return DB::table('idol_votes as v')->join('members as m', 'm.idx', '=', 'v.member_idx')
             ->where('v.idol_idx', $idolIdx)->where('m.member_level', '>', 0)
             ->where('m.status', 'active')->whereNull('m.deleted_at')
-            ->where('v.created_at', '>=', $monthStart)->where('v.created_at', '<', $nextMonthStart);
-        return AutoVote::excludeFromGenuineRanking($votes, 'v')
+            ->where('v.created_at', '>=', $monthStart)->where('v.created_at', '<', $nextMonthStart)
             ->groupBy('m.idx', 'm.member_code', 'm.nickname', 'm.country_code', 'm.profile_image_path')
             ->orderByDesc(DB::raw('SUM(v.heart_amount)'))->orderBy('m.idx')->limit(5)
             ->get(['m.member_code','m.nickname','m.country_code','m.profile_image_path', DB::raw('SUM(v.heart_amount) hearts')])

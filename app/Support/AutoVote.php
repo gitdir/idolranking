@@ -2,9 +2,7 @@
 
 namespace App\Support;
 
-use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 final class AutoVote
 {
@@ -28,16 +26,5 @@ final class AutoVote
         }
 
         return null;
-    }
-
-    public static function excludeFromGenuineRanking(Builder $query, string $alias): Builder
-    {
-        // Older isolated test schemas omit request_key; deployed databases have it.
-        if (!Schema::hasColumn('idol_votes', 'request_key')) return $query;
-
-        return $query->where(function (Builder $query) use ($alias): void {
-            $query->whereNull($alias.'.request_key')
-                ->orWhere($alias.'.request_key', 'not like', self::REQUEST_KEY_PREFIX.'%');
-        });
     }
 }
