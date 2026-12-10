@@ -113,7 +113,7 @@ if (viewport) {
     });
 
     stage.addEventListener('wheel', (event) => {
-        if (!fit || event.ctrlKey || !event.cancelable) return;
+        if (!fit || event.ctrlKey || !event.cancelable || viewport.hasAttribute('data-garden-item-resizing')) return;
         const anchor = point(event);
         if (anchor.x < 0 || anchor.y < 0 || anchor.x >= viewWidth || anchor.y >= viewHeight) return;
         const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? viewHeight : 1;
@@ -126,7 +126,7 @@ if (viewport) {
 
     viewport.addEventListener('pointerdown', (event) => {
         if (!fit || event.button !== 0 || !scene.contains(event.target) || pointers.size >= 2) return;
-        if (viewport.hasAttribute('data-garden-item-dragging')) return;
+        if (viewport.hasAttribute('data-garden-item-dragging') || viewport.hasAttribute('data-garden-item-resizing') || event.target.closest('[data-garden-resize]')) return;
         if (!pointers.size) dragged = false;
         const current = point(event);
         pointers.set(event.pointerId, { current });
@@ -176,7 +176,7 @@ if (viewport) {
         if (scene.contains(event.target)) event.preventDefault();
     });
     viewport.addEventListener('click', (event) => {
-        if (dragged && event.detail !== 0 && !event.target.closest('[data-garden-controls], [data-garden-editor-controls], .fan-garden-edit-button')) {
+        if (dragged && scene.contains(event.target) && event.detail !== 0 && !event.target.closest('[data-garden-controls], [data-garden-editor-controls], .fan-garden-edit-button')) {
             event.preventDefault();
             event.stopPropagation();
         }

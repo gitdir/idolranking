@@ -49,7 +49,12 @@ if (edit) {
     const grass = scene.querySelector('.fan-garden-background');
     const actions = garden.querySelector('[data-garden-edit-actions]');
     const tools = garden.querySelector('[data-garden-item-tools]');
-    const error = garden.querySelector('[data-garden-error]');
+    const alertDialog = garden.querySelector('#garden-save-alert');
+    const alertMessage = alertDialog.querySelector('[data-garden-save-alert-message]');
+    const showSaveError = message => {
+        alertMessage.textContent = message;
+        if (!alertDialog.open) alertDialog.showModal();
+    };
     const saveButton = actions.querySelector('[data-garden-save]');
     const cancelButton = actions.querySelector('[data-garden-cancel]');
     const flip = tools.querySelector('[data-garden-item-action="flip"]');
@@ -134,8 +139,8 @@ if (edit) {
     const paintItem = (node, item) => {
         node.style.left = item.position_x + 'px';
         node.style.top = item.position_y + 'px';
-        node.style.setProperty('--garden-item-width', item.width + 'px');
-        node.style.setProperty('--garden-item-height', item.height + 'px');
+        node.style.setProperty('--garden-item-width', item.width * (item.scale ?? 1) + 'px');
+        node.style.setProperty('--garden-item-height', item.height * (item.scale ?? 1) + 'px');
         node.style.setProperty('--garden-item-angle', item.rotation_angle + 'deg');
         node.toggleAttribute('data-garden-quarter-turn', item.rotation_angle % 180 === 90);
         node.style.zIndex = item.z_index;
@@ -144,6 +149,8 @@ if (edit) {
         Object.assign(node.querySelector('.fan-garden-item-hitbox').style, {
             left: left + 'px', top: top + 'px', width: right - left + 'px', height: bottom - top + 'px',
         });
+        const resizeHandle = node.querySelector('[data-garden-resize]');
+        if (resizeHandle) resizeHandle.hidden = !(draft && item === selected && item.resizable);
         if (draft) {
             node.tabIndex = 0;
             node.setAttribute('role', 'button');
@@ -177,6 +184,12 @@ if (edit) {
         target.className = 'fan-garden-item-hitbox';
         target.setAttribute('aria-hidden', 'true');
         node.append(target);
+        const handle = document.createElement('span');
+        handle.className = 'fan-garden-resize-handle';
+        handle.dataset.gardenResize = '';
+        handle.setAttribute('aria-hidden', 'true');
+        handle.hidden = true;
+        node.append(handle);
         return node;
     };
 
@@ -224,9 +237,10 @@ if (edit) {
 
     const endDrag = event => {
         if (!drag || (event && event.pointerId !== drag.id)) return;
-        const { node, id } = drag;
+        const { node, id, resize } = drag;
         drag = null;
         viewport.removeAttribute('data-garden-item-dragging');
+        if (resize) viewport.removeAttribute('data-garden-item-resizing');
         if (node.hasPointerCapture(id)) node.releasePointerCapture(id);
     };
 
@@ -234,7 +248,6 @@ if (edit) {
         endDrag();
         draft = null;
         selected = null;
-        error.hidden = true;
         render();
         edit.focus();
     };
@@ -247,19 +260,19 @@ if (edit) {
         };
     };
 
-    const dimensions = (item, angle = item.rotation_angle) => angle % 180 === 90
-        ? [item.height, item.width] : [item.width, item.height];
+    const dimensions = (item, angle = item.rotation_angle) => (angle % 180 === 90
+        ? [item.height, item.width] : [item.width, item.height]).map(value => value * (item.scale ?? 1));
 
     const hitbox = (item, angle = item.rotation_angle) => {
         let [left, top, right, bottom] = item.visible_bounds;
         const { width, height } = item;
         if (item.flip_x) [left, right] = [width - right, width - left];
         switch (angle) {
-            case 90: return [height - bottom, left, height - top, right];
-            case 180: return [width - right, height - bottom, width - left, height - top];
-            case 270: return [top, width - right, bottom, width - left];
-            default: return [left, top, right, bottom];
+            case 90: [left, top, right, bottom] = [height - bottom, left, height - top, right]; break;
+            case 180: [left, top, right, bottom] = [width - right, height - bottom, width - left, height - top]; break;
+            case 270: [left, top, right, bottom] = [top, width - right, bottom, width - left]; break;
         }
+        return [left, top, right, bottom].map(value => value * (item.scale ?? 1));
     };
 
     const position = (item, x, y) => {
@@ -281,10 +294,9 @@ if (edit) {
         if (!draft || saving || drag) return;
         saving = true;
         saveButton.disabled = cancelButton.disabled = true;
-        error.hidden = true;
         try {
             const items = [...draft.items].sort((a, b) => a.z_index - b.z_index)
-                .map(({ key, position_x, position_y, flip_x, rotation_angle }) => ({ key, position_x, position_y, flip_x, rotation_angle }));
+                .map(({ key, position_x, position_y, flip_x, rotation_angle, scale }) => ({ key, position_x, position_y, flip_x, rotation_angle, scale: scale ?? 1 }));
             const response = await fetch(actions.dataset.saveUrl, {
                 method: 'PUT', credentials: 'same-origin', headers: {
                     Accept: 'application/json', 'Content-Type': 'application/json',
@@ -294,10 +306,10 @@ if (edit) {
                     delete_items: draft.delete_items, delete_flowers: draft.delete_flowers }),
             });
             if (!response.ok) {
-                const result = response.status === 422 ? await response.json() : null;
-                error.textContent = response.status === 409 ? actions.dataset.conflict
-                    : result?.errors?.items?.[0] ?? actions.dataset.invalid;
-                error.hidden = false;
+                const result = response.status === 422 ? await response.json().catch(() => null) : null;
+                const validationMessage = result?.errors && Object.values(result.errors).flat()[0];
+                showSaveError(response.status === 409 ? actions.dataset.conflict
+                    : validationMessage || result?.message || actions.dataset.invalid);
                 return;
             }
             state = await response.json();
@@ -321,8 +333,7 @@ if (edit) {
             nodes.clear();
             closeEditor();
         } catch {
-            error.textContent = actions.dataset.invalid;
-            error.hidden = false;
+            showSaveError(actions.dataset.invalid);
         } finally {
             saving = false;
             purchasesDuringSave.clear();
@@ -330,6 +341,19 @@ if (edit) {
         }
     });
 
+    viewport.addEventListener('pointerdown', event => {
+        const handle = event.target.closest('[data-garden-resize]');
+        if (!handle || !draft || drag || saving || event.button !== 0) return;
+        const node = handle.closest('[data-garden-plot]');
+        const item = draft.items.find(row => row.key === node?.dataset.itemKey);
+        if (!item?.resizable || item !== selected) return;
+        event.stopPropagation();
+        const point = scenePoint(event);
+        const [width, height] = dimensions(item);
+        drag = { node: handle, id: event.pointerId, resize: true, item, point, width, height, scale: item.scale ?? 1 };
+        handle.setPointerCapture(event.pointerId);
+        viewport.setAttribute('data-garden-item-resizing', '');
+    }, true);
     viewport.addEventListener('pointerdown', event => {
         if (!draft || drag || saving || !scene.contains(event.target)) return;
         const node = event.target.closest('[data-garden-plot]');
@@ -353,6 +377,16 @@ if (edit) {
     layer.addEventListener('pointermove', event => {
         if (drag?.id !== event.pointerId) return;
         const point = scenePoint(event);
+        if (drag.resize) {
+            // 장면 배율을 제거한 이동량을 회전 후 가로·세로 대각선에 투영해 원본 비율을 유지한다.
+            const dx = point.x - drag.point.x;
+            const dy = point.y - drag.point.y;
+            const ratio = 1 + (dx * drag.width + dy * drag.height) / (drag.width ** 2 + drag.height ** 2);
+            drag.item.scale = Math.min(2, Math.max(.5, Math.round(drag.scale * ratio * 1000) / 1000));
+            position(drag.item, drag.item.position_x, drag.item.position_y);
+            paintItem(drag.node.closest('[data-garden-plot]'), drag.item);
+            return;
+        }
         position(selected, point.x - drag.x, point.y - drag.y);
         paintItem(drag.node, selected);
     });
@@ -458,7 +492,8 @@ if (edit) {
                 if (item.type !== 'placeable' || !item.image || draft.items.some(placed => placed.key === `item:${id}`)) return;
                 const placed = {
                     ...item, key: `item:${id}`, position_x: 0, position_y: 0, flip_x: false,
-                    rotation_angle: 0, z_index: Math.max(-1, ...draft.items.map(row => row.z_index)) + 1,
+                    rotation_angle: 0, scale: 1, resizable: true,
+                    z_index: Math.max(-1, ...draft.items.map(row => row.z_index)) + 1,
                 };
                 position(placed, scene.offsetWidth / 2, scene.offsetHeight / 2);
                 draft.items.push(placed);

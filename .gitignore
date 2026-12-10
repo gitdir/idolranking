@@ -220,3 +220,5 @@ Thumbs.db
 !/sql/patches/20261210_001_add_fan_garden_capacity_settings.sql
 
 !/sql/patches/20261210_002_add_fan_garden_welcome_auto_placements.sql
+!/sql/patches/20261210_003_add_fan_garden_placement_scale.sql
+!/scripts/deploy/verify-fan-garden-placement-scale.php

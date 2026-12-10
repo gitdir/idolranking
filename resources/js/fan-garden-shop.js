@@ -24,6 +24,10 @@ if (grid) {
         || Number(b.dataset.shopItem) - Number(a.dataset.shopItem);
     const sortCards = () => {
         const ordered = [...cards].sort((a, b) => {
+            if (sort.value === 'seasonal') {
+                const seasonal = Number(b.dataset.shopCategory === 'seasonal') - Number(a.dataset.shopCategory === 'seasonal');
+                return seasonal || newest(a, b);
+            }
             if (sort.value === 'release') return newest(a, b);
             const difference = Number(a.dataset.shopPrice) - Number(b.dataset.shopPrice);
             return (sort.value === 'price_asc' ? difference : -difference) || newest(a, b);

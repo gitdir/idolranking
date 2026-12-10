@@ -695,7 +695,10 @@ final class FanGarden
                 'key' => $key, 'position_x' => (float) $placement->position_x,
                 'position_y' => (float) $placement->position_y, 'flip_x' => (bool) $placement->flip_x,
                 'rotation_angle' => (int) $placement->rotation_angle,
-                'hitbox' => FanGardenBounds::hitbox($display, (int) $placement->rotation_angle, (bool) $placement->flip_x),
+                'scale' => $flower ? 1.0 : (float) ($placement->scale ?? 1),
+                'resizable' => !$flower,
+                'hitbox' => array_map(fn ($coordinate) => $coordinate * ($flower ? 1.0 : (float) ($placement->scale ?? 1)),
+                    FanGardenBounds::hitbox($display, (int) $placement->rotation_angle, (bool) $placement->flip_x)),
                 'z_index' => (int) $placement->z_index,
             ];
         }
@@ -800,19 +803,27 @@ final class FanGarden
                 }
                 $angle = (int) ($position['rotation_angle'] ?? $previous?->rotation_angle ?? 0);
                 $flip = (bool) $position['flip_x'];
+                $scale = (float) ($position['scale'] ?? $previous?->scale ?? 1);
+                if (!is_finite($scale) || $scale < .5 || $scale > 2
+                    || ($flower && $scale !== 1.0)) {
+                    $this->invalid();
+                }
                 if (!in_array($angle, [0, 90, 180, 270], true)
                     || (!$dimensions['is_rotatable'] && $angle !== (int) $previous?->rotation_angle)
                     || (!$dimensions['is_flippable'] && $flip !== (bool) $previous?->flip_x)) {
                     $this->invalid();
                 }
                 $quarterTurn = $angle % 180 === 90;
-                $halfWidth = ($quarterTurn ? $dimensions['height'] : $dimensions['width']) / 2;
-                $height = $quarterTurn ? $dimensions['width'] : $dimensions['height'];
+                // 배율을 회전된 논리 크기와 알파 경계에 함께 적용해야 모서리 검증이 화면과 일치한다.
+                $halfWidth = ($quarterTurn ? $dimensions['height'] : $dimensions['width']) * $scale / 2;
+                $height = ($quarterTurn ? $dimensions['width'] : $dimensions['height']) * $scale;
                 [$left, $top, $right, $bottom] = FanGardenBounds::hitbox($dimensions, $angle, $flip);
+                [$left, $top, $right, $bottom] = array_map(fn ($coordinate) => $coordinate * $scale, [$left, $top, $right, $bottom]);
                 // 성장이나 상품 이미지 변경 뒤에도 기존 꽃의 위치와 방향은 그대로 저장할 수 있다.
                 $keepsFlowerPlacement = $flower && $previous
                     && $x === (float) $previous->position_x && $y === (float) $previous->position_y
-                    && $angle === (int) $previous->rotation_angle && $flip === (bool) $previous->flip_x;
+                    && $angle === (int) $previous->rotation_angle && $flip === (bool) $previous->flip_x
+                    && $scale === (float) $previous->scale;
                 if (!$keepsFlowerPlacement && ($x - $halfWidth + $left < self::MIN_X - .0005 || $x - $halfWidth + $right > self::MAX_X + .0005
                     || $y - $height + $top < self::MIN_Y - .0005 || $y - $height + $bottom > self::MAX_Y + .0005)) {
                     $this->invalid();
@@ -822,6 +833,7 @@ final class FanGarden
                     'inventory_idx' => $item?->idx, 'flower_idx' => $flower?->idx,
                     'position_x' => $x, 'position_y' => $y, 'flip_x' => $flip,
                     'rotation_angle' => $angle,
+                    'scale' => $scale,
                     'z_index' => $index, 'updated_at' => $now,
                 ];
             }

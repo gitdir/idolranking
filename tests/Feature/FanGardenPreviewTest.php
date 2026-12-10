@@ -781,6 +781,8 @@ class FanGardenPreviewTest extends TestCase
                 ->assertViewHas('canManageGarden', true)
                 ->assertSee('class="fan-garden-controller-row"', false)
                 ->assertSee('data-garden-edit-actions', false)
+                ->assertSee('id="garden-save-alert"', false)
+                ->assertSee(__('ui.close', [], $locale))
                 ->assertSee('id="garden-flower-delete-confirmation"', false)
                 ->assertSee(__('fan_garden.flower_delete_title', [], $locale))
                 ->assertSee(__('fan_garden.flower_delete_warning', [], $locale))
@@ -1495,6 +1497,60 @@ class FanGardenPreviewTest extends TestCase
         $this->putJson($url, ['revision' => 4, 'items' => [$position]])->assertUnprocessable();
         $position['position_x'] = -417;
         $this->putJson($url, ['revision' => 4, 'items' => [$position]])->assertUnprocessable();
+    }
+
+    public function test_placeable_scale_persists_renders_and_rejects_invalid_values(): void
+    {
+        $this->database();
+        $this->editorFixtures();
+        $this->activateGarden(1);
+        $this->withSession(['member_idx' => 1]);
+        $url = route('fan-garden.save', ['member_code' => 'memberCode01']);
+        $placed = $this->placement(10) + ['rotation_angle' => 0];
+        $this->putJson($url, ['revision' => 0, 'items' => [$placed]])
+            ->assertOk()->assertJsonPath('items.0.scale', 1);
+        $this->assertDatabaseHas('fan_garden_placements', ['inventory_idx' => 10, 'scale' => 1]);
+
+        DB::table('fan_garden_items')->where('idx', 101)->update(['is_rotatable' => 1]);
+        $placed['rotation_angle'] = 90;
+        $placed['flip_x'] = true;
+        $placed['scale'] = 1.5;
+        $this->putJson($url, ['revision' => 1, 'items' => [$placed]])
+            ->assertOk()->assertJsonPath('items.0.scale', 1.5)->assertJsonPath('items.0.resizable', true);
+        $this->assertDatabaseHas('fan_garden_placements', ['inventory_idx' => 10, 'scale' => 1.5, 'rotation_angle' => 90, 'flip_x' => 1]);
+        $this->get(route('fan-garden.show', ['member_code' => 'memberCode01']))
+            ->assertOk()->assertSee('--garden-item-width: '.(68 * 1.5).'px', false)
+            ->assertSee('id="garden-save-alert"', false)
+            ->assertSee(__('ui.close'))
+            ->assertDontSee('data-garden-error', false);
+        $this->flushSession()->get(route('fan-garden.show', ['member_code' => 'memberCode01']))
+            ->assertOk()->assertSee('--garden-item-width: '.(68 * 1.5).'px', false)
+            ->assertDontSee('data-garden-resize', false);
+        $this->withSession(['member_idx' => 1]);
+
+        foreach ([0.49, 2.01] as $invalid) {
+            $this->putJson($url, ['revision' => 2, 'items' => [array_replace($placed, ['scale' => $invalid])]])
+                ->assertUnprocessable();
+        }
+        $this->putJson($url, ['revision' => 2, 'items' => [array_replace($placed, ['position_x' => -400, 'scale' => 2])]])
+            ->assertUnprocessable();
+        DB::table('idols')->insert(['idx' => 1, 'status' => 'active', 'type' => 'individual']);
+        $gardenIdx = DB::table('fan_gardens')->where('member_idx', 1)->value('idx');
+        DB::table('fan_garden_flowers')->insert([
+            'idx' => 1, 'garden_idx' => $gardenIdx, 'idol_idx' => 1, 'item_idx' => $this->flowerItem('rose'),
+            'name' => 'Unscaled flower', 'species_code' => 'rose', 'color_code' => 'red',
+            'rarity_code' => 'common', 'affection' => 0, 'growth_stage' => 2,
+        ]);
+        DB::table('fan_garden_placements')->insert([
+            'garden_idx' => $gardenIdx, 'flower_idx' => 1, 'position_x' => 400,
+            'position_y' => 300, 'z_index' => 1,
+        ]);
+        $flower = ['key' => 'flower:1', 'position_x' => 400, 'position_y' => 300, 'flip_x' => false, 'scale' => 1.5];
+        $this->putJson($url, ['revision' => 2, 'items' => [$placed, $flower]])->assertUnprocessable();
+        $this->assertDatabaseHas('fan_garden_placements', ['flower_idx' => 1, 'scale' => 1]);
+        $this->assertFalse(collect(app(\App\Support\FanGarden::class)->read(1, true)['items'])
+            ->firstWhere('key', 'flower:1')['resizable']);
+        $this->assertDatabaseHas('fan_garden_placements', ['inventory_idx' => 10, 'scale' => 1.5]);
     }
 
     public function test_quarter_turns_persist_with_flip_and_use_rotated_bounds(): void

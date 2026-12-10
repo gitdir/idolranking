@@ -567,7 +567,7 @@ class QuizFeatureTest extends TestCase
     public function test_guest_is_sent_through_the_existing_sign_in_flow_for_quiz_creation(): void
     {
         $this->flushSession()->get(route('quizzes.create'))
-            ->assertRedirect(route('home'))
+            ->assertRedirect(\App\Support\PublicNavigation::url('home', locale: 'en'))
             ->assertSessionHas('open_sign_in', true);
     }
 
@@ -575,9 +575,9 @@ class QuizFeatureTest extends TestCase
     {
         foreach ([5, 6] as $memberIdx) {
             $this->withSession(['member_idx' => $memberIdx])->get(route('quizzes.create'))
-                ->assertRedirect(route('home'))->assertSessionHas('open_sign_in', true);
+                ->assertRedirect(\App\Support\PublicNavigation::url('home', locale: 'en'))->assertSessionHas('open_sign_in', true);
             $this->withSession(['member_idx' => $memberIdx])->post(route('quizzes.store'), ['questions' => []])
-                ->assertRedirect(route('home'))->assertSessionHas('open_sign_in', true);
+                ->assertRedirect(\App\Support\PublicNavigation::url('home', locale: 'en'))->assertSessionHas('open_sign_in', true);
         }
 
         $this->assertSame(1, DB::table('quizzes')->count());
@@ -643,9 +643,9 @@ class QuizFeatureTest extends TestCase
             ->assertDontSee(__('quiz.delete_quiz'));
         $this->withSession(['member_idx' => 3])->get(route('quizzes.edit', $this->quizIdx))->assertOk();
         $this->withSession(['member_idx' => 5])->get(route('quizzes.edit', $this->quizIdx))
-            ->assertRedirect(route('home'))->assertSessionHas('open_sign_in', true);
+            ->assertRedirect(\App\Support\PublicNavigation::url('home', locale: 'en'))->assertSessionHas('open_sign_in', true);
         $this->flushSession()->get(route('quizzes.edit', $this->quizIdx))
-            ->assertRedirect(route('home'))->assertSessionHas('open_sign_in', true);
+            ->assertRedirect(\App\Support\PublicNavigation::url('home', locale: 'en'))->assertSessionHas('open_sign_in', true);
     }
 
     public function test_quiz_creator_can_soft_delete_quiz_without_removing_history(): void
@@ -867,7 +867,7 @@ class QuizFeatureTest extends TestCase
         $this->withSession(['member_idx' => 2])->get(route('quizzes.index', ['idol_category' => 'girl_group']))
             ->assertOk()->assertSee('Mixed Question Types')->assertDontSee('Which one?');
         $this->withSession(['member_idx' => 3])->get(route('quizzes.show', $createdIdx))
-            ->assertOk()->assertSee('Girl Group')->assertSee('Mixed Question Types')->assertSee('Which one?')->assertSee(\App\Support\PublicUrl::idol(104))
+            ->assertOk()->assertSee('Girl Group')->assertSee('Mixed Question Types')->assertSee('Which one?')->assertSee(\App\Support\PublicUrl::idol(104, localized: true))
             ->assertSee('class="quiz-card-eyebrow">Mixed Question Types</p>', false)
             ->assertSee('class="quiz-list-hero quiz-detail-hero" aria-labelledby="quiz-detail-hero-title"', false)
             ->assertDontSee('quiz-detail-title-section')

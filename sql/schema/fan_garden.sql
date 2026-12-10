@@ -139,6 +139,7 @@ CREATE TABLE fan_garden_placements (
     position_y DECIMAL(10,3) NOT NULL COMMENT '하단 중앙 논리 좌표 Y',
     flip_x TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '좌우 반전 여부',
     rotation_angle SMALLINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '시계 방향 회전 각도 (0, 90, 180, 270)',
+    scale DECIMAL(4,3) NOT NULL DEFAULT 1.000 COMMENT 'placement size ratio',
     z_index SMALLINT UNSIGNED NOT NULL COMMENT '레이어 순서',
     created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '생성 시각',
     updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '수정 시각',

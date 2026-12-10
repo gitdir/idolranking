@@ -238,3 +238,5 @@ Apply 20261205_004_simplify_weekly_missions.sql after the recorded 20261205_003_
 Patch "20261205_005_add_idol_sns_account_metadata.sql" adds nullable idol SNS account metadata keyed by normalized account identity. Existing SNS URLs stay in their original ordered array and are treated as common unless a country is supplied. Apply the additive patch before enabling the metadata editor and collectors.
 
 - `20261210_002_add_fan_garden_welcome_auto_placements.sql`: records successful one-time automatic Welcome Item placement per garden and item. Apply after `20261210_001` with the existing patch runner before using the updated application code.
+
+`20261210_003_add_fan_garden_placement_scale.sql` adds `fan_garden_placements.scale` with default 1.000. Existing placements keep their size. Apply before the resize code; placeable items accept 0.500?2.000 and flowers remain at 1.000.

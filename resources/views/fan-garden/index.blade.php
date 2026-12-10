@@ -54,6 +54,13 @@
             </dialog>
         @endif
         @if ($canEdit)
+            <x-confirmation-dialog id="garden-save-alert" title-id="garden-save-alert-title" description-id="garden-save-alert-message">
+                <h2 id="garden-save-alert-title">{{ __('fan_garden.edit_save') }}</h2>
+                <p id="garden-save-alert-message" data-garden-save-alert-message role="alert"></p>
+                <form method="dialog" class="drawer-logout-actions">
+                    <button type="submit" value="ok">{{ __('ui.close') }}</button>
+                </form>
+            </x-confirmation-dialog>
             <x-confirmation-dialog id="garden-flower-delete-confirmation" title-id="garden-flower-delete-title" description-id="garden-flower-delete-description">
                 <h2 id="garden-flower-delete-title">{{ __('fan_garden.flower_delete_title') }}</h2>
                 <div id="garden-flower-delete-description">
@@ -175,9 +182,6 @@
                             </div>
                             @endif
                         </div>
-                    @endif
-                    @if ($canEdit)
-                        <p class="fan-garden-edit-error" data-garden-error role="alert" hidden></p>
                     @endif
                 </div>
                 @include('fan-garden.guestbook')
