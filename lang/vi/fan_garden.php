@@ -51,6 +51,7 @@ return [
     'inventory_hours' => 'giờ',
     'inventory_placed' => 'Đã đặt',
     'inventory_place' => 'Đặt',
+    'inventory_retrieve' => 'Thu hồi',
     'inventory_apply_background' => 'Dùng làm nền',
     'inventory_edit_unavailable' => 'Bạn có thể đặt các vật phẩm khi có sẵn tính năng chỉnh sửa vườn.',
     'edit_place' => 'Áp dụng',

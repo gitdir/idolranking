@@ -81,10 +81,10 @@ if (dialog) {
             const lockedBackground = item.type === 'background' && state.background_id !== null
                 && state.background_id !== item.id
                 && selectedItems().some(existing => existing.id === state.background_id && !existing.is_removable);
-            controls.append(actionButton(isPlaced ? labels.placed
+            controls.append(actionButton(isPlaced ? labels.retrieve
                 : item.type === 'background' ? labels.apply : labels.place,
-                item.type === 'background' ? 'background' : 'place', item.id,
-                !canPlace || isPlaced || lockedBackground || !item.image));
+                isPlaced ? 'retrieve' : item.type === 'background' ? 'background' : 'place', item.id,
+                !canPlace || (isPlaced ? !item.is_removable : lockedBackground || !item.image)));
             if (item.is_deletable && canPlace) controls.append(actionButton(labels.delete, 'delete', item.id));
             card.append(controls);
             grid.append(card);
@@ -123,7 +123,7 @@ if (dialog) {
         if (!button || button.disabled || !canPlace) return;
         const id = Number(button.dataset.id);
         if (button.dataset.action === 'delete' && !window.confirm(labels.confirm)) return;
-        dialog.close();
+        if (button.dataset.action !== 'retrieve') dialog.close();
         garden.dispatchEvent(new CustomEvent('garden:inventory-action', {
             detail: { action: button.dataset.action, id: button.dataset.id ? id : null },
         }));

@@ -51,6 +51,7 @@ return [
     'inventory_hours' => '시간',
     'inventory_placed' => '배치됨',
     'inventory_place' => '배치',
+    'inventory_retrieve' => '회수',
     'inventory_apply_background' => '배경 적용',
     'inventory_edit_unavailable' => '정원 편집 권한이 생기면 배치할 수 있습니다.',
     'edit_place' => '적용',

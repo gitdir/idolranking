@@ -51,6 +51,7 @@ return [
     'inventory_hours' => 'hours',
     'inventory_placed' => 'Placed',
     'inventory_place' => 'Place',
+    'inventory_retrieve' => 'Retrieve',
     'inventory_apply_background' => 'Apply background',
     'inventory_edit_unavailable' => 'You can place items when garden editing is available.',
     'edit_place' => 'Apply',

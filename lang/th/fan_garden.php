@@ -51,6 +51,7 @@ return [
     'inventory_hours' => 'ชั่วโมง',
     'inventory_placed' => 'วางแล้ว',
     'inventory_place' => 'วาง',
+    'inventory_retrieve' => 'เก็บกลับ',
     'inventory_apply_background' => 'ใช้พื้นหลัง',
     'inventory_edit_unavailable' => 'คุณสามารถวางไอเท็มได้เมื่อมีการแก้ไขสวน',
     'edit_place' => 'ใช้',

@@ -51,6 +51,7 @@ return array (
     'inventory_hours' => '小時',
     'inventory_placed' => '已放置',
     'inventory_place' => '放置',
+  'inventory_retrieve' => '收回',
     'inventory_apply_background' => '應用背景',
     'inventory_edit_unavailable' => '獲得花園編輯權限後即可放置物品。',
     'edit_place' => '應用',

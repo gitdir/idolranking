@@ -20,6 +20,7 @@ final class PublicNavigation
             'idol' => ['url' => self::url('ranking.idol'), 'label' => __('ui.idol')],
             'group' => ['url' => self::url('ranking.group'), 'label' => __('ui.group')],
             'fan-posts' => ['url' => route('fan-posts.index'), 'label' => __('ui.nav_community')],
+            'fan-garden' => ['url' => route('fan-garden.index'), 'label' => __('fan_garden.page_title')],
         ];
 
         if (config('features.quizzes')) {

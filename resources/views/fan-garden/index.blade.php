@@ -241,7 +241,7 @@
                     <section class="fan-garden-card" aria-labelledby="garden-top-voted-title">
                         <h2 id="garden-top-voted-title">{{ __('fan_garden.top_voted') }}</h2>
                         <p class="fan-garden-vote-description">{{ __('fan_garden.top_voted_description') }}</p>
-                        @if ($canTestPlanting)
+                        @if ($canPlant)
                             <form id="garden-plant-seed" method="post" action="{{ route('fan-garden.plant', ['member_code' => $member->member_code]) }}" hidden>@csrf</form>
                             <x-confirmation-dialog id="garden-plant-confirmation" title-id="garden-plant-confirmation-title">
                                 <p id="garden-plant-confirmation-title">{{ __('fan_garden.plant_confirmation') }}</p>
@@ -253,7 +253,7 @@
                             @error('idol_idx')
                                 <p class="fan-garden-note" role="alert">{{ $message }}</p>
                             @enderror
-                            @if ($plantTargets->isNotEmpty())
+                            @if ($canTestPlanting && $plantTargets->isNotEmpty())
                                 <form class="fan-garden-plant-form" data-garden-plant-form method="post" action="{{ route('fan-garden.plant', ['member_code' => $member->member_code]) }}">
                                     @csrf
                                     <select name="idol_idx" required aria-label="{{ __('fan_garden.plant_target') }}">
@@ -286,12 +286,12 @@
                                             </div>
                                         </div>
                                         <button class="fan-garden-seed" data-garden-seed="{{ $idol['url'] }}"
-                                            @if ($canTestPlanting) type="submit" form="garden-plant-seed" name="idol_idx" value="{{ $idol['idx'] }}"
+                                            @if ($canPlant) type="submit" form="garden-plant-seed" name="idol_idx" value="{{ $idol['idx'] }}"
                                                 aria-haspopup="dialog" aria-controls="garden-plant-confirmation"
                                             @else type="button" @endif
                                             data-garden-ripe="{{ $affection['can_plant'] ? 'true' : 'false' }}"
                                             aria-label="{{ __('fan_garden.plant_seed', ['name' => $idol['name']]) }}"
-                                            @disabled(!$canTestPlanting || !$affection['can_plant'])>
+                                            @disabled(!$canPlant || !$affection['can_plant'])>
                                             <img src="{{ asset('images/fan-garden/seeds.webp') }}" width="22" height="22" alt="">
                                         </button>
                                     </li>

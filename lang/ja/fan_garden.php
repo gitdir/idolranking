@@ -51,6 +51,7 @@ return array (
     'inventory_hours' => '時間',
     'inventory_placed' => '配置済み',
     'inventory_place' => '配置',
+  'inventory_retrieve' => '回収',
     'inventory_apply_background' => '背景に設定',
     'inventory_edit_unavailable' => 'ガーデンの編集が可能になると配置できます。',
     'edit_place' => '適用',

@@ -29,6 +29,16 @@ class SitemapController extends Controller
                 }
             }
 
+            DB::table('fan_gardens as garden')->join('members as member', 'member.idx', '=', 'garden.member_idx')
+                ->where('member.member_level', '>', 0)->where('member.member_level', '<>', 10)
+                ->where('member.status', 'active')->whereNull('member.deleted_at')
+                ->select('garden.idx', 'member.member_code')->orderBy('garden.idx')
+                ->chunkById(500, function ($gardens): void {
+                    foreach ($gardens as $garden) {
+                        $this->writeUrl(route('fan-garden.show', ['member_code' => $garden->member_code]));
+                    }
+                }, 'garden.idx', 'idx');
+
             $localized = config('locales.prefixed_public_urls');
             DB::table('idols')->where('status', 'active')->select(['idx', 'slug', 'type'])
                 ->when($localized, fn ($query) => $query->addSelect(['name', 'english_name', 'content']))

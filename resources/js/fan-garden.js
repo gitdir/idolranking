@@ -487,7 +487,15 @@ if (edit) {
                 saveButton.focus();
                 return;
             }
-            if (action === 'background') {
+            if (action === 'retrieve') {
+                if (!item.is_removable) return;
+                if (item.type === 'background' && draft.background_id === id) {
+                    draft.background_id = null;
+                    draft.background = null;
+                } else if (item.type === 'placeable' && draft.items.some(placed => placed.key === `item:${id}`)) {
+                    dropItem(`item:${id}`);
+                } else return;
+            } else if (action === 'background') {
                 if (item.type !== 'background') return;
                 const previous = draft.inventory.find(candidate => candidate.id === draft.background_id);
                 if (previous && previous.id !== id && !previous.is_removable) return;
@@ -506,6 +514,6 @@ if (edit) {
             }
         }
         render();
-        saveButton.focus();
+        if (action !== 'retrieve') saveButton.focus();
     });
 }

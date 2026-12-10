@@ -51,6 +51,7 @@ return array (
     'inventory_hours' => 'horas',
     'inventory_placed' => 'Colocado',
     'inventory_place' => 'Colocar',
+  'inventory_retrieve' => 'Recoger',
     'inventory_apply_background' => 'Aplicar fondo',
     'inventory_edit_unavailable' => 'Podrás colocar objetos cuando puedas editar el jardín.',
     'edit_place' => 'Aplicar',

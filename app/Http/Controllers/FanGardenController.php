@@ -73,6 +73,7 @@ class FanGardenController extends Controller
         $gardenState = $ownerIdx !== null
             ? $gardens->read((int) $ownerIdx, $canEdit, $canManageGarden) : ['items' => [], 'background' => null];
         $canTestPlanting = $isAdmin && $isOwner;
+        $canPlant = $isOwner && $canEdit;
         $plantTargets = $canTestPlanting && $gardenState['active_flower_count'] < FanGarden::MAX_FLOWERS
             ? $gardens->plantTargets((int) $member->idx) : collect();
         $plantNames = $localizations->resolveMany($plantTargets);
@@ -82,13 +83,13 @@ class FanGardenController extends Controller
             $rows = $gardens->topAffectionTargets((int) $ownerIdx);
             $names = $localizations->resolveMany($rows);
             $images = $ranking->representativeImageUrls($rows->pluck('idx')->all(), ...BusinessTime::month());
-            $canPlant = $canEdit && $gardenState['active_flower_count'] < FanGarden::MAX_FLOWERS;
+            $canPlantTarget = $canPlant && $gardenState['active_flower_count'] < FanGarden::MAX_FLOWERS;
             $topVoted = $rows->map(fn (object $row): array => [
                 'idx' => (int) $row->idx,
                 'name' => $names[$row->idx]['name'],
                 'url' => PublicUrl::idol($row, localized: true),
                 'image' => $images[$row->idx] ?? ManagedImageStorage::publicUrl($row->image_path),
-                'affection' => $gardens->affection($row, $canPlant, $canTestPlanting),
+                'affection' => $gardens->affection($row, $canPlantTarget, $canTestPlanting),
             ])->all();
         }
 
@@ -116,7 +117,7 @@ class FanGardenController extends Controller
                 'permanent' => 'inventory_permanent', 'duration' => 'inventory_duration',
                 'remaining' => 'inventory_remaining', 'days' => 'inventory_days',
                 'hours' => 'inventory_hours', 'placed' => 'inventory_placed',
-                'place' => 'inventory_place', 'apply' => 'inventory_apply_background',
+                'place' => 'inventory_place', 'retrieve' => 'inventory_retrieve', 'apply' => 'inventory_apply_background',
                 'delete' => 'delete', 'default' => 'edit_default_background',
                 'unavailable' => 'inventory_edit_unavailable', 'confirm' => 'edit_confirm_delete',
             ])->map(fn ($key) => __('fan_garden.'.$key))->all(),
@@ -130,6 +131,7 @@ class FanGardenController extends Controller
             'ownerHeartBalance' => $ownerHeartBalance,
             'topVoted' => $topVoted,
             'canTestPlanting' => $canTestPlanting,
+            'canPlant' => $canPlant,
             'plantTargets' => $plantTargets->mapWithKeys(fn ($target) => [$target->idx => $plantNames[$target->idx]['name']]),
             'seedImage' => $gardens->itemImage($systemItems->get('system-seed')),
             'shopItems' => $shopItems,
@@ -140,7 +142,9 @@ class FanGardenController extends Controller
                 'title' => ($gardenTitle ?? __('fan_garden.page_title')).' | IDOL RANKING',
                 'description' => __('fan_garden.page_description'),
                 'image' => 'images/fan-garden/garden-scene.webp',
-                'robots' => 'noindex, follow',
+                'robots' => $ownerIdx !== null && (int) $member->member_level !== 10
+                    && DB::table('fan_gardens')->where('member_idx', $ownerIdx)->exists()
+                    ? 'index, follow' : 'noindex, follow',
             ],
         ]);
     }
@@ -173,9 +177,10 @@ class FanGardenController extends Controller
     public function plant(Request $request, string $member_code, FanGarden $gardens)
     {
         $viewer = $request->attributes->get('currentMember');
-        abort_unless($this->isAdmin($viewer), 403);
+        abort_unless($viewer, 403);
         $owner = $this->owner($member_code);
         abort_unless((int) $owner->idx === (int) $viewer->idx, 403);
+        abort_unless((int) $viewer->is_dummy === 0 && $gardens->canEdit($owner, $this->isAdmin($viewer)), 403);
         $data = $request->validate(['idol_idx' => ['required', 'integer', 'min:1']]);
         $gardens->plant((int) $viewer->idx, (int) $data['idol_idx']);
 

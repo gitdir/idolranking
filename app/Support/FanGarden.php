@@ -358,8 +358,10 @@ final class FanGarden
     {
         DB::transaction(function () use ($ownerIdx, $idolIdx): void {
             $owner = DB::table('members')->where('idx', $ownerIdx)->where('status', 'active')
-                ->where('member_level', 10)->where('is_dummy', 0)->whereNull('deleted_at')->lockForUpdate()->first(['idx']);
+                ->where('member_level', '>', 0)->where('is_dummy', 0)->whereNull('deleted_at')->lockForUpdate()->first(['idx', 'member_level']);
             abort_unless($owner, 403);
+            $isAdmin = (int) $owner->member_level === 10;
+            abort_unless($this->canEdit($owner, $isAdmin), 403);
             $garden = DB::table('fan_gardens')->where('member_idx', $ownerIdx)->lockForUpdate()->first();
             $flowers = $this->flowers($garden?->idx);
             // 회원 행 잠금 아래에서 모든 꽃과 일반 소품 배치를 함께 센다.
@@ -371,12 +373,18 @@ final class FanGarden
             if (!$target || $flowers->count() >= self::MAX_FLOWERS) {
                 throw ValidationException::withMessages(['idol_idx' => __('fan_garden.plant_unavailable')]);
             }
+            if (!$isAdmin) {
+                $affection = (clone $this->affectionTargets($ownerIdx))->where('i.idx', $idolIdx)->first();
+                if (!$affection || !$this->affection($affection, true)['can_plant']) {
+                    throw ValidationException::withMessages(['idol_idx' => __('fan_garden.plant_unavailable')]);
+                }
+            }
 
             $now = now('UTC');
             $gardenIdx = $garden?->idx ?? DB::table('fan_gardens')->insertGetId([
                 'member_idx' => $ownerIdx, 'created_at' => $now, 'updated_at' => $now,
             ]);
-            $selection = FanGardenSeedProducts::choose(includeAdminOnly: true);
+            $selection = FanGardenSeedProducts::choose(includeAdminOnly: $isAdmin);
             if ($selection === null) {
                 throw ValidationException::withMessages(['idol_idx' => __('fan_garden.plant_unavailable')]);
             }

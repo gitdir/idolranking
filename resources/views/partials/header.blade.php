@@ -51,6 +51,7 @@
                     in_array($logicalRoute, ['ranking.idol', 'idol.show'], true) => 'idol',
                     in_array($logicalRoute, ['ranking.group', 'group.show'], true) => 'group',
                     request()->routeIs('fan-posts.index', 'fan-post.*') => 'fan-posts',
+                    request()->routeIs('fan-garden.*') => 'fan-garden',
                     request()->routeIs('quizzes.*') => 'quizzes',
                     request()->routeIs('get-hearts', 'get-hearts.*') => 'get-hearts',
                     default => null,
@@ -67,6 +68,8 @@
                                 <circle cx="9" cy="8" r="4"/><circle cx="16" cy="9" r="3"/><path d="M2.5 21c.5-5 2.8-7.5 6.5-7.5s6 2.5 6.5 7.5M14 14c4.3 0 6.7 2.3 7 7"/>
                             @elseif ($key === 'fan-posts')
                                 <path d="M5 3h14v18H5Z"/><path d="M8 8h8M8 12h8M8 16h5"/>
+                            @elseif ($key === 'fan-garden')
+                                <path d="M12 21V11m0 4C5 15 4 9 7 6c3-3 5 0 5 5m0 4c7 0 8-6 5-9-3-3-5 0-5 5M7 21h10"/>
                             @elseif ($key === 'quizzes')
                                 <path d="M5 4.5A2.5 2.5 0 0 1 7.5 2H20v17H7.5A2.5 2.5 0 0 0 5 21.5Z"/><path d="M5 4.5v17M9 7h7m-7 4h7"/>
                             @elseif ($key === 'get-hearts')

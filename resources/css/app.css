@@ -116,6 +116,7 @@
 .fan-garden-inventory-action { flex: 1 1 auto; min-width: 0; max-width: 100%; min-height: 28px; padding: 3px 5px; border: 1px solid #bed1b4; border-radius: 6px; background: #f2f7ed; color: #365b3c; font: inherit; font-size: 11px; font-weight: 700; line-height: 1.18; overflow-wrap: anywhere; cursor: pointer; }
 .fan-garden-inventory-card > .fan-garden-inventory-action { flex: none; margin-top: auto; }
 .fan-garden-inventory-action[data-action="delete"] { flex: 0 0 auto; border-color: #e1c6bc; background: #fff8f4; color: #9a5e4c; }
+.fan-garden-inventory-action[data-action="retrieve"] { border-color: #9ac4ec; background: #edf6ff; color: #2865a0; cursor: pointer; }
 .fan-garden-inventory-action:disabled { border-color: #e2e7dc; background: #f3f5f0; color: #9ba798; cursor: default; }
 .fan-garden-inventory-empty, .fan-garden-inventory-note { margin: 16px 0; color: #71816a; font-size: 13px; line-height: 1.5; text-align: center; }
 .fan-garden-inventory-note { grid-column: 1 / -1; margin: 0; }

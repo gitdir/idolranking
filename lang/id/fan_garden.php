@@ -51,6 +51,7 @@ return array (
     'inventory_hours' => 'jam',
     'inventory_placed' => 'Terpasang',
     'inventory_place' => 'Tempatkan',
+  'inventory_retrieve' => 'Ambil kembali',
     'inventory_apply_background' => 'Terapkan latar',
     'inventory_edit_unavailable' => 'Barang dapat ditempatkan saat penyuntingan kebun tersedia.',
     'edit_place' => 'Terapkan',

@@ -157,7 +157,7 @@ if (dialog) {
             dialog.close();
             document.dispatchEvent(new CustomEvent('idolranking:notify', {
                 detail: { message: result.inventory_item?.name
-                    ? `${result.inventory_item.name} ? ${form.dataset.success}` : form.dataset.success },
+                    ? `${result.inventory_item.name} ${form.dataset.success}` : form.dataset.success },
             }));
         } catch {
             error.textContent = form.dataset.error;
