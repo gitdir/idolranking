@@ -21,7 +21,7 @@ class FanGardenPreviewTest extends TestCase
         DB::table('fan_gardens')->insert(['idx' => 1, 'member_idx' => 1]);
         $sign = DB::table('fan_garden_items')->insertGetId([
             'item_code' => 'welcome-'.str_repeat('r', 32), 'product_name' => 'Welcome sign',
-            'category_code' => 'decorations', 'item_type' => 'placeable',
+            'category_code' => 'accessories', 'item_type' => 'placeable',
             'image_path' => 'images/fan-garden/seeds.webp', 'display_width' => 60,
             'display_height' => 40, 'is_active' => 1, 'welcome_enabled' => 1,
             'welcome_auto_place' => 1, 'is_on_sale' => 0, 'heart_price' => 0,
@@ -47,7 +47,7 @@ class FanGardenPreviewTest extends TestCase
         }
         $sign = DB::table('fan_garden_items')->insertGetId([
             'item_code' => 'welcome-'.str_repeat('s', 32), 'product_name' => 'Welcome sign',
-            'category_code' => 'decorations', 'item_type' => 'placeable',
+            'category_code' => 'accessories', 'item_type' => 'placeable',
             'image_path' => 'images/fan-garden/seeds.webp', 'display_width' => 60,
             'display_height' => 40, 'is_active' => 1, 'welcome_enabled' => 1,
             'welcome_auto_place' => 1, 'is_on_sale' => 0, 'heart_price' => 0,
@@ -120,7 +120,7 @@ class FanGardenPreviewTest extends TestCase
         foreach (['e', 'f'] as $letter) {
             $ids[] = DB::table('fan_garden_items')->insertGetId([
                 'item_code' => 'welcome-'.str_repeat($letter, 32), 'product_name' => 'Welcome '.$letter,
-                'category_code' => 'decorations', 'item_type' => 'placeable',
+                'category_code' => 'accessories', 'item_type' => 'placeable',
                 'image_path' => 'images/fan-garden/garden_grass_tile.webp', 'display_width' => 60,
                 'display_height' => 40, 'is_active' => 1, 'welcome_enabled' => 1,
                 'is_on_sale' => 0, 'heart_price' => 0,
@@ -155,7 +155,7 @@ class FanGardenPreviewTest extends TestCase
         ]);
         $welcome = DB::table('fan_garden_items')->insertGetId([
             'item_code' => 'welcome-'.str_repeat('c', 32), 'product_name' => 'Welcome',
-            'category_code' => 'decorations', 'item_type' => 'placeable',
+            'category_code' => 'accessories', 'item_type' => 'placeable',
             'image_path' => 'images/fan-garden/garden_grass_tile.webp', 'display_width' => 60,
             'display_height' => 40, 'is_active' => 1, 'welcome_enabled' => 1, 'is_on_sale' => 0, 'heart_price' => 0,
         ]);
@@ -184,7 +184,7 @@ class FanGardenPreviewTest extends TestCase
         DB::table('members')->insert(['idx' => 1, 'member_code' => 'adminCapacity1', 'member_level' => 10, 'is_dummy' => 0]);
         $welcome = DB::table('fan_garden_items')->insertGetId([
             'item_code' => 'welcome-'.str_repeat('d', 32), 'product_name' => 'Welcome',
-            'category_code' => 'decorations', 'item_type' => 'placeable',
+            'category_code' => 'accessories', 'item_type' => 'placeable',
             'image_path' => 'images/fan-garden/garden_grass_tile.webp', 'display_width' => 60,
             'display_height' => 40, 'is_active' => 1, 'is_on_sale' => 0, 'heart_price' => 0,
         ]);
@@ -286,7 +286,7 @@ class FanGardenPreviewTest extends TestCase
         DB::table('members')->insert(['idx' => 1, 'member_code' => 'adminCode01', 'nickname' => 'Admin', 'member_level' => 10]);
         $this->withSession(['member_idx' => 1, 'locale' => 'ja']);
         $details = [
-            'product_name' => '한국어 상품', 'category_code' => 'decorations', 'item_type' => 'placeable',
+            'product_name' => '한국어 상품', 'category_code' => 'accessories', 'item_type' => 'placeable',
             'heart_price' => 0, 'duration_mode' => 'permanent', 'appearance_weight' => 100,
             'is_flippable' => 1, 'is_rotatable' => 0, 'is_removable' => 1, 'is_deletable' => 1,
             'is_active' => 0, 'is_on_sale' => 0,
@@ -321,7 +321,7 @@ class FanGardenPreviewTest extends TestCase
         $this->database();
         DB::table('members')->insert(['idx' => 1, 'member_code' => 'welcomeAdmin1', 'nickname' => 'Admin', 'member_level' => 10]);
         $fields = [
-            'product_name' => '웰컴 장식', 'category_code' => 'decorations', 'item_type' => 'placeable',
+            'product_name' => '웰컴 장식', 'category_code' => 'accessories', 'item_type' => 'placeable',
             'heart_price' => 999, 'duration_mode' => 'days', 'duration_days' => 5,
             'is_flippable' => 1, 'is_rotatable' => 1, 'is_removable' => 1, 'is_deletable' => 1,
             'sales_limit' => 10, 'is_admin_only' => 1,
@@ -380,7 +380,7 @@ class FanGardenPreviewTest extends TestCase
         ]);
         $item = DB::table('fan_garden_items')->insertGetId([
             'item_code' => 'welcome-'.str_repeat('a', 32), 'product_name' => 'Welcome',
-            'category_code' => 'decorations', 'item_type' => 'placeable',
+            'category_code' => 'accessories', 'item_type' => 'placeable',
             'image_path' => 'images/fan-garden/garden_grass_tile.webp', 'display_width' => 60,
             'display_height' => 40, 'is_active' => 1, 'is_on_sale' => 0, 'heart_price' => 0,
         ]);
@@ -420,13 +420,13 @@ class FanGardenPreviewTest extends TestCase
         ]);
         $first = DB::table('fan_garden_items')->insertGetId([
             'item_code' => 'welcome-'.str_repeat('a', 32), 'product_name' => 'First item',
-            'category_code' => 'decorations', 'item_type' => 'placeable',
+            'category_code' => 'accessories', 'item_type' => 'placeable',
             'image_path' => 'images/fan-garden/garden_grass_tile.webp', 'display_width' => 60,
             'display_height' => 40, 'is_active' => 1, 'is_on_sale' => 0, 'heart_price' => 0,
         ]);
         $second = DB::table('fan_garden_items')->insertGetId([
             'item_code' => 'welcome-'.str_repeat('b', 32), 'product_name' => 'Second item',
-            'category_code' => 'decorations', 'item_type' => 'placeable',
+            'category_code' => 'accessories', 'item_type' => 'placeable',
             'image_path' => 'images/fan-garden/seeds.webp', 'display_width' => 30,
             'display_height' => 30, 'is_active' => 1, 'is_on_sale' => 0, 'heart_price' => 0,
         ]);
@@ -435,7 +435,7 @@ class FanGardenPreviewTest extends TestCase
         $before = app(FanGarden::class)->read(1, true)['items'][0];
         $this->assertSame('First item', $before['name']);
         $this->withSession(['member_idx' => 3])->patchJson(route('admin.welcome-items.update', $first), [
-            'product_name' => 'Edited item', 'category_code' => 'decorations', 'item_type' => 'placeable',
+            'product_name' => 'Edited item', 'category_code' => 'accessories', 'item_type' => 'placeable',
             'heart_price' => 100, 'duration_mode' => 'days', 'duration_days' => 3,
             'is_flippable' => 1, 'is_rotatable' => 1, 'is_removable' => 1, 'is_deletable' => 1,
             'is_active' => 1, 'is_on_sale' => 1,
@@ -449,13 +449,13 @@ class FanGardenPreviewTest extends TestCase
         $this->assertSame(24, $after['height']);
         $this->assertNotSame($before['image'], $after['image']);
         $third = DB::table('fan_garden_items')->insertGetId([
-            'item_code' => 'welcome-third', 'category_code' => 'decorations', 'item_type' => 'placeable',
+            'item_code' => 'welcome-third', 'category_code' => 'accessories', 'item_type' => 'placeable',
             'image_path' => 'images/fan-garden/seeds.webp', 'display_width' => 450, 'display_height' => 440,
             'is_active' => 1, 'welcome_enabled' => 1,
         ]);
         DB::table('fan_garden_items')->where('idx', $second)->update(['welcome_enabled' => 1, 'welcome_auto_place' => 1]);
         DB::table('fan_garden_items')->insert([
-            'item_code' => 'welcome-inactive', 'category_code' => 'decorations', 'item_type' => 'placeable',
+            'item_code' => 'welcome-inactive', 'category_code' => 'accessories', 'item_type' => 'placeable',
             'image_path' => 'images/fan-garden/seeds.webp', 'display_width' => 30, 'display_height' => 30,
             'is_active' => 0, 'welcome_enabled' => 1,
         ]);
@@ -1313,7 +1313,7 @@ class FanGardenPreviewTest extends TestCase
             ->assertViewHas('gardenState', function ($state) {
                 $items = collect($state['inventory'])->keyBy('id');
                 return $items->keys()->sort()->values()->all() === [10, 11, 13]
-                    && $items[10]['category'] === 'pots'
+                    && $items[10]['category'] === 'accessories'
                     && $items[10]['duration_days'] === 3
                     && !$items[10]['activated']
                     && $items[11]['duration_days'] === null;
@@ -1323,24 +1323,23 @@ class FanGardenPreviewTest extends TestCase
         $this->assertDatabaseCount('fan_garden_placements', 0);
     }
 
-    public function test_general_category_filters_translate_predefined_codes_and_keep_legacy_products_visible(): void
+    public function test_general_category_filters_use_eight_translated_codes_in_order(): void
     {
         $this->database();
         $this->editorFixtures();
         DB::table('fan_garden_items')->where('idx', 101)->update(['is_on_sale' => 1, 'is_active' => 1]);
         DB::table('fan_garden_items')->where('idx', 102)->update([
-            'category_code' => 'night_scenes', 'is_on_sale' => 1, 'is_active' => 1,
+            'category_code' => 'others', 'is_on_sale' => 1, 'is_active' => 1,
         ]);
 
         $this->withSession(['member_idx' => 1, 'locale' => 'ja'])
             ->get(route('fan-garden.show', ['member_code' => 'memberCode01']))->assertOk()
-            ->assertViewHas('shopCategories', fn ($labels) => $labels->all() === [
-                'pots' => __('fan_garden.category_pots', [], 'ja'), 'night_scenes' => 'Night Scenes',
-            ])
+            ->assertViewHas('shopCategories', fn ($labels) => array_keys($labels->all()) === config('fan_garden.product_categories')
+                && $labels['accessories'] === __('fan_garden.category_accessories', [], 'ja'))
             ->assertViewHas('inventoryCategories', fn ($labels) =>
                 $labels['furniture'] === __('fan_garden.category_furniture', [], 'ja')
-                && $labels['night_scenes'] === 'Night Scenes' && !isset($labels['flowers']));
-        $this->assertDatabaseHas('fan_garden_items', ['idx' => 102, 'category_code' => 'night_scenes']);
+                && $labels['others'] === __('fan_garden.category_others', [], 'ja') && !isset($labels['flowers']));
+        $this->assertDatabaseHas('fan_garden_items', ['idx' => 102, 'category_code' => 'others']);
     }
 
     public function test_new_owned_placement_requires_an_image_and_cannot_duplicate_an_instance(): void
@@ -1349,7 +1348,7 @@ class FanGardenPreviewTest extends TestCase
         $this->editorFixtures();
         $this->activateGarden(1);
         DB::table('fan_garden_items')->insert([
-            'idx' => 104, 'item_code' => 'test-missing-image', 'category_code' => 'decorations',
+            'idx' => 104, 'item_code' => 'test-missing-image', 'category_code' => 'accessories',
             'item_type' => 'placeable', 'image_path' => '', 'display_width' => 50, 'display_height' => 50,
         ]);
         DB::table('fan_garden_inventory')->insert([
@@ -1785,7 +1784,7 @@ class FanGardenPreviewTest extends TestCase
         ]);
         DB::table('idol_votes')->where('idol_idx', 3)->update(['heart_amount' => 175000]);
         $flowers = $this->get($index)->assertOk()->assertSee($fullBloomImage)->viewData('flowerInformation');
-        $this->assertSame('Garden rose 7/7', $flowers[3]['stage']);
+        $this->assertSame('Garden rose', $flowers[3]['stage']);
         $this->assertSame('1,750°', $flowers[3]['affection']);
         $this->assertNull($flowers[3]['next']);
         $this->assertNull($flowers[3]['progress']);
@@ -1822,7 +1821,7 @@ class FanGardenPreviewTest extends TestCase
             ['idx' => 2, 'member_code' => 'memberCode02', 'nickname' => 'Visitor', 'heart_balance' => 900],
         ]);
         DB::table('fan_garden_items')->insert([
-            ['idx' => 101, 'item_code' => 'test-pot', 'category_code' => 'pots', 'item_type' => 'placeable',
+            ['idx' => 101, 'item_code' => 'test-pot', 'category_code' => 'accessories', 'item_type' => 'placeable',
                 'image_path' => 'images/fan-garden/default-pot.webp', 'display_width' => 68, 'display_height' => 57, 'is_active' => 0],
             ['idx' => 102, 'item_code' => 'test-bg', 'category_code' => 'backgrounds', 'item_type' => 'background',
                 'image_path' => 'images/fan-garden/garden_grass_tile.webp', 'display_width' => 512, 'display_height' => 512, 'is_active' => 1],
@@ -2601,13 +2600,13 @@ class FanGardenPreviewTest extends TestCase
         DB::table('members')->insert(['idx' => 1, 'member_code' => 'productAdmin01', 'nickname' => 'Admin', 'member_level' => 10]);
         $this->withSession(['member_idx' => 1]);
         $fields = [
-            'product_name' => '장식 화분', 'category_code' => 'pots', 'item_type' => 'placeable',
+            'product_name' => '장식 화분', 'category_code' => 'accessories', 'item_type' => 'placeable',
             'heart_price' => 120, 'duration_mode' => 'days', 'duration_days' => 30,
             'is_flippable' => 1, 'is_rotatable' => 0, 'is_removable' => 1, 'is_deletable' => 1,
         ];
         $this->get(route('admin.products.index'))->assertOk()->assertViewHas('products', fn ($items) =>
             collect($items)->every(fn ($item) => in_array($item['item_type'], ['placeable', 'background'], true)));
-        foreach (['flowers', 'night_scenes', 'POTS'] as $code) {
+        foreach (['flowers', 'night_scenes', 'pots', 'POTS'] as $code) {
             $this->postJson(route('admin.products.store'), array_replace($fields, ['category_code' => $code]))
                 ->assertUnprocessable()->assertJsonValidationErrors('category_code');
         }
@@ -2634,6 +2633,12 @@ class FanGardenPreviewTest extends TestCase
             'idx' => $background, 'category_code' => 'backgrounds', 'item_type' => 'background',
             'display_width' => 900, 'display_height' => 440, 'is_flippable' => 0, 'is_rotatable' => 0,
         ]);
+        $this->patchJson(route('admin.products.update', $background), array_replace($fields, [
+            'product_name' => '장식 배경', 'category_code' => 'accessories', 'item_type' => 'background',
+        ]) + ['is_active' => 0, 'is_on_sale' => 0])->assertOk();
+        $this->assertDatabaseHas('fan_garden_items', [
+            'idx' => $background, 'category_code' => 'accessories', 'item_type' => 'background',
+        ]);
     }
 
     public function test_admin_copies_general_product_without_copying_ownership_and_keeps_shared_image(): void
@@ -2659,7 +2664,7 @@ class FanGardenPreviewTest extends TestCase
             ->assertCreated()->json('idx');
         $this->assertNotSame($source, $copy);
         $this->assertDatabaseHas('fan_garden_items', [
-            'idx' => $copy, 'product_name' => '[복사]장식 화분', 'category_code' => 'pots',
+            'idx' => $copy, 'product_name' => '[복사]장식 화분', 'category_code' => 'accessories',
             'image_path' => $path, 'display_width' => 68, 'display_height' => 57,
             'heart_price' => 250, 'duration_days' => 30, 'sales_limit' => 5, 'is_admin_only' => 1,
             'is_active' => 0, 'is_on_sale' => 0, 'welcome_enabled' => 0, 'welcome_auto_place' => 0,
@@ -2718,7 +2723,7 @@ class FanGardenPreviewTest extends TestCase
         $tall = new \Imagick;
         $tall->newImage(3, 12, 'rgba(67,103,197,0.5)', 'PNG');
         foreach ([
-            ['decorations', 'placeable', $tall, [3, 12], [80, 320]],
+            ['accessories', 'placeable', $tall, [3, 12], [80, 320]],
             ['backgrounds', 'background', $png, [16, 12], [900, 440]],
         ] as [$category, $type, $image, $pixels, $display]) {
             $idx = $this->postJson(route('admin.products.store'), [
@@ -2743,7 +2748,7 @@ class FanGardenPreviewTest extends TestCase
             ['idx' => 2, 'member_code' => 'countMember02', 'nickname' => 'Member', 'member_level' => 1],
         ]);
         DB::table('fan_garden_items')->insert([
-            ['idx' => 100, 'item_code' => 'product-count-a', 'product_name' => '소품', 'category_code' => 'decorations',
+            ['idx' => 100, 'item_code' => 'product-count-a', 'product_name' => '소품', 'category_code' => 'accessories',
                 'item_type' => 'placeable', 'image_path' => '', 'display_width' => 68, 'display_height' => 68],
             ['idx' => 101, 'item_code' => 'product-count-b', 'product_name' => '배경', 'category_code' => 'backgrounds',
                 'item_type' => 'background', 'image_path' => '', 'display_width' => 900, 'display_height' => 440],
@@ -2791,7 +2796,7 @@ class FanGardenPreviewTest extends TestCase
         $path = 'fan-garden/products/100/123e4567-e89b-12d3-a456-426614174000.webp';
         $disk->put($path, 'shared image');
         DB::table('members')->insert(['idx' => 1, 'member_code' => 'deleteAdmin01', 'nickname' => 'Admin', 'member_level' => 10]);
-        $base = ['category_code' => 'decorations', 'item_type' => 'placeable', 'image_path' => $path,
+        $base = ['category_code' => 'accessories', 'item_type' => 'placeable', 'image_path' => $path,
             'display_width' => 68, 'display_height' => 68];
         DB::table('fan_garden_items')->insert(['idx' => 100, 'item_code' => 'product-original', 'product_name' => '원본 상품'] + $base);
         DB::table('fan_garden_items')->insert(['idx' => 101, 'item_code' => 'product-copy', 'product_name' => '복사 상품'] + $base);
@@ -2832,7 +2837,7 @@ class FanGardenPreviewTest extends TestCase
 
         DB::table('fan_garden_items')->insert([
             'idx' => 200, 'item_code' => 'system-required-decoration', 'product_name' => '필수 상품',
-            'category_code' => 'decorations', 'item_type' => 'placeable', 'image_path' => '',
+            'category_code' => 'accessories', 'item_type' => 'placeable', 'image_path' => '',
             'display_width' => 68, 'display_height' => 68,
         ]);
         $this->deleteJson(route('admin.products.destroy', 200))->assertUnprocessable()

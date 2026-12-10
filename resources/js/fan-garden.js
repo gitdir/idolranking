@@ -150,7 +150,12 @@ if (edit) {
             left: left + 'px', top: top + 'px', width: right - left + 'px', height: bottom - top + 'px',
         });
         const resizeHandle = node.querySelector('[data-garden-resize]');
-        if (resizeHandle) resizeHandle.hidden = !(draft && item === selected && item.resizable);
+        if (resizeHandle) {
+            // 회전·반전된 실제 그림 경계의 오른쪽 아래에 핸들 중심을 맞춘다.
+            resizeHandle.style.left = right + 'px';
+            resizeHandle.style.top = bottom + 'px';
+            resizeHandle.hidden = !(draft && item === selected && item.resizable);
+        }
         if (draft) {
             node.tabIndex = 0;
             node.setAttribute('role', 'button');

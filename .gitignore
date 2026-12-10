@@ -221,4 +221,7 @@ Thumbs.db
 
 !/sql/patches/20261210_002_add_fan_garden_welcome_auto_placements.sql
 !/sql/patches/20261210_003_add_fan_garden_placement_scale.sql
+!/sql/patches/20261210_004_reclassify_fan_garden_products.sql
+!/sql/patches/20261210_005_add_fan_post_badge_language_code.sql
+!/sql/patches/20261210_006_remove_fan_post_badge_language_code.sql
 !/scripts/deploy/verify-fan-garden-placement-scale.php

@@ -459,7 +459,7 @@ final class FanGarden
                 'group' => $group ? $names[$group->idx]['name'] : null,
                 'duration' => trans_choice('fan_garden.flower_duration', min($days, 2), ['days' => $days]),
                 'stage' => ($placedFlowers[$flower->idx]['product_name'] ?? __('fan_garden.growth_stage_'.$stage))
-                    .' '.$stage.'/'.FanGardenGrowthSettings::MAX_STAGE,
+                    .($next === null ? '' : ' '.$stage.'/'.FanGardenGrowthSettings::MAX_STAGE),
                 'affection' => $degrees($hearts),
                 'next' => $next === null ? null : number_format($next).'°',
                 'progress' => $next === null ? null : min(100, $hearts / ($next * $rate) * 100),
@@ -1077,7 +1077,12 @@ final class FanGarden
                     return Storage::disk('public')->url($path);
                 }
             }
-            if (!str_starts_with($path, 'fan-garden/'.$item->category_code.'/')) {
+            if (($item->category_code ?? null) !== 'flowers'
+                && preg_match('~\Afan-garden/(?:pots|fences|trees|plants|furniture|buildings|animals|paths|decorations|backgrounds|seasonal|others)/~', $path) !== 1) {
+                return null;
+            }
+            if (($item->category_code ?? null) === 'flowers'
+                && !str_starts_with($path, 'fan-garden/flowers/')) {
                 return null;
             }
             return $path !== '' ? Storage::disk('public')->url($path) : null;

@@ -97,12 +97,6 @@ class FanGardenController extends Controller
         $shopItems = $gardens->shopProducts($isAdmin);
         $categoryLabels = collect(config('fan_garden.product_categories'))
             ->mapWithKeys(fn ($code) => [$code => __('fan_garden.category_'.$code)]);
-        $shopCodes = $shopItems->pluck('category')->unique();
-        $inventoryCodes = collect($gardenState['inventory'] ?? [])->pluck('category');
-        // Keep old general products filterable under their stored code until an admin maps them.
-        $legacyLabels = $shopCodes->merge($inventoryCodes)->unique()->diff($categoryLabels->keys())->sort()
-            ->mapWithKeys(fn ($code) => [$code => ucwords(str_replace(['_', '-'], ' ', $code))]);
-        $categoryLabels = $categoryLabels->union($legacyLabels);
 
         return view('fan-garden.index', [
             'member' => $member,
@@ -139,7 +133,7 @@ class FanGardenController extends Controller
             'plantTargets' => $plantTargets->mapWithKeys(fn ($target) => [$target->idx => $plantNames[$target->idx]['name']]),
             'seedImage' => $gardens->itemImage($systemItems->get('system-seed')),
             'shopItems' => $shopItems,
-            'shopCategories' => $categoryLabels->only($shopCodes->all()),
+            'shopCategories' => $categoryLabels,
             'shopBalance' => $viewer === null ? null : (int) $viewer->heart_balance,
             'seo' => [
                 'url' => $member === null ? route('fan-garden.index') : route('fan-garden.show', ['member_code' => $member->member_code]),

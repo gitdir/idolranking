@@ -51,6 +51,7 @@ if (viewport && card && information) {
 
     const paint = () => {
         const info = flowers[anchor.dataset.gardenFlower];
+        card.toggleAttribute('data-flower-complete', info.next === null);
         field('nickname').textContent = info.nickname || info.idol;
         field('duration').textContent = info.duration;
         field('idol').textContent = info.idol;

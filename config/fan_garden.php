@@ -2,17 +2,13 @@
 
 return [
     'product_categories' => [
-        'pots',
-        'fences',
-        'trees',
-        'plants',
         'furniture',
+        'accessories',
         'buildings',
         'animals',
-        'paths',
-        'decorations',
+        'plants',
         'backgrounds',
-        'seasonal',
+        'effects',
         'others',
     ],
 ];

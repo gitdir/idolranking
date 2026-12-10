@@ -29,7 +29,6 @@ final class AdminFanGardenProductController extends Controller
         $translations = Names::validate($request);
         $welcome = $request->routeIs('admin.welcome-items.*');
         $idx = DB::transaction(function () use ($data, $welcome, $translations): int {
-            $this->checkCategory($data['category_code'], $data['item_type']);
             $idx = DB::table('fan_garden_items')->insertGetId($data + [
                 'item_code' => ($welcome ? 'welcome-' : 'product-').Str::uuid()->getHex(),
                 'image_path' => '', 'display_width' => $data['item_type'] === 'background' ? FanGarden::WIDTH : 68,
@@ -128,7 +127,6 @@ final class AdminFanGardenProductController extends Controller
             if ($item->item_type !== $data['item_type']) {
                 throw ValidationException::withMessages(['item_type' => '등록한 상품의 배치 유형은 변경할 수 없습니다.']);
             }
-            $this->checkCategory($data['category_code'], $data['item_type'], $idx);
             if ($item->item_type === 'placeable' && $data['is_rotatable'] && $item->display_width > FanGarden::HEIGHT) {
                 throw ValidationException::withMessages(['is_rotatable' => '현재 표시 너비에서는 90도 회전 시 정원 높이를 넘습니다. 너비를 먼저 줄여 주세요.']);
             }
@@ -281,14 +279,6 @@ final class AdminFanGardenProductController extends Controller
         return $data;
     }
 
-    private function checkCategory(string $code, string $type, ?int $exclude = null): void
-    {
-        $existing = DB::table('fan_garden_items')->where('category_code', $code)
-            ->when($exclude, fn ($query) => $query->where('idx', '<>', $exclude))
-            ->where('item_type', '<>', $type)->exists();
-        if ($existing) throw ValidationException::withMessages(['category_code' => '같은 카테고리는 동일한 배치 유형으로 등록해 주세요.']);
-    }
-
     private function lockProduct(int $idx): object
     {
         $item = DB::table('fan_garden_items')->where('idx', $idx)
@@ -303,7 +293,7 @@ final class AdminFanGardenProductController extends Controller
         $path = (string) $item->image_path;
         if (preg_match('~\Afan-garden/products/[1-9][0-9]*/[0-9a-f-]{36}\.webp\z~D', $path)) {
             $file = Storage::disk('public')->path($path);
-        } elseif (preg_match('~\Afan-garden/'.preg_quote($item->category_code, '~').'/[a-zA-Z0-9_/-]+\.webp\z~D', $path)) {
+        } elseif (preg_match('~\Afan-garden/(?:pots|fences|trees|plants|furniture|buildings|animals|paths|decorations|backgrounds|seasonal|others)/[a-zA-Z0-9_/-]+\.webp\z~D', $path)) {
             $file = Storage::disk('public')->path($path);
         } elseif (str_starts_with($path, 'images/fan-garden/')) {
             $file = public_path($path);
