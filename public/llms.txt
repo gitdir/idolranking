@@ -9,6 +9,6 @@ Members can earn free Hearts through daily check-in and use Hearts to vote for t
 - [Idol Ranking home](https://idolranking.com): A starting point for rankings and recent Fan Posts.
 - [Idol Ranking](https://idolranking.com/ranking/idol): Monthly rankings for individual K-pop idols.
 - [Group Ranking](https://idolranking.com/ranking/group): Monthly rankings for K-pop groups.
-- [Fan Posts](https://idolranking.com/fan-posts): Public fan posts about idols and groups.
+# - [Fan Posts](https://idolranking.com/fan-posts): Public fan posts about idols and groups.
 - [Get Hearts](https://idolranking.com/get-hearts): Ways for members to earn free Hearts and use them to vote.
-- [Attendance](https://idolranking.com/attendance): Public attendance page for daily check-ins.
+# - [Attendance](https://idolranking.com/attendance): Public attendance page for daily check-ins.

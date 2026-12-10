@@ -290,11 +290,11 @@ For the 2026-12-10 Fan Garden capacity and one-time Welcome Item placement relea
 
 ```powershell
 .\scripts\deploy\rehearse-growth-settings.ps1 -Backup <dump> -MariaDbBin <11.8.9-bin> -ExpectedTables <production-count> -AppRoot <local-checkout> `
-  -PatchName 20261203_001_enable_per_item_welcome_grants.sql -AfterPatchName 20261203_002_add_welcome_item_auto_placement.sql `
-  -VerifierName verify-fan-garden-welcome-items.php
+  -PatchName 20261210_001_add_fan_garden_capacity_settings.sql,20261210_002_add_fan_garden_welcome_auto_placements.sql `
+  -ExpectedAddedTables 1 -ExpectedVersion <production-version> -VerifierName verify-fan-garden-capacity-and-welcome-placement.php
 .\scripts\deploy\deploy.ps1 -Commit <full-pushed-SHA> -BaseUrl https://idolranking.com `
-  -BeforeCodePatch 20261203_001_enable_per_item_welcome_grants.sql -AfterCodePatch 20261203_002_add_welcome_item_auto_placement.sql `
-  -SchemaVerifier verify-fan-garden-welcome-items.php -VerifiedBackup <dump>
+  -BeforeCodePatch 20261210_001_add_fan_garden_capacity_settings.sql,20261210_002_add_fan_garden_welcome_auto_placements.sql `
+  -SchemaVerifier verify-fan-garden-capacity-and-welcome-placement.php -VerifiedBackup <dump>
 ```
 
 Both columns are additive and the legacy settings remain available to the prior application. If a patch fails, leave maintenance active and verify the existing columns and ledger records before repairing the release. To run the prior code, retain applied columns and ledger entries, restore compatible code and assets, and verify them before reopening.

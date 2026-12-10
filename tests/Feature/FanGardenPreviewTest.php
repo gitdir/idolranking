@@ -922,6 +922,7 @@ class FanGardenPreviewTest extends TestCase
         DB::table('idols')->where('idx', 1)->update(['image_path' => 'storage/idol-profile.jpg']);
         DB::table('fan_posts')->insert(['idx' => 1, 'idol_idx' => 2, 'member_idx' => 1,
             'status' => 'published', 'media_type' => 'image', 'image_path' => 'storage/first-representative.jpg', 'created_at' => now()]);
+        DB::table('fan_post_likes')->insert(['fan_post_idx' => 1, 'member_idx' => 1, 'created_at' => now()]);
         $this->withSession(['member_idx' => 1])->get(route('fan-garden.show', ['member_code' => 'memberCode01']))->assertOk()
             ->assertSee('Garden Member')->assertSee('4,312')
             ->assertSee(route('member.fan-posts', ['member_code' => 'memberCode01']))

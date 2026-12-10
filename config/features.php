@@ -1,5 +1,5 @@
 <?php
 
 return [
-    'quizzes' => env('QUIZZES_ENABLED', false),
+    'quizzes' => env('QUIZZES_ENABLED', true),
 ];
