@@ -922,7 +922,6 @@ class FanGardenPreviewTest extends TestCase
         DB::table('members')->insert(['idx' => 1, 'member_code' => 'gardenOwner01', 'nickname' => 'Owner']);
         DB::table('idols')->insert(['idx' => 1, 'slug' => 'vote-target', 'name' => 'Vote Target',
             'english_name' => 'Vote Target', 'type' => 'individual', 'status' => 'active']);
-        $this->activateGarden(1);
         DB::table('idol_votes')->insert(['member_idx' => 1, 'idol_idx' => 1, 'heart_amount' => 9999]);
         $flower = DB::table('fan_garden_items')->where('item_type', 'flower')->orderBy('idx')->value('idx');
         DB::table('fan_garden_items')->where('item_type', 'flower')->where('idx', '<>', $flower)->update(['is_active' => 0]);
@@ -936,6 +935,7 @@ class FanGardenPreviewTest extends TestCase
         $plant = route('fan-garden.plant', ['member_code' => 'gardenOwner01']);
         $this->withSession(['member_idx' => 1])->get($url)->assertOk()
             ->assertSee('form="garden-plant-seed"', false)->assertDontSee('data-garden-plant-form', false)
+            ->assertDontSee('data-garden-edit', false)
             ->assertViewHas('topVoted', fn ($rows) => !$rows[0]['affection']['can_plant']);
         $this->postJson($plant, ['idol_idx' => 1])->assertUnprocessable();
         DB::table('idol_votes')->where('member_idx', 1)->update(['heart_amount' => 10000]);

@@ -361,7 +361,6 @@ final class FanGarden
                 ->where('member_level', '>', 0)->where('is_dummy', 0)->whereNull('deleted_at')->lockForUpdate()->first(['idx', 'member_level']);
             abort_unless($owner, 403);
             $isAdmin = (int) $owner->member_level === 10;
-            abort_unless($this->canEdit($owner, $isAdmin), 403);
             $garden = DB::table('fan_gardens')->where('member_idx', $ownerIdx)->lockForUpdate()->first();
             $flowers = $this->flowers($garden?->idx);
             // 회원 행 잠금 아래에서 모든 꽃과 일반 소품 배치를 함께 센다.

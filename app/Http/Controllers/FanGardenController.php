@@ -73,8 +73,11 @@ class FanGardenController extends Controller
         $gardenState = $ownerIdx !== null
             ? $gardens->read((int) $ownerIdx, $canEdit, $canManageGarden) : ['items' => [], 'background' => null];
         $canTestPlanting = $isAdmin && $isOwner;
-        $canPlant = $isOwner && $canEdit;
-        $plantTargets = $canTestPlanting && $gardenState['active_flower_count'] < FanGarden::MAX_FLOWERS
+        $canPlant = $isOwner && (int) $viewer->is_dummy === 0;
+        $activeFlowerCount = $canPlant ? ($gardenState['active_flower_count'] ?? DB::table('fan_garden_flowers as flower')
+            ->join('fan_gardens as garden', 'garden.idx', '=', 'flower.garden_idx')
+            ->where('garden.member_idx', $ownerIdx)->whereNull('flower.deleted_at')->count()) : 0;
+        $plantTargets = $canTestPlanting && $activeFlowerCount < FanGarden::MAX_FLOWERS
             ? $gardens->plantTargets((int) $member->idx) : collect();
         $plantNames = $localizations->resolveMany($plantTargets);
         $systemItems = $gardens->systemItems($isAdmin);
@@ -83,7 +86,7 @@ class FanGardenController extends Controller
             $rows = $gardens->topAffectionTargets((int) $ownerIdx);
             $names = $localizations->resolveMany($rows);
             $images = $ranking->representativeImageUrls($rows->pluck('idx')->all(), ...BusinessTime::month());
-            $canPlantTarget = $canPlant && $gardenState['active_flower_count'] < FanGarden::MAX_FLOWERS;
+            $canPlantTarget = $canPlant && $activeFlowerCount < FanGarden::MAX_FLOWERS;
             $topVoted = $rows->map(fn (object $row): array => [
                 'idx' => (int) $row->idx,
                 'name' => $names[$row->idx]['name'],
@@ -180,7 +183,7 @@ class FanGardenController extends Controller
         abort_unless($viewer, 403);
         $owner = $this->owner($member_code);
         abort_unless((int) $owner->idx === (int) $viewer->idx, 403);
-        abort_unless((int) $viewer->is_dummy === 0 && $gardens->canEdit($owner, $this->isAdmin($viewer)), 403);
+        abort_unless((int) $viewer->is_dummy === 0, 403);
         $data = $request->validate(['idol_idx' => ['required', 'integer', 'min:1']]);
         $gardens->plant((int) $viewer->idx, (int) $data['idol_idx']);
 
