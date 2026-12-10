@@ -286,6 +286,8 @@ For Fan Garden 004/005, run `rehearse-fan-garden.ps1 -Backup <dump> -MariaDbBin 
 
 For per-item Welcome Item grants and placement, rehearse both patches on the verified production backup with the matching MariaDB version, then deploy the exact pushed commit:
 
+For the 2026-12-10 Fan Garden capacity and one-time Welcome Item placement release, verify the current production MariaDB version and base table count rather than relying on older observations. Rehearse the verified native backup with `rehearse-growth-settings.ps1`, passing both `20261210_001_add_fan_garden_capacity_settings.sql` and `20261210_002_add_fan_garden_welcome_auto_placements.sql` in `-PatchName`, `-ExpectedAddedTables 1`, the actual `-ExpectedVersion`, and `-VerifierName verify-fan-garden-capacity-and-welcome-placement.php`. Deploy the exact pushed SHA with both filenames in `-BeforeCodePatch`, the same verifier in `-SchemaVerifier`, and that rehearsal's `-VerifiedBackup`. Both patches must complete under the coordinated lock before the new code runs. The patches add settings and an empty marker table; they do not backfill or alter existing gardens.
+
 ```powershell
 .\scripts\deploy\rehearse-growth-settings.ps1 -Backup <dump> -MariaDbBin <11.8.9-bin> -ExpectedTables <production-count> -AppRoot <local-checkout> `
   -PatchName 20261203_001_enable_per_item_welcome_grants.sql -AfterPatchName 20261203_002_add_welcome_item_auto_placement.sql `

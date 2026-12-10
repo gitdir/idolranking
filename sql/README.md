@@ -1,3 +1,5 @@
+`20261210_001_add_fan_garden_capacity_settings.sql` adds default placement (50) and inventory (100) limits to `site_settings`. Existing items remain unchanged. Apply before the code release and clear the settings cache.
+
 # SQL deployment
 
 SQL files are the source of truth for database deployment. Laravel migrations and Eloquent are not used for schema management.
@@ -234,3 +236,5 @@ Patch 20261205_002_upgrade_attendance_mission_rewards.sql follows 20261205_001. 
 Apply 20261205_004_simplify_weekly_missions.sql after the recorded 20261205_003_add_weekly_mission_settings.sql on existing databases. It removes the two retired settings and sets the enabled defaults to five voting days, 20 Fan Post likes, 100 Hearts per mission, and a 100-Heart completion bonus. The mission rows use daily_limit for the weekly target, and weekly_mission_bonus.is_enabled controls the feature. Fresh installation seeds already contain the final settings.
 
 Patch "20261205_005_add_idol_sns_account_metadata.sql" adds nullable idol SNS account metadata keyed by normalized account identity. Existing SNS URLs stay in their original ordered array and are treated as common unless a country is supplied. Apply the additive patch before enabling the metadata editor and collectors.
+
+- `20261210_002_add_fan_garden_welcome_auto_placements.sql`: records successful one-time automatic Welcome Item placement per garden and item. Apply after `20261210_001` with the existing patch runner before using the updated application code.

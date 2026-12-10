@@ -1,5 +1,3 @@
-import { placementArea } from './fan-garden-area';
-
 async function loadImage(url, fallback) {
     const image = new Image();
     image.crossOrigin = 'anonymous';
@@ -45,10 +43,14 @@ function drawPlot(context, plot) {
 }
 
 async function exportGarden(scene) {
+    const viewport = scene.closest('[data-garden-viewport]');
+    const width = viewport.clientWidth;
+    const height = viewport.clientHeight;
+    const transform = new DOMMatrixReadOnly(getComputedStyle(scene).transform);
+    const resolution = 3;
     const canvas = document.createElement('canvas');
-    const area = placementArea(scene);
-    canvas.width = area.maxX - area.minX;
-    canvas.height = area.maxY - area.minY;
+    canvas.width = Math.round(width * resolution);
+    canvas.height = Math.round(height * resolution);
     const context = canvas.getContext('2d');
     const background = scene.querySelector('.fan-garden-background');
     const style = getComputedStyle(background);
@@ -61,26 +63,20 @@ async function exportGarden(scene) {
 
     context.fillStyle = style.backgroundColor;
     context.fillRect(0, 0, canvas.width, canvas.height);
-    for (let y = 0; y < canvas.height; y += tileHeight) {
-        for (let x = 0; x < canvas.width; x += tileWidth) {
+    // 화면에 보이는 장면의 변환을 그대로 적용하고 캔버스 경계에서 잘라낸다.
+    context.setTransform(resolution * transform.a, resolution * transform.b,
+        resolution * transform.c, resolution * transform.d,
+        resolution * transform.e, resolution * transform.f);
+    const left = -transform.e / transform.a;
+    const top = -transform.f / transform.d;
+    const right = (width - transform.e) / transform.a;
+    const bottom = (height - transform.f) / transform.d;
+    for (let y = Math.floor(top / tileHeight) * tileHeight; y < bottom; y += tileHeight) {
+        for (let x = Math.floor(left / tileWidth) * tileWidth; x < right; x += tileWidth) {
             context.drawImage(tile, x, y, tileWidth, tileHeight);
         }
     }
-    context.translate(-area.minX, -area.minY);
     plots.filter(Boolean).sort((a, b) => a.layer - b.layer).forEach(plot => drawPlot(context, plot));
-
-    context.resetTransform();
-    const crown = document.querySelector('.brand-crown');
-    if (crown) {
-        const svg = new XMLSerializer().serializeToString(crown);
-        const logo = await loadImage('data:image/svg+xml,' + encodeURIComponent(svg));
-        context.drawImage(logo, canvas.width - 156, canvas.height - 38, 28, 24);
-    }
-    context.fillStyle = '#19254a';
-    context.font = 'bold 14px sans-serif';
-    context.fillText('IDOL RANKING', canvas.width - 122, canvas.height - 27);
-    context.font = '11px sans-serif';
-    context.fillText('idolranking.com', canvas.width - 122, canvas.height - 13);
 
     return new Promise((resolve, reject) => {
         canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('PNG export failed')), 'image/png');

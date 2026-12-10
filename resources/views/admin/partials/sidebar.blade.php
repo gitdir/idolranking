@@ -24,13 +24,14 @@
             ['admin.activity-logs.index', '관리자 활동 로그'],
             ['admin.ip-access.index', 'IP 접근 제한'],
         ]],
-        ['admin.seed-products.index', '상품관리', 'document', [], [
+        ['admin.seed-products.index', '팬가든 관리', 'document', [], [
             ['admin.seed-products.index', '씨앗 상품 관리'],
             ['admin.flower-products.index', '꽃 상품 관리'],
             ['admin.growth-settings.edit', '성장단계 관리'],
             ['admin.products.index', '일반 상품 관리'],
             ['admin.welcome-items.index', '웰컴 아이템 관리'],
             ['admin.fan-garden-sales.index', '판매 내역'],
+            ['admin.fan-garden-settings.edit', '팬가든 설정'],
         ]],
         ['admin.settings.edit', '환경설정', 'settings', ['section' => 'general']],
     ];
@@ -54,7 +55,7 @@
         'admin.activity-logs.index' => ['admin.activity-logs.*'],
         'admin.settings.edit' => ['admin.settings.*'],
         'admin.flower-products.index' => ['admin.flower-products.*'],
-        'admin.seed-products.index' => ['admin.seed-products.*', 'admin.flower-products.*', 'admin.growth-settings.*', 'admin.products.*', 'admin.welcome-items.*', 'admin.fan-garden-sales.*'],
+        'admin.seed-products.index' => ['admin.seed-products.*', 'admin.flower-products.*', 'admin.growth-settings.*', 'admin.products.*', 'admin.welcome-items.*', 'admin.fan-garden-sales.*', 'admin.fan-garden-settings.*'],
         'admin.products.index' => ['admin.products.*'],
         'admin.welcome-items.index' => ['admin.welcome-items.*'],
     ];

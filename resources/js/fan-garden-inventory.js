@@ -7,6 +7,7 @@ if (dialog) {
     const filters = dialog.querySelector('[data-garden-inventory-filters]');
     const grid = dialog.querySelector('[data-garden-inventory-grid]');
     const empty = dialog.querySelector('[data-garden-inventory-empty]');
+    const capacity = dialog.querySelector('[data-garden-inventory-capacity]');
     const canPlace = dialog.dataset.canPlace === 'true';
     let state = JSON.parse(garden.querySelector('[data-garden-state]').textContent);
     let category = 'all';
@@ -57,6 +58,9 @@ if (dialog) {
     }
 
     function render() {
+        const limit = Number(capacity.dataset.limit);
+        capacity.textContent = `(${state.inventory_count}/${limit})`;
+        capacity.dataset.full = String(state.inventory_count >= limit);
         renderFilters();
         grid.replaceChildren();
         const items = selectedItems().filter(item => !deleted(item.id) && !expired(item)
@@ -130,6 +134,7 @@ if (dialog) {
     });
     garden.addEventListener('garden:inventory-purchase', event => {
         if (canPlace) return; // The editor owns the inventory state for editable gardens.
+        if (!state.inventory.some(item => item.id === event.detail.id)) state.inventory_count++;
         state.inventory = state.inventory.filter(item => item.id !== event.detail.id).concat(event.detail);
         if (dialog.open) render();
     });

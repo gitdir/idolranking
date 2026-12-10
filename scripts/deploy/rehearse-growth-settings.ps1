@@ -4,6 +4,7 @@ param(
     [Parameter(Mandatory = $true)][string]$MariaDbBin,
     [Parameter(Mandatory = $true)][int]$ExpectedTables,
     [int]$ExpectedAddedTables = 0,
+    [string]$ExpectedVersion = '11.8.9',
     [Parameter(Mandatory = $true)][string]$AppRoot,
     [ValidatePattern('^\d{8}_\d{3}_[a-z0-9_]+\.sql$')][string[]]$PatchName = @('20261202_003_manage_fan_garden_growth_settings.sql'),
     [ValidatePattern('^\d{8}_\d{3}_[a-z0-9_]+\.sql$')][string]$AfterPatchName,
@@ -92,7 +93,7 @@ try {
         if ($LASTEXITCODE -eq 0 -and $version) { break }
         Start-Sleep -Milliseconds 500
     }
-    if ($version -notmatch '^11\.8\.9-MariaDB') { throw 'Expected isolated MariaDB 11.8.9.' }
+    if (-not $version.StartsWith($ExpectedVersion + '-MariaDB')) { throw "Expected isolated MariaDB $ExpectedVersion." }
     Invoke-RehearsalQuery "SET PASSWORD = PASSWORD('$($cfg.DB_PASSWORD)');"
     $env:MYSQL_PWD = $cfg.DB_PASSWORD
     Invoke-RehearsalQuery "CREATE DATABASE $($cfg.DB_DATABASE) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"

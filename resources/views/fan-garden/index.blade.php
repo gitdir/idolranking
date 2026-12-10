@@ -43,7 +43,7 @@
             <script type="application/json" data-garden-state>@json($gardenState)</script>
             <dialog id="garden-inventory-dialog" class="fan-garden-inventory-dialog" data-garden-inventory-dialog data-can-place="{{ $canEdit ? 'true' : 'false' }}" aria-labelledby="garden-inventory-title">
                 <div class="fan-garden-inventory-header">
-                    <h2 id="garden-inventory-title">{{ __('fan_garden.inventory') }}</h2>
+                    <h2 id="garden-inventory-title">{{ __('fan_garden.inventory') }} <small class="fan-garden-inventory-capacity" data-garden-inventory-capacity data-limit="{{ \App\Support\FanGardenCapacity::inventory() }}" data-full="{{ $gardenState['inventory_count'] >= \App\Support\FanGardenCapacity::inventory() ? 'true' : 'false' }}">({{ $gardenState['inventory_count'] }}/{{ \App\Support\FanGardenCapacity::inventory() }})</small></h2>
                     <button type="button" data-garden-inventory-close aria-label="{{ __('fan_garden.inventory_close') }}">×</button>
                 </div>
                 <div class="fan-garden-inventory-filters" data-garden-inventory-filters role="group" aria-label="{{ __('fan_garden.inventory_categories') }}"></div>

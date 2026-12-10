@@ -326,6 +326,8 @@ foreach ([
 
 Route::prefix('admin')->name('admin.')->middleware(RequireAdmin::class)->group(function () {
     Route::get('/fan-garden-sales', \App\Http\Controllers\Admin\FanGardenSalesController::class)->name('fan-garden-sales.index');
+    Route::get('/fan-garden-settings', [\App\Http\Controllers\AdminFanGardenSettingsController::class, 'edit'])->name('fan-garden-settings.edit');
+    Route::put('/fan-garden-settings', [\App\Http\Controllers\AdminFanGardenSettingsController::class, 'update'])->name('fan-garden-settings.update');
     Route::post('/fan-garden-sales/{idx}/refund', [\App\Http\Controllers\Admin\FanGardenSalesController::class, 'refund'])->whereNumber('idx')->name('fan-garden-sales.refund');
     Route::post('/garden-product-translations', \App\Http\Controllers\AdminFanGardenProductTranslationController::class)
         ->middleware('throttle:garden-product-translations')->name('garden-product-translations.generate');

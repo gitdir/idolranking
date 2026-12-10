@@ -9,7 +9,9 @@ INSERT INTO site_settings (setting_key, setting_value) VALUES
 ('fan_garden_stage_4_degrees', '400'),
 ('fan_garden_stage_5_degrees', '700'),
 ('fan_garden_stage_6_degrees', '1000'),
-('fan_garden_stage_7_degrees', '1500');
+('fan_garden_stage_7_degrees', '1500'),
+('fan_garden_max_placed_items', '50'),
+('fan_garden_max_inventory_items', '100');
 
 INSERT INTO heart_reward_settings (action_code, action_name, heart_amount, daily_limit, is_enabled) VALUES
 ('comment_create', '댓글 작성', 10, 20, 1),

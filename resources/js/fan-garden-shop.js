@@ -1,6 +1,7 @@
 const shop = document.querySelector('#garden-shop');
 const filters = shop?.querySelector('[data-shop-filters]');
 const grid = shop?.querySelector('[data-shop-grid]');
+const sort = shop?.querySelector('[data-shop-sort]');
 let stockVersion = 0;
 let purchasing = false;
 
@@ -18,6 +19,20 @@ function updateStock(card, stock) {
 }
 
 if (grid) {
+    const cards = [...grid.children];
+    const newest = (a, b) => b.dataset.shopRelease.localeCompare(a.dataset.shopRelease)
+        || Number(b.dataset.shopItem) - Number(a.dataset.shopItem);
+    const sortCards = () => {
+        const ordered = [...cards].sort((a, b) => {
+            if (sort.value === 'release') return newest(a, b);
+            const difference = Number(a.dataset.shopPrice) - Number(b.dataset.shopPrice);
+            return (sort.value === 'price_asc' ? difference : -difference) || newest(a, b);
+        });
+        grid.append(...ordered);
+        grid.scrollTop = 0;
+    };
+    sort.addEventListener('change', sortCards);
+    sortCards();
     let visible = false;
     let refreshing = false;
     const refreshStock = async () => {
@@ -134,8 +149,10 @@ if (dialog) {
             for (const balance of document.querySelectorAll('[data-member-heart-balance]')) {
                 balance.textContent = result.balance.toLocaleString(document.documentElement.lang);
             }
-            if (result.inventory_item && garden.querySelector('[data-garden-inventory-dialog]') && shop.dataset.ownGarden === 'true') {
-                garden.dispatchEvent(new CustomEvent('garden:inventory-purchase', { detail: result.inventory_item }));
+            if (garden.querySelector('[data-garden-inventory-dialog]') && shop.dataset.ownGarden === 'true') {
+                for (const owned of result.inventory_items ?? (result.inventory_item ? [result.inventory_item] : [])) {
+                    garden.dispatchEvent(new CustomEvent('garden:inventory-purchase', { detail: owned }));
+                }
             }
             dialog.close();
             document.dispatchEvent(new CustomEvent('idolranking:notify', {

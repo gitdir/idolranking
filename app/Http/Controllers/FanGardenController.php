@@ -167,11 +167,12 @@ class FanGardenController extends Controller
             'price' => ['required', 'integer', 'min:0'],
             'duration_days' => ['present', 'nullable', 'integer', 'between:1,65535'],
             'request_key' => ['required', 'regex:/\A[0-9a-f]{32}\z/'],
+            'quantity' => ['sometimes', 'integer', 'min:1', 'max:100'],
         ]);
 
-        return response()->json($gardens->purchase(
+        return response()->json($gardens->purchaseQuantity(
             (int) $viewer->idx, (int) $data['item_id'], (int) $data['price'],
-            $data['duration_days'] === null ? null : (int) $data['duration_days'], $data['request_key'],
+            $data['duration_days'] === null ? null : (int) $data['duration_days'], $data['request_key'], (int) ($data['quantity'] ?? 1),
         ));
     }
 

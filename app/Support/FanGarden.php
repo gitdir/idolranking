@@ -22,8 +22,9 @@ final class FanGarden
     public static function createDefault(int $memberIdx): void
     {
         DB::transaction(function () use ($memberIdx): void {
+            $now = now('UTC');
             $created = DB::table('fan_gardens')->insertOrIgnore([
-                'member_idx' => $memberIdx, 'created_at' => now('UTC'), 'updated_at' => now('UTC'),
+                'member_idx' => $memberIdx, 'created_at' => $now, 'updated_at' => $now,
             ]);
             if ($created) {
                 self::grantWelcomeItems($memberIdx);
@@ -56,18 +57,53 @@ final class FanGarden
                 return 0;
             }
 
-            $items = self::pendingWelcomeItems('members.idx')->crossJoin('members')
-                ->where('members.idx', $memberIdx)->orderBy('item.sort_order')->orderBy('item.idx')->get(['item.*']);
-            $canPlace = $garden->background_inventory_idx === null
-                && DB::table('fan_garden_placements')->where('garden_idx', $garden->idx)->doesntExist();
+            $items = DB::table('fan_garden_items as item')->where('item.item_type', 'placeable')
+                ->whereNull('item.deleted_at')->where('item.item_code', 'like', 'welcome-%')
+                ->where('item.is_active', 1)->where('item.welcome_enabled', 1)
+                ->where('item.is_on_sale', 0)->whereNull('item.duration_days')
+                ->where('item.image_path', '<>', '')
+                ->whereBetween('item.display_width', [1, self::WIDTH])
+                ->whereBetween('item.display_height', [1, self::HEIGHT])
+                ->orderBy('item.sort_order')->orderBy('item.idx')->get(['item.*']);
+            // 과거 배치가 삭제되어도 리비전과 사용 이력을 확인해 빈 정원을 초기 상태로 오인하지 않는다.
+            $canPlace = (int) $garden->revision === 0 && $garden->title === null
+                && $garden->background_inventory_idx === null
+                && (string) $garden->created_at === (string) $garden->updated_at
+                && DB::table('fan_garden_placements')->where('garden_idx', $garden->idx)->doesntExist()
+                && DB::table('fan_garden_flowers')->where('garden_idx', $garden->idx)->doesntExist();
             $center = $items->where('welcome_auto_place', 1)->count() === 1;
             $placed = [];
+            $granted = 0;
             $now = now('UTC');
             foreach ($items as $item) {
-                $inventoryIdx = self::recordWelcomeGrant($memberIdx, (int) $item->idx);
+                $itemIdx = (int) $item->idx;
+                $history = DB::table('fan_garden_item_transactions')->where('member_idx', $memberIdx)
+                    ->where('item_idx', $itemIdx);
+                $welcomeGranted = (clone $history)->where('transaction_type', 'acquire')
+                    ->where('acquisition_reason', 'welcome')->exists();
+                $owned = DB::table('fan_garden_inventory')->where('member_idx', $memberIdx)
+                    ->where('item_idx', $itemIdx)->orderBy('idx')->get();
+                $inventory = $owned->first(fn ($row) => $row->deleted_at === null
+                    && $row->expired_at === null && ($row->expires_at === null || $row->expires_at > $now));
+                // 삭제·만료 기록이 있으면 재지급하지 않는다. 기존 소유품은 그대로 재사용한다.
+                if (!$inventory && ($welcomeGranted || $owned->isNotEmpty() || (clone $history)->exists())) {
+                    continue;
+                }
+                $inventoryIdx = $inventory ? (int) $inventory->idx
+                    : self::recordWelcomeGrant($memberIdx, $itemIdx);
+                if ($inventoryIdx === null) {
+                    continue;
+                }
+                if (!$inventory) {
+                    $granted++;
+                }
                 $width = (int) $item->display_width;
                 $height = (int) $item->display_height;
-                $position = $canPlace && $item->welcome_auto_place
+                $alreadyPlaced = DB::table('fan_garden_welcome_auto_placements')
+                    ->where('garden_idx', $garden->idx)->where('item_idx', $itemIdx)->exists();
+                $position = $canPlace && $item->welcome_auto_place && !$alreadyPlaced
+                    && (!$inventory || $inventory->activated_at === null)
+                    && count($placed) < FanGardenCapacity::placed()
                     ? self::welcomePosition($width, $height, $placed, $center) : null;
                 if ($position === null) {
                     continue;
@@ -79,6 +115,10 @@ final class FanGarden
                     'flip_x' => 0, 'rotation_angle' => 0, 'z_index' => count($placed),
                     'created_at' => $now, 'updated_at' => $now,
                 ]);
+                DB::table('fan_garden_welcome_auto_placements')->insert([
+                    'garden_idx' => $garden->idx, 'item_idx' => $itemIdx,
+                    'inventory_idx' => $inventoryIdx, 'placed_at' => $now,
+                ]);
                 $placed[] = [$left, $top, $left + $width, $top + $height];
                 DB::table('fan_garden_inventory')->where('idx', $inventoryIdx)->update(['activated_at' => $now]);
             }
@@ -86,7 +126,7 @@ final class FanGarden
                 DB::table('fan_gardens')->where('idx', $garden->idx)
                     ->update(['revision' => DB::raw('revision + 1'), 'updated_at' => $now]);
             }
-            return $items->count();
+            return $granted;
         });
     }
 
@@ -118,10 +158,15 @@ final class FanGarden
         return null;
     }
 
-    // The caller owns the transaction so inventory and its acquisition history commit together.
-    public static function recordWelcomeGrant(int $memberIdx, int $itemIdx, ?int $adminIdx = null): int
+    // 호출자는 회원 행 잠금과 트랜잭션을 보유한다. 자리가 없으면 이력 없이 건너뛰어 재시도할 수 있다.
+    public static function recordWelcomeGrant(int $memberIdx, int $itemIdx, ?int $adminIdx = null): ?int
     {
         $now = now('UTC');
+        $ownedCount = self::availableInventory(DB::table('fan_garden_inventory as inv')
+            ->where('inv.member_idx', $memberIdx), $now)->count();
+        if ($ownedCount >= FanGardenCapacity::inventory()) {
+            return null;
+        }
         $inventoryIdx = DB::table('fan_garden_inventory')->insertGetId([
             'member_idx' => $memberIdx, 'item_idx' => $itemIdx, 'acquisition_type' => 'welcome',
             'duration_days' => null, 'acquired_at' => $now,
@@ -314,6 +359,11 @@ final class FanGarden
             abort_unless($owner, 403);
             $garden = DB::table('fan_gardens')->where('member_idx', $ownerIdx)->lockForUpdate()->first();
             $flowers = $this->flowers($garden?->idx);
+            // 회원 행 잠금 아래에서 모든 꽃과 일반 소품 배치를 함께 센다.
+            $placedCount = $garden ? DB::table('fan_garden_placements')->where('garden_idx', $garden->idx)->count() : 0;
+            if ($placedCount >= FanGardenCapacity::placed()) {
+                throw ValidationException::withMessages(['idol_idx' => __('fan_garden.placement_full', ['limit' => FanGardenCapacity::placed()])]);
+            }
             $target = $this->eligibleTargets($ownerIdx)->where('idx', $idolIdx)->lockForUpdate()->first(['name', 'english_name']);
             if (!$target || $flowers->count() >= self::MAX_FLOWERS) {
                 throw ValidationException::withMessages(['idol_idx' => __('fan_garden.plant_unavailable')]);
@@ -443,7 +493,7 @@ final class FanGarden
         $newSince = $now->subDays(7);
 
         return $this->saleProducts($this->localizedItems(), $includeAdminOnly)
-            ->orderBy('item.sort_order')->orderBy('item.idx')
+            ->orderByDesc('item.created_at')->orderByDesc('item.idx')
             ->select(['item.*', DB::raw('COALESCE('.FanGardenProductNames::expression().', item.item_code) AS name')])
             ->selectSub($this->limitedSalesCount(), 'sold_quantity')
             ->get()
@@ -453,6 +503,7 @@ final class FanGarden
                     && CarbonImmutable::parse($item->created_at, 'UTC')->lessThanOrEqualTo($now),
                 'id' => (int) $item->idx, 'category' => $item->category_code, 'name' => $item->name,
                 'image' => $this->image($item), 'price' => (int) $item->heart_price,
+                'released_at' => (string) $item->created_at,
                 'duration_days' => $item->duration_days === null ? null : (int) $item->duration_days,
             ] + $this->stock($item))->filter(fn ($item) => $item['image'] !== null)->values();
     }
@@ -538,6 +589,10 @@ final class FanGarden
                 if ($limited && $sold >= $item->sales_limit) {
                     abort(response()->json(['message' => __('fan_garden.shop_sold_out_error'), 'stock' => $this->stock($item, $sold)], 409));
                 }
+                // 구매 수량은 현재 한 건당 한 개이며, 같은 회원의 구매는 회원 행 잠금으로 직렬화한다.
+                $ownedCount = self::availableInventory(DB::table('fan_garden_inventory as inv')
+                    ->where('inv.member_idx', $memberIdx), now('UTC'))->count();
+                abort_if($ownedCount >= FanGardenCapacity::inventory(), 422, __('fan_garden.inventory_full'));
                 abort_if($balance < $price, 422, __('fan_garden.shop_shortage'));
 
                 $now = now('UTC');
@@ -570,6 +625,36 @@ final class FanGarden
 
             $owned = $this->inventory($memberIdx, ids: [$inventoryIdx])->get($inventoryIdx);
             return ['balance' => $balance, 'inventory_item' => $owned ? $this->inventoryDisplay($owned) : null, 'stock' => $stock];
+        }, 3);
+    }
+
+    public function purchaseQuantity(int $memberIdx, int $itemIdx, int $quotedPrice, ?int $quotedDuration, string $requestKey, int $quantity): array
+    {
+        if ($quantity === 1) {
+            return $this->purchase($memberIdx, $itemIdx, $quotedPrice, $quotedDuration, $requestKey);
+        }
+
+        return DB::transaction(function () use ($memberIdx, $itemIdx, $quotedPrice, $quotedDuration, $requestKey, $quantity): array {
+            // 같은 회원의 모든 구매를 직렬화하고 수량 전체를 결제 전에 검사한다.
+            $member = DB::table('members')->where('idx', $memberIdx)->lockForUpdate()->first(['idx']);
+            abort_unless($member, 401, __('ui.sign_in'));
+            $keys = [];
+            for ($i = 0; $i < $quantity; $i++) {
+                $keys[] = hash('sha256', $requestKey.':'.$quantity.':'.$i);
+            }
+            $operations = array_map(fn ($key) => 'fan_garden:purchase:'.$memberIdx.':'.$key, $keys);
+            $alreadyPurchased = DB::table('fan_garden_item_transactions')->whereIn('operation_key', $operations)->count();
+            $owned = self::availableInventory(DB::table('fan_garden_inventory as inv')
+                ->where('inv.member_idx', $memberIdx), now('UTC'))->count();
+            abort_if($owned + $quantity - $alreadyPurchased > FanGardenCapacity::inventory(), 422, __('fan_garden.inventory_full'));
+
+            $results = [];
+            foreach ($keys as $key) {
+                $results[] = $this->purchase($memberIdx, $itemIdx, $quotedPrice, $quotedDuration, $key);
+            }
+            $last = end($results);
+
+            return $last + ['inventory_items' => array_values(array_filter(array_column($results, 'inventory_item')))];
         }, 3);
     }
 
@@ -619,6 +704,7 @@ final class FanGarden
         // 소유품 목록은 정원 소유자 또는 실제 관리자에게만 응답한다.
         if ($editable || $inventoryVisible) {
             $state['background_id'] = $background ? (int) $garden->background_inventory_idx : null;
+            $state['inventory_count'] = $inventory->count();
             $state['inventory'] = $inventory->filter(fn ($item) => in_array($item->item_type, ['placeable', 'background'], true))
                     ->map(fn ($item) => $this->inventoryDisplay($item))->values()->all();
         }
@@ -740,6 +826,11 @@ final class FanGarden
                 ];
             }
             $removed = $existing->except(array_keys($rows));
+            // 한도 축소 전에 있던 배치는 보존하고 새 배치로 개수가 늘어날 때만 거부한다.
+            $placedLimit = FanGardenCapacity::placed();
+            if (count($rows) > $placedLimit && count($rows) > $existing->count()) {
+                throw ValidationException::withMessages(['items' => __('fan_garden.placement_full', ['limit' => $placedLimit])]);
+            }
             if ($existing->only(array_keys($rows))->keys()->all() === array_keys($rows)) {
                 foreach ($rows as $key => &$row) {
                     $row['z_index'] = (int) $existing[$key]->z_index;

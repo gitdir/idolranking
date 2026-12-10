@@ -230,13 +230,15 @@ final class AdminFanGardenProductController extends Controller
     public function testWelcomeGrant(Request $request, int $idx)
     {
         $actor = $request->attributes->get('currentMember');
-        $inventoryIdx = DB::transaction(function () use ($idx, $actor): int {
+        $inventoryIdx = DB::transaction(function () use ($idx, $actor): ?int {
             $admin = FanGarden::accessibleMembers()->where('members.idx', $actor->idx)->lockForUpdate()->first();
             abort_unless(FanGarden::isAdmin($admin), 403);
             $this->lockProduct($idx);
 
             return FanGarden::recordWelcomeGrant((int) $admin->idx, $idx, (int) $admin->idx);
         });
+
+        abort_if($inventoryIdx === null, 422, __('fan_garden.inventory_full'));
 
         return response()->json(['inventory_idx' => $inventoryIdx], 201);
     }

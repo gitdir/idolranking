@@ -67,7 +67,10 @@ if (edit) {
     const purchasesDuringSave = new Map();
 
     function addPurchase(target, item) {
-        if (!target.inventory.some(existing => existing.id === item.id)) target.inventory.push(item);
+        if (!target.inventory.some(existing => existing.id === item.id)) {
+            target.inventory.push(item);
+            target.inventory_count++;
+        }
     }
 
     garden.addEventListener('garden:inventory-purchase', event => {
@@ -291,7 +294,9 @@ if (edit) {
                     delete_items: draft.delete_items, delete_flowers: draft.delete_flowers }),
             });
             if (!response.ok) {
-                error.textContent = response.status === 409 ? actions.dataset.conflict : actions.dataset.invalid;
+                const result = response.status === 422 ? await response.json() : null;
+                error.textContent = response.status === 409 ? actions.dataset.conflict
+                    : result?.errors?.items?.[0] ?? actions.dataset.invalid;
                 error.hidden = false;
                 return;
             }

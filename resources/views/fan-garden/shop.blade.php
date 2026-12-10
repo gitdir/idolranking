@@ -4,19 +4,25 @@
     <div class="fan-garden-shop-header">
         <h2 id="garden-shop-title">{{ __('fan_garden.garden_shop') }}</h2>
         @if ($shopItems->isNotEmpty())
-            <div class="fan-garden-inventory-filters" data-shop-filters role="group" aria-label="{{ __('fan_garden.shop_categories') }}">
-                <button type="button" class="is-active" aria-pressed="true" data-shop-filter="">{{ __('fan_garden.category_all') }}</button>
-                @foreach ($shopCategories as $code => $label)
-                    <button type="button" aria-pressed="false" data-shop-filter="{{ $code }}">{{ $label }}</button>
-                @endforeach
-            </div>
+            <select data-shop-sort aria-label="{{ __('fan_garden.shop_sort') }}">
+                <option value="release">{{ __('fan_garden.shop_sort_release') }}</option>
+                <option value="price_asc">{{ __('fan_garden.shop_sort_price_asc') }}</option>
+                <option value="price_desc">{{ __('fan_garden.shop_sort_price_desc') }}</option>
+            </select>
         @endif
     </div>
     @if ($shopItems->isNotEmpty())
+        <div class="fan-garden-inventory-filters" data-shop-filters role="group" aria-label="{{ __('fan_garden.shop_categories') }}">
+            <button type="button" class="is-active" aria-pressed="true" data-shop-filter="">{{ __('fan_garden.category_all') }}</button>
+            @foreach ($shopCategories as $code => $label)
+                <button type="button" aria-pressed="false" data-shop-filter="{{ $code }}">{{ $label }}</button>
+            @endforeach
+        </div>
         <div class="fan-garden-shop-items" data-shop-grid tabindex="0" role="region" aria-labelledby="garden-shop-title">
             @foreach ($shopItems as $item)
                 @php($soldOut = $item['remaining_quantity'] === 0)
-                <article class="fan-garden-shop-item" data-shop-category="{{ $item['category'] }}" data-shop-item="{{ $item['id'] }}">
+                <article class="fan-garden-shop-item" data-shop-category="{{ $item['category'] }}" data-shop-item="{{ $item['id'] }}"
+                    data-shop-price="{{ $item['price'] }}" data-shop-release="{{ $item['released_at'] }}">
                     @if ($item['is_new'])
                         <span class="fan-garden-shop-new" translate="no">NEW</span>
                     @endif
