@@ -78,6 +78,22 @@ class ResolveActivityMember
             }
         }
 
+        $impersonatorIdx = $request->session()->get('impersonator_member_idx');
+        if (! $isAdmin && is_scalar($impersonatorIdx) && ctype_digit((string) $impersonatorIdx)) {
+            abort_unless((int) $request->session()->get('impersonated_member_idx', 0) === (int) $actor->idx, 403);
+            // 대리 로그인 중에도 작성·투표 이력의 실제 작업자는 원 관리자로 남긴다.
+            $impersonator = DB::table('members')->where('idx', (int) $impersonatorIdx)
+                ->where('member_level', 10)->where('is_dummy', 0)->where('status', 'active')->whereNull('deleted_at')
+                ->first(['idx', 'member_level', 'is_dummy']);
+            if ($impersonator === null) {
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+                abort(403);
+            }
+            // 작업자 ID만 원 관리자로 남기고 권한·계정 유형은 대리 로그인 회원 기준으로 유지한다.
+            $actor = clone $actor;
+            $actor->idx = $impersonator->idx;
+        }
         $request->attributes->set('activityActor', $actor);
         $request->attributes->set('activityMember', $activityMember);
         $request->attributes->set('selectedActivityMember', $selectedDummy);

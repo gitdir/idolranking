@@ -569,6 +569,8 @@ html.drawer-open { overflow: hidden; }
 .drawer-logout-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .drawer-logout-actions button { min-width: 0; height: 46px; border: 0; border-radius: 7px; background: #f0f3fb; color: #10245a; font-weight: 700; cursor: pointer; }
 .drawer-logout-actions button[type="submit"] { background: var(--pink); color: #fff; }
+#garden-save-alert .drawer-logout-actions { grid-template-columns: minmax(0, 1fr); }
+#garden-save-alert .drawer-logout-actions button { width: 100%; max-width: none; }
 #garden-purchase-dialog { width: min(360px, calc(100% - 28px)); padding: 20px; border: 1px solid #f1dfeb; border-radius: 16px; text-align: start; }
 #garden-purchase-dialog h2 { margin-bottom: 14px; font-size: 19px; font-weight: 750; }
 .fan-garden-purchase-product {

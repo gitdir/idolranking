@@ -380,6 +380,11 @@ class AuthController extends Controller
 
     public function logout(Request $request)
     {
+        if ($request->session()->has('impersonator_member_idx')) {
+            \App\Support\AdminActivityLogger::record((int) $request->session()->get('impersonator_member_idx'),
+                'member_impersonation_ended', 'member', (int) $request->attributes->get('currentMember')->idx,
+                null, 'Logged out during impersonation');
+        }
         $locale = $request->session()->get('locale', 'en');
         $locale = array_key_exists($locale, config('locales.public', [])) ? $locale : 'en';
 

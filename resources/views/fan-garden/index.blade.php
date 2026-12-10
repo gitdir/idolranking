@@ -55,7 +55,7 @@
         @endif
         @if ($canEdit)
             <x-confirmation-dialog id="garden-save-alert" title-id="garden-save-alert-title" description-id="garden-save-alert-message">
-                <h2 id="garden-save-alert-title">{{ __('fan_garden.edit_save') }}</h2>
+                <h2 id="garden-save-alert-title">{{ __('fan_garden.alert_title') }}</h2>
                 <p id="garden-save-alert-message" data-garden-save-alert-message role="alert"></p>
                 <form method="dialog" class="drawer-logout-actions">
                     <button type="submit" value="ok">{{ __('ui.close') }}</button>

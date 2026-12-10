@@ -21,7 +21,7 @@ class MyPageTest extends TestCase
         DB::statement('CREATE TABLE fan_posts (idx INTEGER PRIMARY KEY, fan_post_code TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT (\'Fp\' || hex(randomblob(5))), idol_idx INTEGER DEFAULT 1, member_idx INTEGER, title TEXT, media_type TEXT DEFAULT \'text\', language_code TEXT, image_path TEXT, is_cover_excluded INTEGER DEFAULT 0, youtube_video_id TEXT, content TEXT, view_count INTEGER DEFAULT 0, status TEXT DEFAULT \'published\', queued_at TEXT, published_at TEXT, deleted_at TEXT, created_at TEXT)');
         DB::statement('CREATE TABLE fan_post_likes (fan_post_idx INTEGER, member_idx INTEGER, created_at TEXT)');
         DB::statement('CREATE TABLE fan_post_comments (idx INTEGER PRIMARY KEY, fan_post_idx INTEGER, status TEXT DEFAULT \'published\', deleted_at TEXT)');
-        DB::statement('CREATE TABLE heart_histories (idx INTEGER PRIMARY KEY, member_idx INTEGER, actor_member_idx INTEGER, amount INTEGER, reason TEXT, operation_key TEXT, vote_idx INTEGER, created_at TEXT)');
+        DB::statement('CREATE TABLE heart_histories (idx INTEGER PRIMARY KEY, member_idx INTEGER, actor_member_idx INTEGER, amount INTEGER, reason TEXT, memo TEXT, operation_key TEXT, vote_idx INTEGER, created_at TEXT)');
         DB::statement('CREATE TABLE idol_votes (idx INTEGER PRIMARY KEY, idol_idx INTEGER, member_idx INTEGER, heart_amount INTEGER, created_at TEXT)');
         DB::statement('CREATE TABLE idols (idx INTEGER PRIMARY KEY, slug TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT (\'test-\' || lower(hex(randomblob(8)))), type TEXT, gender TEXT, name TEXT, english_name TEXT, content TEXT, image_path TEXT, status TEXT DEFAULT \'active\')');
         DB::statement('CREATE TABLE idol_group_members (individual_idx INTEGER, group_idx INTEGER)');
@@ -212,7 +212,7 @@ class MyPageTest extends TestCase
             ->assertSee(\App\Support\PublicUrl::fanPost((int) 11), false);
     }
 
-    public function test_admin_profile_stays_authenticated_while_heart_history_uses_the_selected_dummy(): void
+    public function test_admin_my_page_uses_the_authenticated_member_even_in_dummy_activity_mode(): void
     {
         $this->database();
         DB::table('members')->insert([
@@ -247,8 +247,9 @@ class MyPageTest extends TestCase
         ];
 
         $this->withSession($dummyModeSession)->get('/my-page?tab=attendance')->assertOk()
-            ->assertSee('data-attendance-member-heart-balance>900</strong>', false)
-            ->assertSee('data-member-heart-balance>150</strong>', false);
+            ->assertViewHas('attendanceMember', fn ($member) => (int) $member->idx === 10)
+            ->assertSee('data-member-heart-balance>150</strong>', false)
+            ->assertDontSee('data-attendance-member-heart-balance', false);
 
         $this->withSession($dummyModeSession)->get('/my-page?tab=posts')->assertOk()
             ->assertViewHas('currentMember', fn ($member) => (int) $member->idx === 10)
@@ -259,14 +260,14 @@ class MyPageTest extends TestCase
 
         $this->withSession($dummyModeSession)->get('/my-page?tab=hearts')->assertOk()
             ->assertViewHas('heartHistories', fn ($histories) => $histories->total() === 1
-                && (int) $histories->items()[0]->amount === 90)
-            ->assertSee('dummy_user')->assertSee('900')->assertSee('+90');
+                && (int) $histories->items()[0]->amount === 15)
+            ->assertSee('+15')->assertDontSee('+90');
 
         $this->withSession($dummyModeSession)->get('/my-page/heart-history')->assertOk()
             ->assertViewHas('currentMember', fn ($member) => (int) $member->idx === 10)
             ->assertViewHas('heartHistories', fn ($histories) => $histories->total() === 1
-                && (int) $histories->items()[0]->amount === 90)
-            ->assertSee('900 Heart')->assertSee('+90');
+                && (int) $histories->items()[0]->amount === 15)
+            ->assertSee('150 Heart')->assertSee('+15')->assertDontSee('+90');
 
         $this->withSession($dummyModeSession)->get('/my-page/fan-posts')
             ->assertRedirect('/member/adminCode10/fan-posts');
@@ -283,6 +284,30 @@ class MyPageTest extends TestCase
         $this->assertSame('US', DB::table('members')->where('idx', 20)->value('country_code'));
         $this->assertSame(900, (int) DB::table('members')->where('idx', 20)->value('heart_balance'));
         $this->assertSame(150, (int) DB::table('members')->where('idx', 10)->value('heart_balance'));
+    }
+
+    public function test_impersonated_my_page_uses_the_authenticated_member_for_history_and_invitations(): void
+    {
+        $this->database();
+        DB::table('members')->insert([
+            'idx' => 10, 'member_code' => 'adminCode10', 'nickname' => 'admin',
+            'member_level' => 10, 'is_dummy' => 0, 'heart_balance' => 500,
+        ]);
+        DB::table('members')->where('idx', 1)->update(['heart_balance' => 45]);
+        DB::table('members')->where('idx', 2)->update(['referred_by_member_idx' => 1]);
+        DB::table('heart_histories')->insert([
+            ['idx' => 10, 'member_idx' => 10, 'amount' => 500, 'reason' => 'daily_attendance', 'memo' => null, 'created_at' => now()],
+            ['idx' => 11, 'member_idx' => 1, 'amount' => 45, 'reason' => 'admin_adjustment', 'memo' => 'Member correction', 'created_at' => now()],
+        ]);
+        $session = ['member_idx' => 1, 'impersonator_member_idx' => 10, 'impersonated_member_idx' => 1];
+        $this->withSession($session)->get('/my-page?tab=hearts')->assertOk()
+            ->assertViewHas('currentMember', fn ($member) => (int) $member->idx === 1)
+            ->assertSee('Member correction')->assertSee('+45')->assertDontSee('+500');
+        $this->withSession($session)->get(route('my-page.heart-history'))->assertOk()
+            ->assertSee('45 Heart')->assertSee('Member correction')->assertDontSee('+500');
+        $this->withSession($session)->get('/my-page?tab=invites')->assertOk()
+            ->assertViewHas('invitedMembers', fn ($members) => $members->total() === 1)
+            ->assertSee('memberCodeB2');
     }
 
     public function test_heart_history_is_member_scoped_newest_first_and_keeps_tab_on_next_page(): void
@@ -346,6 +371,55 @@ class MyPageTest extends TestCase
         $this->withSession(['member_idx' => 1])->get('/my-page?tab=hearts')->assertOk()
             ->assertViewHas('heartHistories', fn ($histories) => $histories->total() === 0)
             ->assertSee('No Heart history yet.');
+    }
+
+    public function test_admin_adjustments_show_stored_reason_and_signed_amount_without_exposing_audit_fields(): void
+    {
+        $this->database();
+        DB::table('members')->where('idx', 1)->update(['heart_balance' => 55]);
+        DB::table('heart_histories')->insert([
+            ['idx' => 1, 'member_idx' => 1, 'actor_member_idx' => 9, 'amount' => 100,
+                'reason' => 'admin_adjustment', 'memo' => '<b>Support & grant</b>',
+                'operation_key' => 'secret-grant-key', 'created_at' => now()->subMinute()],
+            ['idx' => 2, 'member_idx' => 1, 'actor_member_idx' => 9, 'amount' => -45,
+                'reason' => 'admin_adjustment', 'memo' => 'Duplicate reward correction',
+                'operation_key' => 'secret-revoke-key', 'created_at' => now()],
+        ]);
+
+        $this->withSession(['member_idx' => 1])->get('/my-page?tab=hearts')->assertOk()
+            ->assertSee('&lt;b&gt;Support &amp; grant&lt;/b&gt;', false)
+            ->assertSee('Duplicate reward correction')->assertSee('>+100</strong>', false)
+            ->assertSee('>-45</strong>', false)->assertDontSee('<b>Support & grant</b>', false)
+            ->assertDontSee('secret-grant-key')->assertDontSee('secret-revoke-key');
+        $this->get(route('my-page.heart-history'))->assertOk()
+            ->assertSee('55 Heart')->assertSee('&lt;b&gt;Support &amp; grant&lt;/b&gt;', false)
+            ->assertSee('Duplicate reward correction')->assertDontSee('secret-grant-key');
+        $this->get(route('my-page.heart-history', ['filter' => 'earned']))->assertOk()
+            ->assertSee('>+100</strong>', false)->assertDontSee('>-45</strong>', false);
+        $this->get(route('my-page.heart-history', ['filter' => 'spent']))->assertOk()
+            ->assertSee('>-45</strong>', false)->assertDontSee('>+100</strong>', false);
+    }
+
+    public function test_dummy_member_heart_history_uses_its_own_adjustment_reason_and_balance(): void
+    {
+        $this->database();
+        DB::table('members')->insert([
+            'idx' => 10, 'member_code' => 'adminCode10', 'nickname' => 'admin',
+            'member_level' => 10, 'is_dummy' => 0, 'heart_balance' => 50,
+        ]);
+        DB::table('members')->insert([
+            'idx' => 20, 'member_code' => 'dummyCode20', 'nickname' => 'dummy',
+            'member_level' => 1, 'is_dummy' => 1, 'heart_balance' => 30,
+        ]);
+        DB::table('heart_histories')->insert([
+            'idx' => 30, 'member_idx' => 20, 'actor_member_idx' => 10, 'amount' => -20,
+            'reason' => 'admin_adjustment', 'memo' => 'Test correction',
+            'operation_key' => 'secret-dummy-key', 'created_at' => now(),
+        ]);
+        $session = ['member_idx' => 20];
+        $this->withSession($session)->get(route('my-page.heart-history'))->assertOk()
+            ->assertSee('dummy')->assertSee('30 Heart')->assertSee('Test correction')
+            ->assertSee('>-20</strong>', false)->assertDontSee('secret-dummy-key');
     }
 
     public function test_dedicated_heart_history_requires_login_and_is_not_indexed(): void

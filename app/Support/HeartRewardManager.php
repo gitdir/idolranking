@@ -381,4 +381,32 @@ final class HeartRewardManager
 
         return true;
     }
+
+    public function adjustManually(int $memberIdx, int $amount, string $reason, int $adminIdx, string $operationKey): array
+    {
+        return DB::transaction(function () use ($memberIdx, $amount, $reason, $adminIdx, $operationKey): array {
+            // 대상 회원 행을 잠가 동시 지급·회수가 같은 잔액을 읽지 못하게 한다.
+            $member = DB::table('members')->where('idx', $memberIdx)->whereNull('deleted_at')->lockForUpdate()->first(['idx', 'heart_balance']);
+            abort_if($member === null, 404);
+            $existing = DB::table('heart_histories')->where('member_idx', $memberIdx)->where('operation_key', $operationKey)
+                ->first(['amount', 'actor_member_idx', 'memo', 'balance_after']);
+            if ($existing) {
+                abort_unless((int) $existing->amount === $amount && (int) $existing->actor_member_idx === $adminIdx
+                    && $existing->memo === $reason, 409);
+                return ['created' => false, 'balance' => (int) $member->heart_balance];
+            }
+            $balance = (int) $member->heart_balance + $amount;
+            abort_if($balance < 0 || ($amount > 0 && $balance < (int) $member->heart_balance), 422, '잔액 범위를 벗어납니다.');
+            DB::table('members')->where('idx', $memberIdx)->update(['heart_balance' => $balance, 'updated_at' => now()]);
+            DB::table('heart_histories')->insert([
+                'member_idx' => $memberIdx, 'amount' => $amount, 'balance_after' => $balance,
+                'reason' => 'admin_adjustment', 'vote_idx' => null, 'comment_idx' => null,
+                'reversal_of_history_idx' => null, 'operation_key' => $operationKey,
+                'actor_member_idx' => $adminIdx, 'memo' => $reason, 'created_at' => now(),
+            ]);
+            AdminActivityLogger::record($adminIdx, $amount > 0 ? 'admin_heart_credited' : 'admin_heart_revoked',
+                'member', $memberIdx, $reason, (string) $amount);
+            return ['created' => true, 'balance' => $balance];
+        }, 3);
+    }
 }

@@ -5,10 +5,9 @@
         <h2 id="garden-shop-title">{{ __('fan_garden.garden_shop') }}</h2>
         @if ($shopItems->isNotEmpty())
             <select data-shop-sort aria-label="{{ __('fan_garden.shop_sort') }}">
-                <option value="release">{{ __('fan_garden.shop_sort_release') }}</option>
-                <option value="seasonal">{{ __('fan_garden.shop_sort_seasonal') }}</option>
                 <option value="price_asc">{{ __('fan_garden.shop_sort_price_asc') }}</option>
                 <option value="price_desc">{{ __('fan_garden.shop_sort_price_desc') }}</option>
+                <option value="release" selected>{{ __('fan_garden.shop_sort_release') }}</option>
             </select>
         @endif
     </div>

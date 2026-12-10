@@ -87,7 +87,7 @@ CREATE TABLE `idol_debuts` (
   `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
   `updated_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
   PRIMARY KEY (`idx`),
-  UNIQUE KEY `uq_idol_debuts_idol_country` (`idol_idx`,`country_code`),
+  KEY `idx_idol_debuts_idol_country_date` (`idol_idx`,`country_code`,`debut_date`),
   CONSTRAINT `fk_idol_debuts_idol_idx` FOREIGN KEY (`idol_idx`) REFERENCES `idols` (`idx`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Country-specific idol and group debut dates';
 
@@ -594,7 +594,7 @@ CREATE TABLE `idol_registration_request_debuts` (
   `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
   `updated_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
   PRIMARY KEY (`idx`),
-  UNIQUE KEY `uq_idol_request_debuts_request_country` (`request_idx`,`country_code`),
+  KEY `idx_idol_request_debuts_request_country_date` (`request_idx`,`country_code`,`debut_date`),
   CONSTRAINT `fk_idol_request_debuts_request_idx` FOREIGN KEY (`request_idx`) REFERENCES `idol_registration_requests` (`idx`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Submitted country-specific debut dates for idol registration requests';
 CREATE TABLE `idol_registration_request_localizations` (

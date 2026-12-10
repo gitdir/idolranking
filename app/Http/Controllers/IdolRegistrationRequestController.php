@@ -103,7 +103,7 @@ class IdolRegistrationRequestController extends Controller
         $matches = $duplicateMatcher->matchingActiveCategories(array_values(self::REQUEST_CATEGORIES), [$englishName]);
         $candidates = $matches->filter(fn (object $idol): bool => [$idol->type, $idol->gender] === $selectedCategory)->take(8)->values();
         $otherCandidates = $matches->reject(fn (object $idol): bool => [$idol->type, $idol->gender] === $selectedCategory)->take(8)->values();
-        $exactDuplicate = $matches->contains(fn (object $idol): bool =>
+        $exactDuplicate = $selectedCategory[0] === 'group' && $matches->contains(fn (object $idol): bool =>
             [$idol->type, $idol->gender] === $selectedCategory && (bool) $idol->exact_match
         );
         $displayCandidates = $candidates->concat($otherCandidates);
@@ -287,7 +287,7 @@ class IdolRegistrationRequestController extends Controller
             $gender,
             [$validated['english_name'], $validated['name']]
         );
-        if ($exactAndSimilarMatches->contains(fn (object $idol): bool => (bool) $idol->exact_match)) {
+        if ($isGroup && $exactAndSimilarMatches->contains(fn (object $idol): bool => (bool) $idol->exact_match)) {
             return back()->withInput()->withErrors(['english_name' => __('ui.idol_duplicate_exact')]);
         }
 

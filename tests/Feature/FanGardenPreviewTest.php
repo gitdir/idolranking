@@ -1323,23 +1323,32 @@ class FanGardenPreviewTest extends TestCase
         $this->assertDatabaseCount('fan_garden_placements', 0);
     }
 
-    public function test_general_category_filters_use_eight_translated_codes_in_order(): void
+    public function test_general_category_filters_use_ten_translated_codes_in_order(): void
     {
         $this->database();
         $this->editorFixtures();
-        DB::table('fan_garden_items')->where('idx', 101)->update(['is_on_sale' => 1, 'is_active' => 1]);
+        DB::table('fan_garden_items')->where('idx', 101)->update([
+            'category_code' => 'legacy_unknown', 'is_on_sale' => 1, 'is_active' => 1,
+        ]);
         DB::table('fan_garden_items')->where('idx', 102)->update([
             'category_code' => 'others', 'is_on_sale' => 1, 'is_active' => 1,
         ]);
 
+        $this->assertSame(['furniture', 'accessories', 'buildings', 'animals', 'plants',
+            'backgrounds', 'effects', 'people', 'seasonal', 'others'], config('fan_garden.product_categories'));
         $this->withSession(['member_idx' => 1, 'locale' => 'ja'])
             ->get(route('fan-garden.show', ['member_code' => 'memberCode01']))->assertOk()
             ->assertViewHas('shopCategories', fn ($labels) => array_keys($labels->all()) === config('fan_garden.product_categories')
                 && $labels['accessories'] === __('fan_garden.category_accessories', [], 'ja'))
             ->assertViewHas('inventoryCategories', fn ($labels) =>
                 $labels['furniture'] === __('fan_garden.category_furniture', [], 'ja')
-                && $labels['others'] === __('fan_garden.category_others', [], 'ja') && !isset($labels['flowers']));
+                && $labels['others'] === __('fan_garden.category_others', [], 'ja') && !isset($labels['flowers']))
+            ->assertViewHas('shopItems', fn ($items) => $items->firstWhere('id', 101)['category'] === 'others')
+            ->assertViewHas('gardenState', fn ($state) => collect($state['inventory'])->firstWhere('id', 10)['category'] === 'others')
+            ->assertSeeInOrder(['value="price_asc"', 'value="price_desc"', 'value="release" selected'], false)
+            ->assertDontSee('value="seasonal"', false);
         $this->assertDatabaseHas('fan_garden_items', ['idx' => 102, 'category_code' => 'others']);
+        $this->assertDatabaseHas('fan_garden_items', ['idx' => 101, 'category_code' => 'legacy_unknown']);
     }
 
     public function test_new_owned_placement_requires_an_image_and_cannot_duplicate_an_instance(): void
@@ -2604,8 +2613,11 @@ class FanGardenPreviewTest extends TestCase
             'heart_price' => 120, 'duration_mode' => 'days', 'duration_days' => 30,
             'is_flippable' => 1, 'is_rotatable' => 0, 'is_removable' => 1, 'is_deletable' => 1,
         ];
-        $this->get(route('admin.products.index'))->assertOk()->assertViewHas('products', fn ($items) =>
-            collect($items)->every(fn ($item) => in_array($item['item_type'], ['placeable', 'background'], true)));
+        $this->get(route('admin.products.index'))->assertOk()
+            ->assertViewHas('products', fn ($items) =>
+                collect($items)->every(fn ($item) => in_array($item['item_type'], ['placeable', 'background'], true)))
+            ->assertViewHas('categories', fn ($categories) => $categories === config('fan_garden.product_categories'))
+            ->assertSeeInOrder(['value="people"', 'value="seasonal"', 'value="others"'], false);
         foreach (['flowers', 'night_scenes', 'pots', 'POTS'] as $code) {
             $this->postJson(route('admin.products.store'), array_replace($fields, ['category_code' => $code]))
                 ->assertUnprocessable()->assertJsonValidationErrors('category_code');
@@ -2639,6 +2651,12 @@ class FanGardenPreviewTest extends TestCase
         $this->assertDatabaseHas('fan_garden_items', [
             'idx' => $background, 'category_code' => 'accessories', 'item_type' => 'background',
         ]);
+        foreach (['people', 'seasonal'] as $category) {
+            $this->patchJson(route('admin.products.update', $idx), array_replace($fields, [
+                'category_code' => $category,
+            ]) + ['is_active' => 0, 'is_on_sale' => 0])->assertOk();
+            $this->assertDatabaseHas('fan_garden_items', ['idx' => $idx, 'category_code' => $category]);
+        }
     }
 
     public function test_admin_copies_general_product_without_copying_ownership_and_keeps_shared_image(): void

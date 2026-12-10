@@ -240,6 +240,8 @@ Route::get('/auth/google/callback', [GoogleAuthController::class, 'callback'])->
 Route::get('/auth/google/complete', [GoogleAuthController::class, 'showCompletion'])->name('auth.google.complete');
 Route::post('/auth/google/complete', [GoogleAuthController::class, 'complete'])->name('auth.google.complete.store');
 Route::post('/logout', [AuthController::class, 'logout'])->middleware(RequireMember::class)->name('logout');
+Route::post('/impersonation/end', [\App\Http\Controllers\Admin\MemberSessionController::class, 'end'])
+    ->middleware(RequireMember::class)->name('impersonation.end');
 Route::post('/votes', [HeartVoteController::class, 'store'])
     ->middleware(RequireMember::class)->name('votes.store');
 Route::view('/forgot-password', 'auth.forgot-password')->name('password.forgot');
@@ -325,6 +327,8 @@ foreach ([
 }
 
 Route::prefix('admin')->name('admin.')->middleware(RequireAdmin::class)->group(function () {
+    Route::post('/members/{idx}/hearts', [\App\Http\Controllers\Admin\MemberSessionController::class, 'hearts'])->whereNumber('idx')->name('members.hearts');
+    Route::post('/members/{idx}/impersonate', [\App\Http\Controllers\Admin\MemberSessionController::class, 'start'])->whereNumber('idx')->name('members.impersonate');
     Route::get('/fan-garden-sales', \App\Http\Controllers\Admin\FanGardenSalesController::class)->name('fan-garden-sales.index');
     Route::get('/fan-garden-settings', [\App\Http\Controllers\AdminFanGardenSettingsController::class, 'edit'])->name('fan-garden-settings.edit');
     Route::put('/fan-garden-settings', [\App\Http\Controllers\AdminFanGardenSettingsController::class, 'update'])->name('fan-garden-settings.update');

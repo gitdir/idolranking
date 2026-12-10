@@ -179,7 +179,7 @@ class IdolController extends Controller
                 $duplicate = app(IdolDuplicateMatcher::class)
                     ->matchingActive($locked->type, $locked->gender, [$values['english_name']])
                     ->contains(fn (object $candidate): bool => (int) $candidate->idx !== $idx && (bool) $candidate->exact_match);
-                if ($duplicate) {
+                if ($locked->type === 'group' && $duplicate) {
                     throw \Illuminate\Validation\ValidationException::withMessages(['english_name' => '같은 유형의 동일한 영문 이름이 이미 등록되어 있습니다.']);
                 }
 
@@ -512,7 +512,7 @@ class IdolController extends Controller
             'agency' => ['nullable','string','max:200'],
             'position' => $isIndividual ? ['nullable','string','max:200'] : ['nullable'],
             'genre' => ['nullable','string','max:200'], 'leader' => ['nullable','string','max:200'],
-            'content' => ['required','string','max:1000'],
+            'content' => ['nullable','string','max:1000'],
             'profile_image' => ['nullable','file','image','mimes:jpg,jpeg,png','max:5120'],
             'status' => ['required', Rule::in(['active','inactive'])],
             'visibility_reason' => ['nullable','string','max:1000'],

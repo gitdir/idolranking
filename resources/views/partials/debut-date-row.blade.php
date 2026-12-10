@@ -1,4 +1,5 @@
 <div class="idol-debut-date-row" data-debut-date-row>
+    @if ($admin && !empty($debutDate['idx']))<input type="hidden" name="{{ $namePrefix }}[{{ $index }}][idx]" value="{{ $debutDate['idx'] }}">@endif
     @if ($admin)<div class="admin-review-country-field">@endif
     <x-country-select
         id="{{ $idPrefix }}-{{ $index }}"

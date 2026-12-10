@@ -27,7 +27,7 @@
                             @php($image = $product['stages'][$stage] ?? null)
                             <td>
                                 @if ($image)
-                                    <img src="{{ $image['url'] }}" alt="{{ $stage }}단계" loading="lazy">
+                                    <a data-garden-original-image href="{{ $image['url'] }}" target="_blank" rel="noopener noreferrer" style="display: contents"><img src="{{ $image['url'] }}" alt="{{ $stage }}단계" loading="lazy" style="cursor: pointer"></a>
                                     <small>{{ $image['width'] }} × {{ $image['height'] }} px</small>
                                 @else <small>미등록</small> @endif
                             </td>
@@ -46,7 +46,7 @@
         <tr>
             <td></td>
             @foreach ($stages as $stage)
-                <td><img alt="{{ $stage }}단계" loading="lazy" hidden><small></small></td>
+                <td><a data-garden-original-image target="_blank" rel="noopener noreferrer" style="display: contents" hidden><img alt="{{ $stage }}단계" loading="lazy" hidden></a><small></small></td>
             @endforeach
             <td></td><td></td><td></td>
             <td><button type="button" class="admin-action-button" data-edit-flower>수정</button> <button type="button" class="admin-action-button" data-copy-flower>복사</button></td>
@@ -73,7 +73,7 @@
                     @foreach ($stages as $stage)
                         <fieldset data-stage="{{ $stage }}">
                             <legend>{{ $stage }}단계 · {{ __('fan_garden.growth_stage_'.$stage, [], 'ko') }}</legend>
-                            <div class="admin-flower-preview"><img alt="{{ $stage }}단계 미리보기" hidden><span>미등록</span></div>
+                            <div class="admin-flower-preview"><a data-garden-original-image target="_blank" rel="noopener noreferrer" style="display: contents" hidden><img alt="{{ $stage }}단계 미리보기" hidden></a><span>미등록</span></div>
                             <div class="admin-flower-image-actions">
                                 <label class="admin-image-upload" for="flower-stage-{{ $stage }}">파일 선택</label>
                                 <input id="flower-stage-{{ $stage }}" type="file" accept="image/png,image/gif,image/webp,.png,.gif,.webp">
@@ -93,4 +93,5 @@
         </form>
     </dialog>
 </section>
+@include('admin.partials.fan-garden-original-image-links', ['selector' => '[data-flower-products]'])
 @endsection

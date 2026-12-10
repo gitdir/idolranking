@@ -11,5 +11,43 @@
             <path fill="#4285f4" d="M21.6 12.2c0-.7-.1-1.5-.2-2.2H12v4.2h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.8 3-4.3 3-7.5Z"/><path fill="#34a853" d="M12 22c2.7 0 5-.9 6.6-2.3l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.9-1.8-5.7-4.2H3v2.6A10 10 0 0 0 12 22Z"/><path fill="#fbbc05" d="M6.3 14a6 6 0 0 1 0-4V7.4H3a10 10 0 0 0 0 9.2Z"/><path fill="#ea4335" d="M12 5.8c1.5 0 2.8.5 3.8 1.5l2.9-2.9A9.6 9.6 0 0 0 12 2a10 10 0 0 0-9 5.4L6.3 10c.8-2.4 3.1-4.2 5.7-4.2Z"/>
         </svg>
     @endif
-</strong><small class="admin-member-secondary"><span class="admin-member-email" title="{{ $member->email }}">{{ $member->email }}</span><span class="admin-member-list-code">{{ $member->member_code }}</span></small></td><td>{{ $member->country_code ?: '-' }}</td><td>{{ (int)$member->is_dummy===1?'더미 계정':((int)$member->member_level===10?'관리자':'일반 회원') }}</td><td>{{ number_format($member->heart_balance) }}</td><td>{{ number_format($member->fan_post_count) }}</td><td class="admin-member-date">{{ $member->created_at ? \Illuminate\Support\Carbon::parse($member->created_at, 'UTC')->timezone(\App\Support\BusinessTime::ZONE)->format('Y-m-d H:i') : '-' }}</td><td class="admin-member-date">{{ $member->last_login_at ? \Illuminate\Support\Carbon::parse($member->last_login_at, 'UTC')->timezone(\App\Support\BusinessTime::ZONE)->format('Y-m-d H:i') : '-' }}</td><td><span class="admin-status-badge admin-status-{{ $member->status }}">{{ $member->status==='active'?'정상':($member->status==='suspended'?'접속제한':'비활성') }}</span></td><td>@if((int)$member->member_level!==10)<form class="admin-inline-action" method="post" action="{{ route('admin.members.status',$member->idx) }}">@csrf @method('patch')<input type="hidden" name="status" value="{{ $member->status==='suspended'?'active':'suspended' }}"><input name="reason" required maxlength="1000" placeholder="조치 사유"><button>{{ $member->status==='suspended'?'접근 복원':'접속 제한' }}</button></form>@endif</td></tr>@empty<tr><td colspan="10" class="admin-table-empty">조회된 회원이 없습니다.</td></tr>@endforelse</tbody></table></div><x-admin-pagination :paginator="$members" /></section>
+</strong><small class="admin-member-secondary"><span class="admin-member-email" title="{{ $member->email }}">{{ $member->email }}</span><span class="admin-member-list-code">{{ $member->member_code }}</span></small></td><td>{{ $member->country_code ?: '-' }}</td><td>{{ (int)$member->is_dummy===1?'더미 계정':((int)$member->member_level===10?'관리자':'일반 회원') }}</td><td><span data-heart-balance="{{ $member->idx }}">{{ number_format($member->heart_balance) }}</span></td><td>{{ number_format($member->fan_post_count) }}</td><td class="admin-member-date">{{ $member->created_at ? \Illuminate\Support\Carbon::parse($member->created_at, 'UTC')->timezone(\App\Support\BusinessTime::ZONE)->format('Y-m-d H:i') : '-' }}</td><td class="admin-member-date">{{ $member->last_login_at ? \Illuminate\Support\Carbon::parse($member->last_login_at, 'UTC')->timezone(\App\Support\BusinessTime::ZONE)->format('Y-m-d H:i') : '-' }}</td><td><span class="admin-status-badge admin-status-{{ $member->status }}">{{ $member->status==='active'?'정상':($member->status==='suspended'?'접속제한':'비활성') }}</span></td><td class="admin-member-management"><div class="admin-member-actions"><div class="admin-member-actions-primary"><button type="button" class="admin-action-button" data-heart-member="{{ $member->idx }}" data-heart-nickname="{{ $member->nickname }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-9-5.7-9-12a5 5 0 0 1 9-3 5 5 0 0 1 9 3c0 6.3-9 12-9 12Z"/></svg> 하트 관리</button>@if((int)$member->member_level!==10 && $member->status==='active')<button type="button" class="admin-action-button" data-impersonate-member="{{ $member->idx }}" data-impersonate-nickname="{{ $member->nickname }}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v2M17 8h5m-2.5-2.5L22 8l-2.5 2.5"/></svg> 회원 로그인</button>@endif</div>@if((int)$member->member_level!==10)<form class="admin-inline-action" method="post" action="{{ route('admin.members.status',$member->idx) }}">@csrf @method('patch')<input type="hidden" name="status" value="{{ $member->status==='suspended'?'active':'suspended' }}"><input name="reason" required maxlength="1000" placeholder="조치 사유"><button>{{ $member->status==='suspended'?'접근 복원':'접속 제한' }}</button></form>@endif</div></td></tr>@empty<tr><td colspan="10" class="admin-table-empty">조회된 회원이 없습니다.</td></tr>@endforelse</tbody></table></div><x-admin-pagination :paginator="$members" /></section>
+<dialog class="admin-dialog" id="member-heart-dialog"><form id="member-heart-form">@csrf<h2>Heart 관리</h2><p data-heart-member-name></p><p>현재 잔액: <strong data-heart-current></strong></p><label>처리 <select name="direction"><option value="grant">지급</option><option value="revoke">회수</option></select></label><label>수량 <input name="amount" type="number" min="1" max="1000000000" required></label><label>사유 <input name="reason" maxlength="1000" required></label><input type="hidden" name="operation_key"><div class="admin-dialog-actions"><button type="button" data-close-member-dialog>취소</button><button type="submit">확인</button></div><p data-heart-error role="alert"></p></form></dialog>
+<dialog class="admin-dialog" id="member-impersonate-dialog"><form method="post" data-impersonate-form>@csrf<input type="hidden" name="confirmed" value="1"><h2>회원으로 로그인</h2><p data-impersonate-message></p><div class="admin-dialog-actions"><button type="button" data-close-member-dialog>취소</button><button type="submit">전환 확인</button></div></form></dialog>
+<script>
+(() => {
+ const heartDialog=document.getElementById('member-heart-dialog'), form=document.getElementById('member-heart-form');
+ const impersonateDialog=document.getElementById('member-impersonate-dialog');
+ document.querySelectorAll('[data-close-member-dialog]').forEach(button=>button.addEventListener('click',()=>button.closest('dialog').close()));
+ document.querySelectorAll('[data-heart-member]').forEach(button=>button.addEventListener('click',()=>{
+  form.dataset.member=button.dataset.heartMember;
+  form.reset();
+  // getRandomValues also works on local HTTP, where randomUUID may be unavailable.
+  const bytes=crypto.getRandomValues(new Uint8Array(16));
+  bytes[6]=(bytes[6]&0x0f)|0x40; bytes[8]=(bytes[8]&0x3f)|0x80;
+  const hex=[...bytes].map(byte=>byte.toString(16).padStart(2,'0')).join('');
+  form.elements.operation_key.value=`${hex.slice(0,8)}-${hex.slice(8,12)}-${hex.slice(12,16)}-${hex.slice(16,20)}-${hex.slice(20)}`;
+  heartDialog.querySelector('[data-heart-member-name]').textContent=button.dataset.heartNickname;
+  heartDialog.querySelector('[data-heart-current]').textContent=document.querySelector(`[data-heart-balance="${button.dataset.heartMember}"]`).textContent;
+  heartDialog.querySelector('[data-heart-error]').textContent=''; heartDialog.showModal();
+ }));
+ form.addEventListener('submit',async event=>{
+  event.preventDefault(); if(!confirm('Heart 변경을 확정하시겠습니까?')) return;
+  const submit=form.querySelector('[type="submit"]'); submit.disabled=true;
+  try {
+   const response=await fetch(@json(route('admin.members.index'))+'/'+form.dataset.member+'/hearts',{method:'POST',body:new FormData(form),headers:{'Accept':'application/json'}});
+   const data=await response.json(); if(!response.ok || !data.success) throw new Error(data.message||'처리하지 못했습니다.');
+   const display=Number(data.balance).toLocaleString();
+   document.querySelector(`[data-heart-balance="${form.dataset.member}"]`).textContent=display;
+   heartDialog.close();
+  } catch(error) { heartDialog.querySelector('[data-heart-error]').textContent=error.message; }
+  finally {submit.disabled=false;}
+ });
+ document.querySelectorAll('[data-impersonate-member]').forEach(button=>button.addEventListener('click',()=>{
+  impersonateDialog.querySelector('[data-impersonate-message]').textContent=button.dataset.impersonateNickname+' 회원으로 전환하시겠습니까?';
+  impersonateDialog.querySelector('form').action=@json(route('admin.members.index'))+'/'+button.dataset.impersonateMember+'/impersonate';
+  impersonateDialog.showModal();
+ }));
+})();
+</script>
 @endsection

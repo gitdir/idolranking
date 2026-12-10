@@ -20,7 +20,7 @@ class RequireAdmin
                 ->with('open_sign_in', true);
         }
 
-        if ((int) $member->member_level !== 10 || (int) ($member->is_dummy ?? 0) !== 0) {
+        if ($request->session()->has('impersonator_member_idx') || (int) $member->member_level !== 10 || (int) ($member->is_dummy ?? 0) !== 0) {
             return response()->view('admin.forbidden', status: 403);
         }
 

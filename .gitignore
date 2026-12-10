@@ -224,4 +224,5 @@ Thumbs.db
 !/sql/patches/20261210_004_reclassify_fan_garden_products.sql
 !/sql/patches/20261210_005_add_fan_post_badge_language_code.sql
 !/sql/patches/20261210_006_remove_fan_post_badge_language_code.sql
+!/sql/patches/20261210_007_allow_multiple_idol_country_debuts.sql
 !/scripts/deploy/verify-fan-garden-placement-scale.php

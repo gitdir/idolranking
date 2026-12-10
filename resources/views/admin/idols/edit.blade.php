@@ -120,7 +120,7 @@
                 <small>변경하지 않으면 현재 이미지를 유지합니다. JPG/PNG, 최대 5MB</small>
             </div>
 
-            <label class="admin-review-full"><span>짧은 소개 *</span><textarea name="content" rows="6" maxlength="1000" required>{{ old('content', $idol->content) }}</textarea></label>
+            <label class="admin-review-full"><span>짧은 소개</span><textarea name="content" rows="6" maxlength="1000">{{ old('content', $idol->content) }}</textarea></label>
             <label><span>공개 상태</span><select name="status"><option value="active" @selected(old('status', $idol->status) === 'active')>공개</option><option value="inactive" @selected(old('status', $idol->status) === 'inactive')>비공개</option></select></label>
             <label><span>상태 변경 사유</span><input name="visibility_reason" maxlength="1000" placeholder="공개 상태를 바꿀 때 입력"></label>
         </div>

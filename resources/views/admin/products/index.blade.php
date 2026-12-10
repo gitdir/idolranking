@@ -60,7 +60,7 @@
         <fieldset>
             <legend>상품 이미지</legend>
             <div class="admin-garden-product-image-fields">
-                <div class="admin-flower-preview"><img alt="상품 이미지 미리보기" hidden><span>이미지 미등록</span></div>
+                <div class="admin-flower-preview"><a data-garden-original-image target="_blank" rel="noopener noreferrer" style="display: contents" hidden><img alt="상품 이미지 미리보기" hidden></a><span>이미지 미등록</span></div>
                 <div class="admin-flower-image-actions"><label class="admin-image-upload" for="garden-product-image">이미지 선택</label><input id="garden-product-image" type="file" accept="image/png,image/gif,image/webp,.png,.gif,.webp"></div>
                 <label>표시 너비(px) <input data-product-width type="number" min="1" max="900" step="1" value="68" required></label>
                 <label for="garden-product-height">자동 높이 <output id="garden-product-height" data-product-height>이미지 선택 후 계산</output></label>
@@ -72,4 +72,5 @@
         <div class="admin-dialog-actions"><button class="admin-action-button" type="button" data-close-admin-dialog>닫기</button><button class="admin-primary-button" type="submit">저장</button></div>
     </form></dialog>
 </section>
+@include('admin.partials.fan-garden-original-image-links', ['selector' => '[data-garden-products]'])
 @endsection

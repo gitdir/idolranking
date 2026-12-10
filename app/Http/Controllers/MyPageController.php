@@ -133,11 +133,10 @@ class MyPageController extends Controller
             'invites' => 'invites',
             default => 'attendance',
         };
-        $attendanceMember = $request->attributes->get('activityMember') ?? $member;
         $attendanceMission = $activeTab === 'attendance'
-            ? app(\App\Support\AttendanceMission::class)->state((int) $attendanceMember->idx) : null;
+            ? app(\App\Support\AttendanceMission::class)->state((int) $member->idx) : null;
         $weeklyMission = $activeTab === 'attendance'
-            ? app(\App\Support\WeeklyMission::class)->state((int) $attendanceMember->idx) : null;
+            ? app(\App\Support\WeeklyMission::class)->state((int) $member->idx) : null;
         $publishedPosts = DB::table('fan_posts as p')
             ->where('p.member_idx', $member->idx)
             ->where('p.status', 'published')
@@ -172,9 +171,9 @@ class MyPageController extends Controller
             $heartHistories = DB::table('heart_histories as h')
                 ->leftJoin('idol_votes as v', 'v.idx', '=', 'h.vote_idx')
                 ->leftJoin('idols as i', 'i.idx', '=', 'v.idol_idx')
-                ->where('h.member_idx', $attendanceMember->idx)
+                ->where('h.member_idx', $member->idx)
                 ->where('h.created_at', '>=', now()->subMonthsNoOverflow(3))
-                ->select('h.idx', 'h.created_at', 'h.reason', 'h.amount', 'i.type as voted_idol_type')
+                ->select('h.idx', 'h.created_at', 'h.reason', 'h.memo', 'h.amount', 'i.type as voted_idol_type')
                 ->orderByDesc('h.created_at')->orderByDesc('h.idx')
                 ->paginate(15)->appends(['tab' => 'hearts'])->fragment('my-page-lower-tabs');
 
@@ -222,8 +221,8 @@ class MyPageController extends Controller
 
         return view('my-page', ['posts' => $posts, 'currentMember' => $member, 'memberStats' => $memberStats,
             'activeTab' => $activeTab, 'heartHistories' => $heartHistories, 'invitedMembers' => $invitedMembers,
-            'attendanceMission' => $attendanceMission, 'attendanceMember' => $attendanceMember,
-            'heartHistoryMember' => $attendanceMember, 'weeklyMission' => $weeklyMission,
+            'attendanceMission' => $attendanceMission, 'attendanceMember' => $member,
+            'heartHistoryMember' => $member, 'weeklyMission' => $weeklyMission,
             'favoriteIdols' => app(MemberFavoriteIdols::class)->rankedSlots((int) $member->idx)]);
     }
 
@@ -275,24 +274,23 @@ class MyPageController extends Controller
     public function heartHistory(Request $request)
     {
         $member = $request->attributes->get('currentMember');
-        $historyMember = $request->attributes->get('activityMember') ?? $member;
         $filter = in_array($request->query('filter'), ['all', 'earned', 'spent'], true)
             ? $request->query('filter') : 'all';
 
         $histories = DB::table('heart_histories as h')
             ->leftJoin('idol_votes as v', 'v.idx', '=', 'h.vote_idx')
             ->leftJoin('idols as i', 'i.idx', '=', 'v.idol_idx')
-            ->where('h.member_idx', $historyMember->idx)
+            ->where('h.member_idx', $member->idx)
             ->when($filter === 'earned', fn ($query) => $query->where('h.amount', '>=', 0))
             ->when($filter === 'spent', fn ($query) => $query->where('h.amount', '<', 0))
-            ->select('h.idx', 'h.created_at', 'h.reason', 'h.amount', 'i.type as voted_idol_type')
+            ->select('h.idx', 'h.created_at', 'h.reason', 'h.memo', 'h.amount', 'i.type as voted_idol_type')
             ->orderByDesc('h.created_at')->orderByDesc('h.idx')
             ->paginate(20)->appends(['filter' => $filter])
             ->through(fn ($history) => $this->presentHeartHistory($history));
 
         return view('my-page.heart-history', [
             'currentMember' => $member,
-            'heartHistoryMember' => $historyMember,
+            'heartHistoryMember' => $member,
             'heartHistories' => $histories,
             'filter' => $filter,
             'seo' => [
@@ -331,7 +329,7 @@ class MyPageController extends Controller
                 'individual' => __('ui.vote_for_idol_generic'),
                 default => __('ui.vote'),
             }, 'vote'],
-            'admin_adjustment' => [__('ui.history_adjustment'), 'heart'],
+            'admin_adjustment' => [$history->memo ?? __('ui.history_adjustment'), 'heart'],
             'ad_reward' => [__('ui.activity_watch_ads'), 'heart'],
             'event_reward' => [__('ui.history_event_reward'), 'heart'],
             default => [__('ui.history_other'), 'heart'],

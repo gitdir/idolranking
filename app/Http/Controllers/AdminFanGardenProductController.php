@@ -293,7 +293,7 @@ final class AdminFanGardenProductController extends Controller
         $path = (string) $item->image_path;
         if (preg_match('~\Afan-garden/products/[1-9][0-9]*/[0-9a-f-]{36}\.webp\z~D', $path)) {
             $file = Storage::disk('public')->path($path);
-        } elseif (preg_match('~\Afan-garden/(?:pots|fences|trees|plants|furniture|buildings|animals|paths|decorations|backgrounds|seasonal|others)/[a-zA-Z0-9_/-]+\.webp\z~D', $path)) {
+        } elseif (preg_match('~\Afan-garden/(?:pots|fences|trees|plants|furniture|buildings|animals|paths|decorations|backgrounds|effects|people|seasonal|others)/[a-zA-Z0-9_/-]+\.webp\z~D', $path)) {
             $file = Storage::disk('public')->path($path);
         } elseif (str_starts_with($path, 'images/fan-garden/')) {
             $file = public_path($path);
@@ -336,14 +336,13 @@ final class AdminFanGardenProductController extends Controller
                 $path = (string) $item->image_path;
                 $image = str_starts_with($path, 'fan-garden/') ? Storage::disk('public')->url($path)
                     : (str_starts_with($path, 'images/fan-garden/') ? asset($path) : null);
+                $category = in_array($item->category_code, $categories, true) ? $item->category_code : 'others';
                 return [
                     'idx' => (int) $item->idx, 'name' => $source ?: $item->item_code,
                     'product_name' => $source ?: '',
                     'translations' => array_intersect_key($translations, Names::targetLocales()),
-                    'category_code' => $item->category_code, 'item_type' => $item->item_type,
-                    'category_label' => in_array($item->category_code, $categories, true)
-                        ? __('fan_garden.category_'.$item->category_code, [], 'ko')
-                        : '기존 코드: '.$item->category_code,
+                    'category_code' => $category, 'item_type' => $item->item_type,
+                    'category_label' => __('fan_garden.category_'.$category, [], 'ko'),
                     'image' => $image, 'width' => (int) $item->display_width, 'height' => (int) $item->display_height,
                     'heart_price' => (int) $item->heart_price, 'duration_days' => $item->duration_days === null ? null : (int) $item->duration_days,
                     'sales_limit' => (int) $item->sales_limit, 'sold_quantity' => (int) $item->sold_quantity,

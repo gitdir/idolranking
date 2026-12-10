@@ -36,7 +36,7 @@ class IdolRegistrationRequestTest extends TestCase
         DB::statement("CREATE TABLE idol_group_members (individual_idx INTEGER, group_idx INTEGER, created_at TEXT, PRIMARY KEY (individual_idx, group_idx))");
         DB::statement("CREATE TABLE heart_reward_settings (action_code TEXT PRIMARY KEY, heart_amount INTEGER, daily_limit INTEGER DEFAULT 0, is_enabled INTEGER DEFAULT 1)");
         DB::statement("CREATE TABLE idol_registration_requests (idx INTEGER PRIMARY KEY AUTOINCREMENT, member_idx INTEGER, actor_member_idx INTEGER, type TEXT, gender TEXT, name TEXT NOT NULL, english_name TEXT, group_idx INTEGER, birth_date TEXT, height_cm REAL, weight_kg REAL, blood_type TEXT, agency TEXT, position TEXT, genre TEXT, leader TEXT, sns TEXT, sns_links TEXT, image_path TEXT, content TEXT, reference_url TEXT, note TEXT, request_key TEXT, status TEXT, created_at TEXT, updated_at TEXT)");
-        DB::statement("CREATE TABLE idol_registration_request_debuts (idx INTEGER PRIMARY KEY AUTOINCREMENT, request_idx INTEGER NOT NULL, country_code TEXT NOT NULL, debut_date TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE(request_idx, country_code))");
+        DB::statement("CREATE TABLE idol_registration_request_debuts (idx INTEGER PRIMARY KEY AUTOINCREMENT, request_idx INTEGER NOT NULL, country_code TEXT NOT NULL, debut_date TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)");
         DB::statement("CREATE TABLE idol_registration_request_localizations (idx INTEGER PRIMARY KEY AUTOINCREMENT, request_idx INTEGER NOT NULL, language_code TEXT NOT NULL, text_role TEXT NOT NULL, localized_name TEXT, description TEXT, agency TEXT, position TEXT, genre TEXT, leader TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE(request_idx, language_code, text_role))");
         DB::table('members')->insert(['idx' => 7, 'member_code' => 'MemberCode07', 'email' => 'fan@example.test', 'nickname' => 'fan', 'country_code' => 'KR']);
         DB::table('idols')->insert(['idx' => 5, 'name' => 'Demo Group', 'english_name' => 'Demo Group', 'image_path' => null, 'type' => 'group', 'gender' => 'female', 'status' => 'active']);
@@ -76,7 +76,7 @@ class IdolRegistrationRequestTest extends TestCase
             'group_idx' => 5, 'birth_date' => '2000-01-02',
             'height_cm' => '168.5', 'weight_kg' => '50.5', 'blood_type' => 'A',
             'agency' => '테스트 기획사', 'position' => '보컬',
-            'debut_dates' => [['country_code' => 'KR', 'debut_date' => '2020-02-03'], ['country_code' => 'JP', 'debut_date' => '2021-04-05']],
+            'debut_dates' => [['country_code' => 'KR', 'debut_date' => '2020-02-03'], ['country_code' => 'KR', 'debut_date' => '2021-04-05']],
             'genre' => 'Should be ignored', 'leader' => 'Should be ignored',
             'sns' => '@testidol', 'content' => 'A concise and accurate introduction.', 'source_language_code' => 'ko',
             'profile_image' => UploadedFile::fake()->image('profile.png', 600, 600),
@@ -94,7 +94,7 @@ class IdolRegistrationRequestTest extends TestCase
         $this->assertNull($saved->genre);
         $this->assertNull($saved->leader);
         $this->assertDatabaseHas('idol_registration_request_debuts', ['request_idx' => $saved->idx, 'country_code' => 'KR', 'debut_date' => '2020-02-03']);
-        $this->assertDatabaseHas('idol_registration_request_debuts', ['request_idx' => $saved->idx, 'country_code' => 'JP', 'debut_date' => '2021-04-05']);
+        $this->assertDatabaseHas('idol_registration_request_debuts', ['request_idx' => $saved->idx, 'country_code' => 'KR', 'debut_date' => '2021-04-05']);
         $this->assertDatabaseHas('idol_registration_request_localizations', [
             'request_idx' => $saved->idx, 'language_code' => 'ko', 'text_role' => 'submitted',
             'agency' => '테스트 기획사', 'position' => '보컬',
@@ -491,7 +491,7 @@ class IdolRegistrationRequestTest extends TestCase
         Mail::assertNothingOutgoing();
     }
 
-    public function test_debut_date_rows_require_country_and_date_and_reject_duplicate_countries(): void
+    public function test_debut_date_rows_require_country_and_date(): void
     {
         $this->database();
         Storage::fake('public');
@@ -503,7 +503,7 @@ class IdolRegistrationRequestTest extends TestCase
                 'content' => 'Introduction', 'source_language_code' => 'en',
                 'debut_dates' => [['country_code' => 'KR', 'debut_date' => ''], ['country_code' => 'KR', 'debut_date' => '2020-01-01']],
                 'profile_image' => UploadedFile::fake()->image('profile.png'),
-            ])->assertSessionHasErrors(['debut_dates.0.debut_date', 'debut_dates.1.country_code']);
+            ])->assertSessionHasErrors(['debut_dates.0.debut_date']);
 
         $this->assertSame(0, DB::table('idol_registration_requests')->count());
     }
@@ -898,11 +898,11 @@ class IdolRegistrationRequestTest extends TestCase
 
         $this->withSession(['member_idx' => 7])->getJson(route('idol-registration.duplicates', [
             'request_type' => 'girl', 'english_name' => 'blue orbit',
-        ]))->assertOk()->assertJsonPath('exact_duplicate', true)->assertJsonCount(1, 'candidates');
+        ]))->assertOk()->assertJsonPath('exact_duplicate', false)->assertJsonCount(1, 'candidates');
 
         $this->getJson(route('idol-registration.duplicates', [
             'request_type' => 'girl', 'english_name' => 'blueorbitname',
-        ]))->assertOk()->assertJsonPath('exact_duplicate', true)->assertJsonCount(1, 'candidates');
+        ]))->assertOk()->assertJsonPath('exact_duplicate', false)->assertJsonCount(1, 'candidates');
     }
 
     public function test_duplicate_search_matches_any_language_alias_once_and_marks_partial_prefixes(): void

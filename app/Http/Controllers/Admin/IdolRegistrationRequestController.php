@@ -707,6 +707,7 @@ class IdolRegistrationRequestController extends Controller
 
     private function ensureNoDuplicate(object $registrationRequest, array $values, array $localizations): void
     {
+        if ($registrationRequest->type === 'individual') return;
         $names = [$values['name'], $values['english_name']];
         foreach ($localizations as $localized) {
             $names[] = $localized['localized_name'] ?? null;

@@ -94,6 +94,12 @@
     </script>
 </head>
 <body data-activity-member-is-authenticated="{{ $activityMemberIsAuthenticated ? 'true' : 'false' }}">
+    @if (request()->hasSession() && request()->session()->has('impersonator_member_idx') && $authenticatedMember)
+        <div role="status" style="padding:12px;text-align:center;background:#fff3cd;color:#332701">
+            현재 {{ $authenticatedMember->nickname }} 회원으로 로그인 중입니다.
+            <form method="post" action="{{ route('impersonation.end') }}" style="display:inline">@csrf<button type="submit">관리자로 돌아가기</button></form>
+        </div>
+    @endif
     <svg class="icon-definitions" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
         <defs>
             <symbol id="icon-heart" viewBox="0 0 24 24">

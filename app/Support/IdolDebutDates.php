@@ -14,7 +14,8 @@ class IdolDebutDates
     {
         $validator = Validator::make([$attribute => $input], [
             $attribute => ['nullable', 'array', 'max:249'],
-            $attribute.'.*' => ['array:country_code,debut_date'],
+            $attribute.'.*' => ['array:idx,country_code,debut_date'],
+            $attribute.'.*.idx' => ['nullable', 'integer', 'min:1'],
             $attribute.'.*.country_code' => ['nullable', 'string', Rule::in(IdolDebutCountries::codes())],
             $attribute.'.*.debut_date' => PartialIdolDate::rules(),
         ], [
@@ -26,7 +27,6 @@ class IdolDebutDates
                 return;
             }
 
-            $seenCountries = [];
             foreach ($input as $index => $row) {
                 if (!is_array($row)) {
                     continue;
@@ -43,12 +43,6 @@ class IdolDebutDates
                 if ($date === '') {
                     $validator->errors()->add($attribute.'.'.$index.'.debut_date', __('ui.debut_date_required'));
                 }
-                if ($countryCode !== '' && in_array($countryCode, IdolDebutCountries::codes(), true)) {
-                    if (isset($seenCountries[$countryCode])) {
-                        $validator->errors()->add($attribute.'.'.$index.'.country_code', __('ui.debut_date_country_duplicate'));
-                    }
-                    $seenCountries[$countryCode] = true;
-                }
             }
         });
 
@@ -58,7 +52,9 @@ class IdolDebutDates
             $countryCode = strtoupper(trim((string) ($row['country_code'] ?? '')));
             $date = trim((string) ($row['debut_date'] ?? ''));
             if ($countryCode !== '' && $date !== '') {
-                $normalized[] = ['country_code' => $countryCode, 'debut_date' => PartialIdolDate::normalize($date)];
+                $normalized[] = array_filter(['idx' => isset($row['idx']) ? (int) $row['idx'] : null,
+                    'country_code' => $countryCode, 'debut_date' => PartialIdolDate::normalize($date)],
+                    static fn ($value): bool => $value !== null);
             }
         }
 
@@ -69,35 +65,42 @@ class IdolDebutDates
     public static function forIdol(int $idolIdx): array
     {
         return DB::table('idol_debuts')->where('idol_idx', $idolIdx)
-            ->orderBy('debut_date')->orderBy('country_code')
-            ->get(['country_code', 'debut_date'])
-            ->map(fn (object $row): array => ['country_code' => $row->country_code, 'debut_date' => $row->debut_date])
+            ->orderBy('debut_date')->orderBy('country_code')->orderBy('idx')
+            ->get(['idx', 'country_code', 'debut_date'])
+            ->map(fn (object $row): array => ['idx' => $row->idx, 'country_code' => $row->country_code, 'debut_date' => $row->debut_date])
             ->all();
     }
 
     /** @param list<array{country_code: string, debut_date: string}> $rows */
     public static function replaceForIdol(int $idolIdx, array $rows): void
     {
-        $current = DB::table('idol_debuts')->where('idol_idx', $idolIdx)->get()->keyBy('country_code');
-        $submitted = collect($rows)->keyBy('country_code');
-
-        foreach ($current as $countryCode => $row) {
-            if (!$submitted->has($countryCode)) {
-                DB::table('idol_debuts')->where('idx', $row->idx)->delete();
-            } elseif ($row->debut_date !== $submitted->get($countryCode)['debut_date']) {
-                DB::table('idol_debuts')->where('idx', $row->idx)->update([
-                    'debut_date' => $submitted->get($countryCode)['debut_date'], 'updated_at' => now(),
-                ]);
+        $current = DB::table('idol_debuts')->where('idol_idx', $idolIdx)->orderBy('idx')->get()->keyBy('idx');
+        $kept = [];
+        $now = now();
+        foreach ($rows as $row) {
+            $existing = isset($row['idx']) ? $current->get($row['idx']) : null;
+            if (isset($row['idx']) && $existing === null) {
+                throw ValidationException::withMessages(['debut_dates' => 'Invalid debut date row.']);
+            }
+            if ($existing === null) {
+                $existing = $current->first(fn (object $candidate): bool => !isset($kept[$candidate->idx])
+                    && $candidate->country_code === $row['country_code'] && $candidate->debut_date === $row['debut_date']);
+            }
+            if ($existing !== null) {
+                if (isset($kept[$existing->idx])) throw ValidationException::withMessages(['debut_dates' => 'Duplicate debut date row.']);
+                $kept[$existing->idx] = true;
+                if ($existing->country_code !== $row['country_code'] || $existing->debut_date !== $row['debut_date']) {
+                    DB::table('idol_debuts')->where('idx', $existing->idx)->update([
+                        'country_code' => $row['country_code'], 'debut_date' => $row['debut_date'], 'updated_at' => $now,
+                    ]);
+                }
+            } else {
+                DB::table('idol_debuts')->insert(['idol_idx' => $idolIdx, 'country_code' => $row['country_code'],
+                    'debut_date' => $row['debut_date'], 'created_at' => $now, 'updated_at' => $now]);
             }
         }
-
-        $now = now();
-        foreach ($submitted as $countryCode => $row) {
-            if (!$current->has($countryCode)) {
-                DB::table('idol_debuts')->insert($row + [
-                    'idol_idx' => $idolIdx, 'created_at' => $now, 'updated_at' => $now,
-                ]);
-            }
+        foreach ($current as $existing) {
+            if (!isset($kept[$existing->idx])) DB::table('idol_debuts')->where('idx', $existing->idx)->delete();
         }
     }
 
@@ -110,7 +113,7 @@ class IdolDebutDates
 
         $now = now();
         DB::table('idol_registration_request_debuts')->insert(array_map(
-            static fn (array $row): array => $row + [
+            static fn (array $row): array => ['country_code' => $row['country_code'], 'debut_date' => $row['debut_date']] + [
                 'request_idx' => $requestIdx, 'created_at' => $now, 'updated_at' => $now,
             ],
             $rows
@@ -120,7 +123,7 @@ class IdolDebutDates
     public static function copyRequestToIdol(int $requestIdx, int $idolIdx): void
     {
         $rows = DB::table('idol_registration_request_debuts')->where('request_idx', $requestIdx)
-            ->orderBy('country_code')->get(['country_code', 'debut_date'])
+            ->orderBy('idx')->get(['country_code', 'debut_date'])
             ->map(fn (object $row): array => ['country_code' => $row->country_code, 'debut_date' => $row->debut_date])
             ->all();
 

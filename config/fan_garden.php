@@ -9,6 +9,8 @@ return [
         'plants',
         'backgrounds',
         'effects',
+        'people',
+        'seasonal',
         'others',
     ],
 ];

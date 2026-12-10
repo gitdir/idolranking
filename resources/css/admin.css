@@ -226,17 +226,18 @@ td.admin-table-empty, .admin-management-table td.admin-table-empty, .admin-distr
 .admin-idol-sns-icon--youtube { color: #ff0000; }
 .admin-member-name--google { display: inline-flex; align-items: center; gap: 4px; }
 .admin-member-google-icon { flex: none; }
-.admin-members-table { min-width: 1400px !important; table-layout: fixed !important; }
+.admin-members-table { min-width: 1200px !important; table-layout: fixed !important; }
+.admin-members-table :is(th, td) { padding: 6px 7px; }
 .admin-members-table th { white-space: nowrap; }
-.admin-members-table th:nth-child(1) { width: 3.5% !important; }
+.admin-members-table th:nth-child(1) { width: 4% !important; }
 .admin-members-table th:nth-child(2) { width: 20% !important; }
-.admin-members-table th:nth-child(3) { width: 4.5% !important; }
-.admin-members-table th:nth-child(4) { width: 7% !important; }
+.admin-members-table th:nth-child(3) { width: 4% !important; }
+.admin-members-table th:nth-child(4) { width: 8% !important; }
 .admin-members-table th:nth-child(5) { width: 7% !important; }
-.admin-members-table th:nth-child(6) { width: 6% !important; }
-.admin-members-table th:nth-child(7), .admin-members-table th:nth-child(8) { width: 11.5% !important; }
-.admin-members-table th:nth-child(9) { width: 8% !important; }
-.admin-members-table th:nth-child(10) { width: 21% !important; }
+.admin-members-table th:nth-child(6) { width: 7% !important; }
+.admin-members-table th:nth-child(7), .admin-members-table th:nth-child(8) { width: 10% !important; }
+.admin-members-table th:nth-child(9) { width: 7% !important; }
+.admin-members-table th:nth-child(10) { width: 23% !important; }
 .admin-members-table td:not(:nth-child(2)) { white-space: nowrap; }
 .admin-members-table td:nth-child(2) { min-width: 0; }
 .admin-members-table td > small.admin-member-secondary { display: block; max-width: 100%; margin-top: 3px; }
@@ -245,6 +246,16 @@ td.admin-table-empty, .admin-management-table td.admin-table-empty, .admin-distr
 .admin-members-table .admin-inline-action { flex-wrap: nowrap; align-items: center; min-width: 0; }
 .admin-members-table .admin-inline-action input { min-width: 0; flex: 1 1 auto; }
 .admin-members-table .admin-inline-action button { flex: none; }
+.admin-members-table td.admin-member-management { white-space: normal; }
+.admin-member-actions { display: grid; gap: 5px; min-width: 0; }
+.admin-member-actions-primary { display: flex; align-items: center; gap: 5px; }
+.admin-member-actions-primary .admin-action-button { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 30px; padding: 4px 7px; font-size: 11px; white-space: nowrap; cursor: pointer; }
+.admin-member-actions-primary svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.admin-member-actions-primary [data-heart-member] svg { fill: currentColor; stroke: none; }
+.admin-member-actions .admin-inline-action { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px; width: 100%; }
+.admin-member-actions .admin-inline-action input { width: 100%; height: 30px; padding: 4px 6px; }
+.admin-member-actions .admin-inline-action button { height: 30px; padding: 4px 7px; font-size: 11px; cursor: pointer; }
+.admin-members-list :is(button, select), #member-heart-dialog :is(button, select), #member-impersonate-dialog button { cursor: pointer; }
 .admin-status-reviewing { background: #eef0ff; color: #5f57bd; }
 .admin-status-reviewed, .admin-status-active { background: #e8f8ee; color: #258253; }
 .admin-status-hidden, .admin-status-inactive, .admin-status-suspended { background: #ffecef; color: #c24759; }

@@ -65,6 +65,9 @@ final class FanGarden
                 ->whereBetween('item.display_width', [1, self::WIDTH])
                 ->whereBetween('item.display_height', [1, self::HEIGHT])
                 ->orderBy('item.sort_order')->orderBy('item.idx')->get(['item.*']);
+            if ($items->isEmpty()) {
+                return 0;
+            }
             // 과거 배치가 삭제되어도 리비전과 사용 이력을 확인해 빈 정원을 초기 상태로 오인하지 않는다.
             $canPlace = (int) $garden->revision === 0 && $garden->title === null
                 && $garden->background_inventory_idx === null
@@ -501,7 +504,8 @@ final class FanGarden
                 'is_new' => $item->created_at !== null
                     && CarbonImmutable::parse($item->created_at, 'UTC')->greaterThan($newSince)
                     && CarbonImmutable::parse($item->created_at, 'UTC')->lessThanOrEqualTo($now),
-                'id' => (int) $item->idx, 'category' => $item->category_code, 'name' => $item->name,
+                'id' => (int) $item->idx, 'category' => in_array($item->category_code, config('fan_garden.product_categories'), true)
+                    ? $item->category_code : 'others', 'name' => $item->name,
                 'image' => $this->image($item), 'price' => (int) $item->heart_price,
                 'released_at' => (string) $item->created_at,
                 'duration_days' => $item->duration_days === null ? null : (int) $item->duration_days,
@@ -992,7 +996,9 @@ final class FanGarden
     private function inventoryDisplay(object $item): array
     {
         return $this->itemDisplay($item) + [
-            'id' => (int) $item->idx, 'type' => $item->item_type, 'category' => $item->category_code,
+            'id' => (int) $item->idx, 'type' => $item->item_type,
+            'category' => in_array($item->category_code, config('fan_garden.product_categories'), true)
+                ? $item->category_code : 'others',
             'duration_days' => $item->duration_days === null ? null : (int) $item->duration_days,
             'activated' => $item->activated_at !== null,
         ];
@@ -1078,7 +1084,7 @@ final class FanGarden
                 }
             }
             if (($item->category_code ?? null) !== 'flowers'
-                && preg_match('~\Afan-garden/(?:pots|fences|trees|plants|furniture|buildings|animals|paths|decorations|backgrounds|seasonal|others)/~', $path) !== 1) {
+                && preg_match('~\Afan-garden/(?:pots|fences|trees|plants|furniture|buildings|animals|paths|decorations|backgrounds|effects|people|seasonal|others)/~', $path) !== 1) {
                 return null;
             }
             if (($item->category_code ?? null) === 'flowers'

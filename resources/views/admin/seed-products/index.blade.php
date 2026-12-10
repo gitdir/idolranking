@@ -32,7 +32,7 @@
             <fieldset class="admin-garden-catalog-panel">
                 <legend>상품 이미지</legend>
                 <div class="admin-seed-image-fields">
-                    <div class="admin-flower-preview"><img alt="씨앗 이미지 미리보기" hidden><span>이미지 미등록</span></div>
+                    <div class="admin-flower-preview"><a data-garden-original-image target="_blank" rel="noopener noreferrer" style="display: contents" hidden><img alt="씨앗 이미지 미리보기" hidden></a><span>이미지 미등록</span></div>
                     <div class="admin-flower-image-actions">
                         <label class="admin-image-upload" for="seed-product-image">이미지 선택</label>
                         <input id="seed-product-image" type="file" accept="image/png,image/gif,image/webp,.png,.gif,.webp">
@@ -66,4 +66,5 @@
         </form>
     </dialog>
 </section>
+@include('admin.partials.fan-garden-original-image-links', ['selector' => '[data-seed-products]'])
 @endsection

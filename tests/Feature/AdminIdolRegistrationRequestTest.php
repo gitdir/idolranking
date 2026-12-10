@@ -27,14 +27,14 @@ class AdminIdolRegistrationRequestTest extends TestCase
         DB::statement("CREATE TABLE fan_post_reports (idx INTEGER PRIMARY KEY, reason TEXT, status TEXT, created_at TEXT)");
         DB::statement("CREATE TABLE fan_post_comment_reports (idx INTEGER PRIMARY KEY, status TEXT)");
         DB::statement("CREATE TABLE idols (idx INTEGER PRIMARY KEY AUTOINCREMENT, slug TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT ('test-' || lower(hex(randomblob(8)))), type TEXT, gender TEXT, name TEXT, english_name TEXT, agency TEXT, birth_date TEXT, height_cm REAL, weight_kg REAL, blood_type TEXT, position TEXT, genre TEXT, leader TEXT, sns TEXT, sns_links TEXT, sns_account_metadata TEXT, image_path TEXT, content TEXT, status TEXT, auto_vote_weight INTEGER NOT NULL DEFAULT 0, view_count INTEGER DEFAULT 0, created_at TEXT, updated_at TEXT)");
-        DB::statement("CREATE TABLE idol_debuts (idx INTEGER PRIMARY KEY AUTOINCREMENT, idol_idx INTEGER NOT NULL, country_code TEXT NOT NULL, debut_date TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE(idol_idx, country_code))");
+        DB::statement("CREATE TABLE idol_debuts (idx INTEGER PRIMARY KEY AUTOINCREMENT, idol_idx INTEGER NOT NULL, country_code TEXT NOT NULL, debut_date TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)");
         DB::statement("CREATE TABLE idol_localizations (idx INTEGER PRIMARY KEY AUTOINCREMENT, idol_idx INTEGER NOT NULL, language_code TEXT NOT NULL, localized_name TEXT, description TEXT, agency TEXT, position TEXT, genre TEXT, leader TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE(idol_idx, language_code))");
         DB::statement("CREATE TABLE idol_name_aliases (idx INTEGER PRIMARY KEY AUTOINCREMENT, idol_idx INTEGER NOT NULL, language_code TEXT NOT NULL, alias_name TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)");
         DB::statement("CREATE TABLE idol_group_members (individual_idx INTEGER, group_idx INTEGER, created_at TEXT, PRIMARY KEY (individual_idx, group_idx))");
         DB::statement("CREATE TABLE admin_activity_logs (idx INTEGER PRIMARY KEY AUTOINCREMENT, actor_member_idx INTEGER, action TEXT, target_type TEXT, target_idx INTEGER, reason TEXT, summary TEXT, created_at TEXT)");
         DB::statement("CREATE TABLE admin_dummy_activity_requests (idx INTEGER PRIMARY KEY AUTOINCREMENT, actor_member_idx INTEGER, member_idx INTEGER, action_code TEXT, request_key TEXT, payload_hash TEXT, result_type TEXT, result_idx INTEGER, created_at TEXT, completed_at TEXT, updated_at TEXT, UNIQUE(actor_member_idx, action_code, request_key))");
         DB::statement("CREATE TABLE idol_registration_requests (idx INTEGER PRIMARY KEY, member_idx INTEGER, actor_member_idx INTEGER, type TEXT, gender TEXT, name TEXT, english_name TEXT, group_idx INTEGER, birth_date TEXT, height_cm REAL, weight_kg REAL, blood_type TEXT, agency TEXT, position TEXT, genre TEXT, leader TEXT, sns TEXT, sns_links TEXT, image_path TEXT, content TEXT, reference_url TEXT, note TEXT, request_key TEXT, status TEXT, approved_idol_idx INTEGER, approved_fan_post_idx INTEGER, reviewed_by_member_idx INTEGER, reviewed_at TEXT, review_note TEXT, rejection_reason TEXT, created_at TEXT, updated_at TEXT)");
-        DB::statement("CREATE TABLE idol_registration_request_debuts (idx INTEGER PRIMARY KEY AUTOINCREMENT, request_idx INTEGER NOT NULL, country_code TEXT NOT NULL, debut_date TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE(request_idx, country_code))");
+        DB::statement("CREATE TABLE idol_registration_request_debuts (idx INTEGER PRIMARY KEY AUTOINCREMENT, request_idx INTEGER NOT NULL, country_code TEXT NOT NULL, debut_date TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)");
         DB::statement("CREATE TABLE idol_registration_request_localizations (idx INTEGER PRIMARY KEY AUTOINCREMENT, request_idx INTEGER NOT NULL, language_code TEXT NOT NULL, text_role TEXT NOT NULL, localized_name TEXT, description TEXT, agency TEXT, position TEXT, genre TEXT, leader TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE(request_idx, language_code, text_role))");
         DB::table('members')->insert([
             ['idx' => 1, 'member_code' => 'adminCodeA01', 'email' => 'admin@example.test', 'nickname' => 'Admin', 'country_code' => 'KR', 'heart_balance' => 100, 'member_level' => 10, 'status' => 'active', 'created_at' => now()],
@@ -326,7 +326,7 @@ class AdminIdolRegistrationRequestTest extends TestCase
             ->assertDontSee('https://www.google.com/search?q=', false);
     }
 
-    public function test_approval_rejects_an_exact_name_found_only_in_an_existing_alias(): void
+    public function test_approval_allows_an_individual_name_found_in_an_existing_alias(): void
     {
         $this->database();
         DB::table('idols')->insert([
@@ -340,10 +340,10 @@ class AdminIdolRegistrationRequestTest extends TestCase
 
         $this->withSession(['member_idx' => 1])->from('/admin/idol-requests/12')->post('/admin/idol-requests/12/approve', [
             'name' => 'Reviewed Name', 'english_name' => 'Approval Alias', 'content' => 'Description',
-        ])->assertSessionHasErrors('name');
+        ])->assertRedirect();
 
-        $this->assertSame('pending', DB::table('idol_registration_requests')->where('idx', 12)->value('status'));
-        $this->assertSame(1, DB::table('idols')->count());
+        $this->assertSame('approved', DB::table('idol_registration_requests')->where('idx', 12)->value('status'));
+        $this->assertSame(2, DB::table('idols')->count());
     }
 
     public function test_admin_request_review_shows_deduplicated_matches_for_same_and_other_categories(): void
@@ -920,6 +920,60 @@ class AdminIdolRegistrationRequestTest extends TestCase
             'idol_idx' => 74, 'language_code' => 'ja', 'agency' => 'BELIFT LAB', 'description' => '日本語で保存したグループ紹介',
         ]);
         $this->assertDatabaseHas('idols', ['idx' => 74, 'name' => '하나', 'english_name' => 'HANA']);
+    }
+
+    public function test_multiple_debuts_same_country_keep_existing_row_ids_and_empty_descriptions_save(): void
+    {
+        $this->database();
+        DB::table('idols')->insert(['idx' => 81, 'slug' => 'minho', 'type' => 'individual', 'gender' => 'male',
+            'name' => 'Minho', 'english_name' => 'Minho', 'content' => 'Old', 'status' => 'active']);
+        $first = DB::table('idol_debuts')->insertGetId(['idol_idx' => 81, 'country_code' => 'KR',
+            'debut_date' => '2020-01', 'created_at' => now(), 'updated_at' => now()]);
+        $this->withSession(['member_idx' => 1])->put('/admin/idols/81', [
+            'name' => 'Minho', 'english_name' => 'Minho', 'content' => '', 'status' => 'active',
+            'debut_dates' => [['idx' => $first, 'country_code' => 'KR', 'debut_date' => '2020-01'],
+                ['country_code' => 'KR', 'debut_date' => '2022-06']],
+            'multilingual_data_present' => '1',
+            'localizations' => [['language_code' => 'en', 'localized_name' => 'Minho', 'description' => ''],
+                ['language_code' => 'ko', 'localized_name' => '민호', 'description' => '']],
+        ])->assertRedirect('/admin/idols/81/edit');
+        $this->assertSame(2, DB::table('idol_debuts')->where('idol_idx', 81)->count());
+        $this->assertDatabaseHas('idol_debuts', ['idx' => $first, 'debut_date' => '2020-01']);
+        $this->assertDatabaseHas('idols', ['idx' => 81, 'slug' => 'minho', 'content' => '']);
+        $this->assertDatabaseHas('idol_localizations', ['idol_idx' => 81, 'language_code' => 'ko', 'description' => null]);
+    }
+
+    public function test_approval_copies_every_request_debut_for_the_same_country(): void
+    {
+        $this->database();
+        DB::table('idol_registration_request_debuts')->insert([
+            ['request_idx' => 12, 'country_code' => 'KR', 'debut_date' => '2020-01', 'created_at' => now(), 'updated_at' => now()],
+            ['request_idx' => 12, 'country_code' => 'KR', 'debut_date' => '2022-02', 'created_at' => now(), 'updated_at' => now()],
+        ]);
+        $this->withSession(['member_idx' => 1])->post('/admin/idol-requests/12/approve', [
+            'name' => 'Hana', 'english_name' => 'HANA', 'content' => 'Profile',
+        ])->assertRedirect();
+        $idolIdx = DB::table('idol_registration_requests')->where('idx', 12)->value('approved_idol_idx');
+        $this->assertSame(2, DB::table('idol_debuts')->where('idol_idx', $idolIdx)->where('country_code', 'KR')->count());
+    }
+
+    public function test_duplicate_individual_slugs_use_random_suffixes_and_keep_existing_slug(): void
+    {
+        $this->database();
+        $values = ['type' => 'individual', 'gender' => 'male', 'name' => 'Minho',
+            'english_name' => 'Minho', 'status' => 'active'];
+        $ids = [\App\Support\PublicIdentifier::insertIdol($values),
+            \App\Support\PublicIdentifier::insertIdol($values),
+            \App\Support\PublicIdentifier::insertIdol($values)];
+        $slugs = DB::table('idols')->whereIn('idx', $ids)->orderBy('idx')->pluck('slug')->all();
+        $this->assertSame('minho', $slugs[0]);
+        $this->assertCount(3, array_unique($slugs));
+        $this->assertMatchesRegularExpression('/^minho-[a-z0-9]{6}$/', $slugs[1]);
+        $this->assertMatchesRegularExpression('/^minho-[a-z0-9]{6}$/', $slugs[2]);
+        $this->withSession(['member_idx' => 1])->put('/admin/idols/'.$ids[0], [
+            'name' => 'New Name', 'english_name' => 'New Name', 'content' => '', 'status' => 'active',
+        ])->assertRedirect();
+        $this->assertSame('minho', DB::table('idols')->where('idx', $ids[0])->value('slug'));
     }
 
     public function test_admin_idol_edit_manages_country_specific_debut_dates(): void
@@ -1709,8 +1763,8 @@ class AdminIdolRegistrationRequestTest extends TestCase
 
         $this->from('/admin/idols/50/edit')->withSession(['member_idx' => 1])->put('/admin/idols/50', [
             'name' => 'Current', 'english_name' => 'EN HY PEN', 'content' => 'Profile', 'status' => 'active',
-        ])->assertSessionHasErrors('english_name');
+        ])->assertRedirect('/admin/idols/50/edit');
 
-        $this->assertSame('Current', DB::table('idols')->where('idx', 50)->value('english_name'));
+        $this->assertSame('EN HY PEN', DB::table('idols')->where('idx', 50)->value('english_name'));
     }
 }

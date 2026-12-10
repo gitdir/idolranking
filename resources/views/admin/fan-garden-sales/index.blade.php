@@ -47,7 +47,7 @@
                         $productName = $names->get($sale->item_idx) ?: $sale->product_name ?: $sale->item_code;
                     @endphp
                     <tr>
-                        <td>@if ($image)<img src="{{ $image }}" alt="" loading="lazy">@else 이미지 없음 @endif</td>
+                        <td>@if ($image)<a data-garden-original-image href="{{ $image }}" target="_blank" rel="noopener noreferrer" style="display: contents"><img src="{{ $image }}" alt="" loading="lazy" style="cursor: pointer"></a>@else 이미지 없음 @endif</td>
                         <td>{{ $productName }}</td>
                         <td><a href="{{ route('fan-garden.show', ['member_code' => $sale->member_code]) }}" target="_blank" rel="noopener noreferrer">{{ $sale->nickname }}</a></td>
                         <td>{{ number_format($sale->heart_amount) }}</td>
@@ -77,7 +77,7 @@
         <form method="POST" data-refund-form>
             @csrf
             <h2 id="garden-refund-title">아이템 환불 확인</h2>
-            <div class="admin-garden-refund-product"><img data-refund-image alt="" hidden><div><strong data-refund-product></strong><span data-refund-buyer></span></div></div>
+            <div class="admin-garden-refund-product"><a data-garden-original-image target="_blank" rel="noopener noreferrer" style="display: contents" hidden><img data-refund-image alt="" hidden></a><div><strong data-refund-product></strong><span data-refund-buyer></span></div></div>
             <p>아이템 상태: <strong data-refund-status></strong></p>
             <p>원래 결제액: <strong data-refund-heart></strong> Heart</p>
             <p class="admin-garden-sales-warning" data-refund-warning hidden>이미 만료되었거나 회원이 삭제한 아이템입니다. 환불하면 해당 구매의 소유품과 남은 배치가 완전히 회수됩니다.</p>
@@ -86,4 +86,5 @@
         </form>
     </dialog>
 </section>
+@include('admin.partials.fan-garden-original-image-links', ['selector' => '.admin-garden-sales'])
 @endsection
