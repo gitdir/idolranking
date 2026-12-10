@@ -359,7 +359,7 @@ class FanGardenController extends Controller
     private function owner(string $code): object
     {
         $owner = FanGarden::accessibleMembers()->where('member_code', $code)
-            ->first(['idx', 'member_code', 'nickname', 'country_code', 'profile_image_path']);
+            ->first(['idx', 'member_code', 'nickname', 'country_code', 'profile_image_path', 'member_level']);
         abort_unless($owner, 404);
 
         return $owner;

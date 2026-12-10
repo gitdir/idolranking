@@ -565,6 +565,9 @@ class FanGardenPreviewTest extends TestCase
         $url = route('fan-garden.show', ['member_code' => 'gardenOwner01']);
         $this->get($url)->assertOk()->assertSee('content="index, follow"', false);
         $this->assertStringContainsString($url, $this->get('/sitemap.xml')->assertOk()->streamedContent());
+        DB::table('members')->where('idx', 1)->update(['member_level' => 10]);
+        $this->get($url)->assertOk()->assertSee('content="noindex, follow"', false);
+        $this->assertStringNotContainsString($url, $this->get('/sitemap.xml')->assertOk()->streamedContent());
     }
 
     public function test_garden_ranking_displays_three_highest_current_affection_scores(): void
