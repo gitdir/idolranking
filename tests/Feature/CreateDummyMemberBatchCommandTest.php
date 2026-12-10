@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Support\Countries;
+use App\Support\DummyNicknameWords;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
@@ -11,6 +13,7 @@ class CreateDummyMemberBatchCommandTest extends TestCase
     {
         DB::statement('CREATE TABLE site_settings (setting_key TEXT PRIMARY KEY, setting_value TEXT)');
         $this->createMemberFanGardenTables();
+        DB::statement('CREATE TABLE fan_garden_flowers (idx INTEGER PRIMARY KEY, garden_idx INTEGER)');
         if (! in_array('sqlite', \PDO::getAvailableDrivers(), true)) {
             $this->markTestSkipped('The isolated command tests require pdo_sqlite.');
         }
@@ -35,7 +38,7 @@ class CreateDummyMemberBatchCommandTest extends TestCase
         $this->assertSame(2, DB::table('members')->count());
     }
 
-    public function test_confirmed_admin_batch_creates_exactly_fifty_audited_korean_dummy_members_once(): void
+    public function test_confirmed_admin_batch_creates_exactly_fifty_audited_dummy_members_once(): void
     {
         $this->database();
         $options = ['--batch-id' => 'dev-round-one', '--admin-id' => '1', '--confirm' => true];
@@ -48,7 +51,8 @@ class CreateDummyMemberBatchCommandTest extends TestCase
         $this->assertSame(50, $members->pluck('member_code')->unique()->count());
         $this->assertSame(50, $members->pluck('nickname')->unique()->count());
         foreach ($members as $member) {
-            $this->assertSame('KR', $member->country_code);
+            $this->assertContains($member->country_code, Countries::codes());
+            $this->assertTrue(collect(DummyNicknameWords::WORDS)->contains(fn ($word) => str_starts_with($member->nickname, $word)));
             $this->assertSame(1, (int) $member->member_level);
             $this->assertSame(1, (int) $member->is_dummy);
             $this->assertSame('active', $member->status);

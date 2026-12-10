@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Support\Countries;
+use App\Support\DummyNicknameWords;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -13,6 +14,7 @@ class WeeklyDummyMemberCreationTest extends TestCase
     private function database(): void
     {
         $this->createMemberFanGardenTables();
+        DB::statement('CREATE TABLE fan_garden_flowers (idx INTEGER PRIMARY KEY, garden_idx INTEGER)');
         if (! in_array('sqlite', \PDO::getAvailableDrivers(), true)) {
             $this->markTestSkipped('The isolated database tests require pdo_sqlite.');
         }
@@ -43,7 +45,7 @@ class WeeklyDummyMemberCreationTest extends TestCase
         $this->assertContains($member->country_code, Countries::codes());
         $this->assertMatchesRegularExpression('/^[A-Za-z0-9]{12}$/', $member->member_code);
         $this->assertStringEndsWith('@dummy.idolranking.invalid', $member->email);
-        $this->assertStringStartsWith('운영더미', $member->nickname);
+        $this->assertTrue(collect(DummyNicknameWords::WORDS)->contains(fn ($word) => $member->nickname === $word.'20261130'));
         $this->assertNotNull($member->email_verified_at);
         $this->assertDatabaseHas('weekly_dummy_member_creations', ['member_idx' => $member->idx]);
 
@@ -78,9 +80,14 @@ class WeeklyDummyMemberCreationTest extends TestCase
         $this->travelTo(Carbon::parse('2026-11-30 04:00:00', 'Asia/Seoul'));
         DB::table('site_settings')->insert(['setting_key' => 'dummy_auto_create_enabled', 'setting_value' => '1']);
         DB::statement('CREATE TABLE idols (idx INTEGER PRIMARY KEY, name TEXT, english_name TEXT)');
-        DB::table('idols')->insert(['name' => '운영더미20261130']);
+        foreach (array_slice(DummyNicknameWords::WORDS, 0, -2) as $word) {
+            DB::table('members')->insert(['member_code' => uniqid(), 'nickname' => $word.'20261130']);
+        }
+        $reserved = DummyNicknameWords::WORDS[count(DummyNicknameWords::WORDS) - 2];
+        $remaining = DummyNicknameWords::WORDS[array_key_last(DummyNicknameWords::WORDS)];
+        DB::table('idols')->insert(['name' => $reserved.'20261130']);
 
         $this->assertSame(0, Artisan::call('dummy-members:create-weekly'));
-        $this->assertMatchesRegularExpression('/^운영더미20261130[A-Z0-9]{4}$/u', DB::table('members')->value('nickname'));
+        $this->assertSame($remaining.'20261130', DB::table('members')->where('email', 'weekly-20261130@dummy.idolranking.invalid')->value('nickname'));
     }
 }

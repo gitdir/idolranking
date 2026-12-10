@@ -4,6 +4,8 @@ namespace App\Console\Commands;
 
 use App\Rules\AllowedNickname;
 use App\Support\AdminActivityLogger;
+use App\Support\Countries;
+use App\Support\DummyNicknameWords;
 use App\Support\MemberCreator;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
@@ -22,7 +24,7 @@ class CreateDummyMembers extends Command
         {--dry-run : Preview without creating accounts}
         {--confirm : Explicitly confirm creation of all 50 accounts}';
 
-    protected $description = 'Create 50 audited Korean dummy member accounts';
+    protected $description = 'Create 50 audited dummy member accounts';
 
     public function handle(): int
     {
@@ -52,8 +54,14 @@ class CreateDummyMembers extends Command
 
         $accountNames = $this->accountNames($batchId);
         if (count($accountNames) !== self::MEMBER_COUNT) {
-            $this->error('Could not generate 50 available Korean nicknames. No accounts were created.');
+            $this->error('Could not generate 50 available nicknames. No accounts were created.');
 
+            return self::FAILURE;
+        }
+
+        $countryCodes = Countries::codes();
+        if ($countryCodes === []) {
+            $this->error('No supported countries are available.');
             return self::FAILURE;
         }
 
@@ -70,7 +78,7 @@ class CreateDummyMembers extends Command
         }
 
         if ($this->option('dry-run')) {
-            $this->info('미리보기: 한국 더미 회원 50개를 생성할 수 있습니다.');
+            $this->info('미리보기: 더미 회원 50개를 생성할 수 있습니다.');
             foreach ($accountNames as $index => $nickname) {
                 $this->line(sprintf('%02d. %s — %s', $index + 1, $nickname, $emails[$index]));
             }
@@ -86,7 +94,7 @@ class CreateDummyMembers extends Command
         }
 
         try {
-            DB::transaction(function () use ($admin, $accountNames, $emails, $batchReason, $batchId): void {
+            DB::transaction(function () use ($admin, $accountNames, $emails, $batchReason, $batchId, $countryCodes): void {
                 // The deterministic email addresses also serialize concurrent retries of this batch
                 // through the members.email unique key; keep the audit marker in the same transaction.
                 if ($this->batchWasCreated($batchReason)
@@ -105,7 +113,7 @@ class CreateDummyMembers extends Command
                         'member_level' => 1,
                         'is_dummy' => 1,
                         'status' => 'active',
-                        'country_code' => 'KR',
+                        'country_code' => $countryCodes[random_int(0, count($countryCodes) - 1)],
                         'email_verified_at' => $createdAt,
                         'created_by_member_idx' => $admin->idx,
                         'created_at' => $createdAt,
@@ -121,7 +129,7 @@ class CreateDummyMembers extends Command
                     'dummy_member',
                     (int) $firstMemberIdx,
                     $batchReason,
-                    '한국 더미 회원 50개 일괄 생성 (배치 ID: '.$batchId.')'
+                    '더미 회원 50개 일괄 생성 (배치 ID: '.$batchId.')'
                 );
             });
         } catch (RuntimeException $exception) {
@@ -130,7 +138,7 @@ class CreateDummyMembers extends Command
             return self::FAILURE;
         }
 
-        $this->info('한국 더미 회원 50개를 생성했습니다. 비밀번호는 무작위 생성 후 해시되어 저장되며 출력되지 않습니다.');
+        $this->info('더미 회원 50개를 생성했습니다. 비밀번호는 무작위 생성 후 해시되어 저장되며 출력되지 않습니다.');
 
         return self::SUCCESS;
     }
@@ -146,12 +154,12 @@ class CreateDummyMembers extends Command
     /** @return list<string> */
     private function accountNames(string $batchId): array
     {
-        $prefixes = ['별빛', '달빛', '은하', '햇살', '노래', '무대', '응원', '보라', '분홍', '반짝', '푸른', '새벽', '온기', '설렘', '반달'];
-        $suffixes = ['팬', '요정', '친구', '구름', '토끼', '별', '하늘', '마음', '산책', '노트', '정원', '리본', '멜로디', '별님', '응원단', '빛', '여행', '꽃', '반짝이', '하루'];
         $candidates = [];
-        foreach ($prefixes as $prefix) {
-            foreach ($suffixes as $suffix) {
-                $candidates[] = $prefix.$suffix;
+        foreach (DummyNicknameWords::WORDS as $first) {
+            foreach (DummyNicknameWords::WORDS as $second) {
+                if ($first !== $second) {
+                    $candidates[] = $first.$second;
+                }
             }
         }
         usort($candidates, fn (string $left, string $right): int => strcmp(

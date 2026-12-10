@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Rules\AllowedNickname;
 use App\Support\Countries;
+use App\Support\DummyNicknameWords;
 use App\Support\MemberCreator;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
@@ -41,13 +42,19 @@ class CreateWeeklyDummyMember extends Command
             }
 
             $token = str_replace('-', '', $week);
-            $nickname = '운영더미'.$token;
             $nicknameRule = new AllowedNickname;
-            for ($attempt = 0; $this->nicknameUnavailable($nickname, $nicknameRule); $attempt++) {
-                if ($attempt === 10) {
-                    throw new \RuntimeException('Unable to allocate a unique dummy nickname.');
+            $nickname = '';
+            $words = DummyNicknameWords::WORDS;
+            shuffle($words);
+            foreach ($words as $word) {
+                $candidate = $word.$token;
+                if (!$this->nicknameUnavailable($candidate, $nicknameRule)) {
+                    $nickname = $candidate;
+                    break;
                 }
-                $nickname = '운영더미'.$token.Str::upper(Str::random(4));
+            }
+            if ($nickname === '') {
+                throw new \RuntimeException('Unable to allocate a unique dummy nickname.');
             }
             $memberIdx = app(MemberCreator::class)->create([
                 'email' => 'weekly-'.$token.'@dummy.idolranking.invalid',
