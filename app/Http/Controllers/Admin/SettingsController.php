@@ -56,7 +56,7 @@ class SettingsController extends Controller
         if ($section === 'seo') {
             $rules['seo_locale'] = ['required', 'string', Rule::in(array_keys(config('locales.public')))];
             foreach (SiteSettings::LOCALIZED_SEO_FIELDS as $field) {
-                $rules['localized_'.$field] = ['nullable', 'string', 'max:'.($field === 'site_keywords' ? 3000 : (str_ends_with($field, 'title') ? 100 : 500))];
+                $rules['localized_'.$field] = ['nullable', 'string', 'max:'.($field === 'site_keywords' ? 5000 : (str_ends_with($field, 'title') ? 100 : 500))];
             }
         }
         if ($section === 'images') {
