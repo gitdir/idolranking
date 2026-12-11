@@ -430,7 +430,7 @@ return array (
     'like' => 'Suka',
   'idol_ranking_hero_title' => 'Peringkat Idola',
   'idol_ranking_hero_subtitle' => 'Dukung idola favoritmu. Setiap Heart berarti.',
-    'fan_posts_hero_subtitle' => 'Jelajahi postingan yang dibuat oleh para penggemar!',
+    'fan_posts_hero_subtitle' => 'Temukan postingan yang ditulis langsung oleh para penggemar!',
   'fan_post_automated_engagement_notice' => 'Jumlah suka dan peringkat postingan penggemar dapat mencakup aktivitas dari akun otomatis.',
     'fan_post_image_alt' => 'Gambar untuk “:title”',
     'fan_post_video_alt' => 'Pratinjau video “:title”',

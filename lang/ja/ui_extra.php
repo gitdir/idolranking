@@ -430,7 +430,7 @@ return array (
     'like' => 'いいね',
   'idol_ranking_hero_title' => 'アイドルランキング',
   'idol_ranking_hero_subtitle' => 'あなたの推しを応援しましょう。ひとつひとつのハートがランキングに反映されます。',
-    'fan_posts_hero_subtitle' => 'ファンが作成した投稿をご覧ください！',
+    'fan_posts_hero_subtitle' => 'ファンが自ら書いた投稿をチェックしてみてください！',
   'fan_post_automated_engagement_notice' => 'ファン投稿のいいね数と人気順には、自動化アカウントの活動が含まれる場合があります。',
     'fan_post_image_alt' => '「:title」の画像',
     'fan_post_video_alt' => '「:title」の動画サムネイル',

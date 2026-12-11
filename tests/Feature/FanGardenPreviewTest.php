@@ -547,10 +547,12 @@ class FanGardenPreviewTest extends TestCase
             ->assertSee('content="noindex, follow"', false)
             ->assertSee('data-sign-in-return-url="'.route('fan-garden.index').'"', false)
             ->assertDontSee('data-garden-edit-actions', false)
-            ->assertDontSee('data-garden-controls', false)
+            ->assertSee('data-garden-controls', false)
+            ->assertSee('data-garden-zoom-slider', false)
+            ->assertSee('data-garden-zoom="reset"', false)
             ->assertDontSee('class="fan-garden-edit-button"', false)
             ->assertDontSee('data-garden-item-tools', false)
-            ->assertDontSee('class="fan-garden-controller-row"', false)
+            ->assertSee('class="fan-garden-controller-row"', false)
             ->assertDontSee('class="ranking-voter-heart-count"', false)
             ->assertSee('images/fan-garden/garden_grass_tile.webp', false)
             ->assertDontSee('SampleFan')->assertDontSee('HappyFan');
@@ -613,13 +615,16 @@ class FanGardenPreviewTest extends TestCase
             'status' => 'active', 'name' => 'Public Affection Idol', 'english_name' => 'Public Affection Idol']);
         DB::table('idol_votes')->insert(['idol_idx' => 2, 'member_idx' => 1, 'heart_amount' => 125]);
 
-        $this->get($url)->assertOk()->assertDontSee('class="ranking-voter-heart-count"', false)
+        $this->get($url)->assertOk()->assertSee('data-garden-controls', false)
+            ->assertDontSee('data-garden-edit', false)
+            ->assertDontSee('class="ranking-voter-heart-count"', false)
             ->assertSee('id="garden-top-voted-title"', false)->assertSee('data-garden-affection="2"', false)
             ->assertDontSee('63,482,913')->assertDontSee('63482913');
         $this->withSession(['member_idx' => 2, 'acting_dummy_member_idx' => 1])->get($url.'?member_code=memberCode02')->assertOk()
             ->assertViewHas('member', fn ($member) => (int) $member->idx === 1)
             ->assertViewHas('ownerHeartBalance', null)->assertSee('Other Owner')
-            ->assertSee('data-garden-affection="2"', false)->assertDontSee('id="garden-plant-seed"', false)
+            ->assertSee('data-garden-affection="2"', false)->assertSee('data-garden-controls', false)
+            ->assertDontSee('id="garden-plant-seed"', false)
             ->assertDontSee('data-garden-state', false)
             ->assertDontSee('data-fan-garden-member="memberCode01"', false)
             ->assertDontSee('63,482,913')->assertDontSee('63482913');

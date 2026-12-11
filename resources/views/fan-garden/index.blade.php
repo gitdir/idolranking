@@ -132,8 +132,7 @@
                             </div>
                         @endif
                     </section>
-                    @if ($canManageGarden)
-                        <div class="fan-garden-controller-row">
+                    <div class="fan-garden-controller-row">
                             <div class="fan-garden-zoom" data-garden-controls role="group" aria-label="{{ __('fan_garden.zoom_controls') }}">
                                 <span class="fan-garden-zoom-value" data-garden-zoom-value aria-hidden="true">{{ $initialZoom }}%</span>
                                 <input class="fan-garden-zoom-slider" type="range" min="100" max="300" value="{{ $initialZoom }}" data-garden-zoom-slider
@@ -144,6 +143,7 @@
                                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg>
                                 </button>
                             </div>
+                            @if ($canManageGarden)
                             <div class="fan-garden-primary-actions">
                                 @if ($canEdit)
                                 <button type="button" class="fan-garden-edit-button"
@@ -167,6 +167,7 @@
                                     </svg>
                                 </button>
                             </div>
+                            @endif
                             @if ($canEdit)
                             <div class="fan-garden-edit-actions" data-garden-editor-controls data-garden-edit-actions
                                 data-save-url="{{ $gardenSaveUrl }}" data-csrf="{{ csrf_token() }}" data-conflict="{{ __('fan_garden.edit_conflict') }}"
@@ -181,8 +182,7 @@
                                 </button>
                             </div>
                             @endif
-                        </div>
-                    @endif
+                    </div>
                 </div>
                 @include('fan-garden.guestbook')
                 @include('fan-garden.shop')

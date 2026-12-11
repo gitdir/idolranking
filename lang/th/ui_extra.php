@@ -430,7 +430,7 @@ return [
     'like' => 'ชอบ',
     'idol_ranking_hero_title' => 'อันดับไอดอล',
     'idol_ranking_hero_subtitle' => 'เฉลิมฉลองรายการโปรดของคุณ ทุก Heart มีความหมาย',
-    'fan_posts_hero_subtitle' => 'สำรวจโพสต์ที่สร้างโดยแฟนๆ!',
+    'fan_posts_hero_subtitle' => 'มาพบกับโพสต์ที่แฟน ๆ เขียนด้วยตัวเองกัน!',
     'fan_post_automated_engagement_notice' => 'ยอดไลก์และอันดับโพสต์แฟนคลับอาจนับกิจกรรมจากบัญชีอัตโนมัติด้วย',
     'fan_post_image_alt' => 'รูปภาพสำหรับ “:title”',
     'fan_post_video_alt' => 'ภาพขนาดย่อของวิดีโอ “:title”',
