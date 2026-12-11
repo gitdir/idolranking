@@ -377,10 +377,11 @@
     .fan-garden-zoom-slider { min-width: 0; height: 36px; margin: 0; }
     .fan-garden-zoom button { position: relative; width: 100%; height: auto; aspect-ratio: 1; }
     .fan-garden-sidebar { grid-row: 2; }
+    .fan-garden-sidebar > .idol-detail-horizontal-ad { grid-row: 3; }
     .fan-garden-owner > .member-post-avatar-link { flex: 0 0 70px; }
     .fan-garden-owner .member-post-avatar { width: 70px; height: 70px; }
-    #garden-guestbook { grid-row: 3; }
-    #garden-shop { grid-row: 4; }
+    #garden-guestbook { grid-row: 4; }
+    #garden-shop { grid-row: 5; }
 }
 @media (max-width: 959px) and (pointer: coarse) {
     .fan-garden-zoom button::after { position: absolute; inset: 50% 0 auto; height: 40px; transform: translateY(-50%); content: ''; }
