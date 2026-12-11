@@ -80,6 +80,7 @@
                         <svg class="drawer-category-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>
                     </a>
                 @endforeach
+                <div class="header-icon-controls">
                 <button class="header-search-trigger" type="button" data-search-open aria-label="{{ __('ui.search') }}" aria-haspopup="dialog" aria-controls="site-search-dialog">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>
                     <span class="header-search-label" translate="no">{{ __('ui.search') }}</span>
@@ -265,6 +266,7 @@
                             </div>
                         </div>
                     </form>
+                </div>
                 </div>
                 <div class="drawer-login" role="group" aria-label="{{ __('ui.sign_in_options') }}">
                     @unless ($headerMember)
