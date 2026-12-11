@@ -159,6 +159,7 @@ Route::put('/fan-garden/{member_code}', [\App\Http\Controllers\FanGardenControll
 Route::post('/fan-garden/{member_code}/plant', [\App\Http\Controllers\FanGardenController::class, 'plant'])->whereAlphaNumeric('member_code')->name('fan-garden.plant');
 Route::put('/fan-garden/{member_code}/flower-nickname', [\App\Http\Controllers\FanGardenController::class, 'nickname'])->whereAlphaNumeric('member_code')->name('fan-garden.nickname');
 Route::put('/fan-garden/{member_code}/title', [\App\Http\Controllers\FanGardenController::class, 'title'])->whereAlphaNumeric('member_code')->name('fan-garden.title');
+Route::put('/fan-garden/{member_code}/description', [\App\Http\Controllers\FanGardenController::class, 'description'])->whereAlphaNumeric('member_code')->name('fan-garden.description');
 Route::post('/fan-garden/{member_code}/guestbook', [\App\Http\Controllers\FanGardenController::class, 'writeGuestbook'])->whereAlphaNumeric('member_code')->name('fan-garden.guestbook.store');
 Route::delete('/fan-garden/{member_code}/guestbook/{entry}', [\App\Http\Controllers\FanGardenController::class, 'deleteGuestbook'])->whereAlphaNumeric('member_code')->whereNumber('entry')->name('fan-garden.guestbook.destroy');
 Route::delete('/fan-garden/{member_code}/guestbook/{entry}/suspend', [\App\Http\Controllers\FanGardenController::class, 'suspendGuestbookAuthor'])->middleware(RequireAdmin::class)->whereAlphaNumeric('member_code')->whereNumber('entry')->name('fan-garden.guestbook.suspend');

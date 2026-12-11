@@ -18,6 +18,7 @@ use Illuminate\Validation\Rule;
 class FanGardenController extends Controller
 {
     private const TITLE_LIMIT = 30;
+    private const DESCRIPTION_LIMIT = 200;
 
     public function __invoke(Request $request, IdolLocalizationResolver $localizations, PublicRanking $ranking, FanGarden $gardens)
     {
@@ -134,6 +135,8 @@ class FanGardenController extends Controller
             'gardenTitle' => $gardenTitle,
             'customGardenTitle' => $customTitle,
             'gardenTitleLimit' => self::TITLE_LIMIT,
+            'gardenDescription' => $gardenState['description'] ?? null,
+            'gardenDescriptionLimit' => self::DESCRIPTION_LIMIT,
             'gardenSaveUrl' => $canEdit ? route('fan-garden.save', ['member_code' => $member->member_code]) : null,
             'ownerHeartBalance' => $ownerHeartBalance,
             'topVoted' => $topVoted,
@@ -250,6 +253,26 @@ class FanGardenController extends Controller
         $gardens->updateTitle((int) $owner->idx, $title);
 
         return response()->json(['title' => $title ?? $this->defaultTitle($owner), 'custom_title' => $title]);
+    }
+
+    public function description(Request $request, string $member_code, FanGarden $gardens)
+    {
+        $owner = $this->owner($member_code);
+        $viewer = $request->attributes->get('currentMember');
+        abort_unless($viewer && (int) $viewer->idx === (int) $owner->idx, 403);
+        $value = $request->input('description');
+        if (is_string($value)) {
+            $request->merge(['description' => str_replace(["\r\n", "\r"], "\n", $value)]);
+        }
+        $data = $request->validate([
+            'description' => ['bail', 'present', 'nullable', 'string', 'max:'.self::DESCRIPTION_LIMIT],
+        ], [
+            'description.max' => __('fan_garden.garden_description_too_long', ['max' => self::DESCRIPTION_LIMIT]),
+        ]);
+        $description = $data['description'] ?? null;
+        $gardens->updateDescription((int) $owner->idx, $description);
+
+        return response()->json(['description' => $description ?? __('fan_garden.garden_description_empty'), 'custom_description' => $description]);
     }
 
     private function defaultTitle(object $owner): string

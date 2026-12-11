@@ -872,6 +872,9 @@ class FanGardenPreviewTest extends TestCase
             ]);
         }
         $this->get($index)->assertOk()->assertSee('id="garden-shop"', false)
+            ->assertSee('data-shop-filters', false)
+            ->assertSee('data-shop-empty', false)
+            ->assertSee(__('fan_garden.shop_empty'))
             ->assertViewHas('shopItems', fn ($items) => $items->isEmpty());
         $this->post($plant, ['idol_idx' => 1])->assertRedirect($index);
         $this->assertDatabaseHas('fan_garden_flowers', [
@@ -2129,6 +2132,43 @@ class FanGardenPreviewTest extends TestCase
             'acting_dummy_member_enabled' => true, 'acting_dummy_member_actor_idx' => 3])
             ->putJson($edit, ['title' => '  '])->assertOk()->assertJsonPath('title', "Garden Owner's Garden");
         $this->assertDatabaseHas('fan_gardens', ['member_idx' => 1, 'title' => null, 'revision' => 0]);
+    }
+
+    public function test_garden_description_is_independent_public_and_owner_editable(): void
+    {
+        $this->database();
+        DB::table('members')->insert([
+            ['idx' => 1, 'member_code' => 'ownerCode01', 'nickname' => 'Owner', 'member_level' => 1],
+            ['idx' => 2, 'member_code' => 'guestCode02', 'nickname' => 'Guest', 'member_level' => 1],
+            ['idx' => 3, 'member_code' => 'adminCode03', 'nickname' => 'Admin', 'member_level' => 10],
+        ]);
+        $show = route('fan-garden.show', 'ownerCode01');
+        $edit = route('fan-garden.description', 'ownerCode01');
+        $this->get($show)->assertOk()->assertSee(__('fan_garden.garden_description_empty'))
+            ->assertDontSee('data-garden-description-edit', false);
+        $this->putJson($edit, ['description' => 'Guest'])->assertForbidden();
+        $this->withSession(['member_idx' => 2])->putJson($edit, ['description' => 'Guest'])->assertForbidden();
+        $this->withSession(['member_idx' => 3])->putJson($edit, ['description' => 'Admin'])->assertForbidden();
+        $this->assertDatabaseCount('fan_gardens', 0);
+        $this->withSession(['member_idx' => 1])->get($show)->assertOk()
+            ->assertSee('data-garden-description-edit', false)->assertSee('0 / 200');
+        $this->putJson($edit, ['description' => str_repeat('a', 201)])->assertUnprocessable();
+        $description = "Garden <script>alert(1)</script>\nSecond line";
+        $this->putJson($edit, ['description' => $description])->assertOk()
+            ->assertJsonPath('custom_description', $description);
+        $this->assertDatabaseHas('fan_gardens', ['member_idx' => 1, 'description' => $description, 'revision' => 0]);
+        $this->withSession(['member_idx' => 2])->get($show)->assertOk()
+            ->assertSee(e($description), false)->assertDontSee($description, false)
+            ->assertDontSee('data-garden-description-edit', false);
+        foreach (array_keys(config('locales.public')) as $locale) {
+            $this->withSession(['member_idx' => 2, 'locale' => $locale])->get($show)->assertOk()
+                ->assertSee(e($description), false);
+            $this->assertNotSame('fan_garden.garden_description_edit', __('fan_garden.garden_description_edit', [], $locale));
+            $this->assertNotSame('fan_garden.garden_description_empty', __('fan_garden.garden_description_empty', [], $locale));
+        }
+        $this->withSession(['member_idx' => 1])->putJson($edit, ['description' => ''])->assertOk()
+            ->assertJsonPath('custom_description', null);
+        $this->assertDatabaseHas('fan_gardens', ['member_idx' => 1, 'description' => null, 'revision' => 0]);
     }
 
     public function test_guestbook_writing_reporting_and_deletion_use_the_authenticated_member(): void

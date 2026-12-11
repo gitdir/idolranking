@@ -232,7 +232,7 @@
                                     @endif
                                 </div>
                             </div>
-                            <p class="fan-garden-note">{{ ($member->bio ?? null) ?: __('ui.no_bio') }}</p>
+                            <p class="fan-garden-note"><span data-garden-description>{{ $gardenDescription ?? __('fan_garden.garden_description_empty') }}</span>@if ($isOwner)<button type="button" class="fan-garden-description-edit" data-garden-description-edit aria-label="{{ __('fan_garden.garden_description_edit') }}" title="{{ __('fan_garden.garden_description_edit') }}" aria-haspopup="dialog" aria-controls="garden-description-dialog"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m5 16-1 4 4-1L20 7l-3-3L5 16Zm10-10 3 3"/></svg></button>@endif</p>
                         @else
                             <p class="fan-garden-note">{{ __('fan_garden.sign_in_note') }}</p>
                             <button type="button" class="fan-garden-button" data-sign-in-open
@@ -365,6 +365,13 @@
             'id' => 'garden-title-dialog', 'label' => __('fan_garden.garden_title_edit'), 'field' => 'title',
             'url' => route('fan-garden.title', ['member_code' => $member->member_code]), 'error' => __('fan_garden.garden_title_error'),
             'limit' => $gardenTitleLimit, 'value' => $customGardenTitle,
+        ])
+    @endif
+    @if ($isOwner)
+        @include('fan-garden.text-edit-dialog', [
+            'id' => 'garden-description-dialog', 'label' => __('fan_garden.garden_description_edit'), 'field' => 'description',
+            'url' => route('fan-garden.description', ['member_code' => $member->member_code]), 'error' => __('fan_garden.garden_description_error'),
+            'limit' => $gardenDescriptionLimit, 'value' => $gardenDescription, 'multiline' => true,
         ])
     @endif
 @endsection

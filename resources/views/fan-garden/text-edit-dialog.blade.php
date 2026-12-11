@@ -1,8 +1,12 @@
 <x-confirmation-dialog :$id :title-id="$id.'-label'">
     <h2 id="{{ $id }}-label">{{ $label }}</h2>
     <form class="fan-garden-nickname-form" data-url="{{ $url }}" data-csrf="{{ csrf_token() }}" data-error="{{ $error }}">
-        <input type="text" name="{{ $field }}" value="{{ $value ?? '' }}" aria-labelledby="{{ $id }}-label"
-            aria-describedby="{{ $id }}-count" autofocus>
+        @if ($multiline ?? false)
+            <textarea name="{{ $field }}" rows="5" aria-labelledby="{{ $id }}-label" aria-describedby="{{ $id }}-count" autofocus>{{ $value ?? '' }}</textarea>
+        @else
+            <input type="text" name="{{ $field }}" value="{{ $value ?? '' }}" aria-labelledby="{{ $id }}-label"
+                aria-describedby="{{ $id }}-count" autofocus>
+        @endif
         <output id="{{ $id }}-count" data-limit="{{ $limit }}">0 / {{ $limit }}</output>
         <p role="alert" hidden></p>
         <div class="drawer-logout-actions">

@@ -1,6 +1,7 @@
 const shop = document.querySelector('#garden-shop');
 const filters = shop?.querySelector('[data-shop-filters]');
 const grid = shop?.querySelector('[data-shop-grid]');
+const empty = shop?.querySelector('[data-shop-empty]');
 const sort = shop?.querySelector('[data-shop-sort]');
 let stockVersion = 0;
 let purchasing = false;
@@ -66,10 +67,13 @@ filters?.addEventListener('click', event => {
         button.classList.toggle('is-active', button === filter);
         button.setAttribute('aria-pressed', String(button === filter));
     }
-    for (const card of grid.children) {
+    let hasProducts = false;
+    for (const card of grid?.children ?? []) {
         card.hidden = !!filter.dataset.shopFilter && card.dataset.shopCategory !== filter.dataset.shopFilter;
+        if (!card.hidden) hasProducts = true;
     }
-    grid.scrollTop = 0;
+    empty.hidden = hasProducts;
+    if (grid) grid.scrollTop = 0;
 });
 
 const dialog = shop?.querySelector('#garden-purchase-dialog');

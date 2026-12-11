@@ -11,13 +11,14 @@
             </select>
         @endif
     </div>
-    @if ($shopItems->isNotEmpty())
-        <div class="fan-garden-inventory-filters" data-shop-filters role="group" aria-label="{{ __('fan_garden.shop_categories') }}">
+    <div class="fan-garden-inventory-filters" data-shop-filters role="group" aria-label="{{ __('fan_garden.shop_categories') }}">
             <button type="button" class="is-active" aria-pressed="true" data-shop-filter="">{{ __('fan_garden.category_all') }}</button>
             @foreach ($shopCategories as $code => $label)
                 <button type="button" aria-pressed="false" data-shop-filter="{{ $code }}">{{ $label }}</button>
             @endforeach
-        </div>
+    </div>
+    <p class="fan-garden-note" data-shop-empty @if ($shopItems->isNotEmpty()) hidden @endif>{{ __('fan_garden.shop_empty') }}</p>
+    @if ($shopItems->isNotEmpty())
         <div class="fan-garden-shop-items" data-shop-grid tabindex="0" role="region" aria-labelledby="garden-shop-title">
             @foreach ($shopItems as $item)
                 @php($soldOut = $item['remaining_quantity'] === 0)
@@ -55,8 +56,6 @@
                 </article>
             @endforeach
         </div>
-    @else
-        <p>{{ __('fan_garden.shop_empty') }}</p>
     @endif
 
     @if ($shopBalance !== null && $shopItems->isNotEmpty())

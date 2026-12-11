@@ -1,10 +1,10 @@
-const editor = document.querySelector('[data-garden-title-edit]');
-
-if (editor) {
-    const title = document.querySelector('[data-garden-title]');
-    const dialog = document.querySelector('#garden-title-dialog');
+for (const field of ['title', 'description']) {
+    const editor = document.querySelector(`[data-garden-${field}-edit]`);
+    if (!editor) continue;
+    const display = document.querySelector(`[data-garden-${field}]`);
+    const dialog = document.querySelector(`#garden-${field}-dialog`);
     const form = dialog.querySelector('form');
-    const input = form.elements.title;
+    const input = form.elements[field];
     const counter = form.querySelector('output');
     const save = form.querySelector('[type="submit"]');
     const cancel = form.querySelector('[data-garden-text-cancel]');
@@ -18,7 +18,6 @@ if (editor) {
         save.disabled = saving || length > limit;
     };
     editor.addEventListener('click', () => {
-        input.value = title.textContent;
         error.hidden = true;
         count();
         dialog.showModal();
@@ -40,15 +39,16 @@ if (editor) {
         try {
             const response = await fetch(form.dataset.url, {
                 method: 'PUT',
-                headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': form.dataset.csrf },
-                body: JSON.stringify({ title: input.value.trim() }),
+                headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': form.dataset.csrf },
+                body: JSON.stringify({ [field]: input.value.trim() }),
             });
             const result = await response.json();
             if (response.ok) {
-                title.textContent = result.title;
+                display.textContent = result[field];
+                input.value = result[`custom_${field}`] ?? '';
                 dialog.close();
             } else {
-                error.textContent = result.errors?.title?.[0] ?? form.dataset.error;
+                error.textContent = result.errors?.[field]?.[0] ?? form.dataset.error;
                 error.hidden = false;
             }
         } catch {

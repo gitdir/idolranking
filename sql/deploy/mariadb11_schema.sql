@@ -1043,6 +1043,7 @@ CREATE TABLE fan_gardens (
     idx BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '고유 ID',
     member_idx BIGINT UNSIGNED NOT NULL COMMENT '정원 소유자 회원 ID',
     title VARCHAR(50) NULL COMMENT '회원 지정 가든 제목',
+    description TEXT NULL COMMENT '회원 지정 가든 소개',
     background_inventory_idx BIGINT UNSIGNED NULL COMMENT '적용된 배경 소유품 ID',
     revision INT UNSIGNED NOT NULL DEFAULT 0 COMMENT '편집 충돌 방지 리비전',
     created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '생성 시각',

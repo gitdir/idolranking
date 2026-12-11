@@ -732,7 +732,7 @@ final class FanGarden
             ];
         }
 
-        $state = ['items' => $items, 'background' => $background, 'title' => $garden?->title];
+        $state = ['items' => $items, 'background' => $background, 'title' => $garden?->title, 'description' => $garden?->description];
         // 소유품 목록은 정원 소유자 또는 실제 관리자에게만 응답한다.
         if ($editable || $inventoryVisible) {
             $state['background_id'] = $background ? (int) $garden->background_inventory_idx : null;
@@ -769,6 +769,24 @@ final class FanGarden
             DB::table('fan_gardens')->upsert([
                 'member_idx' => $ownerIdx, 'title' => $title, 'created_at' => $now, 'updated_at' => $now,
             ], ['member_idx'], ['title', 'updated_at']);
+        }, 3);
+    }
+
+    public function updateDescription(int $ownerIdx, ?string $description): void
+    {
+        DB::transaction(function () use ($ownerIdx, $description): void {
+            $owner = DB::table('members')->where('idx', $ownerIdx)->where('status', 'active')
+                ->where('member_level', '>', 0)->whereNull('deleted_at')->lockForUpdate()->first(['idx']);
+            abort_unless($owner, 404);
+            $now = now('UTC');
+            if ($description === null) {
+                DB::table('fan_gardens')->where('member_idx', $ownerIdx)
+                    ->update(['description' => null, 'updated_at' => $now]);
+                return;
+            }
+            DB::table('fan_gardens')->upsert([
+                'member_idx' => $ownerIdx, 'description' => $description, 'created_at' => $now, 'updated_at' => $now,
+            ], ['member_idx'], ['description', 'updated_at']);
         }, 3);
     }
 
