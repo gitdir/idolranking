@@ -948,7 +948,7 @@ class FanGardenPreviewTest extends TestCase
         $plant = route('fan-garden.plant', ['member_code' => 'gardenOwner01']);
         $this->withSession(['member_idx' => 1])->get($url)->assertOk()
             ->assertSee('form="garden-plant-seed"', false)->assertDontSee('data-garden-plant-form', false)
-            ->assertDontSee('data-garden-edit', false)
+            ->assertSee('data-garden-edit', false)
             ->assertViewHas('topVoted', fn ($rows) => !$rows[0]['affection']['can_plant']);
         $this->postJson($plant, ['idol_idx' => 1])->assertUnprocessable();
         DB::table('idol_votes')->where('member_idx', 1)->update(['heart_amount' => 10000]);
@@ -1010,6 +1010,117 @@ class FanGardenPreviewTest extends TestCase
         ], range(1, 100)));
     }
 
+    public function test_member_can_edit_own_garden_without_check_ins(): void
+    {
+        $this->database();
+        $this->editorFixtures();
+        DB::table('fan_garden_items')->where('idx', 101)->update(['is_flippable' => 1, 'is_rotatable' => 1]);
+        $this->withSession(['member_idx' => 1]);
+        $show = route('fan-garden.show', ['member_code' => 'memberCode01']);
+        $save = route('fan-garden.save', ['member_code' => 'memberCode01']);
+
+        $this->assertDatabaseCount('daily_check_ins', 0);
+        $this->get($show)->assertOk()->assertViewHas('canEdit', true)
+            ->assertSee('data-can-place="true"', false)->assertSee('data-garden-edit-actions', false);
+        $this->putJson($save, ['revision' => 0, 'items' => [$this->placement(10)]])
+            ->assertOk()->assertJsonPath('items.0.key', 'item:10');
+        $this->putJson($save, ['revision' => 1, 'items' => [[
+            ...$this->placement(10, true), 'position_x' => 260, 'scale' => 1.2, 'rotation_angle' => 90,
+        ]]])->assertOk()->assertJsonPath('items.0.flip_x', true)
+            ->assertJsonPath('items.0.rotation_angle', 90)->assertJsonPath('items.0.scale', 1.2);
+        $this->putJson($save, ['revision' => 2, 'items' => []])->assertOk()->assertJsonCount(0, 'items');
+        $this->putJson(route('fan-garden.save', ['member_code' => 'memberCode02']),
+            ['revision' => 0, 'items' => [$this->placement(12)]])->assertForbidden();
+    }
+
+    public function test_impersonated_dummy_edits_as_owner_without_admin_privileges_and_can_return(): void
+    {
+        $this->database();
+        $this->editorFixtures();
+        DB::table('fan_garden_items')->where('idx', 101)->update(['is_flippable' => 1, 'is_rotatable' => 1]);
+        DB::table('members')->insert([
+            ['idx' => 3, 'member_code' => 'adminCode03', 'nickname' => 'Admin', 'member_level' => 10, 'is_dummy' => 0],
+            ['idx' => 4, 'member_code' => 'dummyCode04', 'nickname' => 'Dummy', 'member_level' => 1, 'is_dummy' => 1],
+        ]);
+        DB::table('fan_garden_inventory')->insert([
+            'idx' => 14, 'member_idx' => 4, 'item_idx' => 101, 'acquisition_type' => 'grant',
+        ]);
+        $this->withSession(['member_idx' => 3]);
+        $this->post(route('admin.members.impersonate', ['idx' => 4]), ['confirmed' => 1])->assertRedirect();
+
+        $show = route('fan-garden.show', ['member_code' => 'dummyCode04']);
+        $save = route('fan-garden.save', ['member_code' => 'dummyCode04']);
+        $this->get($show)->assertOk()->assertViewHas('isOwner', true)->assertViewHas('canEdit', true)
+            ->assertViewHas('canTestPlanting', false)->assertSee('data-can-place="true"', false)
+            ->assertSee('data-garden-edit-actions', false);
+        $this->get(route('admin.members.index'))->assertForbidden();
+        $this->putJson($save, ['revision' => 0, 'items' => [$this->placement(14)]])
+            ->assertOk()->assertJsonPath('items.0.key', 'item:14');
+        $this->putJson($save, ['revision' => 1, 'items' => [[
+            ...$this->placement(14, true), 'position_x' => 260, 'scale' => 1.2, 'rotation_angle' => 90,
+        ]]])->assertOk()->assertJsonPath('items.0.flip_x', true)
+            ->assertJsonPath('items.0.rotation_angle', 90)->assertJsonPath('items.0.scale', 1.2);
+        $this->putJson($save, ['revision' => 2, 'items' => []])->assertOk()->assertJsonCount(0, 'items');
+        $disk = Storage::fake('public');
+        $disk->put('fan-garden/flowers/common/step1.webp', 'seed');
+        $flower = DB::table('fan_garden_items')->where('item_type', 'flower')->orderBy('idx')->value('idx');
+        DB::table('fan_garden_items')->where('item_type', 'flower')->where('idx', '<>', $flower)->update(['is_active' => 0]);
+        foreach (range(2, 7) as $stage) {
+            $path = "fan-garden/flowers/impersonated-stage-{$stage}.webp";
+            $disk->put($path, 'flower');
+            DB::table('fan_garden_growth_images')->insert([
+                'item_idx' => $flower, 'growth_stage' => $stage, 'image_path' => $path,
+                'display_width' => 50, 'display_height' => 80,
+            ]);
+        }
+        DB::table('idols')->insert(['idx' => 1, 'slug' => 'dummy-vote-target', 'name' => 'Vote Target',
+            'english_name' => 'Vote Target', 'type' => 'individual', 'status' => 'active']);
+        $plant = route('fan-garden.plant', ['member_code' => 'dummyCode04']);
+        $this->postJson($plant, ['idol_idx' => 1])->assertUnprocessable();
+        DB::table('idol_votes')->insert(['member_idx' => 4, 'idol_idx' => 1, 'heart_amount' => 10000]);
+        $this->post($plant, ['idol_idx' => 1])->assertRedirect($show);
+        $this->assertDatabaseHas('fan_garden_flowers', ['idol_idx' => 1, 'item_idx' => $flower]);
+        $planted = DB::table('fan_garden_placements')->whereNotNull('flower_idx')->first();
+        $revision = DB::table('fan_gardens')->where('member_idx', 4)->value('revision');
+        $this->putJson($save, ['revision' => $revision, 'items' => [[
+            'key' => 'flower:'.$planted->flower_idx, 'position_x' => (float) $planted->position_x + 10,
+            'position_y' => (float) $planted->position_y, 'flip_x' => false,
+        ]]])->assertOk();
+        $this->assertDatabaseHas('fan_garden_placements', [
+            'flower_idx' => $planted->flower_idx, 'position_x' => (float) $planted->position_x + 10,
+        ]);
+        $this->putJson(route('fan-garden.save', ['member_code' => 'memberCode01']),
+            ['revision' => 0, 'items' => [$this->placement(10)]])->assertForbidden();
+        $this->assertDatabaseHas('admin_activity_logs', ['actor_member_idx' => 3, 'action' => 'member_impersonation_started']);
+        $this->assertDatabaseMissing('admin_activity_logs', ['actor_member_idx' => 3, 'action' => 'fan_garden_saved']);
+        $this->post(route('impersonation.end'))->assertRedirect(route('admin.members.index'))
+            ->assertSessionHas('member_idx', 3)->assertSessionMissing('impersonator_member_idx');
+        $this->assertDatabaseHas('admin_activity_logs', ['actor_member_idx' => 3, 'action' => 'member_impersonation_ended']);
+    }
+
+    public function test_impersonated_regular_member_uses_own_garden_permissions(): void
+    {
+        $this->database();
+        $this->editorFixtures();
+        DB::table('members')->insert([
+            'idx' => 3, 'member_code' => 'adminCode03', 'nickname' => 'Admin',
+            'member_level' => 10, 'is_dummy' => 0,
+        ]);
+        $this->withSession(['member_idx' => 3]);
+        $this->post(route('admin.members.impersonate', ['idx' => 1]), ['confirmed' => 1])->assertRedirect();
+        $this->get(route('fan-garden.index'))
+            ->assertRedirect(route('fan-garden.show', ['member_code' => 'memberCode01']));
+        $this->get(route('fan-garden.show', ['member_code' => 'memberCode01']))
+            ->assertOk()->assertViewHas('isOwner', true)->assertViewHas('canEdit', true)
+            ->assertViewHas('canTestPlanting', false)->assertSee('data-can-place="true"', false);
+        $this->putJson(route('fan-garden.save', ['member_code' => 'memberCode01']),
+            ['revision' => 0, 'items' => [$this->placement(10)]])->assertOk();
+        $this->putJson(route('fan-garden.save', ['member_code' => 'memberCode02']),
+            ['revision' => 0, 'items' => [$this->placement(12)]])->assertForbidden();
+        $this->post(route('impersonation.end'))->assertRedirect(route('admin.members.index'))
+            ->assertSessionHas('member_idx', 3);
+    }
+
     public function test_owned_item_can_be_placed_retrieved_and_placed_again_without_losing_inventory(): void
     {
         $this->database();
@@ -1042,7 +1153,8 @@ class FanGardenPreviewTest extends TestCase
         $first = $this->placement(10);
         $second = $this->placement(11, true);
         $this->putJson($url, ['revision' => 0, 'items' => [$first]])->assertForbidden();
-        $this->withSession(['member_idx' => 1])->putJson($url, ['revision' => 0, 'items' => [$first]])->assertForbidden();
+        $this->withSession(['member_idx' => 1])->get(route('fan-garden.show', ['member_code' => 'memberCode01']))
+            ->assertOk()->assertSee('data-can-place="true"', false)->assertSee('data-garden-edit', false);
         $this->activateGarden(1);
         $this->get(route('fan-garden.show', ['member_code' => 'memberCode01']))->assertOk()->assertSee('data-garden-state', false);
         $this->assertNull(DB::table('fan_garden_inventory')->where('idx', 10)->value('activated_at'));
@@ -1390,7 +1502,7 @@ class FanGardenPreviewTest extends TestCase
             ->assertDontSee('data-garden-inventory-dialog', false);
         $this->withSession(['member_idx' => 1])->get($url)->assertOk()
             ->assertSee('data-garden-inventory-dialog', false)
-            ->assertDontSee('data-garden-edit', false)
+            ->assertSee('data-garden-edit', false)
             ->assertViewHas('inventoryCategories', fn ($labels) => array_keys($labels) === config('fan_garden.product_categories'))
             ->assertViewHas('gardenState', function ($state) {
                 $items = collect($state['inventory'])->keyBy('id');

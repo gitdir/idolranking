@@ -357,12 +357,12 @@ class FanPostDetailTest extends TestCase
             'image' => UploadedFile::fake()->image('post.png'), 'tags' => 'test',
         ];
 
-        $this->withSession(['member_idx' => 2, \App\Support\RandomDummyActivity::SESSION_KEY => true])
+        $this->withSession(['member_idx' => 2, 'locale' => 'ja', \App\Support\RandomDummyActivity::SESSION_KEY => true])
             ->post(route('fan-post.store'), $payload)->assertRedirect();
         $post = DB::table('fan_posts')->first();
         $this->assertSame(3, (int) $post->member_idx);
         $this->assertSame(2, (int) $post->actor_member_idx);
-        $this->assertSame('en', $post->language_code);
+        $this->assertSame('ja', $post->language_code);
         $this->assertDatabaseHas('heart_histories', [
             'member_idx' => 3, 'actor_member_idx' => 2, 'amount' => 30,
             'operation_key' => 'fan_post_reward:'.$post->idx,
@@ -373,6 +373,27 @@ class FanPostDetailTest extends TestCase
         $this->assertSame(1, DB::table('fan_posts')->count());
         $this->assertSame(1, DB::table('heart_histories')->where('operation_key', 'fan_post_reward:'.$post->idx)->count());
         $this->assertSame(35, (int) DB::table('members')->where('idx', 3)->value('heart_balance'));
+    }
+
+    public function test_admin_manual_post_uses_selected_site_locale(): void
+    {
+        $this->database();
+        DB::table('members')->insert([
+            'idx' => 2, 'member_code' => 'adminCode02', 'email' => 'admin@example.test',
+            'nickname' => 'Admin', 'country_code' => 'KR', 'profile_image_path' => null,
+            'heart_balance' => 0, 'member_level' => 10, 'is_dummy' => 0,
+            'status' => 'active', 'deleted_at' => null,
+        ]);
+
+        $this->withSession(['member_idx' => 2, 'locale' => 'vi'])->post('/fan-post', [
+            'idol_category' => 'other', 'media_type' => 'text', 'content' => 'Admin post',
+            'language_code' => 'en',
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('fan_posts', [
+            'member_idx' => 2, 'actor_member_idx' => 2, 'language_code' => 'vi',
+            'language_is_auto' => 0,
+        ]);
     }
 
     public function test_random_dummy_comment_uses_korean_and_gets_only_one_eligible_reward(): void
@@ -771,47 +792,42 @@ class FanPostDetailTest extends TestCase
         $this->assertSame(0, DB::table('fan_posts')->count());
     }
 
-    public function test_auto_detection_and_explicit_language_survive_creation_and_editing(): void
+    public function test_manual_posts_use_selected_site_locale_and_preserve_it_when_edited(): void
     {
         $this->database();
-        Config::set('services.google_translate.api_key', 'test-key');
         Http::fake();
         $english = 'This is a longer English sentence about music and the artists performing today. Fans enjoyed the performance together.';
-        $this->withSession(['member_idx' => 1])->get('/fan-post/create')->assertOk()
-            ->assertSee('value="auto"', false);
+        $this->withSession(['member_idx' => 1, 'locale' => 'ja'])->get('/fan-post/create')->assertOk()
+            ->assertSee('id="fan-post-language"', false)->assertSee('(JA)', false);
 
-        $this->withSession(['member_idx' => 1])->post('/fan-post', [
+        $this->post('/fan-post', [
             'idol_category' => 'other', 'title' => 'Auto language post',
-            'media_type' => 'text', 'content' => $english,
+            'media_type' => 'text', 'content' => $english, 'language_code' => 'auto',
         ])->assertRedirect();
         $auto = DB::table('fan_posts')->orderBy('idx')->first();
-        $this->assertSame('en', $auto->language_code);
-        $this->get('/fan-posts')->assertOk()->assertSee('fan-post-card-language-badge', false);
+        $this->assertSame('ja', $auto->language_code);
+        $this->assertSame(0, (int) $auto->language_is_auto);
+        $this->get('/fan-posts')->assertOk()
+            ->assertSee('class="fan-post-card-language-badge" title="JA" aria-label="JA">JA</span>', false);
 
-        $this->withSession(['member_idx' => 1])->post('/fan-post', [
+        $this->withSession(['member_idx' => 1, 'locale' => 'pt-BR'])->post('/fan-post', [
             'idol_category' => 'other', 'title' => 'Explicit language post',
-            'media_type' => 'text', 'content' => $english, 'language_code' => 'pt-BR',
+            'media_type' => 'text', 'content' => $english, 'language_code' => 'en',
         ])->assertRedirect();
         $explicit = DB::table('fan_posts')->orderByDesc('idx')->first();
-        $this->assertSame('pt', $explicit->language_code);
-
-        $this->withSession(['member_idx' => 1])->post('/fan-post', [
-            'idol_category' => 'other', 'title' => 'Chinese language post',
-            'media_type' => 'text', 'content' => $english, 'language_code' => 'zh-CN',
-        ])->assertRedirect();
-        $this->assertSame('zh-CN', DB::table('fan_posts')->orderByDesc('idx')->value('language_code'));
+        $this->assertSame('pt-BR', $explicit->language_code);
 
         $this->withSession(['member_idx' => 1])->put('/fan-post/'.$explicit->idx, [
             'title' => 'Explicit language post', 'content' => 'Updated English body with many clear words about today and tomorrow.',
         ])->assertRedirect();
-        $this->assertSame('pt', DB::table('fan_posts')->where('idx', $explicit->idx)->value('language_code'));
+        $this->assertSame('pt-BR', DB::table('fan_posts')->where('idx', $explicit->idx)->value('language_code'));
 
         $this->withSession(['member_idx' => 1])->put('/fan-post/'.$auto->idx, [
             'title' => 'Auto language post',
             'content' => '오늘 무대에서 정말 멋진 공연을 보여줬어요. 많은 팬들이 함께 노래를 부르며 즐거운 시간을 보냈습니다.',
         ])->assertRedirect();
-        $this->assertSame('ko', DB::table('fan_posts')->where('idx', $auto->idx)->value('language_code'));
-        $this->assertSame(1, (int) DB::table('fan_posts')->where('idx', $auto->idx)->value('language_is_auto'));
+        $this->assertSame('ja', DB::table('fan_posts')->where('idx', $auto->idx)->value('language_code'));
+        $this->assertSame(0, (int) DB::table('fan_posts')->where('idx', $auto->idx)->value('language_is_auto'));
         Http::assertNothingSent();
     }
 
@@ -895,13 +911,14 @@ class FanPostDetailTest extends TestCase
         $this->database();
         $base = ['idol_category' => 'boy', 'idol_idx' => 1, 'title' => 'Media or content'];
 
-        $this->withSession(['member_idx' => 1])->post('/fan-post', $base + [
+        $this->withSession(['member_idx' => 1, 'locale' => 'th'])->post('/fan-post', $base + [
             'media_type' => 'youtube', 'youtube_url' => 'https://www.youtube.com/shorts/dQw4w9WgXcQ',
         ])->assertRedirect();
         $video = DB::table('fan_posts')->where('media_type', 'youtube')->first();
         $this->assertNotNull($video);
         $this->assertNull($video->content);
         $this->assertSame('dQw4w9WgXcQ', $video->youtube_video_id);
+        $this->assertSame('th', $video->language_code);
 
         Storage::fake('public');
         $this->withSession(['member_idx' => 1])->post('/fan-post', $base + [
@@ -911,11 +928,13 @@ class FanPostDetailTest extends TestCase
         $this->assertNotNull($image);
         $this->assertNull($image->content);
         $this->assertNotNull($image->image_path);
+        $this->assertSame('th', $image->language_code);
 
         $this->withSession(['member_idx' => 1])->post('/fan-post', $base + [
             'media_type' => 'text', 'content' => 'Text without media',
         ])->assertRedirect();
-        $this->assertDatabaseHas('fan_posts', ['media_type' => 'text', 'content' => 'Text without media']);
+        $this->assertDatabaseHas('fan_posts', ['media_type' => 'text', 'content' => 'Text without media', 'language_code' => 'th']);
+        $this->get('/fan-posts')->assertOk()->assertSee('aria-label="TH">TH</span>', false);
 
         $this->withSession(['member_idx' => 1])->post('/fan-post', $base + [
             'media_type' => 'text',

@@ -382,9 +382,9 @@ final class FanGarden
     {
         DB::transaction(function () use ($ownerIdx, $idolIdx): void {
             $owner = DB::table('members')->where('idx', $ownerIdx)->where('status', 'active')
-                ->where('member_level', '>', 0)->where('is_dummy', 0)->whereNull('deleted_at')->lockForUpdate()->first(['idx', 'member_level']);
+                ->where('member_level', '>', 0)->whereNull('deleted_at')->lockForUpdate()->first(['idx', 'member_level', 'is_dummy']);
             abort_unless($owner, 403);
-            $isAdmin = (int) $owner->member_level === 10;
+            $isAdmin = self::isAdmin($owner);
             $garden = DB::table('fan_gardens')->where('member_idx', $ownerIdx)->lockForUpdate()->first();
             $flowers = $this->flowers($garden?->idx);
             // 회원 행 잠금 아래에서 모든 꽃과 일반 소품 배치를 함께 센다.
@@ -693,12 +693,6 @@ final class FanGarden
         }, 3);
     }
 
-    public function canEdit(object $owner, bool $isAdmin): bool
-    {
-        return $isAdmin || DB::table('daily_check_ins')->where('member_idx', $owner->idx)
-            ->whereNull('deleted_at')->distinct()->count('check_in_date') >= 100;
-    }
-
     public function read(int $ownerIdx, bool $editable, bool $inventoryVisible = false): array
     {
         $garden = DB::table('fan_gardens')->where('member_idx', $ownerIdx)->first();
@@ -783,7 +777,7 @@ final class FanGarden
         return DB::transaction(function () use ($ownerIdx, $actorIdx, $isAdmin, $data): array {
             $owner = DB::table('members')->where('idx', $ownerIdx)->where('status', 'active')
                 ->where('member_level', '>', 0)->whereNull('deleted_at')->lockForUpdate()->first(['idx']);
-            abort_unless($owner && ($actorIdx === $ownerIdx || $isAdmin) && $this->canEdit($owner, $isAdmin), 403);
+            abort_unless($owner && ($actorIdx === $ownerIdx || $isAdmin), 403);
             $garden = DB::table('fan_gardens')->where('member_idx', $ownerIdx)->lockForUpdate()->first();
             abort_if((int) ($garden?->revision ?? 0) !== (int) $data['revision'], 409);
             $now = now('UTC');

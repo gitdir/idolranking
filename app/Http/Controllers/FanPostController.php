@@ -6,7 +6,6 @@ use App\Support\HeartRewardManager;
 use App\Support\MemberFavoriteIdols;
 use App\Support\FanPostLanguages;
 use App\Support\FanPostTitle;
-use App\Support\LanguageDetector;
 use App\Support\FanPostSourceHash;
 use App\Support\PublicFanPostList;
 use App\Support\PublicRanking;
@@ -101,16 +100,10 @@ class FanPostController extends Controller
         if ($mediaType === 'youtube' && blank($request->input('youtube_url')) && filled($request->input('content'))) {
             $mediaType = 'text';
         }
-        if ($randomMode && ! $request->exists('language_code')) {
-            $request->merge(['language_code' => 'ko']);
-        }
-        $request->merge([
-            'media_type' => $mediaType,
-            'language_code' => $request->filled('language_code') ? $request->input('language_code') : 'auto',
-        ]);
+        $request->merge(['media_type' => $mediaType]);
         $fieldNames = [
             'idol_category' => __('ui.request_type'), 'idol_idx' => __('ui.idol'),
-            'content' => __('ui.content'), 'language_code' => __('ui.post_language'), 'media_type' => __('ui.media'),
+            'content' => __('ui.content'), 'media_type' => __('ui.media'),
             'image' => __('ui.image'), 'youtube_url' => __('ui.youtube_url'), 'tags' => __('ui.tags'),
         ];
         if ($request->filled('idol_idx')) {
@@ -136,7 +129,6 @@ class FanPostController extends Controller
                 ? ['prohibited']
                 : ['required', 'integer', Rule::exists('idols', 'idx')->where('status', 'active')->where('type', $idolType)->where('gender', $idolGender)],
             'content' => [Rule::requiredIf($mediaType === 'text'), 'nullable', 'string', 'max:2000'],
-            'language_code' => ['required', 'string', Rule::in([...array_keys(FanPostLanguages::all()), 'auto'])],
             'media_type' => ['required', Rule::in(['text', 'image', 'youtube'])],
             'auto_distribute' => ['sometimes', 'boolean'],
             'image' => [Rule::requiredIf($mediaType === 'image'), Rule::prohibitedIf($mediaType !== 'image'), 'nullable', 'file', 'image', 'mimes:jpg,jpeg,png,gif', 'max:5120'],
@@ -144,8 +136,6 @@ class FanPostController extends Controller
             'tags' => ['nullable', 'string', 'max:619'],
             'request_key' => [$randomMode ? 'required' : 'nullable', 'string', 'size:64', 'regex:/^[a-f0-9]+$/'],
         ], [
-            'language_code.required' => __('ui.post_language_required'),
-            'language_code.in' => __('ui.post_language_invalid'),
         ], $fieldNames);
 
         $targetName = isset($validated['idol_idx'])
@@ -154,9 +144,7 @@ class FanPostController extends Controller
             : null;
         $validated['title'] = FanPostTitle::make($validated['content'] ?? null, $targetName);
 
-        $languageCode = $validated['language_code'] === 'auto'
-            ? app(LanguageDetector::class)->detect($validated['content'] ?? null)
-            : LanguageDetector::storageCode($validated['language_code']);
+        $languageCode = FanPostLanguages::canonicalCode(app()->getLocale()) ?? 'en';
 
         $youtubeId = null;
         if ($mediaType === 'youtube') {
@@ -196,7 +184,7 @@ class FanPostController extends Controller
                     'idol_idx' => $validated['idol_idx'] ?? null, 'member_idx' => $activityMember->idx,
                     'actor_member_idx' => $actor->idx, 'title' => $validated['title'],
                     'language_code' => $languageCode,
-                    'language_is_auto' => (int) ($validated['language_code'] === 'auto'),
+                    'language_is_auto' => 0,
                     'media_type' => $mediaType,
                     'image_path' => $imagePath, 'youtube_video_id' => $mediaType === 'youtube' ? $youtubeId : null,
                     'content' => $validated['content'] ?? null, 'status' => $autoDistribute ? 'queued' : 'published',
@@ -360,7 +348,7 @@ class FanPostController extends Controller
     {
         $member = $request->attributes->get('activityMember');
         $post = DB::table('fan_posts')->where('idx', $idx)->where('member_idx', $member->idx)
-            ->whereNull('deleted_at')->first(['idx', 'idol_idx', 'title', 'media_type', 'language_code', 'language_is_auto']);
+            ->whereNull('deleted_at')->first(['idx', 'idol_idx', 'title', 'media_type']);
         abort_if($post === null, 404);
 
         $allowedFields = ['_token', '_method', 'title', 'content', 'tags'];
@@ -397,22 +385,10 @@ class FanPostController extends Controller
             return back()->withInput()->withErrors(['tags' => __('messages.fan_post_tags_invalid')]);
         }
 
-        $autoLanguage = (bool) $post->language_is_auto || $post->language_code === null;
-        $languageCode = $autoLanguage
-            ? app(LanguageDetector::class)->detect($validated['content'] ?? null)
-            : $post->language_code;
-        if ($languageCode === null) {
-            foreach (['youtube_imports', 'instagram_imports'] as $ledger) {
-                if (Schema::hasTable($ledger) && DB::table($ledger)->where('fan_post_idx', $idx)->exists()) {
-                    $languageCode = LanguageDetector::storageCode(FanPostLanguages::canonicalCode($post->language_code)) ?? 'en';
-                    break;
-                }
-            }
-        }
-        DB::transaction(function () use ($idx, $validated, $tags, $request, $languageCode, $autoLanguage): void {
+        DB::transaction(function () use ($idx, $validated, $tags, $request): void {
             DB::table('fan_posts')->where('idx', $idx)->update([
                 'title' => $validated['title'], 'content' => $validated['content'] ?? null,
-                'language_code' => $languageCode, 'language_is_auto' => (int) $autoLanguage, 'updated_at' => now(),
+                'updated_at' => now(),
             ]);
 
             if ($request->exists('tags')) {

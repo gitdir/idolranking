@@ -61,12 +61,10 @@
                         </select>
                         <small>{{ __('ui.fan_post_edit_fields_immutable') }}</small>
                     @else
-                        <select id="fan-post-language" class="fan-post-sort-select" name="language_code" required>
-                            <option value="auto" @selected(old('language_code', ($randomDummyMode ?? false) ? 'ko' : 'auto') === 'auto')>{{ __('ui.post_language_auto_detect') }}</option>
-                            @foreach($postLanguages as $code => $name)
-                                <option value="{{ $code }}" @selected(old('language_code', ($randomDummyMode ?? false) ? 'ko' : 'auto') === $code)>{{ $name }} ({{ strtoupper($code) }})</option>
-                            @endforeach
-                        </select><small>{{ __('ui.post_language_help') }}</small>
+                        @php($siteLocale = \App\Support\FanPostLanguages::canonicalCode(app()->getLocale()) ?? 'en')
+                        <select id="fan-post-language" class="fan-post-sort-select" disabled aria-disabled="true">
+                            <option selected>{{ $postLanguages[$siteLocale] }} ({{ strtoupper($siteLocale) }})</option>
+                        </select>
                     @endif
                 </div>
             </div>

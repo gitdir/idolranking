@@ -65,7 +65,7 @@ class FanGardenController extends Controller
         $isAdmin = $this->isAdmin($viewer);
         $isOwner = $viewer !== null && $member !== null && (int) $viewer->idx === (int) $member->idx;
         $canManageGarden = $member !== null && $this->canManageGarden($viewer, $member);
-        $canEdit = $canManageGarden && $gardens->canEdit($member, $isAdmin);
+        $canEdit = $canManageGarden;
         $ownerIdx = $member?->idx;
         $ownerHeartBalance = $canManageGarden
             ? (int) ($isOwner ? $viewer->heart_balance : DB::table('members')->where('idx', $ownerIdx)->value('heart_balance'))
@@ -73,7 +73,7 @@ class FanGardenController extends Controller
         $gardenState = $ownerIdx !== null
             ? $gardens->read((int) $ownerIdx, $canEdit, $canManageGarden) : ['items' => [], 'background' => null];
         $canTestPlanting = $isAdmin && $isOwner;
-        $canPlant = $isOwner && (int) $viewer->is_dummy === 0;
+        $canPlant = $isOwner;
         $activeFlowerCount = $canPlant ? ($gardenState['active_flower_count'] ?? DB::table('fan_garden_flowers as flower')
             ->join('fan_gardens as garden', 'garden.idx', '=', 'flower.garden_idx')
             ->where('garden.member_idx', $ownerIdx)->whereNull('flower.deleted_at')->count()) : 0;
@@ -186,7 +186,6 @@ class FanGardenController extends Controller
         abort_unless($viewer, 403);
         $owner = $this->owner($member_code);
         abort_unless((int) $owner->idx === (int) $viewer->idx, 403);
-        abort_unless((int) $viewer->is_dummy === 0, 403);
         $data = $request->validate(['idol_idx' => ['required', 'integer', 'min:1']]);
         $gardens->plant((int) $viewer->idx, (int) $data['idol_idx']);
 
