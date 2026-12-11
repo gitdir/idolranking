@@ -61,6 +61,28 @@ class SiteIconsTest extends TestCase
         $this->assertDatabaseHas('site_settings', ['setting_key' => 'site_title', 'setting_value' => 'Existing global title']);
     }
 
+    public function test_localized_keywords_accept_3000_characters_and_load_without_truncation(): void
+    {
+        $keywords = str_repeat('idol, ', 499).'idols!';
+        $key = \App\Support\SiteSettings::localizedSeoKey('en', 'site_keywords');
+        $save = route('admin.settings.update', 'seo');
+
+        $this->withSession(['member_idx' => 1])->put($save, [
+            'seo_locale' => 'en',
+            'localized_site_keywords' => $keywords,
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertSame($keywords, DB::table('site_settings')->where('setting_key', $key)->value('setting_value'));
+        $this->get(route('admin.settings.edit', ['section' => 'seo', 'locale' => 'en']))->assertOk()
+            ->assertSee('<textarea name="localized_site_keywords" maxlength="3000" rows="5" style="resize: vertical;">'.$keywords.'</textarea>', false);
+
+        $this->put($save, [
+            'seo_locale' => 'en',
+            'localized_site_keywords' => $keywords.'x',
+        ])->assertSessionHasErrors('localized_site_keywords');
+        $this->assertSame($keywords, DB::table('site_settings')->where('setting_key', $key)->value('setting_value'));
+    }
+
     public function test_settings_default_to_images_and_seo_contains_only_localized_text(): void
     {
         DB::table('site_settings')->insert([

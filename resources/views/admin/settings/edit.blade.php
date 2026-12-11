@@ -66,7 +66,7 @@
             </label>
             <label>
                 키워드
-                <input name="localized_site_keywords" maxlength="500" value="{{ old('localized_site_keywords', $settings[\App\Support\SiteSettings::localizedSeoKey($seoLocale, 'site_keywords')] ?? '') }}">
+                <textarea name="localized_site_keywords" maxlength="3000" rows="5" style="resize: vertical;">{{ old('localized_site_keywords', $settings[\App\Support\SiteSettings::localizedSeoKey($seoLocale, 'site_keywords')] ?? '') }}</textarea>
             </label>
             <button class="admin-settings-save">언어별 SEO 설정 저장</button>
     </form>
