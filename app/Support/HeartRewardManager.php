@@ -338,10 +338,13 @@ final class HeartRewardManager
         $request = request();
         $actor = $request->attributes->get('activityActor');
         $activityMember = $request->attributes->get('activityMember');
-        $authorizedDummyAction = (bool) $request->attributes->get('activityDummyMode', false)
-            && $actor !== null && $activityMember !== null
-            && (int) $actor->idx === $actorIdx && (int) $actor->member_level === 10 && (int) $actor->is_dummy === 0
-            && (int) $activityMember->idx === $memberIdx;
+        $currentMember = $request->attributes->get('currentMember');
+        $authorizedDummyAction = $actor !== null && $activityMember !== null && $currentMember !== null
+            && (int) $actor->idx === $actorIdx && (int) $activityMember->idx === $memberIdx
+            && ((int) $currentMember->idx === $memberIdx
+                || ((bool) $request->attributes->get('activityDummyMode', false)
+                    && (int) $currentMember->idx === (int) $actor->idx
+                    && (int) $actor->member_level === 10 && (int) $actor->is_dummy === 0));
 
         if (! $authorizedDummyAction) {
             return null;

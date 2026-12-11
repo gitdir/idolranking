@@ -22,7 +22,7 @@ class QuizController extends Controller
 
     public function index(Request $request, QuizWeeklyParticipationRanking $weeklyRanking, HeartRewardManager $heartRewards)
     {
-        $member = $this->quizCreator($request, false);
+        $member = $request->attributes->get('currentMember');
         $today = \App\Support\BusinessTime::today();
         $requestedSearch = $request->query('q', '');
         $search = is_string($requestedSearch) ? mb_substr(trim($requestedSearch), 0, 100) : '';
@@ -162,7 +162,7 @@ class QuizController extends Controller
 
     public function edit(Request $request, int $idx, HeartRewardManager $heartRewards)
     {
-        $member = $this->quizCreator($request);
+        $member = $request->attributes->get('currentMember');
         $quiz = DB::table('quizzes')->where('idx', $idx)->whereNull('deleted_at')->first();
         abort_if($quiz === null, 404);
         $this->authorizeQuizEdit($member, $quiz);
@@ -185,7 +185,7 @@ class QuizController extends Controller
 
     private function renderForm(Request $request, HeartRewardManager $heartRewards)
     {
-        $member = $this->quizCreator($request);
+        $member = $request->attributes->get('currentMember');
         $editingQuiz = $request->attributes->get('quizEditing');
         $existingQuestions = $request->attributes->get('quizEditingQuestions', []);
         $alert = $request->session()->pull('quiz_alert');
@@ -238,7 +238,7 @@ class QuizController extends Controller
 
     public function update(Request $request, int $idx)
     {
-        $member = $this->quizCreator($request);
+        $member = $request->attributes->get('currentMember');
         $quiz = DB::table('quizzes')->where('idx', $idx)->whereNull('deleted_at')->first();
         abort_if($quiz === null, 404);
         $this->authorizeQuizEdit($member, $quiz);
@@ -324,7 +324,7 @@ class QuizController extends Controller
                 $now = now();
                 DB::table('quizzes')->where('idx', $quiz->idx)->update([
                     'title' => trim($basicInfo->validated()['title']),
-                    'actor_member_idx' => (int) $member->idx,
+                    'actor_member_idx' => (int) $request->attributes->get('activityActor')->idx,
                     'idol_idx' => $idolIdx,
                     'cover_image_path' => $coverImagePath,
                     'question_count' => count($questions),
@@ -350,11 +350,11 @@ class QuizController extends Controller
 
     public function store(Request $request)
     {
-        $member = $this->quizCreator($request);
+        $member = $request->attributes->get('currentMember');
         $randomActivities = app(RandomDummyActivity::class);
         $randomDummyMode = $this->quizDummyMode($request);
         $randomRequestKey = $request->input('request_key');
-        $actorIdx = (int) $member->idx;
+        $actorIdx = (int) $request->attributes->get('activityActor')->idx;
         $categoryParts = [
             'boy' => ['individual', 'male'],
             'boy_group' => ['group', 'male'],
@@ -450,7 +450,7 @@ class QuizController extends Controller
                 // Serializes the selected member's quota check with any other creation request.
                 $lockedMember = DB::table('members')->where('idx', $creatorIdx)
                     ->whereIn('member_level', [1, 10])->where('status', 'active')->whereNull('deleted_at')
-                    ->when($reservation === null, fn ($query) => $query->where('is_dummy', 0), fn ($query) => $query->where('is_dummy', 1))
+                    ->when($reservation !== null, fn ($query) => $query->where('is_dummy', 1))
                     ->lockForUpdate()->first(['idx']);
                 abort_if($lockedMember === null, 403);
 
@@ -521,7 +521,7 @@ class QuizController extends Controller
         abort_if($quiz === null, 404);
 
         $actor = $request->attributes->get('currentMember');
-        $member = $this->quizCreator($request, false);
+        $member = $request->attributes->get('currentMember');
         $randomActivities = app(RandomDummyActivity::class);
         $randomDummyMode = $this->quizDummyMode($request);
         $requestedKey = $request->query('request_key');
@@ -621,8 +621,8 @@ class QuizController extends Controller
         }
         $canParticipate = ($randomDummyMode && (int) ($actor?->member_level ?? 0) === 10)
             || ($member !== null && (
-            ((int) $member->member_level === 1 && (int) $member->is_dummy === 0)
-            || ($isOwner && (int) $member->is_dummy === 0)
+            (int) $member->member_level === 1
+            || $isOwner
         ));
         $displayQuestionCount = in_array($state, ['in_progress', 'completed', 'already_completed'], true) ? (int) $attempt->question_count : (int) $quiz->question_count;
 
@@ -720,7 +720,7 @@ class QuizController extends Controller
         }
 
         $desiredLikeState = (bool) $validated['liked'];
-        $likeState = DB::transaction(function () use ($idx, $actor, $reservation, $desiredLikeState): array {
+        $likeState = DB::transaction(function () use ($request, $idx, $actor, $reservation, $desiredLikeState): array {
             $quiz = DB::table('quizzes')->where('idx', $idx)->whereNull('deleted_at')->lockForUpdate()->first(['idx']);
             abort_if($quiz === null, 404);
 
@@ -734,7 +734,7 @@ class QuizController extends Controller
                 DB::table('quiz_likes')->insertOrIgnore([
                     'quiz_idx' => $idx,
                     'member_idx' => $targetMemberIdx,
-                    'actor_member_idx' => (int) $actor->idx,
+                    'actor_member_idx' => (int) $request->attributes->get('activityActor')->idx,
                     'created_at' => now(),
                 ]);
             } else {
@@ -752,10 +752,10 @@ class QuizController extends Controller
 
     public function destroy(Request $request, int $idx)
     {
-        $member = $this->quizCreator($request);
+        $member = $request->attributes->get('currentMember');
         DB::transaction(function () use ($member, $idx): void {
             $currentMember = DB::table('members')->where('idx', $member->idx)
-                ->whereIn('member_level', [1, 10])->where('is_dummy', 0)
+                ->whereIn('member_level', [1, 10])
                 ->where('status', 'active')->whereNull('deleted_at')->lockForUpdate()
                 ->first(['idx', 'member_level']);
             abort_if($currentMember === null, 403);
@@ -827,8 +827,8 @@ class QuizController extends Controller
             $member = $actor;
         }
         $isOwner = $member !== null && (int) $quiz->member_idx === (int) $member->idx;
-        $isOrdinaryMember = $member !== null && (int) $member->member_level === 1 && (int) $member->is_dummy === 0;
-        $isEligibleCreator = $isOwner && in_array((int) $member->member_level, [1, 10], true) && (int) $member->is_dummy === 0;
+        $isOrdinaryMember = $member !== null && (int) $member->member_level === 1;
+        $isEligibleCreator = $isOwner && in_array((int) $member->member_level, [1, 10], true);
         abort_unless($randomMode || $isOrdinaryMember || $isEligibleCreator, 403);
         if ($request->boolean('restart_attempt')) abort_unless($randomMode || $isOrdinaryMember || $isEligibleCreator, 403);
 
@@ -893,7 +893,8 @@ class QuizController extends Controller
             // The quiz row lock serializes daily-limit checks and all attempt updates for this quiz.
             $participantIdx = $reservation?->member_idx ?? (int) $member->idx;
             $lockedMember = DB::table('members')->where('idx', $participantIdx)->whereIn('member_level', [1, 10])
-                ->where('is_dummy', $reservation ? 1 : 0)->where('status', 'active')->whereNull('deleted_at')
+                ->when($reservation !== null, fn ($query) => $query->where('is_dummy', 1))
+                ->where('status', 'active')->whereNull('deleted_at')
                 ->lockForUpdate()->first(['idx', 'member_level', 'is_dummy']);
             abort_if($lockedMember === null, 403);
             $lockedQuiz = DB::table('quizzes')->where('idx', $idx)->whereNull('deleted_at')->lockForUpdate()->first();
@@ -932,7 +933,7 @@ class QuizController extends Controller
                 $attemptIdx = (int) DB::table('quiz_attempts')->insertGetId([
                     'quiz_idx' => $idx,
                     'member_idx' => $participantIdx,
-                    'actor_member_idx' => (int) ($actor?->idx ?? $member->idx),
+                    'actor_member_idx' => (int) $request->attributes->get('activityActor')->idx,
                     'attempt_date' => $today,
                     'status' => 'in_progress',
                     'question_count' => (int) $lockedQuiz->question_count,
@@ -977,7 +978,7 @@ class QuizController extends Controller
 
             $isPerfect = $score === (int) $attempt->question_count;
             $isTestOnly = (bool) $attempt->is_test_only || (int) $lockedQuiz->member_idx === $participantIdx;
-            $actorMemberIdx = (int) ($actor?->idx ?? $member->idx);
+            $actorMemberIdx = (int) $request->attributes->get('activityActor')->idx;
             $rewardReferences = ['actor_member_idx' => $actorMemberIdx];
             if ($reservation !== null) $rewardReferences['random_dummy_request_idx'] = (int) $reservation->idx;
             if (! $isTestOnly) {
@@ -1135,17 +1136,6 @@ class QuizController extends Controller
             'cover_image_hash' => $imageHash($request->file('cover_image')),
             'questions' => $questionPayload,
         ];
-    }
-
-    private function quizCreator(Request $request, bool $required = true): ?object
-    {
-        $member = $request->attributes->get('currentMember');
-        $canCreate = $member !== null
-            && in_array((int) $member->member_level, [1, 10], true)
-            && (int) $member->is_dummy === 0;
-        abort_if($required && ! $canCreate, 403);
-
-        return $canCreate ? $member : null;
     }
 
     private function quizDummyMode(Request $request): bool

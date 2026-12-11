@@ -1662,15 +1662,105 @@ class QuizFeatureTest extends TestCase
         $this->assertSame(0, (int) DB::table('members')->where('idx', 2)->value('heart_balance'));
     }
 
-    public function test_dummy_members_cannot_create_quizzes_or_receive_quiz_rewards(): void
+    public function test_direct_dummy_member_uses_own_quiz_identity_and_limits(): void
     {
-        $url = route('quizzes.answer', $this->quizIdx);
-        $this->withSession(['member_idx' => 4])->post($url, ['question_order' => 1, 'selected_choice_order' => 2])->assertForbidden();
-        $this->withSession(['member_idx' => 4])->get(route('quizzes.create'))->assertForbidden();
-        $this->withSession(['member_idx' => 4])->post(route('quizzes.store'), ['questions' => [
-            $this->question('choice', 'Unauthorized create', ['A', 'B', 'C', 'D'], 1),
-        ]])->assertForbidden();
-        $this->assertSame(0, DB::table('quiz_attempts')->count());
-        $this->assertSame(0, DB::table('heart_histories')->count());
+        $this->withSession(['member_idx' => 4])->get(route('quizzes.index'))->assertOk()
+            ->assertSee('href="'.route('quizzes.create').'"', false);
+        $this->get(route('quizzes.create'))->assertOk()
+            ->assertSee(__('quiz.daily_creation_remaining', ['remaining' => 5, 'limit' => 5]));
+        $this->post(route('quizzes.store'), [
+            'title' => 'Dummy quiz', 'idol_category' => 'boy', 'idol_idx' => 101,
+            'questions' => [$this->question('choice', 'Dummy question', ['A', 'B', 'C', 'D'], 1)],
+        ])->assertRedirect();
+        $ownQuiz = DB::table('quizzes')->where('member_idx', 4)->first();
+        $this->assertNotNull($ownQuiz);
+        $this->assertSame(4, (int) $ownQuiz->actor_member_idx);
+        $this->assertDatabaseHas('quiz_creation_histories', ['member_idx' => 4, 'quiz_idx' => $ownQuiz->idx]);
+        DB::table('quiz_creation_histories')->insert(array_map(fn (int $number): array => [
+            'member_idx' => 4, 'quiz_idx' => 900 + $number, 'created_at' => now('UTC'),
+        ], range(1, 4)));
+        $this->get(route('quizzes.create'))->assertOk()
+            ->assertSee(__('quiz.daily_creation_limit_reached', ['limit' => 5, 'remaining' => 0]));
+        $this->post(route('quizzes.store'), [
+            'title' => 'Over limit', 'idol_category' => 'boy', 'idol_idx' => 101,
+            'questions' => [$this->question('choice', 'Over limit', ['A', 'B', 'C', 'D'], 1)],
+        ])->assertSessionHas('quiz_alert');
+        $this->assertSame(1, DB::table('quizzes')->where('member_idx', 4)->count());
+        $this->get(route('quizzes.edit', $ownQuiz->idx))->assertOk();
+        $this->post(route('quizzes.answer', $this->quizIdx), [
+            'question_order' => 1, 'selected_choice_order' => 2,
+        ])->assertRedirect();
+        $attempt = DB::table('quiz_attempts')->where('member_idx', 4)->first();
+        $this->assertSame(4, (int) $attempt->actor_member_idx);
+        $this->assertDatabaseHas('heart_histories', ['member_idx' => 4, 'actor_member_idx' => 4,
+            'reason' => 'quiz_perfect', 'operation_key' => 'quiz_perfect:'.$attempt->idx]);
+        $this->post(route('quizzes.answer', $this->quizIdx), [
+            'question_order' => 1, 'selected_choice_order' => 2,
+        ])->assertRedirect()->assertSessionHas('quiz_already_participated_redirect');
+    }
+
+    public function test_impersonated_member_creates_edits_participates_and_returns_to_admin(): void
+    {
+        $this->withSession(['member_idx' => 3])->post(route('admin.members.impersonate', 4),
+            ['confirmed' => 1])->assertRedirect();
+        $this->get(route('quizzes.index'))->assertOk()
+            ->assertSee('href="'.route('quizzes.create').'"', false)
+            ->assertDontSee('data-sign-in-return-url="'.route('quizzes.create').'"', false);
+        $this->get(route('quizzes.create'))->assertOk();
+        $this->post(route('quizzes.store'), [
+            'title' => 'Impersonated quiz', 'idol_category' => 'boy', 'idol_idx' => 101,
+            'questions' => [$this->question('choice', 'Impersonated question', ['A', 'B', 'C', 'D'], 1)],
+        ])->assertRedirect();
+        $ownQuiz = DB::table('quizzes')->where('member_idx', 4)->first();
+        $this->assertNotNull($ownQuiz);
+        $this->assertSame(3, (int) $ownQuiz->actor_member_idx);
+        $this->assertDatabaseHas('quiz_creation_histories', ['member_idx' => 4, 'quiz_idx' => $ownQuiz->idx]);
+        $this->get(route('quizzes.edit', $ownQuiz->idx))->assertOk();
+        $this->put(route('quizzes.update', $ownQuiz->idx), [
+            'title' => 'Edited quiz', 'quiz_version' => 1, 'idol_category' => 'boy', 'idol_idx' => 101,
+            'questions' => [$this->question('choice', 'Edited question', ['A', 'B', 'C', 'D'], 1)],
+        ])->assertRedirect();
+        $this->assertDatabaseHas('quizzes', ['idx' => $ownQuiz->idx, 'member_idx' => 4,
+            'actor_member_idx' => 3, 'title' => 'Edited quiz']);
+        $this->get(route('quizzes.edit', $this->quizIdx))->assertForbidden();
+        $this->post(route('quizzes.answer', $this->quizIdx), [
+            'question_order' => 1, 'selected_choice_order' => 2,
+        ])->assertRedirect();
+        $attempt = DB::table('quiz_attempts')->where('quiz_idx', $this->quizIdx)->first();
+        $this->assertSame(4, (int) $attempt->member_idx);
+        $this->assertSame(3, (int) $attempt->actor_member_idx);
+        $this->assertDatabaseHas('heart_histories', ['member_idx' => 4, 'actor_member_idx' => 3,
+            'reason' => 'quiz_perfect', 'operation_key' => 'quiz_perfect:'.$attempt->idx]);
+        $this->postJson(route('quizzes.like', $this->quizIdx), ['liked' => true])->assertOk();
+        $this->assertDatabaseHas('quiz_likes', ['quiz_idx' => $this->quizIdx, 'member_idx' => 4, 'actor_member_idx' => 3]);
+        $this->assertSame(0, DB::table('admin_dummy_activity_requests')->count());
+        $this->post(route('impersonation.end'))->assertRedirect(route('admin.members.index'))
+            ->assertSessionHas('member_idx', 3)->assertSessionMissing('impersonator_member_idx');
+        $this->assertDatabaseHas('admin_activity_logs', ['actor_member_idx' => 3, 'action' => 'member_impersonation_ended']);
+    }
+
+    public function test_impersonated_regular_member_uses_the_same_quiz_rules_as_direct_login(): void
+    {
+        $this->withSession(['member_idx' => 3])->post(route('admin.members.impersonate', 2),
+            ['confirmed' => 1])->assertRedirect();
+        $this->get(route('quizzes.create'))->assertOk();
+        $this->post(route('quizzes.store'), [
+            'title' => 'Regular quiz', 'idol_category' => 'boy', 'idol_idx' => 101,
+            'questions' => [$this->question('choice', 'Regular question', ['A', 'B', 'C', 'D'], 1)],
+        ])->assertRedirect();
+        $ownQuiz = DB::table('quizzes')->where('member_idx', 2)->first();
+        $this->assertSame(3, (int) $ownQuiz->actor_member_idx);
+        $this->get(route('quizzes.edit', $ownQuiz->idx))->assertOk();
+        $this->delete(route('quizzes.destroy', $this->quizIdx))->assertForbidden();
+        $this->post(route('quizzes.answer', $this->quizIdx), [
+            'question_order' => 1, 'selected_choice_order' => 2,
+        ])->assertRedirect();
+        $attempt = DB::table('quiz_attempts')->where('member_idx', 2)->first();
+        $this->assertSame(3, (int) $attempt->actor_member_idx);
+        $this->assertDatabaseHas('heart_histories', ['member_idx' => 2, 'actor_member_idx' => 3,
+            'reason' => 'quiz_perfect']);
+        $this->postJson(route('quizzes.like', $this->quizIdx), ['liked' => true])->assertOk();
+        $this->assertDatabaseHas('quiz_likes', ['quiz_idx' => $this->quizIdx, 'member_idx' => 2, 'actor_member_idx' => 3]);
+        $this->post(route('impersonation.end'))->assertRedirect(route('admin.members.index'));
     }
 }
