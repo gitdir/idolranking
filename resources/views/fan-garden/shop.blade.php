@@ -87,7 +87,8 @@
             </dl>
             <p class="fan-garden-edit-error" role="alert" data-shop-error hidden></p>
             <form class="drawer-logout-actions" method="post" action="{{ route('fan-garden.purchase') }}"
-                data-success="{{ __('fan_garden.shop_success') }}" data-error="{{ __('fan_garden.shop_error') }}">
+                data-success="{{ __('fan_garden.shop_success') }}" data-error="{{ __('fan_garden.shop_error') }}"
+                data-shortage="{{ __('fan_garden.shop_shortage') }}">
                 @csrf
                 <button type="button" data-shop-cancel>{{ __('ui.cancel') }}</button>
                 <button type="submit">{{ __('fan_garden.purchase') }}</button>

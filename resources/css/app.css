@@ -281,10 +281,11 @@
     --shop-gap: 8px;
     --shop-row: 140px;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(98px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(110px, calc((100% - var(--shop-gap)) / 2)), 1fr));
     grid-auto-rows: var(--shop-row);
     align-content: start;
     gap: var(--shop-gap);
+    min-width: 0;
     max-height: calc(2 * var(--shop-row) + var(--shop-gap));
     overflow-y: auto;
     scrollbar-gutter: stable;
@@ -299,7 +300,6 @@
     justify-items: center;
     min-width: 0;
     width: 100%;
-    max-width: 110px;
     box-sizing: border-box;
     gap: 3px;
     padding: 5px;
@@ -601,6 +601,8 @@ html.drawer-open { overflow: hidden; }
 .fan-garden-purchase-summary dt { color: #53495b; font-size: 13px; }
 .fan-garden-purchase-summary dd { margin: 0; }
 #garden-purchase-dialog [data-shop-error] { margin: 0 0 10px; color: #9e2030; font-size: 12px; }
+#garden-purchase-dialog [data-shop-error].is-shortage:not([hidden]) { display: flex; align-items: center; gap: 8px; width: 100%; padding: 12px; border-radius: 8px; background: #fff0f0; color: #d32f2f; font-size: 15px; font-weight: 700; }
+#garden-purchase-dialog [data-shop-error].is-shortage::before { content: '⚠'; flex: none; color: #d32f2f; }
 #garden-purchase-dialog .drawer-logout-actions button { height: auto; min-height: 38px; padding: 6px 8px; font-size: 13px; overflow-wrap: anywhere; }
 #garden-purchase-dialog [data-shop-cancel] { border: 1px solid #efcfdf; background: #fff; color: #9e275b; }
 #garden-purchase-dialog button[type="submit"] { background: #c92368; }

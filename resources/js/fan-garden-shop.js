@@ -95,6 +95,7 @@ if (dialog) {
         dialog.querySelector('[data-shop-confirm-price]').textContent = card.querySelector('[data-shop-price]').textContent;
         submit.disabled = false;
         error.hidden = true;
+        error.classList.remove('is-shortage');
         dialog.showModal();
     });
     cancel.addEventListener('click', () => dialog.close());
@@ -106,6 +107,7 @@ if (dialog) {
         purchasing = true;
         stockVersion++;
         error.hidden = true;
+        error.classList.remove('is-shortage');
         const id = product.dataset.shopBuy;
         let staleProduct = false;
         try {
@@ -140,6 +142,7 @@ if (dialog) {
                 }
                 if ([409, 422].includes(response.status)) requestKeys.delete(id);
                 error.textContent = [409, 422].includes(response.status) ? result.message : form.dataset.error;
+                error.classList.toggle('is-shortage', response.status === 422 && result.message === form.dataset.shortage);
                 error.hidden = false;
                 return;
             }
