@@ -150,10 +150,8 @@ class HeartController extends Controller
             $validated = array_merge($validated, $range);
         }
 
-        $setting = DB::table('heart_reward_settings')->where('action_code', $actionCode)->first();
-        abort_if($setting === null, 404);
         $values = [
-            'heart_amount' => $isRangeAction ? (int) $setting->heart_amount : (int) $validated['heart_amount'],
+            'heart_amount' => (int) $validated['heart_amount'],
             'daily_limit' => $isDailyAttendance ? 1
                 : ($definition['limit_type'] === 'daily' ? (int) $validated['daily_limit'] : 0),
             'is_enabled' => ($isAttendanceReward && !$isDailyAttendance) || $request->boolean('is_enabled'), 'updated_at' => now(),
@@ -165,7 +163,18 @@ class HeartController extends Controller
             $values['min_heart_amount'] = null;
             $values['max_heart_amount'] = null;
         }
-        DB::transaction(function () use ($request, $setting, $values, $actionCode, $isRangeAction): void {
+        DB::transaction(function () use ($request, $definition, $values, $actionCode, $isRangeAction): void {
+            DB::table('heart_reward_settings')->insertOrIgnore([
+                'action_code' => $actionCode,
+                'action_name' => $definition['name'],
+                'heart_amount' => $definition['amount'],
+                'daily_limit' => $definition['daily_limit'],
+                'is_enabled' => 1,
+            ]);
+            $setting = DB::table('heart_reward_settings')->where('action_code', $actionCode)->lockForUpdate()->first();
+            if ($isRangeAction) {
+                $values['heart_amount'] = (int) $setting->heart_amount;
+            }
             DB::table('heart_reward_settings')->where('idx', $setting->idx)->update($values);
             if ($actionCode === 'watch_ads') {
                 // 지급 스위치는 광고 노출 스위치와 독립적으로 보관한다.
@@ -186,7 +195,7 @@ class HeartController extends Controller
                 sprintf('%s: %s/%d/%d → %s/%d/%d', $actionCode, $oldAmount, $setting->daily_limit, $setting->is_enabled, $newAmount, $values['daily_limit'], $values['is_enabled'])
                     .($actionCode === 'watch_ads' ? ', payout='.($request->boolean('payouts_enabled') ? '1' : '0') : ''));
         });
-        return back()->with('admin_success', '하트 지급 설정을 저장했습니다.');
+        return redirect()->route('admin.hearts.settings')->with('admin_success', '하트 지급 설정을 저장했습니다.');
     }
 
     public function credit(Request $request, int $idx, HeartRewardManager $rewards)

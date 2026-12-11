@@ -17,7 +17,7 @@ class GetHeartsTest extends TestCase
         DB::statement('CREATE TABLE idols (idx INTEGER PRIMARY KEY, slug TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT (\'test-\' || lower(hex(randomblob(8)))), status TEXT DEFAULT \'active\')');
         DB::statement('CREATE TABLE fan_posts (idx INTEGER PRIMARY KEY, fan_post_code TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT (\'Fp\' || hex(randomblob(5))), member_idx INTEGER, idol_idx INTEGER, status TEXT, deleted_at TEXT)');
         DB::statement('CREATE TABLE fan_post_likes (fan_post_idx INTEGER, member_idx INTEGER)');
-        DB::statement('CREATE TABLE heart_reward_settings (idx INTEGER PRIMARY KEY AUTOINCREMENT, action_code TEXT UNIQUE, heart_amount INTEGER, min_heart_amount INTEGER NULL, max_heart_amount INTEGER NULL, daily_limit INTEGER DEFAULT 0, is_enabled INTEGER DEFAULT 1, created_at TEXT, updated_at TEXT)');
+        DB::statement('CREATE TABLE heart_reward_settings (idx INTEGER PRIMARY KEY AUTOINCREMENT, action_code TEXT UNIQUE, action_name TEXT, heart_amount INTEGER, min_heart_amount INTEGER NULL, max_heart_amount INTEGER NULL, daily_limit INTEGER DEFAULT 0, is_enabled INTEGER DEFAULT 1, created_at TEXT, updated_at TEXT)');
         DB::statement('CREATE TABLE site_settings (setting_key TEXT PRIMARY KEY, setting_value TEXT NOT NULL, updated_by_member_idx INTEGER, updated_at TEXT)');
         DB::statement('CREATE TABLE heart_histories (idx INTEGER PRIMARY KEY AUTOINCREMENT, member_idx INTEGER, amount INTEGER, balance_after INTEGER, reason TEXT, vote_idx INTEGER, comment_idx INTEGER, reversal_of_history_idx INTEGER, operation_key TEXT, actor_member_idx INTEGER, memo TEXT, created_at TEXT, UNIQUE (member_idx, operation_key))');
         DB::statement('CREATE TABLE rewarded_ad_participations (idx INTEGER PRIMARY KEY AUTOINCREMENT, member_idx INTEGER NOT NULL UNIQUE, actor_member_idx INTEGER NOT NULL, token_hash TEXT NOT NULL UNIQUE, expires_at TEXT NOT NULL, used_at TEXT, created_at TEXT, updated_at TEXT)');
@@ -765,6 +765,37 @@ class GetHeartsTest extends TestCase
         }
         $this->postJson('/ads/rewarded/participations')->assertStatus(429);
         $this->assertDatabaseCount('rewarded_ad_participations', 1);
+    }
+
+    public function test_missing_watch_ads_setting_saves_from_spoofed_form_and_returns_to_settings(): void
+    {
+        $this->database();
+        DB::table('members')->insert([
+            'idx' => 61, 'member_code' => 'AdAdmin00061', 'email' => 'admin61@example.test',
+            'nickname' => 'admin61', 'member_level' => 10, 'is_dummy' => 0,
+        ]);
+        DB::table('heart_reward_settings')->where('action_code', 'watch_ads')->delete();
+        $otherSetting = DB::table('heart_reward_settings')->where('action_code', 'daily_attendance')->first();
+        $url = route('admin.hearts.settings.update', 'watch_ads');
+        $this->withSession(['member_idx' => 61])->get(route('admin.hearts.settings'))
+            ->assertOk()->assertSee($url);
+
+        $this->post($url, ['_method' => 'PUT', 'heart_amount' => 75, 'daily_limit' => 2,
+            'is_enabled' => 1, 'payouts_enabled' => 1])
+            ->assertRedirect(route('admin.hearts.settings'))->assertSessionHas('admin_success');
+        $this->assertDatabaseHas('heart_reward_settings', [
+            'action_code' => 'watch_ads', 'heart_amount' => 75, 'daily_limit' => 2, 'is_enabled' => 1,
+        ]);
+        $this->assertTrue(\App\Support\RewardedAdSettings::payoutsEnabled());
+
+        $this->post($url, ['_method' => 'PUT', 'heart_amount' => 80, 'daily_limit' => 3])
+            ->assertRedirect(route('admin.hearts.settings'))->assertSessionHas('admin_success');
+        $this->assertDatabaseHas('heart_reward_settings', [
+            'action_code' => 'watch_ads', 'heart_amount' => 80, 'daily_limit' => 3, 'is_enabled' => 0,
+        ]);
+        $this->assertFalse(\App\Support\RewardedAdSettings::payoutsEnabled());
+        $this->assertEquals($otherSetting, DB::table('heart_reward_settings')->where('action_code', 'daily_attendance')->first());
+        $this->get(route('admin.hearts.settings'))->assertOk()->assertSee('하트 지급 설정을 저장했습니다.');
     }
 
     public function test_admin_watch_ads_payout_switch_applies_immediately_to_start_and_reward(): void
