@@ -108,13 +108,13 @@ class CollectCommunityPosts extends Command
                         if (DB::table('scrape_imports')->where('normalized_identifier', $identifier)
                             ->where('status', 'imported')->exists()) return false;
                         $member = DB::table('members')->where('member_level', 1)->where('is_dummy', 1)
-                            ->where('status', 'active')->whereNull('deleted_at')->inRandomOrder()->first(['idx']);
+                            ->where('status', 'active')->whereNull('deleted_at')->inRandomOrder()->first(['idx', 'country_code']);
                         if ($member === null) throw new \RuntimeException('활성 더미 회원이 없습니다.');
                         $now = now('UTC');
                         $postIdx = \App\Support\PublicIdentifier::insertFanPost([
                             'idol_idx' => null, 'member_idx' => $member->idx, 'actor_member_idx' => $member->idx,
                             'title' => \App\Support\FanPostTitle::plain('[운영 편집] '.$post['title']), 'content' => $post['content'],
-                            'language_code' => $languageCode,
+                            'language_code' => \App\Support\FanPostLanguages::forMemberCountry($member->country_code) ?? $languageCode,
                             'language_is_auto' => 1,
                             'media_type' => $post['media_type'],
                             'image_path' => $imagePath, 'youtube_video_id' => $post['youtube_video_id'] ?? null,

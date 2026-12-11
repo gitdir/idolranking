@@ -494,6 +494,38 @@ td.admin-table-empty, .admin-management-table td.admin-table-empty, .admin-distr
 .admin-dialog h2 { margin: 0; color: #17346f; font-size: 21px; }
 .admin-dialog p { margin: 8px 0 18px; color: #7185ad; font-size: 13px; line-height: 1.6; }
 .admin-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+#member-heart-dialog, #member-impersonate-dialog { width: calc(100% - 28px); max-width: 420px; }
+#member-heart-dialog form, #member-impersonate-dialog form { display: grid; gap: 16px; }
+:is(#member-heart-dialog, #member-impersonate-dialog) .member-heart-dialog-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+:is(#member-heart-dialog, #member-impersonate-dialog) .member-heart-dialog-close { width: 32px; height: 32px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: #7185ad; font-size: 26px; line-height: 1; cursor: pointer; }
+:is(#member-heart-dialog, #member-impersonate-dialog) .member-heart-summary { display: grid; gap: 5px; padding: 14px 16px; border-radius: 8px; background: #f5f7fc; color: #385487; font-size: 13px; }
+#member-heart-dialog [data-heart-member-name] { color: #17346f; font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
+#member-heart-dialog [data-heart-current] { color: #d92578; font-size: 17px; }
+#member-heart-dialog .member-heart-direction { min-width: 0; margin: 0; padding: 0; border: 0; }
+#member-heart-dialog .member-heart-direction legend { margin-bottom: 7px; color: #385487; font-size: 13px; font-weight: 700; }
+#member-heart-dialog .member-heart-segments { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+#member-heart-dialog .member-heart-segments label { position: relative; display: block; cursor: pointer; }
+#member-heart-dialog .member-heart-segments input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+#member-heart-dialog .member-heart-segments span { display: grid; place-items: center; height: 44px; border: 1px solid #d5deed; border-radius: 7px; background: #fff; color: #385487; }
+#member-heart-dialog .member-heart-segments input:checked + span { border-color: #d92578; background: #fff1f7; color: #c51f67; }
+#member-heart-dialog .member-heart-segments input[value="revoke"]:checked + span { border-color: #b42318; background: #fff1ef; color: #b42318; }
+#member-heart-dialog :is(input[name="amount"], textarea[name="reason"]) { width: 100%; min-width: 0; border: 1px solid #d5deed; border-radius: 7px; background: #fff; padding: 10px 12px; color: #17346f; font: inherit; }
+#member-heart-dialog input[name="amount"] { height: 44px; }
+#member-heart-dialog textarea[name="reason"] { resize: vertical; }
+#member-heart-dialog .member-heart-helper { margin: -9px 0 0; color: #7185ad; font-size: 12px; }
+:is(#member-heart-dialog, #member-impersonate-dialog) .admin-dialog-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 0; }
+:is(#member-heart-dialog, #member-impersonate-dialog) .admin-dialog-actions button { width: 100%; min-width: 0; height: 44px; border: 0; border-radius: 7px; background: #eef2f9; color: #385487; font-weight: 700; cursor: pointer; }
+#member-heart-dialog .admin-dialog-actions [data-heart-submit] { background: #d92578; color: #fff; }
+#member-heart-dialog.member-heart-revoke .admin-dialog-actions [data-heart-submit] { background: #b42318; }
+#member-heart-dialog :is(button, input, textarea):focus-visible, #member-heart-dialog .member-heart-segments input:focus-visible + span, #member-impersonate-dialog button:focus-visible { outline: 2px solid #7045ec; outline-offset: 2px; }
+#member-heart-dialog [data-heart-error] { margin: 0; color: #b42318; }
+#member-heart-dialog [data-heart-error]:empty { display: none; }
+#member-impersonate-dialog .member-heart-summary { display: flex; align-items: center; gap: 10px; }
+#member-impersonate-dialog .member-heart-summary svg { width: 20px; height: 20px; flex: none; fill: none; stroke: #d92578; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#member-impersonate-dialog [data-impersonate-member-name] { min-width: 0; overflow-wrap: anywhere; color: #17346f; font-size: 15px; }
+#member-impersonate-dialog .member-impersonate-message { margin: 0; color: #385487; }
+#member-impersonate-dialog .admin-dialog-actions button:first-child { border: 1px solid #d5deed; background: #fff; }
+#member-impersonate-dialog .admin-dialog-actions button[type="submit"] { background: #d92578; color: #fff; }
 .admin-idol-edit-dialog { width: min(920px, calc(100% - 24px)); max-height: calc(100dvh - 24px); }
 .admin-idol-edit-dialog > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; border-bottom: 1px solid #e2e8f2; }
 .admin-idol-edit-dialog > header h2 { min-width: 0; overflow-wrap: anywhere; }

@@ -62,7 +62,7 @@ class QuizController extends Controller
                     ->selectRaw('COUNT(DISTINCT quiz_attempt.member_idx)')
                     ->whereColumn('quiz_attempt.quiz_idx', 'quiz.idx')
                     ->whereColumn('quiz_attempt.member_idx', '<>', 'quiz.member_idx')
-                    ->where('quiz_attempt.status', 'completed')->where('quiz_attempt.is_test_only', 0),
+                    ->where('quiz_attempt.status', 'completed')->where('quiz_attempt.is_perfect', 1)->where('quiz_attempt.is_test_only', 0),
             ]);
         }
 
@@ -131,9 +131,9 @@ class QuizController extends Controller
         if ($member !== null && $quizzes->isNotEmpty()) {
             $attempts = DB::table('quiz_attempts')->where('member_idx', $member->idx)
                 ->where('attempt_date', $today)->whereIn('quiz_idx', $quizzes->getCollection()->pluck('idx'))
-                ->orderByDesc('idx')->get(['idx', 'quiz_idx', 'status']);
+                ->orderByDesc('idx')->get(['idx', 'quiz_idx', 'status', 'is_perfect']);
             $states = $attempts->unique('quiz_idx')->keyBy('quiz_idx');
-            $completedToday = $attempts->where('status', 'completed')->pluck('quiz_idx')->flip();
+            $completedToday = $attempts->where('status', 'completed')->where('is_perfect', 1)->pluck('quiz_idx')->flip();
         }
 
         $quizzes->getCollection()->transform(function (object $quiz) use ($member, $states, $completedToday): object {
@@ -202,9 +202,17 @@ class QuizController extends Controller
         $selectedIdol = null;
         if ($selectedIdolCategory !== '' && $selectedIdolIdx !== null) {
             [$idolType, $idolGender] = $idolCategories[$selectedIdolCategory];
-            $selectedIdol = DB::table('idols')->where('idx', $selectedIdolIdx)
+            $selectedIdolRecord = DB::table('idols')->where('idx', $selectedIdolIdx)
                 ->where('status', 'active')->where('type', $idolType)->where('gender', $idolGender)
-                ->select(['idx', 'type'])->selectRaw(app(\App\Support\IdolLocalizationResolver::class)->publicNameExpression('idols').' AS name')->first();
+                ->select(['idx', 'type', 'image_path'])->selectRaw(app(\App\Support\IdolLocalizationResolver::class)->publicNameExpression('idols').' AS name')->first();
+            if ($selectedIdolRecord) {
+                $selectedIdol = [
+                    'idx' => $selectedIdolRecord->idx,
+                    'name' => $selectedIdolRecord->name,
+                    'category' => __($selectedIdolRecord->type === 'group' ? 'ui.group' : 'ui.idol'),
+                    'image_url' => \App\Support\ManagedImageStorage::publicUrl($selectedIdolRecord->image_path),
+                ];
+            }
         }
         $creatorRewardSettings = $this->creatorRewardSettings();
         $randomDummyMode = $editingQuiz === null && $this->quizDummyMode($request);
@@ -219,10 +227,11 @@ class QuizController extends Controller
         $rewardMax = (int) ($reward?->max_heart_amount ?? $reward?->heart_amount ?? 0);
         $rewardEnabled = (bool) ($reward?->is_enabled ?? false);
         $approvalRewardAmount = $heartRewards->enabledAmount('idol_registration_approved');
+        $favoriteIdols = array_values(array_filter(app(\App\Support\MemberFavoriteIdols::class)->saved((int) $member->idx)));
 
         return view('quizzes.create', compact(
             'member', 'alert', 'rewardMin', 'rewardMax', 'rewardEnabled', 'editingQuiz', 'existingQuestions',
-            'selectedIdolCategory', 'selectedIdol',
+            'selectedIdolCategory', 'selectedIdol', 'favoriteIdols',
             'creatorRewardSettings', 'approvalRewardAmount', 'creationQuota', 'randomDummyMode', 'randomRequestKey'
         ));
     }
@@ -557,6 +566,14 @@ class QuizController extends Controller
             } elseif ($randomReservation !== null && $randomReservation->result_type !== null) {
                 abort(409, __('quiz.random_dummy_request_conflict'));
             }
+            if ($attempt?->status === 'completed' && ! $attempt->is_perfect
+                && (int) session('quiz_just_completed_'.$idx) !== (int) $attempt->idx) {
+                $randomReservation = null;
+                $randomRequestKey = null;
+                $member = null;
+                $attempt = null;
+                if (! session('quiz_retry_pending.'.$idx.'.guest')) session()->put('quiz_retry_pending.'.$idx.'.guest', 'fresh');
+            }
             if ($member !== null) {
                 $request->attributes->set('activityMember', $member);
                 $request->attributes->set('selectedActivityMember', $member);
@@ -584,26 +601,64 @@ class QuizController extends Controller
             ->where('quiz_idx', $idx)->where('member_idx', $member->idx)->where('attempt_date', $today)
             ->orderByDesc('idx')->first();
         }
-        if ($ownerRetryToken !== null && $attempt?->status === 'completed') $attempt = null;
+        $retrySessionKey = 'quiz_retry_pending.'.$idx.'.'.($member?->idx ?? 'guest');
+        $retryPending = session($retrySessionKey);
+        if ($attempt?->status === 'completed' && ! $attempt->is_perfect
+            && (int) session('quiz_just_completed_'.$idx) !== (int) $attempt->idx) {
+            if (! $retryPending) {
+                $retryPending = 'fresh';
+                session()->put($retrySessionKey, $retryPending);
+            }
+            $attempt = null;
+        }
+        if ($ownerRetryToken !== null && $attempt?->status === 'completed' && ! $attempt->is_perfect) $attempt = null;
         $state = $attempt->status ?? 'not_started';
+        if ($state === 'completed' && $attempt->is_perfect && (int) session('quiz_just_completed_'.$idx) !== (int) $attempt->idx) {
+            $state = 'already_completed';
+        }
+        if ($state === 'already_completed' && ($request->query->has('request_key') || $request->query->has('owner_retry_token') || $request->query->has('result') || $request->query->has('retry'))) {
+            session()->flash('quiz_already_participated_redirect', true);
+        }
         $canParticipate = ($randomDummyMode && (int) ($actor?->member_level ?? 0) === 10)
             || ($member !== null && (
             ((int) $member->member_level === 1 && (int) $member->is_dummy === 0)
             || ($isOwner && (int) $member->is_dummy === 0)
         ));
-        $displayQuestionCount = $state === 'in_progress' ? (int) $attempt->question_count : (int) $quiz->question_count;
+        $displayQuestionCount = in_array($state, ['in_progress', 'completed', 'already_completed'], true) ? (int) $attempt->question_count : (int) $quiz->question_count;
 
-        $questionVersion = (int) ($attempt->quiz_version ?? $quiz->quiz_version);
+        $questionVersion = (int) (in_array($state, ['in_progress', 'completed', 'already_completed'], true) ? $attempt->quiz_version : $quiz->quiz_version);
+        $choiceSessionKey = 'quiz_choice_orders.'.$idx.'.'.($member?->idx ?? 'guest').'.'.$today.'.'.$questionVersion.'.'.($ownerRetryToken ?? 'regular');
+        if ($retryPending === 'fresh' && $attempt === null) {
+            session()->forget($choiceSessionKey);
+            session()->put($retrySessionKey, 'active');
+        }
+        $choiceOrders = session($choiceSessionKey, []);
         $questions = DB::table('quiz_questions')->where('quiz_idx', $idx)->where('quiz_version', $questionVersion)->orderBy('question_order')
             ->get(['idx', 'question_order', 'question_type', 'prompt', 'image_path'])
-            ->map(function (object $question): object {
+            ->map(function (object $question) use (&$choiceOrders): object {
                 $question->choices = DB::table('quiz_question_choices')->where('question_idx', $question->idx)
                     ->orderBy('choice_order')->get(['choice_order', 'choice_text']);
+                if ($question->question_type !== 'ox') {
+                    // 선택지 식별자는 그대로 두고 표시 순서만 세션에 고정한다.
+                    $orders = $choiceOrders[$question->idx] ?? null;
+                    if (! is_array($orders) || count($orders) !== $question->choices->count()
+                        || array_diff($orders, $question->choices->pluck('choice_order')->all())) {
+                        $orders = $question->choices->pluck('choice_order')->shuffle()->values()->all();
+                        $choiceOrders[$question->idx] = $orders;
+                    }
+                    $question->choices = $question->choices->sortBy(fn ($choice) => array_search($choice->choice_order, $orders, true))->values();
+                }
                 return $question;
             });
+        session()->put($choiceSessionKey, $choiceOrders);
 
         $resultQuestions = collect();
-        if ($state === 'completed') $resultQuestions = $this->completedResult((int) $attempt->idx);
+        if ($state === 'completed') {
+            $resultQuestions = $this->completedResult((int) $attempt->idx);
+            $resultQuestions->each(function ($result) use ($questions): void {
+                $result->choices = $questions->firstWhere('question_order', $result->question_order)?->choices ?? collect();
+            });
+        }
         $quizLikeCount = (int) DB::table('quiz_likes')->where('quiz_idx', $idx)->count();
         $showQuizStatistics = $actor !== null && (int) $actor->member_level === 10 && (int) $actor->is_dummy === 0;
         $quizViewCount = 0;
@@ -616,7 +671,7 @@ class QuizController extends Controller
             $quizParticipantCount = (int) DB::table('quiz_attempts as quiz_attempt')
                 ->where('quiz_attempt.quiz_idx', $idx)
                 ->where('quiz_attempt.member_idx', '<>', $quiz->member_idx)
-                ->where('quiz_attempt.status', 'completed')
+                ->where('quiz_attempt.status', 'completed')->where('quiz_attempt.is_perfect', 1)
                 ->where('quiz_attempt.is_test_only', 0)
                 ->distinct('quiz_attempt.member_idx')->count('quiz_attempt.member_idx');
         }
@@ -745,13 +800,23 @@ class QuizController extends Controller
             $randomMode = $randomMode || $existingReservation !== null;
             if ($randomMode) {
                 $reservation = $randomActivities->reserve($request, 'quiz_participation', $requestKey, $payload, false,
-                    fn (): ?object => $this->eligibleQuizParticipantDummy($idx, (int) $quiz->member_idx), true);
+                    fn (): ?object => $this->eligibleQuizParticipantDummy($idx), true);
                 abort_if($reservation === null, 422, __('quiz.random_dummy_no_eligible'));
                 if ($reservation->replay) {
-                    return redirect()->route('quizzes.show', ['idx' => $idx, 'request_key' => $requestKey]);
+                    $redirect = redirect()->route('quizzes.show', ['idx' => $idx, 'request_key' => $requestKey]);
+                    return DB::table('quiz_attempts')->where('idx', $reservation->result_idx)
+                        ->where('is_perfect', 1)->exists()
+                        ? $redirect->with('quiz_already_participated_redirect', true) : $redirect;
                 }
                 $member = $randomActivities->member($reservation);
                 abort_if($member === null, 422, __('quiz.random_dummy_no_eligible'));
+                $today = \App\Support\BusinessTime::today();
+                $guestChoiceKey = 'quiz_choice_orders.'.$idx.'.guest.'.$today.'.'.$quiz->quiz_version.'.regular';
+                $memberChoiceKey = 'quiz_choice_orders.'.$idx.'.'.$member->idx.'.'.$today.'.'.$quiz->quiz_version.'.regular';
+                if (session($guestChoiceKey) !== null
+                    && (session('quiz_retry_pending.'.$idx.'.guest') || session($memberChoiceKey) === null)) {
+                    session()->put($memberChoiceKey, session($guestChoiceKey));
+                }
                 $request->attributes->set('activityMember', $member);
                 $request->attributes->set('selectedActivityMember', $member);
                 $request->attributes->set('activityDummyMode', true);
@@ -765,28 +830,35 @@ class QuizController extends Controller
         $isOrdinaryMember = $member !== null && (int) $member->member_level === 1 && (int) $member->is_dummy === 0;
         $isEligibleCreator = $isOwner && in_array((int) $member->member_level, [1, 10], true) && (int) $member->is_dummy === 0;
         abort_unless($randomMode || $isOrdinaryMember || $isEligibleCreator, 403);
-        if ($request->boolean('restart_attempt')) abort_unless($randomMode || $isEligibleCreator, 403);
+        if ($request->boolean('restart_attempt')) abort_unless($randomMode || $isOrdinaryMember || $isEligibleCreator, 403);
 
         if ($randomMode && $request->boolean('restart_attempt')) {
             $this->startRandomQuizAttempt($request, $idx, $quiz, $actor, $reservation, $randomActivities);
-            return redirect()->route('quizzes.show', ['idx' => $idx, 'request_key' => $requestKey]);
+            session()->put('quiz_retry_pending.'.$idx.'.'.$member->idx, 'fresh');
+            return redirect()->route('quizzes.show', ['idx' => $idx, 'request_key' => $requestKey, 'retry' => 1]);
         }
 
-        if ($isOwner && $request->boolean('restart_attempt')) {
+        if (! $randomMode && $request->boolean('restart_attempt')) {
             $restartValidator = Validator::make($request->all(), ['quiz_version' => ['required', 'integer', 'min:1']]);
             if ($restartValidator->fails()) return back()->withErrors($restartValidator);
-            $retryToken = bin2hex(random_bytes(32));
-            DB::transaction(function () use ($idx, $member, $restartValidator): void {
+            $alreadyCompleted = DB::transaction(function () use ($idx, $member, $restartValidator): bool {
                 $lockedQuiz = DB::table('quizzes')->where('idx', $idx)->whereNull('deleted_at')->lockForUpdate()->first();
                 abort_if($lockedQuiz === null, 404);
                 abort_unless((int) $restartValidator->validated()['quiz_version'] === (int) $lockedQuiz->quiz_version, 409, __('quiz.edit_conflict'));
-                $lockedMember = DB::table('members')->where('idx', $member->idx)->whereIn('member_level', [1, 10])
-                    ->where('is_dummy', 0)->where('status', 'active')->whereNull('deleted_at')->lockForUpdate()->first(['idx']);
-                abort_if($lockedMember === null || (int) $lockedQuiz->member_idx !== (int) $member->idx, 403);
+                return DB::table('quiz_attempts')->where('quiz_idx', $idx)->where('member_idx', $member->idx)
+                    ->where('attempt_date', \App\Support\BusinessTime::today())->where('status', 'completed')
+                    ->where('is_perfect', 1)->exists();
             });
 
-            session()->put('quiz_retry_tokens.'.$idx, $retryToken);
-            return redirect()->route('quizzes.show', ['idx' => $idx, 'owner_retry_token' => $retryToken]);
+            if ($alreadyCompleted) return redirect()->route('quizzes.show', $idx)->with('quiz_already_participated_redirect', true);
+            session()->put('quiz_retry_pending.'.$idx.'.'.$member->idx, 'fresh');
+            return redirect()->route('quizzes.show', ['idx' => $idx, 'retry' => 1]);
+        }
+
+        if (! $randomMode && DB::table('quiz_attempts')->where('quiz_idx', $idx)
+            ->where('member_idx', $member->idx)->where('attempt_date', \App\Support\BusinessTime::today())
+            ->where('status', 'completed')->where('is_perfect', 1)->exists()) {
+            return redirect()->route('quizzes.show', $idx)->with('quiz_already_participated_redirect', true);
         }
 
         $answerValidator = Validator::make($request->all(), [
@@ -814,7 +886,8 @@ class QuizController extends Controller
         abort_if($ownerRetryToken !== null && ! $ownerRetryAllowed, 409, __('quiz.attempt_unavailable'));
 
         $today = \App\Support\BusinessTime::today();
-        DB::transaction(function () use ($request, $idx, $quiz, $member, $actor, $isOwner, $ownerRetryAllowed, $randomMode, $requestKey, $reservation, $randomActivities, $today, $answerSelections, $rewards): void {
+        $completedAttemptIdx = null;
+        DB::transaction(function () use ($request, $idx, $quiz, $member, $actor, $randomMode, $requestKey, $reservation, $randomActivities, $today, $answerSelections, $rewards, &$completedAttemptIdx): void {
             $reservation = $reservation ? $randomActivities->lockReservation($reservation) : null;
             if ($reservation?->replay) return;
             // The quiz row lock serializes daily-limit checks and all attempt updates for this quiz.
@@ -827,14 +900,15 @@ class QuizController extends Controller
             abort_if($lockedQuiz === null, 404);
             abort_unless($randomMode || (int) $lockedMember->member_level === 1 || (int) $lockedQuiz->member_idx === (int) $member->idx, 403);
 
-            $attempt = DB::table('quiz_attempts')->where('quiz_idx', $idx)->where('member_idx', $member->idx)
+            if (DB::table('quiz_attempts')->where('quiz_idx', $idx)->where('member_idx', $participantIdx)
+                ->where('attempt_date', $today)->where('status', 'completed')->where('is_perfect', 1)->exists()) {
+                abort_if($reservation !== null, 422, __('quiz.random_dummy_no_eligible'));
+                return;
+            }
+            $attempt = DB::table('quiz_attempts')->where('quiz_idx', $idx)->where('member_idx', $participantIdx)
                 ->where('attempt_date', $today)->orderByDesc('idx')->lockForUpdate()->first();
             if ($attempt !== null && $attempt->status === 'completed') {
-                if ($ownerRetryAllowed || ($reservation !== null && $isOwner)) $attempt = null;
-                else {
-                    abort_if($reservation !== null, 422, __('quiz.random_dummy_no_eligible'));
-                    return;
-                }
+                $attempt = null;
             }
 
             $questionVersion = (int) ($attempt->quiz_version ?? $lockedQuiz->quiz_version);
@@ -931,9 +1005,17 @@ class QuizController extends Controller
             DB::table('quiz_attempts')->where('idx', $attempt->idx)->update([
                 'awarded_hearts' => $awardedHearts,
             ]);
+            $completedAttemptIdx = (int) $attempt->idx;
         }, 3);
 
         if ($ownerRetryAllowed) session()->forget('quiz_retry_tokens.'.$idx);
+        if ($completedAttemptIdx === null) {
+            return redirect()->route('quizzes.show', $randomMode ? ['idx' => $idx, 'request_key' => $requestKey] : ['idx' => $idx])
+                ->with('quiz_already_participated_redirect', true);
+        }
+        session()->flash('quiz_just_completed_'.$idx, $completedAttemptIdx);
+        session()->forget('quiz_retry_pending.'.$idx.'.'.$member->idx);
+        if ($randomMode) session()->forget('quiz_retry_pending.'.$idx.'.guest');
 
         return redirect()->route('quizzes.show', $randomMode ? ['idx' => $idx, 'request_key' => $requestKey] : ['idx' => $idx]);
     }
@@ -962,29 +1044,25 @@ class QuizController extends Controller
             $today = \App\Support\BusinessTime::today();
             $attempt = DB::table('quiz_attempts')->where('quiz_idx', $quizIdx)->where('member_idx', $member->idx)
                 ->where('attempt_date', $today)->orderByDesc('idx')->lockForUpdate()->first();
-            if ($attempt !== null && $attempt->status === 'completed'
-                && (int) $lockedQuiz->member_idx !== (int) $member->idx) {
+            if ($attempt !== null && $attempt->status === 'completed' && $attempt->is_perfect) {
                 throw ValidationException::withMessages(['random_dummy' => __('quiz.random_dummy_no_eligible')]);
             }
             // Keep the reserved dummy identity stable, but do not create an attempt until final submission.
         }, 3);
     }
 
-    private function eligibleQuizParticipantDummy(int $quizIdx, int $creatorIdx): ?object
+    private function eligibleQuizParticipantDummy(int $quizIdx): ?object
     {
         $today = \App\Support\BusinessTime::today();
 
         return DB::table('members as dummy')->where('dummy.member_level', 1)->where('dummy.is_dummy', 1)
             ->where('dummy.status', 'active')->whereNull('dummy.deleted_at')
-            ->where(function ($eligible) use ($quizIdx, $creatorIdx, $today): void {
-                $eligible->where('dummy.idx', $creatorIdx)
-                    ->orWhereNotExists(function ($attempt) use ($quizIdx, $today): void {
+            ->whereNotExists(function ($attempt) use ($quizIdx, $today): void {
                         $attempt->selectRaw('1')->from('quiz_attempts as existing_attempt')
                             ->whereColumn('existing_attempt.member_idx', 'dummy.idx')
                             ->where('existing_attempt.quiz_idx', $quizIdx)
                             ->where('existing_attempt.attempt_date', $today)
-                            ->where('existing_attempt.status', 'completed');
-                    });
+                            ->where('existing_attempt.status', 'completed')->where('existing_attempt.is_perfect', 1);
             })->inRandomOrder()->lockForUpdate()->first(['dummy.idx']);
     }
 
@@ -1211,6 +1289,7 @@ class QuizController extends Controller
             ->where('answer.attempt_idx', $attemptIdx)->orderBy('answer.question_order')
             ->get([
                 'answer.question_order', 'answer.is_correct', 'question.prompt', 'question.question_type',
+                'answer.selected_choice_order', 'question.correct_choice_order',
                 'selected.choice_text as selected_text', 'correct.choice_text as correct_text',
             ]);
     }

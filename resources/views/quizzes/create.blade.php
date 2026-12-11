@@ -18,11 +18,6 @@
     data-validation-message="{{ __('quiz.validation_failed') }}"
     data-question-label="{{ __('quiz.question_tab', ['number' => ':number']) }}"
     data-question-count-label="{{ __('quiz.question_count_badge', ['current' => ':current']) }}"
-    data-idol-choose-category="{{ __('quiz.idol_choose_category') }}"
-    data-idol-choose-option="{{ __('quiz.idol_choose_option') }}"
-    data-idol-loading="{{ __('quiz.idol_loading') }}"
-    data-idol-none-available="{{ __('quiz.idol_none_available') }}"
-    data-idol-options-unavailable="{{ __('quiz.idol_options_unavailable') }}"
     data-image-invalid-message="{{ __('quiz.image_invalid') }}"
     data-cover-no-file="{{ __('quiz.no_file_selected') }}">
     <header class="quiz-list-hero" aria-labelledby="quiz-create-title">
@@ -75,28 +70,16 @@
                         <p class="quiz-create-quota" role="status">{{ __('quiz.random_dummy_creation_quota') }}</p>
                     @endif
                     <div class="quiz-create-idol-fields">
-                        <div class="fan-post-create-field idol-request-type-row quiz-create-selection-row">
-                            <div class="fan-post-create-label">{{ __('ui.request_type') }} <span>*</span></div>
-                            <div class="idol-request-type-options quiz-create-category-options" role="radiogroup" aria-label="{{ __('quiz.idol_category_label') }}" data-idol-category-options data-idol-category-url="{{ route('fan-post.create.idols') }}" data-group-label="{{ __('ui.group_type') }}">
-                                @foreach([
-                                    'boy' => __('quiz.idol_category_boy'),
-                                    'boy_group' => __('quiz.idol_category_boy_group'),
-                                    'girl' => __('quiz.idol_category_girl'),
-                                    'girl_group' => __('quiz.idol_category_girl_group'),
-                                ] as $category => $label)
-                                    <label><input type="radio" name="idol_category" value="{{ $category }}" @checked($selectedIdolCategory === $category) required><span>{{ $label }}</span></label>
-                                @endforeach
-                            </div>
-                        </div>
                         <div class="fan-post-create-field quiz-create-selection-row">
-                            <label for="quiz-idol-select">{{ __('ui.idol') }} <span>*</span></label>
+                            <div class="fan-post-create-label">{{ __('ui.idol') }} <span>*</span></div>
                             <div>
-                                <select id="quiz-idol-select" class="fan-post-sort-select" name="idol_idx" required data-idol-select @disabled(!$selectedIdolCategory || !$selectedIdol)>
-                                    <option value="" @selected(!$selectedIdol)>{{ $selectedIdolCategory ? __('quiz.idol_choose_option') : __('quiz.idol_choose_category') }}</option>
-                                    @if($selectedIdol)
-                                        <option value="{{ $selectedIdol->idx }}" selected translate="no">{{ $selectedIdol->name }}{{ $selectedIdol->type === 'group' ? ' ('.__('ui.group_type').')' : '' }}</option>
-                                    @endif
-                                </select>
+                                <input type="hidden" name="idol_category" value="{{ $selectedIdolCategory }}" data-quiz-idol-category>
+                                <input type="hidden" name="idol_idx" value="{{ $selectedIdol['idx'] ?? '' }}" data-quiz-idol-idx>
+                                <div class="fan-post-idol-selection" data-quiz-idol-selection data-choose-label="{{ __('fan_post_target.choose') }}" data-change-label="{{ __('fan_post_target.change') }}">
+                                    <div class="fan-post-idol-placeholder" data-quiz-idol-placeholder @if($selectedIdol) hidden @endif><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg><span>{{ __('fan_post_target.guidance') }}</span></div>
+                                    <div class="fan-post-idol-chosen" data-quiz-idol-chosen @unless($selectedIdol) hidden @endunless><img @if($selectedIdol) src="{{ $selectedIdol['image_url'] }}" @endif alt="" width="56" height="56" data-quiz-idol-image><span><strong data-quiz-idol-name>{{ $selectedIdol['name'] ?? '' }}</strong><small data-quiz-idol-group>{{ $selectedIdol['category'] ?? '' }}</small></span></div>
+                                    <button type="button" data-quiz-idol-open aria-haspopup="dialog" aria-controls="quiz-idol-dialog">{{ $selectedIdol ? __('fan_post_target.change') : __('fan_post_target.choose') }}</button>
+                                </div>
                                 <small>{{ __('quiz.idol_selection_help') }}</small>
                                 <x-idol-registration-prompt :approval-reward-amount="$approvalRewardAmount" />
                             </div>
@@ -139,7 +122,10 @@
                                 <button class="quiz-question-tab {{ $index === 0 ? 'is-active' : '' }}" type="button" role="tab" id="quiz-question-tab-{{ $index }}" aria-controls="quiz-question-panel-{{ $index }}" data-question-tab="{{ $index }}" @if($index >= $visibleQuestionCount) hidden @endif aria-selected="{{ $index === 0 ? 'true' : 'false' }}">{{ __('quiz.question_tab', ['number' => $index + 1]) }}</button>
                             @endfor
                         </div>
-                        <button class="quiz-secondary-button" type="button" data-add-question>{{ __('quiz.add_question') }}</button>
+                        <div class="quiz-question-toolbar-actions">
+                            <button class="quiz-secondary-button" type="button" data-add-question>{{ __('quiz.add_question') }}</button>
+                            <button class="quiz-secondary-button quiz-delete-question-button" type="button" data-delete-question @disabled($visibleQuestionCount <= 1)>{{ __('quiz.delete_question') }}</button>
+                        </div>
                     </div>
 
                     <div data-question-panels>
@@ -206,7 +192,6 @@
                                             @php $choiceId = 'quiz-'.$index.'-choice-'.$choice; @endphp
                                             <div class="quiz-choice-row {{ $correctChoiceOrder === (string) $choice ? 'is-correct' : '' }}">
                                                 <input type="radio" name="questions[{{ $index }}][correct_choice_order]" value="{{ $choice }}" aria-label="{{ __('quiz.mark_correct_choice', ['number' => $choice]) }}" data-correct-choice @checked($correctChoiceOrder === (string) $choice)>
-                                                <span class="quiz-choice-number">{{ $choice }}</span>
                                                 <input id="{{ $choiceId }}" type="text" name="questions[{{ $index }}][choices][{{ $choice - 1 }}]" maxlength="200" value="{{ is_string($oldChoices[$choice - 1] ?? null) ? $oldChoices[$choice - 1] : '' }}" placeholder="{{ __('quiz.choice_placeholder', ['number' => $choice]) }}" aria-label="{{ __('quiz.choice_number', ['number' => $choice]) }}" data-question-choice>
                                                 <span class="quiz-correct-marker" @if($correctChoiceOrder !== (string) $choice) hidden @endif>{{ __('quiz.correct_marker') }}</span>
                                             </div>
@@ -223,7 +208,6 @@
                             </div>
                             <div class="quiz-create-panel-footer">
                                 <span>{{ __('quiz.question_limit_note') }}</span>
-                                <button class="quiz-text-link" type="button" data-delete-question>{{ __('quiz.delete_question') }}</button>
                             </div>
                         </section>
                         @endfor
@@ -298,6 +282,7 @@
             </section>
         </aside>
     </div>
+    <x-idol-search-dialog id="quiz-idol-dialog" :endpoint="route('my-page.favorite-idols.search')" :favorites="$favoriteIdols" />
     <x-square-image-crop-dialog id="quiz-cover-crop-dialog" :title="__('quiz.cover_crop_title')" />
     @for($index = 0; $index < 3; $index++)
         <x-square-image-crop-dialog id="quiz-question-crop-dialog-{{ $index }}" :title="__('quiz.question_crop_title')" />

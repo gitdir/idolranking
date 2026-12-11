@@ -12,16 +12,35 @@
         </svg>
     @endif
 </strong><small class="admin-member-secondary"><span class="admin-member-email" title="{{ $member->email }}">{{ $member->email }}</span><span class="admin-member-list-code">{{ $member->member_code }}</span></small></td><td>{{ $member->country_code ?: '-' }}</td><td>{{ (int)$member->is_dummy===1?'더미 계정':((int)$member->member_level===10?'관리자':'일반 회원') }}</td><td><span data-heart-balance="{{ $member->idx }}">{{ number_format($member->heart_balance) }}</span></td><td>{{ number_format($member->fan_post_count) }}</td><td class="admin-member-date">{{ $member->created_at ? \Illuminate\Support\Carbon::parse($member->created_at, 'UTC')->timezone(\App\Support\BusinessTime::ZONE)->format('Y-m-d H:i') : '-' }}</td><td class="admin-member-date">{{ $member->last_login_at ? \Illuminate\Support\Carbon::parse($member->last_login_at, 'UTC')->timezone(\App\Support\BusinessTime::ZONE)->format('Y-m-d H:i') : '-' }}</td><td><span class="admin-status-badge admin-status-{{ $member->status }}">{{ $member->status==='active'?'정상':($member->status==='suspended'?'접속제한':'비활성') }}</span></td><td class="admin-member-management"><div class="admin-member-actions"><div class="admin-member-actions-primary"><button type="button" class="admin-action-button" data-heart-member="{{ $member->idx }}" data-heart-nickname="{{ $member->nickname }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-9-5.7-9-12a5 5 0 0 1 9-3 5 5 0 0 1 9 3c0 6.3-9 12-9 12Z"/></svg> 하트 관리</button>@if((int)$member->member_level!==10 && $member->status==='active')<button type="button" class="admin-action-button" data-impersonate-member="{{ $member->idx }}" data-impersonate-nickname="{{ $member->nickname }}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v2M17 8h5m-2.5-2.5L22 8l-2.5 2.5"/></svg> 회원 로그인</button>@endif</div>@if((int)$member->member_level!==10)<form class="admin-inline-action" method="post" action="{{ route('admin.members.status',$member->idx) }}">@csrf @method('patch')<input type="hidden" name="status" value="{{ $member->status==='suspended'?'active':'suspended' }}"><input name="reason" required maxlength="1000" placeholder="조치 사유"><button>{{ $member->status==='suspended'?'접근 복원':'접속 제한' }}</button></form>@endif</div></td></tr>@empty<tr><td colspan="10" class="admin-table-empty">조회된 회원이 없습니다.</td></tr>@endforelse</tbody></table></div><x-admin-pagination :paginator="$members" /></section>
-<dialog class="admin-dialog" id="member-heart-dialog"><form id="member-heart-form">@csrf<h2>Heart 관리</h2><p data-heart-member-name></p><p>현재 잔액: <strong data-heart-current></strong></p><label>처리 <select name="direction"><option value="grant">지급</option><option value="revoke">회수</option></select></label><label>수량 <input name="amount" type="number" min="1" max="1000000000" required></label><label>사유 <input name="reason" maxlength="1000" required></label><input type="hidden" name="operation_key"><div class="admin-dialog-actions"><button type="button" data-close-member-dialog>취소</button><button type="submit">확인</button></div><p data-heart-error role="alert"></p></form></dialog>
-<dialog class="admin-dialog" id="member-impersonate-dialog"><form method="post" data-impersonate-form>@csrf<input type="hidden" name="confirmed" value="1"><h2>회원으로 로그인</h2><p data-impersonate-message></p><div class="admin-dialog-actions"><button type="button" data-close-member-dialog>취소</button><button type="submit">전환 확인</button></div></form></dialog>
+<dialog class="admin-dialog" id="member-heart-dialog"><form id="member-heart-form">@csrf
+    <div class="member-heart-dialog-header"><h2>하트 관리</h2><button type="button" class="member-heart-dialog-close" data-close-member-dialog aria-label="닫기">&times;</button></div>
+    <div class="member-heart-summary"><span data-heart-member-name></span><span>현재 잔액 <strong data-heart-current></strong></span></div>
+    <fieldset class="member-heart-direction"><legend>처리</legend><div class="member-heart-segments">
+        <label><input type="radio" name="direction" value="grant" checked><span>지급</span></label>
+        <label><input type="radio" name="direction" value="revoke"><span>회수</span></label>
+    </div></fieldset>
+    <label>수량 <input name="amount" type="number" min="1" max="1000000000" required></label>
+    <label>사유 <textarea name="reason" rows="3" maxlength="1000" required></textarea></label>
+    <p class="member-heart-helper">입력한 사유는 회원의 하트 내역에 표시됩니다.</p>
+    <input type="hidden" name="operation_key"><div class="admin-dialog-actions"><button type="button" data-close-member-dialog>취소</button><button type="submit" data-heart-submit>하트 지급</button></div><p data-heart-error role="alert"></p>
+</form></dialog>
+<dialog class="admin-dialog" id="member-impersonate-dialog"><form method="post" data-impersonate-form>@csrf<input type="hidden" name="confirmed" value="1">
+    <div class="member-heart-dialog-header"><h2>회원으로 로그인</h2><button type="button" class="member-heart-dialog-close" data-close-member-dialog aria-label="닫기">&times;</button></div>
+    <div class="member-heart-summary"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg><strong data-impersonate-member-name></strong></div>
+    <p class="member-impersonate-message">위 회원의 계정으로 전환하시겠습니까?</p>
+    <div class="admin-dialog-actions"><button type="button" data-close-member-dialog>취소</button><button type="submit">로그인</button></div>
+</form></dialog>
 <script>
 (() => {
  const heartDialog=document.getElementById('member-heart-dialog'), form=document.getElementById('member-heart-form');
  const impersonateDialog=document.getElementById('member-impersonate-dialog');
+ const updateHeartAction=()=>{const revoke=form.elements.direction.value==='revoke'; heartDialog.classList.toggle('member-heart-revoke',revoke); form.querySelector('[data-heart-submit]').textContent=revoke?'하트 회수':'하트 지급';};
+ form.querySelectorAll('[name="direction"]').forEach(input=>input.addEventListener('change',updateHeartAction));
  document.querySelectorAll('[data-close-member-dialog]').forEach(button=>button.addEventListener('click',()=>button.closest('dialog').close()));
  document.querySelectorAll('[data-heart-member]').forEach(button=>button.addEventListener('click',()=>{
   form.dataset.member=button.dataset.heartMember;
   form.reset();
+  updateHeartAction();
   // getRandomValues also works on local HTTP, where randomUUID may be unavailable.
   const bytes=crypto.getRandomValues(new Uint8Array(16));
   bytes[6]=(bytes[6]&0x0f)|0x40; bytes[8]=(bytes[8]&0x3f)|0x80;
@@ -44,7 +63,7 @@
   finally {submit.disabled=false;}
  });
  document.querySelectorAll('[data-impersonate-member]').forEach(button=>button.addEventListener('click',()=>{
-  impersonateDialog.querySelector('[data-impersonate-message]').textContent=button.dataset.impersonateNickname+' 회원으로 전환하시겠습니까?';
+  impersonateDialog.querySelector('[data-impersonate-member-name]').textContent=button.dataset.impersonateNickname;
   impersonateDialog.querySelector('form').action=@json(route('admin.members.index'))+'/'+button.dataset.impersonateMember+'/impersonate';
   impersonateDialog.showModal();
  }));

@@ -56,6 +56,7 @@ class InstagramCollectionTest extends TestCase
     public function test_round_robin_duplicate_prevention_and_image_eligibility(): void
     {
         $this->database();
+        DB::table('members')->where('idx', 11)->update(['country_code' => 'JP']);
         DB::table('idols')->where('idx', 1)->update([
             'sns_links' => '["https://www.instagram.com/image_japan/","https://www.instagram.com/image_idol/"]',
             'sns_account_metadata' => '{"instagram:image_japan":{"country_code":"JP","description":"공식"},"instagram:image_idol":{"country_code":"KR"}}',
@@ -91,7 +92,7 @@ class InstagramCollectionTest extends TestCase
         $this->assertSame(11, (int) $imagePost->member_idx);
         $this->assertSame('image', $imagePost->media_type);
         $this->assertSame('Caption', $imagePost->title);
-        $this->assertSame('ko', $imagePost->language_code);
+        $this->assertSame('ja', $imagePost->language_code);
         Storage::disk('public')->assertExists(substr($imagePost->image_path, 8));
         $this->assertSame(0, DB::table('fan_post_likes')->count());
         DB::table('fan_post_likes')->insert(['fan_post_idx' => $imagePost->idx, 'member_idx' => 10, 'created_at' => now()]);
@@ -105,7 +106,8 @@ class InstagramCollectionTest extends TestCase
         $videoPost = DB::table('fan_posts')->where('idol_idx', 2)->first();
         $this->assertSame('text', $videoPost->media_type);
         $this->assertSame('Video idol Fan Post', $videoPost->title);
-        $this->assertSame('ko', $videoPost->language_code);
+        $videoCountry = DB::table('members')->where('idx', $videoPost->member_idx)->value('country_code');
+        $this->assertSame(\App\Support\FanPostLanguages::forMemberCountry($videoCountry) ?? 'ko', $videoPost->language_code);
         $this->assertNull($videoPost->image_path);
         $this->assertSame([], app(PublicRanking::class)->popularImages(2));
 

@@ -59,7 +59,7 @@ final class MemberFavoriteIdols
 
     private function query(): Builder
     {
-        return self::eligible()->select(['i.idx', 'i.type', 'i.name', 'i.english_name', 'i.image_path'])
+        return self::eligible()->select(['i.idx', 'i.type', 'i.gender', 'i.name', 'i.english_name', 'i.image_path'])
             ->selectSub(DB::table('idol_group_members as gm')->join('idols as g', 'g.idx', '=', 'gm.group_idx')
                 ->whereColumn('gm.individual_idx', 'i.idx')->where('g.type', 'group')->where('g.status', 'active')
                 ->orderBy('g.idx')->limit(1)->select('g.idx'), 'group_idx');
@@ -79,6 +79,8 @@ final class MemberFavoriteIdols
 
         return $idols->mapWithKeys(fn (object $idol) => [$idol->idx => [
             'idx' => (string) $idol->idx,
+            'type' => $idol->type,
+            'gender' => $idol->gender,
             'name' => $names[$idol->idx]['name'],
             'category' => $names[$idol->group_idx]['name'] ?? __($idol->type === 'group' ? 'ui.group' : 'ui.idol'),
             'image_url' => $images[$idol->idx] ?? ManagedImageStorage::publicUrl($idol->image_path),

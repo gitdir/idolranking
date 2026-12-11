@@ -4,6 +4,18 @@ namespace App\Support;
 
 final class FanPostLanguages
 {
+    public static function forMemberCountry(?string $countryCode): ?string
+    {
+        $country = strtoupper(trim((string) $countryCode));
+        $mapped = [
+            'KR' => 'ko', 'US' => 'en', 'JP' => 'ja', 'TH' => 'th', 'VN' => 'vi',
+            'ID' => 'id', 'BR' => 'pt-BR', 'CN' => 'zh-CN', 'TW' => 'zh-TW',
+            'ES' => 'es',
+        ][$country] ?? null;
+
+        return $mapped !== null && isset(config('locales.public')[$mapped]) ? $mapped : null;
+    }
+
     public static function all(): array
     {
         return [

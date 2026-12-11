@@ -129,7 +129,7 @@ class InstagramCollector
                 $postIdx = \App\Support\PublicIdentifier::insertFanPost([
                     'idol_idx' => $idol->idx, 'member_idx' => $member->idx, 'actor_member_idx' => $member->idx,
                     'media_type' => $type === 'VIDEO' || $imagePath === null ? 'text' : 'image',
-                    'language_code' => $languageCode,
+                    'language_code' => FanPostLanguages::forMemberCountry($member->country_code) ?? $languageCode,
                     'language_is_auto' => 1,
                     'title' => $title, 'content' => mb_substr($caption !== '' ? $caption : self::EMPTY_CAPTION_FALLBACK, 0, 2000),
                     'image_path' => $imagePath, 'youtube_video_id' => null,

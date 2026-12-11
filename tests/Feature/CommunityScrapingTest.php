@@ -12,9 +12,10 @@ use Tests\TestCase;
 
 class CommunityScrapingTest extends TestCase
 {
-    public function test_imported_community_post_detects_language_from_its_body(): void
+    public function test_imported_community_post_uses_assigned_members_country(): void
     {
         $this->database();
+        DB::table('members')->where('idx', 7)->update(['country_code' => 'KR']);
         $scraper = new class extends CommunityScraper {
             protected function get(string $url, int $limit): string
             {
@@ -27,7 +28,7 @@ class CommunityScrapingTest extends TestCase
         $this->assertSame(0, Artisan::call('fan-posts:collect-communities', ['--source' => '1', '--now' => true]));
         $post = DB::table('fan_posts')->first();
         $this->assertNotNull($post);
-        $this->assertSame('en', $post->language_code);
+        $this->assertSame('ko', $post->language_code);
         $this->assertStringContainsString('Fans enjoyed the performance together.', $post->content);
     }
 

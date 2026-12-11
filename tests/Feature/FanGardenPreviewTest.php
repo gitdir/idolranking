@@ -542,6 +542,7 @@ class FanGardenPreviewTest extends TestCase
     public function test_fan_garden_entry_is_directly_accessible_to_guests(): void
     {
         $this->database();
+        config(['features.quizzes' => false]);
         $this->get(route('fan-garden.index'))->assertOk()
             ->assertSee('content="noindex, follow"', false)
             ->assertSee('data-sign-in-return-url="'.route('fan-garden.index').'"', false)
@@ -559,6 +560,7 @@ class FanGardenPreviewTest extends TestCase
     public function test_active_member_garden_is_indexable_and_listed_in_the_sitemap(): void
     {
         $this->database();
+        config(['features.quizzes' => false]);
         DB::table('members')->insert(['idx' => 1, 'member_code' => 'gardenOwner01', 'nickname' => 'Owner']);
         DB::table('fan_gardens')->insert(['member_idx' => 1]);
 

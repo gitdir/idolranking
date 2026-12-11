@@ -168,7 +168,7 @@ final class YoutubeCollector
             $title = FanPostTitle::make($description, $idol->name, $snippet['title'] ?? null);
             $postIdx = \App\Support\PublicIdentifier::insertFanPost([
                 'idol_idx' => $idol->idx, 'member_idx' => $author->idx, 'actor_member_idx' => $author->idx,
-                'media_type' => 'youtube', 'language_code' => $languageCode,
+                'media_type' => 'youtube', 'language_code' => FanPostLanguages::forMemberCountry($author->country_code) ?? $languageCode,
                 'language_is_auto' => 1, 'title' => $title,
                 'content' => mb_substr(FanPostTitle::displayContent($title, $description), 0, 2000), 'image_path' => null,
                 'youtube_video_id' => $id, 'status' => 'published', 'published_at' => $now,

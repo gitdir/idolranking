@@ -1,14 +1,35 @@
 # Idol Ranking
 
-> Idol Ranking is a multilingual K-pop fan community with monthly idol and group rankings, Heart voting, and Fan Posts.
+## Service overview
 
-Members can earn free Hearts through daily check-in and use Hearts to vote for their favorite idols and groups. Public rankings reflect votes cast during the selected month. Fans can browse Fan Posts without signing in.
+Idol Ranking is a global K-pop fan community with interfaces in 10 languages. Fans follow idol and group rankings, vote with Hearts, share Fan Posts, take quizzes, and visit member gardens.
+
+## Idol and group rankings
+
+Monthly rankings cover male idols, female idols, boy groups, and girl groups. Ranking pages show votes from the selected month and country-based fandom voting statistics.
+
+## Heart voting and rewards
+
+Members use Hearts to vote for idols and groups. Free ways to earn Hearts include daily check-in. Members can also submit requests to register idols or groups.
+
+## Fan community
+
+Fans can browse Fan Posts and interact through likes and comments. Public idol and group profiles bring together ranking and fan content.
+
+## K-pop quizzes
+
+Members can create and take K-pop quizzes. A perfect score can earn a daily Heart reward when enabled; participants may retry after an unsuccessful attempt until they succeed.
+
+## Fan Garden
+
+Members can grow flowers through voting, customize their gardens, and visit public member gardens. The Garden Shop offers decorative items for Hearts.
 
 ## Public pages
 
-- [Idol Ranking home](https://idolranking.com): A starting point for rankings and recent Fan Posts.
-- [Idol Ranking](https://idolranking.com/ranking/idol): Monthly rankings for individual K-pop idols.
-- [Group Ranking](https://idolranking.com/ranking/group): Monthly rankings for K-pop groups.
-# - [Fan Posts](https://idolranking.com/fan-posts): Public fan posts about idols and groups.
-- [Get Hearts](https://idolranking.com/get-hearts): Ways for members to earn free Hearts and use them to vote.
-# - [Attendance](https://idolranking.com/attendance): Public attendance page for daily check-ins.
+- [Home](https://idolranking.com/)
+- [Idol rankings](https://idolranking.com/ranking/idol)
+- [Group rankings](https://idolranking.com/ranking/group)
+- [Fan Posts](https://idolranking.com/fan-posts)
+- [Get Hearts](https://idolranking.com/get-hearts)
+- [K-pop quizzes](https://idolranking.com/quizzes)
+- [Fan Garden](https://idolranking.com/fan-garden)

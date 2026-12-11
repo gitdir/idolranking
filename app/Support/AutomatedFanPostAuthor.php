@@ -15,8 +15,8 @@ final class AutomatedFanPostAuthor
             ->where('favorite_idol_1_idx', $idolIdx)
             ->orWhere('favorite_idol_2_idx', $idolIdx)
             ->orWhere('favorite_idol_3_idx', $idolIdx))
-            ->inRandomOrder()->first(['idx']);
+            ->inRandomOrder()->first(['idx', 'country_code']);
 
-        return $favorite ?? $eligible()->inRandomOrder()->first(['idx']);
+        return $favorite ?? $eligible()->inRandomOrder()->first(['idx', 'country_code']);
     }
 }

@@ -1,63 +1,37 @@
 import { initSquareImageCrop } from './square-image-crop';
+import { initIdolSearchDialog } from './idol-search-dialog';
 
 const form = document.querySelector('[data-quiz-create] [data-quiz-form]');
 
 if (form) {
     const root = form.closest('[data-quiz-create]');
-    const categoryOptions = root.querySelector('[data-idol-category-options]');
-    const categoryInputs = [...categoryOptions.querySelectorAll('[name="idol_category"]')];
-    const idolSelect = root.querySelector('[data-idol-select]');
+    const idolIdx = root.querySelector('[data-quiz-idol-idx]');
+    const idolCategory = root.querySelector('[data-quiz-idol-category]');
+    const idolSelection = root.querySelector('[data-quiz-idol-selection]');
+    const idolOpen = root.querySelector('[data-quiz-idol-open]');
+    const idolChosen = root.querySelector('[data-quiz-idol-chosen]');
+    const idolPlaceholder = root.querySelector('[data-quiz-idol-placeholder]');
     let panels = [...root.querySelectorAll('[data-question-panel]')];
     let tabs = [...root.querySelectorAll('[data-question-tab]')];
-    let activeCount = panels.filter((panel) => !panel.hidden).length;
+    panels.forEach((panel) => { panel.dataset.questionActive = panel.hidden ? 'false' : 'true'; });
+    let nextQuestionId = panels.length;
     let activeIndex = 0;
 
-    const setIdolOptions = (idols, selectedIdol = '') => {
-        const placeholder = idolSelect.options[0];
-        idolSelect.replaceChildren(placeholder);
-        idols.forEach((idol) => {
-            const option = document.createElement('option');
-            option.value = String(idol.idx);
-            option.textContent = `${idol.name}${idol.type === 'group' ? ` (${categoryOptions.dataset.groupLabel})` : ''}`;
-            option.translate = 'no';
-            option.selected = option.value === String(selectedIdol);
-            idolSelect.append(option);
-        });
-    };
-    let categoryRequest;
-    const loadIdolCategory = async (category, selectedIdol = '') => {
-        categoryRequest?.abort();
-        categoryRequest = new AbortController();
-        idolSelect.disabled = true;
-        const placeholder = idolSelect.options[0];
-        placeholder.textContent = root.dataset.idolLoading;
-        idolSelect.replaceChildren(placeholder);
-        try {
-            const url = new URL(categoryOptions.dataset.idolCategoryUrl, window.location.origin);
-            url.searchParams.set('category', category);
-            const response = await fetch(url, {
-                headers: { Accept: 'application/json' },
-                signal: categoryRequest.signal,
-            });
-            if (!response.ok) throw new Error('Unable to load idols for this category.');
-            const data = await response.json();
-            setIdolOptions(data.idols ?? [], selectedIdol);
-            idolSelect.disabled = (data.idols ?? []).length === 0;
-            placeholder.textContent = idolSelect.disabled ? root.dataset.idolNoneAvailable : root.dataset.idolChooseOption;
-        } catch (error) {
-            if (error.name !== 'AbortError') {
-                placeholder.textContent = root.dataset.idolOptionsUnavailable;
-                console.error(error);
-            }
-        }
-    };
-    categoryInputs.forEach((input) => input.addEventListener('change', () => {
-        if (!input.checked) return;
-        idolSelect.value = '';
-        loadIdolCategory(input.value);
-    }));
-    const initiallySelectedCategory = categoryInputs.find((input) => input.checked);
-    if (initiallySelectedCategory) loadIdolCategory(initiallySelectedCategory.value, idolSelect.value);
+    const idolDialog = initIdolSearchDialog(root.querySelector('#quiz-idol-dialog'), {
+        onSelect: (idol) => {
+            if (!['individual', 'group'].includes(idol.type) || !['male', 'female'].includes(idol.gender)) return false;
+            idolIdx.value = idol.idx;
+            idolCategory.value = `${idol.gender === 'male' ? 'boy' : 'girl'}${idol.type === 'group' ? '_group' : ''}`;
+            idolChosen.querySelector('[data-quiz-idol-image]').src = idol.image_url;
+            idolChosen.querySelector('[data-quiz-idol-name]').textContent = idol.name;
+            idolChosen.querySelector('[data-quiz-idol-group]').textContent = idol.category;
+            idolChosen.hidden = false;
+            idolPlaceholder.hidden = true;
+            idolOpen.textContent = idolSelection.dataset.changeLabel;
+            return true;
+        },
+    });
+    idolOpen.addEventListener('click', () => idolDialog.open());
 
     const coverSelection = root.querySelector('[data-cover-selection]');
     const coverImageInput = root.querySelector('[data-cover-image]');
@@ -145,7 +119,7 @@ if (form) {
         setPanelEnabled(panel, index < visibleCount());
     };
 
-    const visibleCount = () => activeCount;
+    const visibleCount = () => panels.filter((panel) => panel.dataset.questionActive === 'true').length;
 
     const showPanel = (index) => {
         const activePanel = panels[index];
@@ -163,12 +137,12 @@ if (form) {
             tab.classList.toggle('is-active', tabIndex === index);
         });
         const addButton = root.querySelector('[data-add-question]');
-        if (addButton) addButton.disabled = activeCount >= 3;
+        if (addButton) addButton.disabled = visibleCount() >= 3;
         root.querySelectorAll('[data-delete-question]').forEach((button) => {
-            button.disabled = activeCount <= 1;
+            button.disabled = visibleCount() <= 1;
         });
         const countBadge = root.querySelector('[data-question-count]');
-        if (countBadge) countBadge.textContent = root.dataset.questionCountLabel.replace(':current', String(activeCount));
+        if (countBadge) countBadge.textContent = root.dataset.questionCountLabel.replace(':current', String(visibleCount()));
         updatePanel(index);
         updateCorrectChoice(activePanel);
     };
@@ -182,10 +156,8 @@ if (form) {
             const tab = tabs[index];
             tab.dataset.questionTab = index;
             tab.textContent = root.dataset.questionLabel.replace(':number', String(index + 1));
-            tab.id = `quiz-question-tab-${index}`;
-            tab.setAttribute('aria-controls', `quiz-question-panel-${index}`);
-            panel.id = `quiz-question-panel-${index}`;
-            panel.setAttribute('aria-labelledby', `quiz-question-tab-${index}`);
+            tab.setAttribute('aria-controls', panel.id);
+            panel.setAttribute('aria-labelledby', tab.id);
         });
     };
 
@@ -205,8 +177,12 @@ if (form) {
         if (nextIndex >= 3) return;
         const panel = panels[nextIndex];
         questionCrops[nextIndex].clear();
+        const tab = tabs[nextIndex];
+        const questionId = nextQuestionId++;
+        panel.id = `quiz-question-panel-${questionId}`;
+        tab.id = `quiz-question-tab-${questionId}`;
+        panel.dataset.questionActive = 'true';
         panel.hidden = false;
-        activeCount++;
         panel.querySelectorAll('input, textarea, select').forEach((field) => {
             if (field.matches('[type="file"]')) field.value = '';
             else if (field.matches('[type="radio"]')) field.checked = false;
@@ -226,9 +202,10 @@ if (form) {
         removedCrop.clear();
         panels.push(removedPanel);
         tabs.push(removedTab);
+        questionCrops.push(removedCrop);
         root.querySelector('[data-question-panels]').append(removedPanel);
         root.querySelector('[data-question-tabs]').append(removedTab);
-        activeCount--;
+        removedPanel.dataset.questionActive = 'false';
         removedPanel.hidden = true;
         removedPanel.querySelectorAll('input, textarea, select').forEach((field) => {
             field.disabled = true;
@@ -242,9 +219,8 @@ if (form) {
     }));
 
     const isValid = (showAlert) => {
-        const activePanels = panels.slice(0, activeCount);
-        let firstInvalid = categoryInputs.some((input) => input.checked) ? null : categoryInputs[0];
-        if (!firstInvalid && !idolSelect.value) firstInvalid = idolSelect;
+        const activePanels = panels.slice(0, visibleCount());
+        let firstInvalid = idolIdx.value && ['boy', 'boy_group', 'girl', 'girl_group'].includes(idolCategory.value) ? null : idolOpen;
         activePanels.forEach((panel) => {
             const type = panel.querySelector('[data-question-type]').value;
             const prompt = panel.querySelector('[data-question-prompt]');
@@ -392,6 +368,11 @@ if (quizDetail) {
     });
 
     questionForms.forEach((form) => form.addEventListener('submit', (event) => {
+        if (quizDetail.dataset.quizAlreadyCompleted === 'true') {
+            event.preventDefault();
+            quizDetail.querySelector('#quiz-already-alert').showModal();
+            return;
+        }
         const selections = questionForms.map((questionForm) => ({
             order: Number(questionForm.dataset.questionOrder),
             selected: answers.get(Number(questionForm.dataset.questionOrder)),

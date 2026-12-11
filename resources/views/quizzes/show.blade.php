@@ -20,7 +20,7 @@
     };
     $registeredAt = \Illuminate\Support\Carbon::parse($quiz->created_at, 'UTC')->timezone(\App\Support\BusinessTime::ZONE);
 @endphp
-<section class="quiz-page quiz-detail-page" data-quiz-detail>
+<section class="quiz-page quiz-detail-page" data-quiz-detail data-quiz-already-completed="{{ $state === 'already_completed' ? 'true' : 'false' }}">
     <header class="quiz-list-hero quiz-detail-hero" aria-labelledby="quiz-detail-hero-title">
         <div class="quiz-list-hero-copy">
             <h1 id="quiz-detail-hero-title">{{ __('quiz.list_hero_title') }}</h1>
@@ -96,14 +96,15 @@
                                 <span class="quiz-result-question-number"><strong>{{ $result->question_order }}</strong><span>{{ __('quiz.result_question_word') }}</span></span>
                                 <div class="quiz-result-review">
                                     <h3>{{ $result->prompt }}</h3>
-                                    <div class="quiz-result-answer-row">
-                                        <span class="quiz-result-answer-label quiz-result-answer-label--selected">{{ __('quiz.selected_answer_short') }}</span>
-                                        <span class="quiz-result-answer-text">{{ $result->selected_text }}</span>
-                                    </div>
-                                    <div class="quiz-result-answer-row">
-                                        <span class="quiz-result-answer-label quiz-result-answer-label--correct">{{ __('quiz.correct_answer_short') }}</span>
-                                        <span class="quiz-result-answer-text">{{ $result->correct_text }}</span>
-                                    </div>
+                                    <ul class="quiz-result-choice-list">
+                                        @foreach($result->choices as $choice)
+                                            <li class="quiz-result-choice @if((int) $choice->choice_order === (int) $result->selected_choice_order) quiz-result-choice--selected @endif @if((int) $choice->choice_order === (int) $result->correct_choice_order) quiz-result-choice--correct @endif" data-choice-order="{{ $choice->choice_order }}">
+                                                <span>{{ $choice->choice_text }}</span>
+                                                @if((int) $choice->choice_order === (int) $result->selected_choice_order)<small>{{ __('quiz.selected_answer_short') }}</small>@endif
+                                                @if((int) $choice->choice_order === (int) $result->correct_choice_order)<small>{{ __('quiz.correct_answer_short') }}</small>@endif
+                                            </li>
+                                        @endforeach
+                                    </ul>
                                 </div>
                                 <div class="quiz-result-answer-status">
                                     @if($result->is_correct)
@@ -119,13 +120,13 @@
                     </ol>
                     <div class="quiz-result-actions">
                         <a class="quiz-secondary-button quiz-detail-back-button" href="{{ route('quizzes.index') }}">{{ __('quiz.back_to_quiz_list') }}</a>
-                        @if($isOwner || $canReplayDummy)
+                        @if(!$attempt->is_perfect || $canReplayDummy)
                             <form method="POST" action="{{ route('quizzes.answer', $quiz->idx) }}" class="quiz-answer-form">
                                 @csrf
                                 <input type="hidden" name="restart_attempt" value="1">
                                 <input type="hidden" name="quiz_version" value="{{ $quiz->quiz_version }}">
                                 @if($canReplayDummy)<input type="hidden" name="request_key" value="{{ $randomRetryRequestKey }}">@endif
-                                <button class="quiz-primary-button" type="submit">{{ $canReplayDummy ? __('quiz.random_dummy_retry') : __('quiz.creator_retry') }}</button>
+                                <button class="quiz-primary-button" type="submit">{{ $canReplayDummy && $attempt->is_perfect ? __('quiz.random_dummy_retry') : __('quiz.creator_retry') }}</button>
                             </form>
                         @endif
                     </div>
@@ -160,7 +161,7 @@
                                         <button class="quiz-secondary-button quiz-question-previous" type="button" data-quiz-previous="{{ $question->question_order }}">{{ __('quiz.previous_question') }}</button>
                                     @endif
                                     @if($displayQuestionCount === 1 || (int) $question->question_order === (int) $displayQuestionCount)
-                                        <button class="quiz-primary-button" type="submit">{{ $displayQuestionCount === 1 ? __('quiz.confirm_answer') : __('quiz.view_results') }}</button>
+                                        <button class="quiz-primary-button" type="submit">{{ __('quiz.view_results') }}</button>
                                     @else
                                         <button class="quiz-primary-button" type="button" data-quiz-next="{{ $question->question_order }}">{{ __('quiz.next_question') }} <span aria-hidden="true">→</span></button>
                                     @endif
@@ -171,9 +172,6 @@
                         @endif
                     </article>
                 @endforeach
-            @endif
-            @if($state !== 'completed' && (!$randomDummyMode || $canReplayDummy))
-                @include('quizzes.partials.like-button')
             @endif
         </div>
 
@@ -206,5 +204,11 @@
             </section>
         </aside>
     </div>
+    <x-confirmation-dialog id="quiz-already-alert" title-id="quiz-already-alert-title" description-id="quiz-already-alert-message">
+        <h2 id="quiz-already-alert-title">{{ __('fan_garden.alert_title') }}</h2>
+        <p id="quiz-already-alert-message">{{ __('quiz.already_participated') }}</p>
+        <form method="dialog" class="drawer-logout-actions"><button type="submit">{{ __('ui.close') }}</button></form>
+    </x-confirmation-dialog>
+    @if(session('quiz_already_participated_redirect'))<script>document.addEventListener('DOMContentLoaded', () => { const dialog = document.getElementById('quiz-already-alert'); dialog.addEventListener('close', () => { window.location.href = @json(route('quizzes.index')); }, { once: true }); dialog.showModal(); });</script>@endif
 </section>
 @endsection

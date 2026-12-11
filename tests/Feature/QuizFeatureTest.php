@@ -21,8 +21,10 @@ class QuizFeatureTest extends TestCase
         Storage::fake('public');
 
         DB::statement('CREATE TABLE members (idx INTEGER PRIMARY KEY, member_code TEXT UNIQUE, email TEXT, nickname TEXT, country_code TEXT, profile_image_path TEXT, heart_balance INTEGER DEFAULT 0, member_level INTEGER DEFAULT 1, is_dummy INTEGER DEFAULT 0, status TEXT DEFAULT "active", deleted_at TEXT, updated_at TEXT)');
+        foreach ([1, 2, 3] as $slot) DB::statement("ALTER TABLE members ADD COLUMN favorite_idol_{$slot}_idx INTEGER");
         DB::statement('CREATE TABLE idols (idx INTEGER PRIMARY KEY, slug TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT (\'test-\' || lower(hex(randomblob(8)))), type TEXT, gender TEXT, name TEXT, status TEXT DEFAULT "active")');
         DB::statement('ALTER TABLE idols ADD COLUMN english_name TEXT');
+        DB::statement('ALTER TABLE idols ADD COLUMN image_path TEXT');
         DB::statement('CREATE TABLE idol_localizations (idx INTEGER PRIMARY KEY AUTOINCREMENT, idol_idx INTEGER, language_code TEXT, localized_name TEXT)');
         DB::statement('CREATE TABLE idol_name_aliases (idx INTEGER PRIMARY KEY AUTOINCREMENT, idol_idx INTEGER, language_code TEXT, alias_name TEXT)');
         DB::statement('CREATE TABLE fan_posts (idx INTEGER PRIMARY KEY, fan_post_code TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT (\'Fp\' || hex(randomblob(5))), member_idx INTEGER, idol_idx INTEGER, status TEXT, deleted_at TEXT)');
@@ -110,7 +112,7 @@ class QuizFeatureTest extends TestCase
         return (int) DB::table('quizzes')->orderByDesc('idx')->value('idx');
     }
 
-    private function recordCompletedAttempt(int $quizIdx, int $memberIdx, Carbon $completedAt, bool $isTestOnly = false, bool $isPerfect = false): void
+    private function recordCompletedAttempt(int $quizIdx, int $memberIdx, Carbon $completedAt, bool $isTestOnly = false, bool $isPerfect = true): void
     {
         $completedUtc = $completedAt->copy()->setTimezone('UTC');
         $now = $completedUtc->format('Y-m-d H:i:s.u');
@@ -158,7 +160,10 @@ class QuizFeatureTest extends TestCase
         $this->withSession(['member_idx' => 1])->get(route('quizzes.create'))
             ->assertOk()->assertSee(__('quiz.basic_info_heading'))->assertSee('name="idol_category"', false)
             ->assertSee(__('quiz.title_label'))->assertSee('name="title"', false)->assertSee('required', false)
-            ->assertSee(__('ui.request_type'))->assertSee(__('ui.idol'))
+            ->assertSee(__('ui.idol'))->assertSee('data-quiz-idol-selection', false)
+            ->assertSee('id="quiz-idol-dialog"', false)->assertSee('data-quiz-idol-open', false)
+            ->assertDontSee('data-idol-category-options', false)->assertDontSee('data-idol-select', false)
+            ->assertDontSee('fan-post-idol-other-option', false)
             ->assertSee(__('quiz.idol_selection_help'))
             ->assertSee(__('ui.fan_post_registration_prompt'))
             ->assertSee('href="'.route('idol-registration.create').'"', false)
@@ -323,10 +328,14 @@ class QuizFeatureTest extends TestCase
         $this->assertSame(1, DB::table('quizzes')->count());
     }
 
-    public function test_category_selector_uses_existing_active_idol_endpoint(): void
+    public function test_quiz_selector_reuses_fan_post_search_modal_without_other_option(): void
     {
-        $response = $this->withSession(['member_idx' => 1])->get(route('fan-post.create.idols', ['category' => 'girl']));
-        $response->assertOk()->assertJsonCount(1, 'idols')->assertJsonPath('idols.0.idx', 103);
+        $response = $this->withSession(['member_idx' => 1])->get(route('quizzes.create'));
+        $response->assertOk()->assertSee('data-endpoint="'.route('my-page.favorite-idols.search').'"', false);
+        $response->assertSee('data-favorites="[]"', false)
+            ->assertDontSee('data-idol-search-category', false);
+        $response->assertDontSee('data-post-idol-other-toggle', false)
+            ->assertDontSee('data-idol-search-category="other"', false);
     }
 
     public function test_quiz_creation_guidelines_are_localized_in_korean_and_english(): void
@@ -555,6 +564,11 @@ class QuizFeatureTest extends TestCase
 
         $this->flushSession()->get(route('quizzes.index'))->assertOk()
             ->assertDontSee('quiz-list-completed-badge', false);
+        $this->withSession(['member_idx' => 2])->get(route('quizzes.index'))->assertOk()
+            ->assertDontSee('quiz-list-completed-badge', false);
+
+        DB::table('quiz_attempts')->where('quiz_idx', $this->quizIdx)->where('member_idx', 2)
+            ->update(['score' => 1, 'is_perfect' => 1]);
         $this->withSession(['member_idx' => 2])->get(route('quizzes.index'))->assertOk()
             ->assertSee('class="quiz-list-completed-badge"', false)
             ->assertSee(__('quiz.today_completed_badge'));
@@ -899,6 +913,10 @@ class QuizFeatureTest extends TestCase
             ->assertSessionHas('_old_input.title', 'Retain this title')
             ->assertSessionHas('_old_input.questions.0.prompt', 'Keep this value');
         $this->assertSame(1, DB::table('quizzes')->count());
+        $this->withSession(['member_idx' => 1])->get(route('quizzes.create'))
+            ->assertOk()->assertSee('name="idol_idx" value="101"', false)
+            ->assertSee('name="idol_category" value="boy"', false)
+            ->assertSee('data-quiz-idol-name', false);
     }
 
     public function test_quiz_title_is_required_to_create_a_quiz(): void
@@ -974,10 +992,14 @@ class QuizFeatureTest extends TestCase
     public function test_quiz_likes_toggle_idempotently_and_require_a_member(): void
     {
         $this->flushSession()->get(route('quizzes.show', $this->quizIdx))->assertOk()
-            ->assertSee('data-quiz-like', false)->assertSee('data-signed-in="false"', false);
+            ->assertDontSee('data-quiz-like', false);
+        $this->withSession(['member_idx' => 2])->get(route('quizzes.show', $this->quizIdx))
+            ->assertOk()->assertDontSee('data-quiz-like', false);
         $this->withSession(['member_idx' => 2])->post(route('quizzes.answer', $this->quizIdx), [
             'question_order' => 1, 'selected_choice_order' => 1,
         ])->assertRedirect();
+        $this->withSession(['member_idx' => 2])->get(route('quizzes.show', $this->quizIdx))
+            ->assertOk()->assertSee('data-quiz-like', false)->assertSee('data-liked="false"', false);
         $likesUrl = route('quizzes.like', $this->quizIdx);
         $historyCount = DB::table('heart_histories')->count();
 
@@ -985,8 +1007,7 @@ class QuizFeatureTest extends TestCase
             ->assertOk()->assertJsonPath('data.liked', true)->assertJsonPath('data.count', 1);
         $this->withSession(['member_idx' => 2])->postJson($likesUrl, ['liked' => true])
             ->assertOk()->assertJsonPath('data.liked', true)->assertJsonPath('data.count', 1);
-        $this->withSession(['member_idx' => 2])->get(route('quizzes.show', $this->quizIdx))
-            ->assertOk()->assertSee('data-liked="true"', false)->assertSee('data-quiz-like-count>1</span>', false);
+        $this->assertSame(1, DB::table('quiz_likes')->where('quiz_idx', $this->quizIdx)->count());
         $this->withSession(['member_idx' => 2])->postJson($likesUrl, ['liked' => false])
             ->assertOk()->assertJsonPath('data.liked', false)->assertJsonPath('data.count', 0);
         $this->withSession(['member_idx' => 2])->postJson($likesUrl, ['liked' => false])
@@ -994,6 +1015,18 @@ class QuizFeatureTest extends TestCase
         $this->assertSame($historyCount, DB::table('heart_histories')->count());
         $this->assertSame(0, DB::table('quiz_likes')->where('quiz_idx', $this->quizIdx)->count());
         $this->flushSession()->postJson($likesUrl, ['liked' => true])->assertUnauthorized();
+    }
+
+    public function test_like_button_is_absent_from_image_choice_and_ox_participation_cards(): void
+    {
+        $quizIdx = $this->createQuiz([
+            $this->question('image', 'Image question', ['A', 'B', 'C', 'D'], 1, $this->quizImageUpload('like-image.png')),
+            $this->question('choice', 'Choice question', ['A', 'B', 'C', 'D'], 1),
+            $this->question('ox', 'OX question', [], 1),
+        ]);
+        $this->withSession(['member_idx' => 2])->get(route('quizzes.show', $quizIdx))
+            ->assertOk()->assertSee('Image question')->assertSee('Choice question')->assertSee('OX question')
+            ->assertDontSee('data-quiz-like', false)->assertDontSee('quiz-result-card', false);
     }
 
     public function test_admin_dummy_quiz_like_uses_the_reserved_dummy_member(): void
@@ -1024,8 +1057,9 @@ class QuizFeatureTest extends TestCase
         ]);
     }
 
-    public function test_wrong_answer_rewards_creator_once_and_next_day_retry_does_not_repeat_creator_reward(): void
+    public function test_failed_attempt_can_retry_until_perfect_then_is_blocked_until_next_kst_day(): void
     {
+        $this->travelTo(Carbon::parse('2026-10-25 23:59:50', 'Asia/Seoul'));
         $url = route('quizzes.answer', $this->quizIdx);
         $this->withSession(['member_idx' => 2])->post($url, ['question_order' => 1, 'selected_choice_order' => 1])->assertRedirect();
         $attempt = DB::table('quiz_attempts')->where('quiz_idx', $this->quizIdx)->where('member_idx', 2)->first();
@@ -1035,19 +1069,160 @@ class QuizFeatureTest extends TestCase
         $creatorRewardKey = 'quiz_creator:'.$this->quizIdx.':2';
         $this->assertSame(3, (int) DB::table('heart_histories')->where('member_idx', 1)
             ->where('operation_key', $creatorRewardKey)->value('amount'));
+        $this->assertSame(0, app(QuizWeeklyParticipationRanking::class)->rankQuizzes(
+            now('Asia/Seoul')->startOfWeek(), now('Asia/Seoul')->startOfWeek()->addWeek()
+        )->count());
+        $this->assertSame(0, DB::table('quiz_attempts')->where('quiz_idx', $this->quizIdx)
+            ->where('status', 'completed')->where('is_perfect', 1)->count());
+        $this->get(route('quizzes.show', $this->quizIdx))->assertSee(__('quiz.result_incorrect_explanation'))
+            ->assertSee(__('quiz.creator_retry'))->assertSee(__('quiz.back_to_quiz_list'));
+        $this->get(route('quizzes.show', $this->quizIdx).'?result=1')->assertOk()
+            ->assertDontSee('data-quiz-already-completed="true"', false)
+            ->assertDontSee('quiz-result-answers', false);
+        $this->withSession(['member_idx' => 2])->post($url, ['restart_attempt' => 1, 'quiz_version' => 1])
+            ->assertRedirect(route('quizzes.show', ['idx' => $this->quizIdx, 'retry' => 1]));
+        $this->get(route('quizzes.show', ['idx' => $this->quizIdx, 'retry' => 1]))
+            ->assertOk()->assertSee('name="selected_choice_order"', false);
+        $this->withSession(['member_idx' => 2])->post($url, ['question_order' => 1, 'selected_choice_order' => 1])->assertRedirect();
+        $this->assertSame(1, DB::table('heart_histories')->where('member_idx', 1)
+            ->where('operation_key', $creatorRewardKey)->count());
+        $this->assertCount(0, app(QuizWeeklyParticipationRanking::class)->rankQuizzes(
+            now('Asia/Seoul')->startOfWeek(), now('Asia/Seoul')->startOfWeek()->addWeek()
+        ));
         $this->withSession(['member_idx' => 2])->post($url, ['question_order' => 1, 'selected_choice_order' => 2])->assertRedirect();
-        $this->assertSame(1, DB::table('quiz_attempts')->where('quiz_idx', $this->quizIdx)->where('member_idx', 2)->count());
-        $this->withSession(['member_idx' => 2])->get(route('quizzes.show', $this->quizIdx))->assertSee(__('quiz.result_incorrect_explanation'));
+        $this->assertSame(3, DB::table('quiz_attempts')->where('quiz_idx', $this->quizIdx)->where('member_idx', 2)->count());
+        $this->assertSame(1, DB::table('heart_histories')->where('member_idx', 2)->where('reason', 'quiz_perfect')->count());
+        $this->withSession(['member_idx' => 2])->get(route('quizzes.show', $this->quizIdx))->assertSee(__('quiz.result_perfect'));
+        $this->withSession(['member_idx' => 2])->get(route('quizzes.show', $this->quizIdx))->assertSee('data-quiz-already-completed="true"', false);
+        $this->withSession(['member_idx' => 2])->get(route('quizzes.show', ['idx' => $this->quizIdx, 'retry' => 1]))
+            ->assertOk()->assertSessionHas('quiz_already_participated_redirect');
+        $this->withSession(['member_idx' => 2])->post($url, ['question_order' => 1, 'selected_choice_order' => 2])
+            ->assertRedirect()->assertSessionHas('quiz_already_participated_redirect');
+        $this->assertSame(3, DB::table('quiz_attempts')->where('quiz_idx', $this->quizIdx)->where('member_idx', 2)->count());
 
-        $this->travel(1)->days();
+        $this->travelTo(Carbon::parse('2026-10-26 00:00:10', 'Asia/Seoul'));
         $this->withSession(['member_idx' => 2])->post($url, ['question_order' => 1, 'selected_choice_order' => 2])->assertRedirect();
         $this->assertSame(1, DB::table('heart_histories')->where('member_idx', 1)
             ->where('operation_key', $creatorRewardKey)->count());
-        $this->assertSame(2, DB::table('quiz_attempts')->where('quiz_idx', $this->quizIdx)->where('member_idx', 2)->count());
+        $this->assertSame(4, DB::table('quiz_attempts')->where('quiz_idx', $this->quizIdx)->where('member_idx', 2)->count());
+        $this->assertSame(2, DB::table('heart_histories')->where('member_idx', 2)->where('reason', 'quiz_perfect')->count());
+    }
+
+    public function test_reopening_failed_quiz_from_list_starts_a_fresh_stable_attempt(): void
+    {
+        $quizIdx = $this->createQuiz([
+            $this->question('image', 'First image question', ['A', 'B', 'C', 'D'], 4, $this->quizImageUpload('reopen.png')),
+            $this->question('choice', 'Second choice question', ['One', 'Two', 'Three', 'Four'], 2),
+        ]);
+        $showUrl = route('quizzes.show', $quizIdx);
+        $this->withSession(['member_idx' => 2])->post(route('quizzes.answer', $quizIdx), [
+            'answers' => [1 => 1, 2 => 1], 'quiz_version' => 1,
+        ])->assertRedirect($showUrl);
+        $this->get($showUrl)->assertOk()->assertSee(__('quiz.result_incorrect_explanation'));
+        $this->get(route('quizzes.index'))->assertOk();
+
+        $reopened = $this->get($showUrl)->assertOk()->assertSee('First image question')
+            ->assertSee('class="quiz-question-image"', false)->assertSee('data-quiz-question="1"', false)
+            ->assertDontSee('quiz-result-answers', false)->assertDontSee(__('quiz.correct_answer_short'))
+            ->getContent();
+        $refreshed = $this->get($showUrl)->assertOk()->getContent();
+        preg_match_all('/name="selected_choice_order" value="([1-4])"/', $reopened, $firstChoices);
+        preg_match_all('/name="selected_choice_order" value="([1-4])"/', $refreshed, $refreshedChoices);
+        $this->assertCount(8, $firstChoices[1]);
+        $this->assertSame($firstChoices[1], $refreshedChoices[1]);
+        $this->assertDoesNotMatchRegularExpression('/name="selected_choice_order" value="[1-4]" checked/', $reopened);
+        $this->assertMatchesRegularExpression('/<article[^>]*data-quiz-question="2"[^>]*\shidden(?:\s|>)/', $reopened);
+
+        $this->withSession(['member_idx' => 2])->post(route('quizzes.answer', $quizIdx), [
+            'answers' => [1 => 4, 2 => 2], 'quiz_version' => 1,
+        ])->assertRedirect($showUrl);
+        $this->get($showUrl)->assertOk()->assertSee(__('quiz.result_perfect'));
         $this->assertSame(1, DB::table('heart_histories')->where('member_idx', 2)->where('reason', 'quiz_perfect')->count());
     }
 
-    public function test_quiz_creator_can_retry_repeatedly_without_hearts_and_sees_answer_results(): void
+    public function test_choice_order_stays_stable_and_grading_uses_choice_identifiers(): void
+    {
+        $showUrl = route('quizzes.show', $this->quizIdx);
+        $first = $this->withSession(['member_idx' => 2])->get($showUrl)->assertOk()->getContent();
+        $second = $this->withSession(['member_idx' => 2])->get($showUrl)->assertOk()->getContent();
+        preg_match_all('/name="selected_choice_order" value="([1-4])"/', $first, $firstChoices);
+        preg_match_all('/name="selected_choice_order" value="([1-4])"/', $second, $secondChoices);
+        $this->assertCount(4, $firstChoices[1]);
+        $this->assertSame($firstChoices[1], $secondChoices[1]);
+        $this->assertEqualsCanonicalizing(['1', '2', '3', '4'], $firstChoices[1]);
+
+        $this->withSession(['member_idx' => 2])->post(route('quizzes.answer', $this->quizIdx), [
+            'question_order' => 1, 'selected_choice_order' => 2,
+        ])->assertRedirect($showUrl);
+        $result = $this->get($showUrl)->assertOk()->assertSee('quiz-result-choice--selected', false)
+            ->assertSee('quiz-result-choice--correct', false)->getContent();
+        preg_match_all('/data-choice-order="([1-4])"/', $result, $resultChoices);
+        $this->assertSame($firstChoices[1], $resultChoices[1]);
+        $this->assertSame(1, (int) DB::table('quiz_attempts')->where('quiz_idx', $this->quizIdx)->where('member_idx', 2)->value('score'));
+
+        $this->get($showUrl)->assertOk()->assertSee('data-quiz-already-completed="true"', false)
+            ->assertSee('id="quiz-already-alert"', false)->assertSee(__('quiz.already_participated'));
+        $this->withSession(['member_idx' => 2])->post(route('quizzes.answer', $this->quizIdx), [
+            'question_order' => 1, 'selected_choice_order' => 1,
+        ])->assertRedirect()->assertSessionHas('quiz_already_participated_redirect');
+        $this->assertSame(1, DB::table('quiz_attempts')->where('quiz_idx', $this->quizIdx)->where('member_idx', 2)->count());
+        $this->assertSame(1, DB::table('heart_histories')->where('member_idx', 2)->where('reason', 'quiz_perfect')->count());
+        $this->get($showUrl.'?result=1')->assertOk()->assertSessionHas('quiz_already_participated_redirect');
+        $this->withSession(['member_idx' => 2])->post(route('quizzes.answer', $this->quizIdx))
+            ->assertRedirect($showUrl)->assertSessionHas('quiz_already_participated_redirect');
+    }
+
+    public function test_image_and_choice_questions_share_stable_shuffling_and_grade_identifiers_on_retry(): void
+    {
+        $quizIdx = $this->createQuiz([
+            $this->question('image', 'Identify the image', ['Image A', 'Image B', 'Image C', 'Image D'], 4, $this->quizImageUpload('question.png')),
+            $this->question('choice', 'Choose B', ['Choice A', 'Choice B', 'Choice C', 'Choice D'], 2),
+        ]);
+        $showUrl = route('quizzes.show', $quizIdx);
+        $answerUrl = route('quizzes.answer', $quizIdx);
+        $first = $this->withSession(['member_idx' => 2])->get($showUrl)->assertOk()->getContent();
+        $second = $this->withSession(['member_idx' => 2])->get($showUrl)->assertOk()->getContent();
+        foreach ([1 => 'Identify the image', 2 => 'Choose B'] as $order => $prompt) {
+            preg_match('/<article[^>]*data-quiz-question="'.$order.'"[^>]*>(.*?)<\/article>/s', $first, $firstCard);
+            preg_match('/<article[^>]*data-quiz-question="'.$order.'"[^>]*>(.*?)<\/article>/s', $second, $secondCard);
+            $this->assertCount(2, $firstCard);
+            $this->assertStringContainsString($prompt, $firstCard[1]);
+            if ($order === 1) $this->assertStringContainsString('class="quiz-question-image"', $firstCard[1]);
+            preg_match_all('/name="selected_choice_order" value="([1-4])"/', $firstCard[1], $firstChoices);
+            preg_match_all('/name="selected_choice_order" value="([1-4])"/', $secondCard[1], $secondChoices);
+            $this->assertEqualsCanonicalizing(['1', '2', '3', '4'], $firstChoices[1]);
+            $this->assertSame($firstChoices[1], $secondChoices[1]);
+        }
+
+        $this->withSession(['member_idx' => 2])->post($answerUrl, ['answers' => [1 => 1, 2 => 1], 'quiz_version' => 1])->assertRedirect();
+        $failed = $this->get($showUrl)->assertOk()->assertSee(__('quiz.creator_retry'))->getContent();
+        preg_match_all('/data-choice-order="([1-4])"/', $failed, $resultChoices);
+        preg_match_all('/name="selected_choice_order" value="([1-4])"/', $first, $initialChoices);
+        $this->assertSame($initialChoices[1], $resultChoices[1]);
+        $this->assertSame(2, substr_count($failed, 'quiz-result-choice--selected'));
+        $this->assertSame(2, substr_count($failed, 'quiz-result-choice--correct'));
+        $this->assertSame(0, (int) DB::table('quiz_attempts')->where('quiz_idx', $quizIdx)->where('member_idx', 2)->value('score'));
+
+        $this->withSession(['member_idx' => 2])->post($answerUrl, ['restart_attempt' => 1, 'quiz_version' => 1])
+            ->assertRedirect(route('quizzes.show', ['idx' => $quizIdx, 'retry' => 1]));
+        $retry = $this->get(route('quizzes.show', ['idx' => $quizIdx, 'retry' => 1]))->assertOk()->getContent();
+        $retryRefresh = $this->get($showUrl)->assertOk()->getContent();
+        $this->assertStringContainsString('Identify the image', $retry);
+        $this->assertStringContainsString('class="quiz-question-image"', $retry);
+        preg_match_all('/name="selected_choice_order" value="([1-4])"/', $retry, $retryChoices);
+        preg_match_all('/name="selected_choice_order" value="([1-4])"/', $retryRefresh, $retryRefreshChoices);
+        $this->assertCount(8, $retryChoices[1]);
+        $this->assertSame($retryChoices[1], $retryRefreshChoices[1]);
+        $this->withSession(['member_idx' => 2])->post($answerUrl, ['answers' => [1 => 4, 2 => 2], 'quiz_version' => 1])->assertRedirect();
+        $perfect = $this->get($showUrl)->assertOk()->getContent();
+        preg_match_all('/data-choice-order="([1-4])"/', $perfect, $perfectChoices);
+        $this->assertSame($retryChoices[1], $perfectChoices[1]);
+        $this->assertSame(2, (int) DB::table('quiz_attempts')->where('quiz_idx', $quizIdx)->where('member_idx', 2)->orderByDesc('idx')->value('score'));
+        $this->assertMatchesRegularExpression('/quiz-result-choice--selected[^"<]*quiz-result-choice--correct[^>]*data-choice-order="4"/', $perfect);
+        $this->assertMatchesRegularExpression('/quiz-result-choice--selected[^"<]*quiz-result-choice--correct[^>]*data-choice-order="2"/', $perfect);
+    }
+
+    public function test_quiz_creator_can_retry_failed_test_without_hearts_until_perfect(): void
     {
         $url = route('quizzes.answer', $this->quizIdx);
         $showUrl = route('quizzes.show', $this->quizIdx);
@@ -1061,12 +1236,11 @@ class QuizFeatureTest extends TestCase
             ->assertDontSee(__('quiz.preview_title'))
             ->assertDontSee(__('quiz.creator_test_only'));
 
-        $this->withSession(['member_idx' => 1])->post($url, ['question_order' => 1, 'selected_choice_order' => 2])->assertRedirect();
+        $this->withSession(['member_idx' => 1])->post($url, ['question_order' => 1, 'selected_choice_order' => 1])->assertRedirect();
         $this->withSession(['member_idx' => 1])->get($showUrl)
-            ->assertOk()->assertSee(__('quiz.result_perfect'))
+            ->assertOk()->assertSee(__('quiz.result_incorrect_explanation'))
             ->assertSee(__('quiz.result_earned', ['amount' => '0']))
             ->assertSee(__('quiz.result_creator_test'))
-            ->assertDontSee(__('quiz.result_incorrect_explanation'))
             ->assertSee(__('quiz.correct_answer_short'))->assertSee('Blue')
             ->assertDontSee(__('quiz.result_reward', ['amount' => '20']))
             ->assertSee('name="restart_attempt"', false);
@@ -1076,19 +1250,17 @@ class QuizFeatureTest extends TestCase
             ->where('operation_key', 'quiz_creator:'.$this->quizIdx.':1')->count());
 
         $retryResponse = $this->withSession(['member_idx' => 1])->post($url, ['restart_attempt' => 1, 'quiz_version' => 1]);
-        $retryToken = session('quiz_retry_tokens.'.$this->quizIdx);
-        $this->assertIsString($retryToken);
-        $retryUrl = route('quizzes.show', ['idx' => $this->quizIdx, 'owner_retry_token' => $retryToken]);
+        $retryUrl = route('quizzes.show', ['idx' => $this->quizIdx, 'retry' => 1]);
         $retryResponse->assertRedirect($retryUrl);
         $this->withSession(['member_idx' => 1])->get($retryUrl)
             ->assertOk()->assertSee('name="selected_choice_order"', false);
         $this->assertSame(1, DB::table('quiz_attempts')->where('quiz_idx', $this->quizIdx)->where('member_idx', 1)->count());
         $this->withSession(['member_idx' => 1])->post($url, [
-            'answers' => [1 => 1], 'question_order' => 1, 'selected_choice_order' => 1,
-            'quiz_version' => 1, 'owner_retry_token' => $retryToken,
+            'answers' => [1 => 2], 'question_order' => 1, 'selected_choice_order' => 2,
+            'quiz_version' => 1,
         ])->assertRedirect();
         $this->withSession(['member_idx' => 1])->get($showUrl)
-            ->assertOk()->assertSee(__('quiz.result_incorrect_explanation'))->assertSee(__('quiz.result_creator_test'));
+            ->assertOk()->assertSee(__('quiz.result_perfect'))->assertSee(__('quiz.result_creator_test'));
 
         $attempts = DB::table('quiz_attempts')->where('quiz_idx', $this->quizIdx)->where('member_idx', 1)->orderBy('idx')->get();
         $this->assertCount(2, $attempts);
@@ -1099,6 +1271,8 @@ class QuizFeatureTest extends TestCase
         $this->assertSame(0, DB::table('heart_histories')->where('member_idx', 1)->where('operation_key', 'like', 'quiz_perfect:%')->count());
         $this->assertSame(0, DB::table('heart_histories')->where('member_idx', 1)
             ->where('operation_key', 'quiz_creator:'.$this->quizIdx.':1')->count());
+        $this->withSession(['member_idx' => 1])->post($url, ['question_order' => 1, 'selected_choice_order' => 2])
+            ->assertRedirect()->assertSessionHas('quiz_already_participated_redirect');
     }
 
     public function test_random_dummy_quiz_participation_rewards_ranks_and_replays_as_selected_member(): void
@@ -1113,6 +1287,8 @@ class QuizFeatureTest extends TestCase
         $url = route('quizzes.answer', $this->quizIdx);
         $this->withSession($session)->post($url, $answer)
             ->assertRedirect(route('quizzes.show', ['idx' => $this->quizIdx, 'request_key' => $key]));
+        $this->get(route('quizzes.show', ['idx' => $this->quizIdx, 'request_key' => $key]))
+            ->assertOk()->assertSee(__('quiz.result_title'));
 
         $attempt = DB::table('quiz_attempts')->where('quiz_idx', $this->quizIdx)->first();
         $this->assertSame(4, (int) $attempt->member_idx);
@@ -1139,17 +1315,22 @@ class QuizFeatureTest extends TestCase
         $this->withSession($session)->post($url, $answer)->assertRedirect();
         $this->assertSame(1, DB::table('quiz_attempts')->where('quiz_idx', $this->quizIdx)->count());
         $this->assertSame(2, DB::table('heart_histories')->whereIn('reason', ['quiz_perfect', 'quiz_creator_reward_1'])->count());
-        $this->withSession($session)->get(route('quizzes.show', ['idx' => $this->quizIdx, 'request_key' => $key]))
-            ->assertOk()->assertSee(__('quiz.result_earned', ['amount' => number_format($attempt->awarded_hearts)]));
+        $this->get(route('quizzes.show', ['idx' => $this->quizIdx, 'request_key' => $key]))
+            ->assertOk()->assertSee('data-quiz-already-completed="true"', false);
         $this->withSession(['member_idx' => 4])->get(route('quizzes.show', $this->quizIdx))
             ->assertOk()->assertDontSee(__('quiz.random_dummy_retry'));
         $this->withSession(['member_idx' => 2])->post(route('quizzes.answer', $this->quizIdx), [
             'restart_attempt' => 1, 'quiz_version' => 1, 'request_key' => str_repeat('f', 64),
-        ])->assertForbidden();
+        ])->assertRedirect(route('quizzes.show', ['idx' => $this->quizIdx, 'retry' => 1]));
 
         $this->withSession($session)->post($url, array_merge($answer, ['request_key' => str_repeat('d', 64)]))
             ->assertSessionHasErrors('random_dummy');
         $this->assertSame(1, DB::table('quiz_attempts')->where('quiz_idx', $this->quizIdx)->count());
+        $this->travel(1)->days();
+        $this->withSession($session)->post($url, array_merge($answer, ['request_key' => str_repeat('e', 64)]))
+            ->assertRedirect();
+        $this->assertSame(2, DB::table('quiz_attempts')->where('quiz_idx', $this->quizIdx)->where('member_idx', 4)->count());
+        $this->assertSame(2, DB::table('heart_histories')->where('member_idx', 4)->where('reason', 'quiz_perfect')->count());
     }
 
     public function test_random_dummy_creator_owned_quiz_attempts_are_test_only_and_can_retry(): void
@@ -1159,7 +1340,7 @@ class QuizFeatureTest extends TestCase
         $url = route('quizzes.answer', $this->quizIdx);
         $key = str_repeat('e', 64);
         $this->withSession($session)->post($url, [
-            'request_key' => $key, 'quiz_version' => 1, 'question_order' => 1, 'selected_choice_order' => 2,
+            'request_key' => $key, 'quiz_version' => 1, 'question_order' => 1, 'selected_choice_order' => 1,
         ])->assertRedirect();
         $this->assertSame(1, (int) DB::table('quiz_attempts')->where('quiz_idx', $this->quizIdx)->value('is_test_only'));
         $this->assertSame(0, DB::table('heart_histories')->count());
@@ -1167,15 +1348,15 @@ class QuizFeatureTest extends TestCase
         $this->assertCount(0, app(QuizWeeklyParticipationRanking::class)->rankQuizzes($weekStart, $weekStart->copy()->addWeek()));
 
         $show = $this->withSession($session)->get(route('quizzes.show', ['idx' => $this->quizIdx, 'request_key' => $key]));
-        $show->assertOk()->assertSee(__('quiz.random_dummy_retry'))->assertSee(__('quiz.back_to_quiz_list'))
+        $show->assertOk()->assertSee(__('quiz.creator_retry'))->assertSee(__('quiz.back_to_quiz_list'))
             ->assertSeeInOrder(['quiz-result-summary', 'quiz-result-reward', 'data-quiz-like', 'quiz-result-answers'])
-            ->assertSeeInOrder([__('quiz.back_to_quiz_list'), __('quiz.random_dummy_retry')]);
+            ->assertSeeInOrder([__('quiz.back_to_quiz_list'), __('quiz.creator_retry')]);
         preg_match('/name="request_key" value="([a-f0-9]{64})"/', $show->getContent(), $retryMatch);
         $this->assertCount(2, $retryMatch);
         $retryKey = $retryMatch[1];
         $this->withSession($session)->post($url, [
             'request_key' => $retryKey, 'restart_attempt' => 1, 'quiz_version' => 1,
-        ])->assertRedirect(route('quizzes.show', ['idx' => $this->quizIdx, 'request_key' => $retryKey]));
+        ])->assertRedirect(route('quizzes.show', ['idx' => $this->quizIdx, 'request_key' => $retryKey, 'retry' => 1]));
         $this->assertSame(1, DB::table('quiz_attempts')->where('quiz_idx', $this->quizIdx)->where('member_idx', 4)->count());
         $this->withSession($session)->get(route('quizzes.show', ['idx' => $this->quizIdx, 'request_key' => $retryKey]))
             ->assertOk()->assertSee('name="selected_choice_order"', false);
@@ -1187,6 +1368,35 @@ class QuizFeatureTest extends TestCase
         $this->assertSame(2, DB::table('quiz_attempts')->where('quiz_idx', $this->quizIdx)->where('is_test_only', 1)->count());
         $this->assertSame(0, DB::table('heart_histories')->count());
         $this->assertCount(0, app(QuizWeeklyParticipationRanking::class)->rankQuizzes($weekStart, $weekStart->copy()->addWeek()));
+    }
+
+    public function test_random_dummy_reopens_failed_quiz_with_a_new_request_and_keeps_choice_order(): void
+    {
+        $key = str_repeat('a', 64);
+        $showUrl = route('quizzes.show', $this->quizIdx);
+        $session = ['member_idx' => 3, 'random_dummy_activity_mode' => true];
+        $this->withSession($session)->post(route('quizzes.answer', $this->quizIdx), [
+            'request_key' => $key, 'quiz_version' => 1, 'question_order' => 1, 'selected_choice_order' => 1,
+        ])->assertRedirect();
+        $this->get(route('quizzes.show', ['idx' => $this->quizIdx, 'request_key' => $key]))
+            ->assertOk()->assertSee(__('quiz.result_incorrect_explanation'));
+        $this->get(route('quizzes.index'))->assertOk();
+
+        $reopened = $this->get($showUrl)->assertOk()->assertSee('name="selected_choice_order"', false)
+            ->assertDontSee('quiz-result-answers', false)->getContent();
+        preg_match('/name="request_key" value="([a-f0-9]{64})"/', $reopened, $newKey);
+        $this->assertCount(2, $newKey);
+        $this->assertNotSame($key, $newKey[1]);
+        preg_match_all('/name="selected_choice_order" value="([1-4])"/', $reopened, $choices);
+        preg_match_all('/name="selected_choice_order" value="([1-4])"/', $this->get($showUrl)->getContent(), $refreshed);
+        $this->assertSame($choices[1], $refreshed[1]);
+        $this->withSession($session)->post(route('quizzes.answer', $this->quizIdx), [
+            'request_key' => $newKey[1], 'quiz_version' => 1, 'question_order' => 1, 'selected_choice_order' => 2,
+        ])->assertRedirect();
+        $result = $this->get(route('quizzes.show', ['idx' => $this->quizIdx, 'request_key' => $newKey[1]]))
+            ->assertOk()->assertSee(__('quiz.result_perfect'))->getContent();
+        preg_match_all('/data-choice-order="([1-4])"/', $result, $resultChoices);
+        $this->assertSame($choices[1], $resultChoices[1]);
     }
 
     public function test_multi_question_refresh_starts_at_question_one_and_only_final_submission_persists_answers(): void
@@ -1304,16 +1514,16 @@ class QuizFeatureTest extends TestCase
             $this->question('choice', 'Another quiz', ['A', 'B', 'C', 'D'], 1),
         ], 'Another Quiz');
 
-        $this->recordCompletedAttempt($this->quizIdx, 2, $weekStart->copy(), false, false);
+        $this->recordCompletedAttempt($this->quizIdx, 2, $weekStart->copy(), false, true);
         $this->recordCompletedAttempt($this->quizIdx, 2, $weekStart->copy()->setTime(12, 0), false, true);
         $this->recordCompletedAttempt($this->quizIdx, 2, $weekStart->copy()->setTime(23, 59), false, false);
-        $this->recordCompletedAttempt($this->quizIdx, 2, $weekStart->copy()->addDay(), false, false);
-        $this->recordCompletedAttempt($secondQuizIdx, 2, $weekStart->copy()->setTime(23, 59), false, false);
+        $this->recordCompletedAttempt($this->quizIdx, 2, $weekStart->copy()->addDay(), false, true);
+        $this->recordCompletedAttempt($secondQuizIdx, 2, $weekStart->copy()->setTime(23, 59), false, true);
         $this->recordCompletedAttempt($this->quizIdx, 2, $weekStart->copy()->subSecond(), false, false);
         $this->recordCompletedAttempt($this->quizIdx, 2, $weekEnd, false, false);
         $this->recordCompletedAttempt($this->quizIdx, 2, $weekStart->copy()->setTime(13, 0), true, false);
         $this->recordCompletedAttempt($this->quizIdx, 1, $weekStart->copy()->setTime(14, 0), false, true);
-        $this->recordCompletedAttempt($this->quizIdx, 3, $weekStart->copy(), false, false);
+        $this->recordCompletedAttempt($this->quizIdx, 3, $weekStart->copy(), false, true);
 
         $ranking = app(QuizWeeklyParticipationRanking::class)->rank($weekStart, $weekEnd);
         $quizRanking = app(QuizWeeklyParticipationRanking::class)->rankQuizzes($weekStart, $weekEnd);

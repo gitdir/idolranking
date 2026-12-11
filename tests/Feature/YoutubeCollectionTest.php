@@ -39,6 +39,7 @@ class YoutubeCollectionTest extends TestCase
     public function test_channel_urls_and_round_robin_import_without_duplicate_or_hearts(): void
     {
         $this->database();
+        DB::table('members')->where('idx', 11)->update(['country_code' => 'TH']);
         $this->assertSame('https://www.youtube.com/@FirstChannel', YoutubeCollector::channelUrl('["https://www.youtube.com/@FirstChannel"]'));
         $this->assertSame('https://www.youtube.com/@FirstChannel/videos', YoutubeCollector::channelUrl('["https://www.youtube.com/@FirstChannel/videos"]'));
         $this->assertSame('https://www.youtube.com/user/Legacy', YoutubeCollector::channelUrl('["https://www.youtube.com/user/Legacy"]'));
@@ -78,7 +79,7 @@ class YoutubeCollectionTest extends TestCase
         $this->assertSame('Official video', $first->content);
         $this->assertSame('abcdefghijk', $first->youtube_video_id);
         $this->assertSame(11, (int) $first->member_idx);
-        $this->assertSame('ko', $first->language_code);
+        $this->assertSame('th', $first->language_code);
         $this->assertDatabaseCount('youtube_imports', 1);
         $this->assertDatabaseCount('youtube_collection_histories', 1);
         DB::table('fan_post_likes')->insert(['fan_post_idx' => $first->idx, 'member_idx' => 10, 'created_at' => now('UTC')]);

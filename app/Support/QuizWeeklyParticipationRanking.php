@@ -103,6 +103,7 @@ final class QuizWeeklyParticipationRanking
             ->whereNull('quiz.deleted_at')
             ->join('members as member', 'member.idx', '=', 'attempt.member_idx')
             ->where('attempt.status', 'completed')
+            ->where('attempt.is_perfect', 1)
             ->where('attempt.is_test_only', 0)
             ->whereColumn('attempt.member_idx', '<>', 'quiz.member_idx')
             ->whereNotNull('attempt.completed_at')

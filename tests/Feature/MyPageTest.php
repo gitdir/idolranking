@@ -64,7 +64,8 @@ class MyPageTest extends TestCase
         $this->withSession(['member_idx' => 1])->getJson($search.'?q=Stage')->assertOk()
             ->assertJsonCount(1, 'results')
             ->assertJsonPath('results.0', [
-                'idx' => '1', 'name' => 'Singer', 'category' => 'Group Name', 'image_url' => asset('images/no-image.png'),
+                'idx' => '1', 'type' => 'individual', 'gender' => 'male', 'name' => 'Singer',
+                'category' => 'Group Name', 'image_url' => asset('images/no-image.png'),
             ]);
         $this->getJson($search.'?q=Nombre')->assertOk()
             ->assertJsonPath('results.0.idx', '2')

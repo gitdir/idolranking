@@ -5,26 +5,43 @@ namespace App\Http\Controllers;
 use App\Support\PublicNavigation;
 use App\Support\PublicUrl;
 use App\Support\IdolLocalizationResolver;
+use App\Support\PublicQuizList;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class SitemapController extends Controller
 {
+    private array $writtenUrls = [];
+
     public function __invoke(IdolLocalizationResolver $localizations): StreamedResponse
     {
+        $this->writtenUrls = [];
         return response()->stream(function () use ($localizations): void {
             $base = rtrim(config('app.url'), '/');
             echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
             echo '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . "\n";
 
-            foreach (['/', '/ranking/idol', '/ranking/group', '/fan-posts', '/privacy', '/terms'] as $path) {
+            foreach (['/', '/ranking/idol', '/ranking/group', '/fan-posts', '/get-hearts', '/privacy', '/terms'] as $path) {
                 $this->writeUrl($base.$path);
+            }
+
+            if (config('features.quizzes')) {
+                $this->writeUrl(route('quizzes.index'));
             }
 
             foreach (array_keys(PublicNavigation::PATHS) as $name) {
                 foreach (PublicNavigation::alternateUrls($name) as $locale => $url) {
                     if ($locale !== PublicNavigation::DEFAULT_LOCALE && $locale !== 'x-default') {
                         $this->writeUrl($url);
+                    }
+                }
+            }
+
+            foreach (['ranking.idol', 'ranking.group'] as $name) {
+                foreach (['boy', 'girl'] as $gender) {
+                    $locales = config('locales.prefixed_public_urls') ? array_keys(config('locales.public')) : [PublicNavigation::DEFAULT_LOCALE];
+                    foreach ($locales as $locale) {
+                        $this->writeUrl(PublicNavigation::url($name, ['gender' => $gender], $locale));
                     }
                 }
             }
@@ -70,12 +87,26 @@ class SitemapController extends Controller
                     }
                 }, 'p.idx', 'idx');
 
+            if (config('features.quizzes')) {
+                PublicQuizList::query()
+                    ->where('creator.member_level', '>', 0)->where('creator.status', 'active')->whereNull('creator.deleted_at')
+                    ->where(fn ($query) => $query->whereNull('quiz.idol_idx')->orWhere('idol.status', 'active'))
+                    ->select('quiz.idx')->orderBy('quiz.idx')
+                    ->chunkById(500, function ($quizzes): void {
+                        foreach ($quizzes as $quiz) {
+                            $this->writeUrl(route('quizzes.show', ['idx' => $quiz->idx]));
+                        }
+                    }, 'quiz.idx', 'idx');
+            }
+
             echo '</urlset>';
         }, 200, ['Content-Type' => 'application/xml; charset=UTF-8']);
     }
 
     private function writeUrl(string $url): void
     {
+        if (isset($this->writtenUrls[$url])) return;
+        $this->writtenUrls[$url] = true;
         echo '<url><loc>'.htmlspecialchars($url, ENT_XML1 | ENT_QUOTES, 'UTF-8').'</loc></url>' . "\n";
     }
 }
