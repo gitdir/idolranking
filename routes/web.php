@@ -154,6 +154,7 @@ Route::get('/fan-garden/discover/random', [\App\Http\Controllers\FanGardenContro
 Route::post('/fan-garden/shop/purchase', [\App\Http\Controllers\FanGardenController::class, 'purchase'])->name('fan-garden.purchase');
 Route::get('/fan-garden/shop/stock', [\App\Http\Controllers\FanGardenController::class, 'shopStock'])->name('fan-garden.shop.stock');
 Route::get('/fan-garden/{member_code}', [\App\Http\Controllers\FanGardenController::class, 'show'])->whereAlphaNumeric('member_code')->name('fan-garden.show');
+Route::delete('/fan-garden/{member_code}/visitors/{visit}', [\App\Http\Controllers\FanGardenController::class, 'deleteVisitor'])->whereAlphaNumeric('member_code')->whereNumber('visit')->name('fan-garden.visitors.destroy');
 Route::put('/fan-garden/{member_code}', [\App\Http\Controllers\FanGardenController::class, 'save'])->whereAlphaNumeric('member_code')->name('fan-garden.save');
 Route::post('/fan-garden/{member_code}/plant', [\App\Http\Controllers\FanGardenController::class, 'plant'])->whereAlphaNumeric('member_code')->name('fan-garden.plant');
 Route::put('/fan-garden/{member_code}/flower-nickname', [\App\Http\Controllers\FanGardenController::class, 'nickname'])->whereAlphaNumeric('member_code')->name('fan-garden.nickname');

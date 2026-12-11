@@ -34,6 +34,7 @@ import './fan-garden-scene';
 import './fan-garden-share';
 import './fan-garden-flower-info';
 import './fan-garden-guestbook';
+import './fan-garden-visitors';
 import './fan-garden-title';
 import './quizzes';
 import '../css/quizzes.css';

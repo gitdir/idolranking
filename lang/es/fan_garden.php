@@ -133,6 +133,8 @@ return array (
   'recent_visitors' => 'Visitantes recientes',
   'recent_visitor_message' => ':nickname visitó el jardín.',
   'recent_visitors_empty' => 'Aún no hay visitas recientes.',
+  'recent_visitor_delete_confirm' => '¿Quieres eliminar este registro de visita?',
+  'recent_visitor_delete_error' => 'No se pudo eliminar el registro de visita. Inténtalo de nuevo.',
   'action_watered' => 'Regué tu flor.',
   'action_gift' => 'Envié un regalo.',
   'action_message' => 'Dejé un mensaje.',

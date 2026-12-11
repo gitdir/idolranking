@@ -131,6 +131,8 @@ return [
     'recent_visitors' => 'Recent Visitors',
     'recent_visitor_message' => ':nickname visited.',
     'recent_visitors_empty' => 'No recent visitors yet.',
+    'recent_visitor_delete_confirm' => 'Delete this visit record?',
+    'recent_visitor_delete_error' => 'Could not delete the visit record. Please try again.',
     'action_watered' => 'Watered your flower.',
     'action_gift' => 'Sent a gift.',
     'action_message' => 'Left a message.',

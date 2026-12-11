@@ -323,7 +323,7 @@
                         </a>
                     </div>
                 </aside>
-                <section class="fan-garden-card" aria-labelledby="garden-visitors-title">
+                <section class="fan-garden-card" aria-labelledby="garden-visitors-title" data-garden-visitors data-empty="{{ __('fan_garden.recent_visitors_empty') }}">
                     <h2 id="garden-visitors-title">{{ __('fan_garden.recent_visitors') }}</h2>
                     @if ($recentVisitors->isEmpty())
                         <p class="fan-garden-note">{{ __('fan_garden.recent_visitors_empty') }}</p>
@@ -333,12 +333,28 @@
                             @foreach ($recentVisitors as $visitor)
                                 @php($visitedAt = \Illuminate\Support\Carbon::parse($visitor->last_visited_at, 'UTC'))
                                 <li>
-                                    <span>{{ $before }}<a href="{{ route('member.fan-posts', ['member_code' => $visitor->member_code]) }}"
-                                        target="_blank" rel="noopener noreferrer" translate="no">{{ $visitor->nickname }}</a>{{ $after }}</span>
-                                    <time datetime="{{ $visitedAt->toIso8601String() }}">{{ $visitedAt->diffForHumans() }}</time>
+                                    <span>{{ $before }}<a href="{{ route('fan-garden.show', ['member_code' => $visitor->member_code]) }}"
+                                        translate="no">{{ $visitor->nickname }}</a>{{ $after }}</span>
+                                    <span class="fan-garden-visitor-meta">
+                                        <time datetime="{{ $visitedAt->toIso8601String() }}">{{ $visitedAt->diffForHumans() }}</time>
+                                        @if ($visitorViewerIdx !== null && ((int) $visitorViewerIdx === (int) $member->idx || (int) $visitorViewerIdx === (int) $visitor->visitor_member_idx))
+                                            <button type="button" data-visitor-delete="{{ route('fan-garden.visitors.destroy', ['member_code' => $member->member_code, 'visit' => $visitor->idx]) }}"
+                                                aria-label="{{ __('fan_garden.delete') }}" aria-haspopup="dialog" aria-controls="garden-visitor-delete">×</button>
+                                        @endif
+                                    </span>
                                 </li>
                             @endforeach
                         </ul>
+                        @if ($visitorViewerIdx !== null)
+                            <x-confirmation-dialog id="garden-visitor-delete" title-id="garden-visitor-delete-title">
+                                <p id="garden-visitor-delete-title">{{ __('fan_garden.recent_visitor_delete_confirm') }}</p>
+                                <form class="drawer-logout-actions" data-error="{{ __('fan_garden.recent_visitor_delete_error') }}">
+                                    @csrf
+                                    <button type="button" data-visitor-delete-cancel autofocus>{{ __('ui.cancel') }}</button>
+                                    <button type="submit">{{ __('fan_garden.delete') }}</button>
+                                </form>
+                            </x-confirmation-dialog>
+                        @endif
                     @endif
                 </section>
             </div>

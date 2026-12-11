@@ -24,9 +24,9 @@ final class FanGardenVisitors
             ->join('members as visitor', 'visitor.idx', '=', 'visit.visitor_member_idx')
             ->where('visit.garden_idx', $gardenIdx)->where('visitor.status', 'active')
             ->where('visitor.member_level', '>', 0)->where('visitor.member_level', '<>', 10)
-            ->whereNull('visitor.deleted_at')
+            ->whereNull('visitor.deleted_at')->whereNotNull('visitor.member_code')->where('visitor.member_code', '<>', '')
             ->orderByDesc('visit.last_visited_at')->orderByDesc('visit.idx')->limit(10)
-            ->get(['visitor.member_code', 'visitor.nickname', 'visit.last_visited_at']);
+            ->get(['visit.idx', 'visit.visitor_member_idx', 'visitor.member_code', 'visitor.nickname', 'visit.last_visited_at']);
     }
 
     private static function record(int $gardenIdx, int $visitorIdx): void

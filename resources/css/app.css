@@ -218,6 +218,7 @@
 .fan-garden-sidebar { display: grid; gap: 12px; min-width: 0; padding: 12px; border-radius: 15px; background: #f1f3fd; }
 .fan-garden-card { min-width: 0; padding: 15px; border: 1px solid var(--garden-line); border-radius: 12px; background: #fff; }
 .fan-garden-card h2 { margin: 0 0 14px; font-size: 17px; overflow-wrap: anywhere; }
+#garden-visitors-title { margin-bottom: -1px; }
 #garden-top-voted-title { margin-bottom: 0; }
 .fan-garden-vote-description { margin: 6px 0 12px; color: #ff348c; font-size: 12px; font-weight: 400; line-height: 1.5; }
 .fan-garden-visitor-list { list-style: none; margin: 0; padding: 0; color: #17346f; font-size: 13px; }
@@ -225,7 +226,12 @@
 .fan-garden-visitor-list li + li { border-top: 1px solid #edf1f7; }
 .fan-garden-visitor-list li > span { min-width: 0; overflow-wrap: anywhere; }
 .fan-garden-visitor-list a { font-weight: 700; }
+.fan-garden-visitor-list a:hover { cursor: pointer; text-decoration: underline; }
 .fan-garden-visitor-list time { flex: none; color: #536c9d; font-size: 12px; text-align: end; }
+.fan-garden-visitor-meta { display: inline-flex; flex: none; align-items: center; gap: 8px; }
+.fan-garden-visitor-meta button { position: relative; display: grid; flex: none; place-items: center; width: max-content; height: 14px; margin: 0; align-self: center; transform: translateY(-2px); border: 0; padding: 0; background: none; color: #888; font-size: 18px; font-weight: 700; line-height: 1; cursor: pointer; }
+.fan-garden-visitor-meta button::after { position: absolute; top: 50%; left: 50%; width: 32px; height: 32px; transform: translate(-50%, -50%); content: ''; }
+.fan-garden-visitor-meta button:hover { color: #d32f2f; }
 .fan-garden-card .fan-garden-info-title { display: flex; align-items: center; gap: 5px; color: #1b5e20; font-size: 18px; font-weight: 750; line-height: 1.25; }
 .fan-garden-title-sprout { flex: none; margin-inline-end: 1px; transform: translateY(-2px); }
 .fan-garden-owner { display: flex; align-items: center; gap: 12px; }
@@ -438,8 +444,8 @@ a { color: inherit; text-decoration: none; }
     }
 }
 .brand-crown { width: 48px; height: 40px; flex-shrink: 0; }
-.main-nav { display: flex; align-items: center; flex-shrink: 0; white-space: nowrap; font-size: 13px; font-weight: 700; }
-.drawer-content > * { position: relative; padding: 4px 17px; }
+.main-nav { --header-nav-spacing: 17px; display: flex; align-items: center; flex-shrink: 0; white-space: nowrap; font-size: 13px; font-weight: 700; }
+.drawer-content > * { position: relative; flex-shrink: 0; padding: 4px var(--header-nav-spacing); }
 .drawer-content > :first-child { padding-left: 0; }
 .drawer-content > * + *::before { content: ""; position: absolute; left: 0; top: 50%; transform: translateY(-50%); height: 12px; width: 1px; background: #a8b6d4; }
 .main-nav button { border: 0; background: none; }
@@ -495,19 +501,11 @@ a { color: inherit; text-decoration: none; }
     .drawer-content > .header-fan-garden { order: 3; }
     .drawer-content > .header-quizzes { order: 4; }
     .drawer-content > .header-get-hearts { order: 5; }
-    .drawer-content > .header-search-trigger { order: 6; padding: 0; }
+    .drawer-content > .header-search-trigger { order: 6; width: calc(23px + 2 * var(--header-nav-spacing)); padding: 0 var(--header-nav-spacing); }
     .drawer-content > .header-account, .drawer-content > .guest-account { order: 7; }
 }
-@media (min-width: 640px) and (max-width: 1100px) {
-    .drawer-content > .header-idol,
-    .drawer-content > .header-group,
-    .drawer-content > .header-fan-posts,
-    .drawer-content > .header-fan-garden,
-    .drawer-content > .header-quizzes,
-    .drawer-content > .header-get-hearts { padding-right: 10px; }
-}
 .header-search-trigger { display: grid; width: 36px; height: 36px; flex: 0 0 auto; place-items: center; border: 0; border-radius: 50%; background: transparent; color: #273e70; cursor: pointer; }
-.main-nav .drawer-content > .header-search-trigger::before { left: -6px; }
+.main-nav .drawer-content > .header-search-trigger::before { left: 0; }
 .header-search-trigger:hover { background: #f3f6fb; color: var(--pink); }
 .header-search-trigger svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
 .header-account { position: relative; }
@@ -855,11 +853,11 @@ a.fan-post-image-link, a.post-statistics, .post-preview a { cursor: pointer; tex
     :is(.fan-posts--home, .fan-posts--idol-detail, .fan-posts--global, .fan-posts--detail) .fan-post-grid { --fan-post-columns: 6; }
 }
 @media (max-width: 1279px) {
+    .main-nav { --header-nav-spacing: 11px; }
     .page-width { width: calc(100% - 40px); }
     .header-inner { gap: 20px; }
     .brand { font-size: 23px; gap: 2px; }
     .brand-crown { width: 38px; }
-    .drawer-content > * { padding-inline: 11px; }
     .ranking-panel { padding-inline: 10px; }
     .ranking-entry { grid-template-columns: 68px minmax(0, 1fr) 29px; gap: 6px; }
     .ranking-thumbnail { width: 68px; height: 68px; }

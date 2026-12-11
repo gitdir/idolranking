@@ -133,6 +133,8 @@ return array (
   'recent_visitors' => '近期訪客',
   'recent_visitor_message' => ':nickname 來訪了。',
   'recent_visitors_empty' => '目前沒有近期訪客。',
+  'recent_visitor_delete_confirm' => '確定要刪除這筆造訪紀錄嗎？',
+  'recent_visitor_delete_error' => '無法刪除造訪紀錄，請再試一次。',
   'action_watered' => '給你的花澆水了。',
   'action_gift' => '送了一份禮物。',
   'action_message' => '已留言。',

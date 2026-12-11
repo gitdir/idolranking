@@ -133,6 +133,8 @@ return array (
   'recent_visitors' => '近期访客',
   'recent_visitor_message' => ':nickname 来访了。',
   'recent_visitors_empty' => '暂无近期访客。',
+  'recent_visitor_delete_confirm' => '确定删除这条访问记录吗？',
+  'recent_visitor_delete_error' => '无法删除访问记录，请重试。',
   'action_watered' => '给你的花浇水了。',
   'action_gift' => '送了一份礼物。',
   'action_message' => '已留言。',

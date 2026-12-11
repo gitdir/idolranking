@@ -133,6 +133,8 @@ return array (
   'recent_visitors' => '最近訪れた方々',
   'recent_visitor_message' => ':nicknameさんが訪問しました。',
   'recent_visitors_empty' => '最近の訪問者はまだいません。',
+  'recent_visitor_delete_confirm' => 'この訪問履歴を削除しますか？',
+  'recent_visitor_delete_error' => '訪問履歴を削除できませんでした。もう一度お試しください。',
   'action_watered' => 'あなたの花に水をあげました。',
   'action_gift' => '贈り物を送りました。',
   'action_message' => 'メッセージを残しました。',

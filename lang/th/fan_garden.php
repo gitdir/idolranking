@@ -132,6 +132,8 @@ return [
     'recent_visitors' => 'ผู้เยี่ยมชมล่าสุด',
     'recent_visitor_message' => ':nickname มาเยือนแล้ว',
     'recent_visitors_empty' => 'ยังไม่มีผู้เยี่ยมชมล่าสุด',
+    'recent_visitor_delete_confirm' => 'ต้องการลบประวัติการเข้าชมนี้หรือไม่?',
+    'recent_visitor_delete_error' => 'ไม่สามารถลบประวัติการเข้าชมได้ โปรดลองอีกครั้ง',
     'action_watered' => 'รดน้ำดอกไม้ของคุณ',
     'action_gift' => 'ส่งของขวัญแล้ว',
     'action_message' => 'ฝากข้อความไว้',

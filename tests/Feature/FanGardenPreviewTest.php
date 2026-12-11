@@ -2233,8 +2233,7 @@ class FanGardenPreviewTest extends TestCase
         $this->assertDatabaseCount('fan_garden_visitors', 0);
         $this->assertDatabaseCount('fan_gardens', 1);
 
-        $this->get($url)->assertOk()->assertSee('target="_blank" rel="noopener noreferrer"', false)
-            ->assertSee(route('member.fan-posts', 'visitor2'));
+        $this->get($url)->assertOk()->assertSee(route('fan-garden.show', 'visitor2'));
         $this->travel(30)->seconds();
         $this->get($url)->assertOk();
         $this->assertDatabaseHas('fan_garden_visitors', ['visitor_member_idx' => 2, 'last_visited_at' => '2026-12-01 12:00:00']);
@@ -2258,6 +2257,30 @@ class FanGardenPreviewTest extends TestCase
         $this->withSession(['member_idx' => 1])->get($url)->assertOk()
             ->assertViewHas('recentVisitors', fn ($visitors) => $visitors->pluck('member_code')->all()
                 === ['visitor2', 'visitor12', 'visitor11', 'visitor10', 'visitor9', 'visitor8', 'visitor7', 'visitor6', 'visitor5', 'visitor4']);
+    }
+
+    public function test_recent_visitor_deletion_checks_owner_and_visitor_permissions_without_retracking(): void
+    {
+        $this->database();
+        foreach (range(1, 4) as $idx) {
+            DB::table('members')->insert(['idx' => $idx, 'member_code' => 'visitor'.$idx, 'nickname' => 'Visitor '.$idx]);
+        }
+        DB::table('fan_gardens')->insert(['idx' => 1, 'member_idx' => 1]);
+        DB::table('fan_garden_visitors')->insert([
+            ['idx' => 1, 'garden_idx' => 1, 'visitor_member_idx' => 2, 'last_visited_at' => '2026-12-01 12:00:00'],
+            ['idx' => 2, 'garden_idx' => 1, 'visitor_member_idx' => 3, 'last_visited_at' => '2026-12-01 12:01:00'],
+        ]);
+        $first = route('fan-garden.visitors.destroy', ['member_code' => 'visitor1', 'visit' => 1]);
+        $second = route('fan-garden.visitors.destroy', ['member_code' => 'visitor1', 'visit' => 2]);
+
+        $this->withSession(['member_idx' => null])->deleteJson($first)->assertForbidden();
+        $this->withSession(['member_idx' => 4])->deleteJson($first)->assertForbidden();
+        $this->withSession(['member_idx' => 2])->deleteJson($second)->assertForbidden();
+        $this->withSession(['member_idx' => 2])->deleteJson($first)->assertNoContent();
+        $this->assertDatabaseMissing('fan_garden_visitors', ['idx' => 1]);
+        $this->assertDatabaseHas('fan_garden_visitors', ['idx' => 2]);
+        $this->withSession(['member_idx' => 1])->deleteJson($second)->assertNoContent();
+        $this->assertDatabaseCount('fan_garden_visitors', 0);
     }
 
     public function test_admin_manages_flower_products_and_uploads_stages_without_changing_planted_identity(): void

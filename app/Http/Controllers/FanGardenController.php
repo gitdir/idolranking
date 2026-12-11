@@ -112,6 +112,7 @@ class FanGardenController extends Controller
                 (int) $ownerIdx,
                 $viewer !== null && $request->isMethod('GET') ? (int) $viewer->idx : null,
             ),
+            'visitorViewerIdx' => $viewer?->idx,
             'isOwner' => $isOwner,
             'myGardenUrl' => $viewer !== null && $member !== null && !$isOwner
                 ? route('fan-garden.show', ['member_code' => $viewer->member_code]) : null,
@@ -279,6 +280,27 @@ class FanGardenController extends Controller
         ]);
 
         return redirect()->route('fan-garden.show', ['member_code' => $owner->member_code])->withFragment('garden-guestbook');
+    }
+
+    public function deleteVisitor(Request $request, string $member_code, string $visit)
+    {
+        $viewer = $request->attributes->get('currentMember');
+        abort_unless($viewer, 403);
+        $owner = $this->owner($member_code);
+        $gardenIdx = DB::table('fan_gardens')->where('member_idx', $owner->idx)->value('idx');
+        abort_unless($gardenIdx, 404);
+        $record = DB::table('fan_garden_visitors')->where('idx', $visit)->where('garden_idx', $gardenIdx)
+            ->first(['visitor_member_idx']);
+        abort_unless($record, 404);
+
+        // 정원 소유자는 모든 방문 기록을, 방문자는 타인 정원에 남긴 자신의 기록만 삭제할 수 있다.
+        $isOwner = (int) $viewer->idx === (int) $owner->idx;
+        abort_unless($isOwner || (int) $record->visitor_member_idx === (int) $viewer->idx, 403);
+
+        // 선택한 기록 한 행만 지우며 방문 통계와 다른 정원의 기록은 건드리지 않는다.
+        DB::table('fan_garden_visitors')->where('idx', $visit)->where('garden_idx', $gardenIdx)->delete();
+
+        return response()->noContent();
     }
 
     public function deleteGuestbook(Request $request, string $member_code, string $entry)
