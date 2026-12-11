@@ -323,6 +323,9 @@
                         </a>
                     </div>
                 </aside>
+                @production
+                    <x-idol-detail-horizontal-ad />
+                @endproduction
                 <section class="fan-garden-card" aria-labelledby="garden-visitors-title" data-garden-visitors data-empty="{{ __('fan_garden.recent_visitors_empty') }}">
                     <h2 id="garden-visitors-title">{{ __('fan_garden.recent_visitors') }}</h2>
                     @if ($recentVisitors->isEmpty())
