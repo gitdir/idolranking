@@ -73,7 +73,7 @@ return [
     'zoom_out' => 'Thu nhỏ',
     'zoom_reset' => 'Đặt lại thu phóng',
     'top_voted' => 'Xếp hạng gắn kết với idol',
-    'top_voted_description' => 'Bình chọn cho idol để tăng điểm gắn kết. Khi đạt đủ điểm, bạn có thể gieo hạt.',
+    'top_voted_description' => 'Bình chọn cho idol để tăng điểm gắn kết. Khi đạt đến mức nhất định, bạn có thể gieo hạt giống hoa. Điểm gắn kết càng cao, hoa càng lớn lên rực rỡ.',
     'affection' => 'Điểm gắn kết',
     'plant_seed' => 'Gieo hạt giống cho :name',
     'planted_pot' => 'chậu trồng',

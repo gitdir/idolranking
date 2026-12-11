@@ -880,6 +880,17 @@ class FanGardenPreviewTest extends TestCase
         $firstFlower = DB::table('fan_garden_flowers')->where('idol_idx', 1)->value('idx');
         $this->assertDatabaseHas('fan_garden_flowers', ['idx' => $flower, 'growth_stage' => 1, 'name' => 'Target 2']);
         $this->assertDatabaseHas('fan_garden_flowers', ['idx' => $firstFlower, 'growth_stage' => 1, 'name' => 'Target 1']);
+        $preview = app(FanGarden::class)->affectionFlowerPreviews(1, [1, 2]);
+        $this->assertStringEndsWith('/fan-garden/flowers/test-stage-2.webp', $preview->get(2));
+        $this->get($index)->assertOk()->assertSee('fan-garden-seed-preview', false)
+            ->assertDontSee('data-garden-seed="'.route('idol.show', ['slug' => 'target-2']).'"', false);
+        DB::table('fan_garden_flowers')->where('idx', $flower)->update(['growth_stage' => 6]);
+        $this->assertStringEndsWith('/fan-garden/flowers/test-stage-7.webp',
+            app(FanGarden::class)->affectionFlowerPreviews(1, [2])->get(2));
+        DB::table('fan_garden_flowers')->where('idx', $flower)->update(['growth_stage' => 7]);
+        $this->assertStringEndsWith('/fan-garden/flowers/test-stage-7.webp',
+            app(FanGarden::class)->affectionFlowerPreviews(1, [2])->get(2));
+        DB::table('fan_garden_flowers')->where('idx', $flower)->update(['growth_stage' => 1]);
         DB::table('fan_garden_flowers')->where('idx', $flower)->update([
             'species_code' => 'rose', 'color_code' => 'red', 'rarity_code' => 'rare',
         ]);

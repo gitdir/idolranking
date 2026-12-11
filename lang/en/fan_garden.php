@@ -73,7 +73,7 @@ return [
     'zoom_out' => 'Zoom out',
     'zoom_reset' => 'Reset zoom',
     'top_voted' => 'Idol Affection Ranking',
-    'top_voted_description' => 'Voting for idols increases your affection. As your affection grows, you can plant seeds.',
+    'top_voted_description' => 'Voting for an idol increases your affection. Once you reach a certain level, you can plant a flower seed. As your affection grows, it blossoms into a beautiful flower.',
     'affection' => 'Affection',
     'plant_seed' => 'Plant a seed for :name',
     'planted_pot' => 'Planted pot',

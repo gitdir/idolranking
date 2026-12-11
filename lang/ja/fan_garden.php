@@ -72,7 +72,7 @@ return array (
     'zoom_in' => '拡大',
     'zoom_out' => '縮小',
     'zoom_reset' => '表示をリセット',
-    'top_voted_description' => 'アイドルに投票すると愛情度が上がります。愛情度が上がると種を植えられます。',
+    'top_voted_description' => 'アイドルに投票すると愛情度が上がり、一定の愛情度に達すると花の種を植えられます。愛情度が上がるほど、美しい花に成長します。',
     'top_voted' => '私のお気に入りのアイドル',
     'affection' => '愛情度',
     'plant_seed' => ':nameの種を植える',

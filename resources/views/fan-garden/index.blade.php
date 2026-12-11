@@ -285,15 +285,21 @@
                                                 <span style="width: {{ $affection['progress'] }}%"></span>
                                             </div>
                                         </div>
-                                        <button class="fan-garden-seed" data-garden-seed="{{ $idol['url'] }}"
-                                            @if ($canPlant) type="submit" form="garden-plant-seed" name="idol_idx" value="{{ $idol['idx'] }}"
-                                                aria-haspopup="dialog" aria-controls="garden-plant-confirmation"
-                                            @else type="button" @endif
-                                            data-garden-ripe="{{ $affection['can_plant'] ? 'true' : 'false' }}"
-                                            aria-label="{{ __('fan_garden.plant_seed', ['name' => $idol['name']]) }}"
-                                            @disabled(!$canPlant || !$affection['can_plant'])>
-                                            <img src="{{ asset('images/fan-garden/seeds.webp') }}" width="22" height="22" alt="">
-                                        </button>
+                                        @if ($idol['has_flower'])
+                                            <span class="fan-garden-seed fan-garden-seed-preview" aria-hidden="true">
+                                                <img src="{{ $idol['flower_preview'] ?? asset('images/fan-garden/seeds.webp') }}" width="22" height="22" alt="">
+                                            </span>
+                                        @else
+                                            <button class="fan-garden-seed" data-garden-seed="{{ $idol['url'] }}"
+                                                @if ($canPlant) type="submit" form="garden-plant-seed" name="idol_idx" value="{{ $idol['idx'] }}"
+                                                    aria-haspopup="dialog" aria-controls="garden-plant-confirmation"
+                                                @else type="button" @endif
+                                                data-garden-ripe="{{ $affection['can_plant'] ? 'true' : 'false' }}"
+                                                aria-label="{{ __('fan_garden.plant_seed', ['name' => $idol['name']]) }}"
+                                                @disabled(!$canPlant || !$affection['can_plant'])>
+                                                <img src="{{ asset('images/fan-garden/seeds.webp') }}" width="22" height="22" alt="">
+                                            </button>
+                                        @endif
                                     </li>
                                 @endforeach
                             </ol>

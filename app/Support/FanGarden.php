@@ -307,6 +307,30 @@ final class FanGarden
             ->orderBy('idx')->limit(3)->get();
     }
 
+    public function affectionFlowerPreviews(int $ownerIdx, array $idolIds): Collection
+    {
+        if ($idolIds === []) {
+            return collect();
+        }
+
+        return DB::table('fan_garden_flowers as flower')
+            ->join('fan_gardens as garden', 'garden.idx', '=', 'flower.garden_idx')
+            ->join('fan_garden_items as item', 'item.idx', '=', 'flower.item_idx')
+            ->leftJoin('fan_garden_growth_images as growth', fn ($join) => $join
+                ->on('growth.item_idx', '=', 'flower.item_idx')
+                ->whereRaw('growth.growth_stage = CASE WHEN flower.growth_stage < ? THEN flower.growth_stage + 1 ELSE ? END',
+                    [FanGardenGrowthSettings::MAX_STAGE, FanGardenGrowthSettings::MAX_STAGE]))
+            ->where('garden.member_idx', $ownerIdx)->whereIn('flower.idol_idx', $idolIds)
+            ->whereNull('flower.deleted_at')->orderBy('flower.idx')
+            ->get(['flower.idol_idx', 'growth.image_path as growth_image_path', 'item.image_path as item_image_path', 'item.category_code'])
+            ->unique('idol_idx')->mapWithKeys(fn ($flower) => [$flower->idol_idx =>
+                $this->image((object) ['image_path' => $flower->growth_image_path ?? $flower->item_image_path,
+                    'category_code' => $flower->category_code])
+                ?? $this->image((object) ['image_path' => $flower->item_image_path,
+                    'category_code' => $flower->category_code])
+            ]);
+    }
+
     private function affectionTargets(int $ownerIdx): \Illuminate\Database\Query\Builder
     {
         $flowers = DB::table('fan_garden_flowers as flower')

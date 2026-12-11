@@ -331,7 +331,8 @@ if (edit) {
                 meter.setAttribute('aria-valuetext', affection.label);
                 meter.firstElementChild.style.width = affection.progress + '%';
                 row.querySelector('.fan-garden-vote-degree').textContent = affection.label;
-                row.querySelector('[data-garden-seed]').dataset.gardenRipe = String(affection.can_plant);
+                const seed = row.querySelector('[data-garden-seed]');
+                if (seed) seed.dataset.gardenRipe = String(affection.can_plant);
             }
             // 서버에서 삭제·만료로 변경한 꽃의 화분도 다시 그린다.
             layer.replaceChildren();

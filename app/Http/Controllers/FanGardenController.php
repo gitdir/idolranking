@@ -86,12 +86,15 @@ class FanGardenController extends Controller
             $rows = $gardens->topAffectionTargets((int) $ownerIdx);
             $names = $localizations->resolveMany($rows);
             $images = $ranking->representativeImageUrls($rows->pluck('idx')->all(), ...BusinessTime::month());
+            $flowerPreviews = $gardens->affectionFlowerPreviews((int) $ownerIdx, $rows->pluck('idx')->all());
             $canPlantTarget = $canPlant && $activeFlowerCount < FanGarden::MAX_FLOWERS;
             $topVoted = $rows->map(fn (object $row): array => [
                 'idx' => (int) $row->idx,
                 'name' => $names[$row->idx]['name'],
                 'url' => PublicUrl::idol($row, localized: true),
                 'image' => $images[$row->idx] ?? ManagedImageStorage::publicUrl($row->image_path),
+                'flower_preview' => $flowerPreviews->get($row->idx),
+                'has_flower' => $row->active_flower_idx !== null,
                 'affection' => $gardens->affection($row, $canPlantTarget, $canTestPlanting),
             ])->all();
         }
