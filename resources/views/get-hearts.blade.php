@@ -105,7 +105,7 @@
                                 data-signed-in="{{ request()->attributes->get('currentMember') ? 'true' : 'false' }}"
                                 data-start-url="{{ route('ads.rewarded.start') }}" data-reward-url="{{ route('ads.rewarded.reward') }}" data-release-url="{{ route('ads.rewarded.release') }}"
                                 data-csrf="{{ csrf_token() }}" data-payouts-enabled="{{ $watchAdPayoutsEnabled ? 'true' : 'false' }}"
-                                data-ad-unit="{{ $watchAdUnit }}" @if($watchAdProductionTest) data-watch-ad-diagnostics @endif
+                                data-ad-unit="{{ $watchAdUnit }}"
                                 data-loading="{{ __('rewarded_ad.loading') }}" data-unsupported="{{ __('rewarded_ad.unsupported') }}"
                                 data-unavailable="{{ __('rewarded_ad.unavailable') }}" data-error="{{ __('rewarded_ad.error') }}"
                                 data-completed="{{ __('rewarded_ad.completed') }}" data-closed="{{ __('rewarded_ad.closed') }}"

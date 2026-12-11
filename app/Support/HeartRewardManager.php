@@ -170,7 +170,7 @@ final class HeartRewardManager
             $payoutsEnabled = RewardedAdSettings::payoutsEnabled(true);
             $member = DB::table('members')->where('idx', $memberIdx)->where('member_level', '>', 0)
                 ->where('status', 'active')->whereNull('deleted_at')->lockForUpdate()->first(['idx']);
-            if (!$setting || !(bool) $setting->is_enabled || (int) $setting->heart_amount < 1 || !$member) {
+            if (!$setting || !(bool) $setting->is_enabled || !$member) {
                 return ['status' => 'unavailable'];
             }
             if (app()->isProduction() && $payoutsEnabled

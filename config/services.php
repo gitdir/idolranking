@@ -47,8 +47,6 @@ return [
 
     'google_ad_manager' => [
         'rewarded_ad_unit' => env('GAM_REWARDED_AD_UNIT', '/23378428901/idolranking_rewarded'),
-        'rewarded_production_test' => env('GAM_REWARDED_PRODUCTION_TEST', false),
-        'rewarded_preview' => env('GAM_REWARDED_PREVIEW', false),
         'rewarded_preview_unit' => '/22639388115/rewarded_web_example',
     ],
 

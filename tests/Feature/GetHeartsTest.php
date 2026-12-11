@@ -208,9 +208,9 @@ class GetHeartsTest extends TestCase
 
         $response = $this->get('/get-hearts')->assertOk()
             ->assertSee('Get Hearts')
-            ->assertSee('Watch Ads')->assertSee(__('ui.unavailable'))
+            ->assertSee('Watch Ads')->assertSee(__('rewarded_ad.conditions'))
             ->assertSee('Invite Friends')->assertSee('+1,000')->assertSee('No daily limit')
-            ->assertSee('Sign in to see your Hearts')->assertDontSee('data-watch-ad-open', false)
+            ->assertSee('Sign in to see your Hearts')->assertSee('data-watch-ad-open', false)
             ->assertSee('<link rel="canonical" href="'.route('get-hearts').'">', false);
         foreach (['calendar-check', 'play-circle', 'image-plus', 'message-circle', 'thumbs-up', 'user-plus', 'users'] as $icon) {
             $response->assertSee('href="#icon-'.$icon.'"', false);
@@ -276,7 +276,7 @@ class GetHeartsTest extends TestCase
         ]);
         $this->withSession(['member_idx' => 7])->get('/get-hearts')->assertOk()
             ->assertSee('5,320')->assertSee('+171')->assertSee('1 / 1')->assertSee('2 / 20')
-            ->assertSee('href="'.route('my-page', ['tab' => 'attendance']).'#my-page-lower-tabs"', false)->assertDontSee('data-watch-ad-open', false)
+            ->assertSee('href="'.route('my-page', ['tab' => 'attendance']).'#my-page-lower-tabs"', false)->assertSee('data-watch-ad-open', false)
             ->assertDontSee('id="watch-ad-dialog"', false)
             ->assertViewHas('activities', fn ($activities) =>
                 $activities->firstWhere('code', 'comment_create')->progress === 1
@@ -494,7 +494,7 @@ class GetHeartsTest extends TestCase
         $this->assertSame(4, (int) DB::table('heart_reward_settings')->where('action_code', 'comment_create')->value('min_heart_amount'));
     }
 
-    public function test_watch_ads_remains_unavailable_without_verified_completion(): void
+    public function test_watch_ads_button_is_available_but_direct_reward_stays_blocked(): void
     {
         $this->database();
         DB::table('members')->insert([
@@ -510,15 +510,15 @@ class GetHeartsTest extends TestCase
 
         $page = $this->withSession(['member_idx' => 7])->get('/get-hearts')->assertOk();
         $activities = $page->viewData('activities')->keyBy('code');
-        $this->assertFalse($activities['watch_ads']->is_enabled);
-        $this->assertStringNotContainsString('data-watch-ad-open', $page->getContent());
+        $this->assertTrue($activities['watch_ads']->is_enabled);
+        $this->assertStringContainsString('data-watch-ad-open', $page->getContent());
     }
 
     public function test_local_rewarded_ad_preview_respects_settings_and_kst_usage_but_stays_off_in_production(): void
     {
         $this->database();
         config([
-            'services.google_ad_manager.rewarded_preview' => true,
+            'services.google_ad_manager.rewarded_preview' => false,
             'services.google_ad_manager.rewarded_ad_unit' => '/23378428901/configured_live_unit',
         ]);
         $this->travelTo(\Illuminate\Support\Carbon::parse('2026-11-30 15:30:00 UTC'));
@@ -568,9 +568,10 @@ class GetHeartsTest extends TestCase
         $this->assertDatabaseCount('heart_histories', 2);
     }
 
-    public function test_production_rewarded_ad_test_requires_flag_but_not_a_member_type(): void
+    public function test_production_rewarded_ad_uses_admin_availability_without_preview_flag_or_member_type(): void
     {
         $this->database();
+        $this->withSession(['_token' => 'rewarded-ad-test-csrf'])->withHeader('X-CSRF-TOKEN', 'rewarded-ad-test-csrf');
         $this->app->instance('env', 'production');
         $unit = '/23378428901/idolranking_rewarded';
         config([
@@ -586,7 +587,6 @@ class GetHeartsTest extends TestCase
 
         $this->withSession(['member_idx' => 7])->get('/get-hearts')->assertOk()->assertDontSee($unit);
 
-        config(['services.google_ad_manager.rewarded_production_test' => true]);
         DB::table('heart_reward_settings')->where('action_code', 'watch_ads')->update(['is_enabled' => 1]);
         foreach ([null, 8, 9, 7] as $memberIdx) {
             $this->withSession(['member_idx' => $memberIdx])->get('/get-hearts')->assertOk()
@@ -599,7 +599,7 @@ class GetHeartsTest extends TestCase
             ->get('/get-hearts')->assertOk()
             ->assertSee('data-watch-ad-open', false)
             ->assertSee('data-ad-unit="'.$unit.'"', false)
-            ->assertSee('data-watch-ad-diagnostics', false)
+            ->assertDontSee('data-watch-ad-diagnostics', false)
             ->assertSee(__('rewarded_ad.conditions'))
             ->assertSee('id="watch-ad-alert"', false)
             ->assertDontSee('id="watch-ad-dialog"', false)
@@ -609,6 +609,22 @@ class GetHeartsTest extends TestCase
         $this->withSession(['member_idx' => 8, 'impersonator_member_idx' => 7, 'impersonated_member_idx' => 8])
             ->get('/get-hearts')->assertOk()->assertSee('data-watch-ad-open', false)
             ->assertSee('data-signed-in="true"', false);
+
+        foreach ([8, 9, 7] as $memberIdx) {
+            $token = $this->withSession(['member_idx' => $memberIdx,
+                'impersonator_member_idx' => null, 'impersonated_member_idx' => null,
+                \App\Http\Middleware\ResolveActivityMember::SESSION_KEY => null,
+                \App\Http\Middleware\ResolveActivityMember::MODE_ENABLED_SESSION_KEY => false,
+                \App\Http\Middleware\ResolveActivityMember::MODE_ACTOR_SESSION_KEY => $memberIdx,
+            ])->postJson('/ads/rewarded/participations')
+                ->assertOk()->json('token');
+            $this->postJson('/ads/rewarded/rewards', ['token' => $token])->assertStatus(409);
+            $this->postJson('/ads/rewarded/releases', ['token' => $token])->assertOk()
+                ->assertJsonPath('released', true);
+        }
+        DB::table('heart_reward_settings')->where('action_code', 'watch_ads')->update(['heart_amount' => 0]);
+        $this->get('/get-hearts')->assertOk()->assertSee('data-watch-ad-open', false);
+        $this->postJson('/ads/rewarded/participations')->assertOk();
 
         $this->assertSame(0, app(HeartRewardManager::class)->award(8, 'watch_ads', 'watch_ads:production-test'));
         $this->assertDatabaseCount('heart_histories', 0);

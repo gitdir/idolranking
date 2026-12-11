@@ -403,6 +403,6 @@ For multiple debut dates in one country, apply `20261210_007_allow_multiple_idol
 
 로컬 DB에 `20261211_003_create_rewarded_ad_participations.sql`을 체크섬과 `schema_patch_history` 확인 후 적용했다. 운영 DB에는 적용하지 않았다. 운영 배포에서는 기존 백업·패치 잠금·체크섬 절차로 코드보다 먼저 적용한다.
 
-실제 Heart 지급은 `/admin/hearts/settings/watch_ads`의 `실제 하트 지급` 스위치로 관리한다. 기존 DB에 해당 `site_settings` 행이 없으면 기본값은 꺼짐이다. 같은 화면의 광고 사용 여부·보상액·일일 한도와 독립적으로 저장되며 변경 즉시 참여·지급 요청에 반영된다. 정확한 운영 광고 단위 `/23378428901/idolranking_rewarded`만 지급 가능하다. 로컬 샘플 `/22639388115/rewarded_web_example`은 어떤 설정에서도 실제 Heart를 지급하지 않는다. `GAM_REWARDED_PRODUCTION_TEST`는 광고 표시 시험용이며 지급과 독립이다.
+실제 Heart 지급은 `/admin/hearts/settings/watch_ads`의 `실제 하트 지급` 스위치로 관리한다. 기존 DB에 해당 `site_settings` 행이 없으면 기본값은 꺼짐이다. 광고 표시는 같은 화면의 `watch_ads` 사용 설정으로 제어하며, 모든 방문자에게 버튼을 표시하고 비회원 클릭 시 로그인 안내를 표시한다. 두 설정은 변경 즉시 반영되며 `GAM_REWARDED_PREVIEW`와 `GAM_REWARDED_PRODUCTION_TEST`는 더 이상 표시 조건이 아니다. 운영은 `/23378428901/idolranking_rewarded`, 로컬은 `/22639388115/rewarded_web_example`을 사용한다. 실제 지급이 꺼져도 광고를 볼 수 있고 완료 안내에는 Heart 미지급 사실을 표시한다. 로컬 샘플은 어떤 설정에서도 실제 Heart를 지급하지 않는다. 운영 지급은 현재 꺼진 상태로 유지한다.
 
 현재 지급은 인증된 회원의 GPT `rewardedSlotGranted` 이벤트 요청에 의존한다. 서버는 토큰 소유·작업자·10분 만료·1회 사용·설정·KST 일일 한도와 거래 중복을 검사하지만 실제 광고 시청을 독립적으로 인증하지는 못한다. 웹 SSV 인증·거래·참여 연동 규격이 확인되면 서버 검증을 지급 조건에 추가한다. 현재 `/ads/rewarded/callback`은 구현하지 않았고 Ad Manager의 SSV URL은 비워 둔다.
