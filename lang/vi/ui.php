@@ -184,7 +184,7 @@ return array_merge(require __DIR__.'/ui_extra.php', require __DIR__.'/ui_rights.
     'activity_quiz_creator_reward_3_desc' => 'Được trả cho người sáng tạo khi thành viên khác hoàn thành bài kiểm tra 3 câu hỏi lần đầu tiên, bất kể điểm số.',
     'activity_quiz_creator_reward' => 'Phần thưởng cho người sáng tạo câu đố',
     'activity_quiz_creator_reward_desc' => 'Người sáng tạo nhận được Heart dựa trên số câu hỏi khi một thành viên khác hoàn thành bài kiểm tra lần đầu tiên.',
-    'quiz_creator_reward_scope' => 'Một lần cho mỗi bài kiểm tra và thành viên tham gia',
+  'quiz_creator_reward_scope' => 'Thưởng một lần, bất kể câu trả lời đúng hay sai',
     'quiz_creator_reward_rule' => 'Người sáng tạo nhận được Heart khi một thành viên khác hoàn thành bài kiểm tra lần đầu tiên, bất kể điểm số.',
     'activity_quiz_perfect' => 'Giải câu đố',
     'activity_quiz_perfect_desc' => 'Kiếm Heart chỉ bằng cách trả lời đúng mọi câu hỏi. Mỗi bài kiểm tra có thể được thực hiện một lần mỗi ngày, bao gồm cả những lần trả lời sai.',

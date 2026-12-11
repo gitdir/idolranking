@@ -430,7 +430,7 @@ return [
     'like' => 'thích',
     'idol_ranking_hero_title' => 'Xếp hạng thần tượng',
     'idol_ranking_hero_subtitle' => 'Kỷ niệm yêu thích của bạn. Mỗi Heart đều có giá trị.',
-    'fan_posts_hero_subtitle' => 'Khám phá những bài viết do chính người hâm mộ viết!',
+    'fan_posts_hero_subtitle' => 'Chia sẻ câu chuyện về thần tượng yêu thích cùng người hâm mộ khắp thế giới!',
     'fan_post_automated_engagement_notice' => 'Lượt thích và thứ hạng của bài đăng có thể bao gồm hoạt động từ tài khoản tự động.',
     'fan_post_image_alt' => 'Hình ảnh của “:title”',
     'fan_post_video_alt' => 'Ảnh video thu nhỏ của “:title”',

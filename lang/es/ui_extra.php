@@ -430,7 +430,7 @@ return array (
     'like' => 'Me gusta',
   'idol_ranking_hero_title' => 'Ranking de ídolos',
   'idol_ranking_hero_subtitle' => 'Apoya a tus favoritos. Cada corazón cuenta.',
-    'fan_posts_hero_subtitle' => '¡Descubre las publicaciones escritas por los propios fans!',
+    'fan_posts_hero_subtitle' => '¡Comparte historias sobre tus favoritos con fans de todo el mundo!',
   'fan_post_automated_engagement_notice' => 'Los Me gusta y la clasificación de publicaciones de fans pueden incluir actividad de cuentas automatizadas.',
     'fan_post_image_alt' => 'Imagen de «:title»',
     'fan_post_video_alt' => 'Miniatura del video «:title»',

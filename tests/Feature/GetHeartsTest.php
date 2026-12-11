@@ -87,7 +87,7 @@ class GetHeartsTest extends TestCase
             ->assertSee('Rewarded once per perfect quiz')
             ->assertSee('href="'.route('quizzes.create').'"', false)
             ->assertSee('href="'.route('quizzes.index').'"', false)
-            ->assertSee('Once per quiz and participating member')
+            ->assertSee('Paid once, whether answers are correct or not')
             ->assertSee('Each quiz can be attempted once per day in Korea Standard Time (KST). Incorrect attempts count.')
             ->assertDontSee('Publish a quiz and earn Hearts!');
 
@@ -100,6 +100,8 @@ class GetHeartsTest extends TestCase
         $xpath = new \DOMXPath($document);
         $creatorCards = $xpath->query('//article[.//strong[contains(., "Quiz Creator Reward") and not(contains(., "Weekly"))]]');
         $this->assertSame(1, $creatorCards->length);
+        $this->assertSame(0, $xpath->query('.//p[contains(@class, "get-hearts-activity-note")]', $creatorCards->item(0))->length);
+        $this->assertStringContainsString('+3 / +7 / +10', $creatorCards->item(0)->textContent);
         $weeklyCards = $xpath->query('//article[.//strong[contains(., "Weekly Popular Quiz Creator Reward")]]');
         $this->assertSame(1, $weeklyCards->length);
         $this->assertSame(0, $xpath->query('//article[.//strong[contains(., "Weekly Popular Quiz Creator Reward — 2nd Place")]]')->length);

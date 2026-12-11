@@ -216,7 +216,7 @@ return [
     'like' => 'Like',
     'idol_ranking_hero_title' => 'Idol Ranking',
     'idol_ranking_hero_subtitle' => 'Celebrate your favorites. Every Heart counts.',
-    'fan_posts_hero_subtitle' => 'Discover posts written by fans themselves!',
+    'fan_posts_hero_subtitle' => 'Share stories about your favorites with fans around the world!',
     'fan_post_automated_engagement_notice' => 'Fan post like counts and rankings may include activity from automated accounts.',
     'fan_post_image_alt' => 'Image for “:title”',
     'fan_post_video_alt' => 'Video thumbnail for “:title”',

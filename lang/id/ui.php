@@ -185,7 +185,7 @@ return array_merge(
   'activity_quiz_creator_reward_3_desc' => 'Pembayaran diberikan kepada pembuat kuis ketika anggota lain menyelesaikan kuis 3 pertanyaan untuk pertama kalinya, terlepas dari skornya.',
   'activity_quiz_creator_reward' => 'Hadiah Pembuat Kuis',
   'activity_quiz_creator_reward_desc' => 'Pembuat kuis menerima Hati berdasarkan jumlah pertanyaan yang dijawab ketika anggota lain menyelesaikan kuis untuk pertama kalinya.',
-  'quiz_creator_reward_scope' => 'Hanya satu kali per kuis dan anggota yang berpartisipasi.',
+  'quiz_creator_reward_scope' => 'Diberikan sekali, terlepas dari benar atau tidaknya jawaban.',
   'quiz_creator_reward_rule' => 'Pembuat kuis akan menerima Hati (Hearts) ketika anggota lain menyelesaikan kuis untuk pertama kalinya, terlepas dari skornya.',
   'activity_quiz_perfect' => 'Selesaikan Kuis',
   'activity_quiz_perfect_desc' => 'Dapatkan Hati hanya dengan menjawab setiap pertanyaan dengan benar. Setiap kuis dapat dicoba sekali per hari, termasuk percobaan dengan jawaban yang salah.',

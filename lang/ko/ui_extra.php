@@ -220,7 +220,7 @@ return [
     'like' => '좋아요',
     'idol_ranking_hero_title' => '아이돌 랭킹',
     'idol_ranking_hero_subtitle' => '최애를 응원하세요. 하트 하나하나가 순위에 반영됩니다.',
-    'fan_posts_hero_subtitle' => '팬들이 직접 작성한 포스트를 만나보세요!',
+    'fan_posts_hero_subtitle' => '전 세계 팬들과 최애의 이야기를 나눠보세요!',
     'fan_post_automated_engagement_notice' => '팬포스트 좋아요 수와 인기순에는 자동화 계정의 활동이 포함될 수 있습니다.',
     'fan_post_image_alt' => '〈:title〉 이미지',
     'fan_post_video_alt' => '〈:title〉 동영상 썸네일',

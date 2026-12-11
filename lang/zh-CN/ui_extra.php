@@ -430,7 +430,7 @@ return array (
     'like' => '点赞',
   'idol_ranking_hero_title' => '偶像排行榜',
   'idol_ranking_hero_subtitle' => '为你喜爱的偶像加油。每一颗爱心都很重要。',
-    'fan_posts_hero_subtitle' => '来看看粉丝们亲自撰写的帖子吧！',
+    'fan_posts_hero_subtitle' => '和世界各地的粉丝聊聊你最爱的偶像吧！',
   'fan_post_automated_engagement_notice' => '粉丝帖的点赞数和人气排名可能包含自动化账号的活动。',
     'fan_post_image_alt' => '《:title》的图片',
     'fan_post_video_alt' => '《:title》的视频缩略图',

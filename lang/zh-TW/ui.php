@@ -185,7 +185,7 @@ return array_merge(
   'activity_quiz_creator_reward_3_desc' => '當其他會員首次完成 3 題的問答時，無論得分如何，建立者都會獲得報酬。',
   'activity_quiz_creator_reward' => '問答建立者獎勵',
   'activity_quiz_creator_reward_desc' => '當其他會員首次完成問答時，建立者將根據答題數量領取愛心。',
-  'quiz_creator_reward_scope' => '每次問答和每位參與會員限參加一次',
+  'quiz_creator_reward_scope' => '無論答題對錯，皆發放一次',
   'quiz_creator_reward_rule' => '當其他會員首次完成問答時，無論得分如何，建立者都會領取愛心。',
   'activity_quiz_perfect' => '完成問答',
   'activity_quiz_perfect_desc' => '只有答對所有問題才能領取愛心。每個問答每天可以嘗試一次，包括答錯的嘗試。',

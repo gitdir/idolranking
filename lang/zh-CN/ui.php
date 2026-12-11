@@ -185,7 +185,7 @@ return array_merge(
   'activity_quiz_creator_reward_3_desc' => '当其他成员首次完成 3 道题的测验时，无论得分如何，创建者都会获得报酬。',
   'activity_quiz_creator_reward' => '测验创建者奖励',
   'activity_quiz_creator_reward_desc' => '当其他成员首次完成测验时，创建者将根据答题数量获得爱心。',
-  'quiz_creator_reward_scope' => '每次测验和每位参与会员限参加一次',
+  'quiz_creator_reward_scope' => '无论答题对错，均发放一次',
   'quiz_creator_reward_rule' => '当其他成员首次完成测验时，无论得分如何，创建者都会获得爱心。',
   'activity_quiz_perfect' => '完成测验',
   'activity_quiz_perfect_desc' => '只有答对所有问题才能获得爱心。每个测验每天可以尝试一次，包括答错的尝试。',

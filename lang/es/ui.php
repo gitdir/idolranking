@@ -185,7 +185,7 @@ return array_merge(
   'activity_quiz_creator_reward_3_desc' => 'Se abona al creador cuando otro miembro completa un cuestionario de 3 preguntas por primera vez, independientemente de la puntuación.',
   'activity_quiz_creator_reward' => 'Recompensa para creadores de cuestionarios',
   'activity_quiz_creator_reward_desc' => 'El creador recibe Corazones en función del número de preguntas respondidas cuando otro miembro completa el cuestionario por primera vez.',
-  'quiz_creator_reward_scope' => 'Una vez por cuestionario y miembro participante',
+  'quiz_creator_reward_scope' => 'Se otorga una vez, independientemente de las respuestas correctas',
   'quiz_creator_reward_rule' => 'El creador recibe Corazones cuando otro miembro completa un cuestionario por primera vez, independientemente de la puntuación.',
   'activity_quiz_perfect' => 'Resuelve cuestionarios',
   'activity_quiz_perfect_desc' => 'Gana corazones solo respondiendo correctamente a todas las preguntas. Puedes intentar cada cuestionario una vez al día, incluso si tienes respuestas incorrectas.',

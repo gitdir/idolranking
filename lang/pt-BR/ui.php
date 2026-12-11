@@ -185,7 +185,7 @@ return array_merge(
   'activity_quiz_creator_reward_3_desc' => 'O criador recebe um pagamento quando outro membro completa um questionário de 3 perguntas pela primeira vez, independentemente da pontuação.',
   'activity_quiz_creator_reward' => 'Recompensa para Criadores de Quizzes',
   'activity_quiz_creator_reward_desc' => 'O criador recebe Corações com base na quantidade de perguntas respondidas quando outro membro completa o quiz pela primeira vez.',
-  'quiz_creator_reward_scope' => 'Uma vez por questionário e por membro participante.',
+  'quiz_creator_reward_scope' => 'Concedido uma vez, independentemente das respostas estarem corretas.',
   'quiz_creator_reward_rule' => 'O criador recebe Corações quando outro membro completa um quiz pela primeira vez, independentemente da pontuação.',
   'activity_quiz_perfect' => 'Resolva questionários',
   'activity_quiz_perfect_desc' => 'Ganhe corações apenas respondendo corretamente a todas as perguntas. Cada teste pode ser tentado uma vez por dia, incluindo tentativas com respostas incorretas.',

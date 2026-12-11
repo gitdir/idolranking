@@ -430,7 +430,7 @@ return array (
     'like' => 'Curtir',
   'idol_ranking_hero_title' => 'Ranking de ídolos',
   'idol_ranking_hero_subtitle' => 'Celebre seus favoritos. Cada Heart conta.',
-    'fan_posts_hero_subtitle' => 'Confira os posts escritos pelos próprios fãs!',
+    'fan_posts_hero_subtitle' => 'Compartilhe histórias sobre seus favoritos com fãs do mundo todo!',
   'fan_post_automated_engagement_notice' => 'As curtidas e os rankings de publicações de fãs podem incluir atividades de contas automatizadas.',
     'fan_post_image_alt' => 'Imagem de “:title”',
     'fan_post_video_alt' => 'Miniatura do vídeo “:title”',

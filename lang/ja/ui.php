@@ -185,7 +185,7 @@ return array_merge(
   'activity_quiz_creator_reward_3_desc' => '他のメンバーが初めて3問のクイズを完了した際に、点数に関係なく作成者に報酬が支払われます。',
   'activity_quiz_creator_reward' => 'クイズ作成者への報酬',
   'activity_quiz_creator_reward_desc' => 'クイズの作成者は、他のメンバーが初めてクイズを完了した際に、正解した問題数に応じてハートを受け取ります。',
-  'quiz_creator_reward_scope' => 'クイズ1回につき1回、参加メンバー1名につき1回',
+  'quiz_creator_reward_scope' => '正解・不正解にかかわらず1回付与',
   'quiz_creator_reward_rule' => 'クイズの作成者は、他のメンバーが初めてクイズを完了した際に、点数に関係なくハートを受け取ります。',
   'activity_quiz_perfect' => 'クイズを解く',
   'activity_quiz_perfect_desc' => 'ハートを獲得するには、すべての質問に正解する必要があります。各クイズは、不正解の場合でも、1日に1回挑戦できます。',

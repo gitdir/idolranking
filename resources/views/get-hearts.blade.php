@@ -41,7 +41,7 @@
         <div class="get-hearts-list">
             @foreach($activities as $activity)
                 @php($complete = $activity->daily_limit > 0 && $activity->progress !== null && $activity->progress >= $activity->daily_limit)
-                <article class="get-hearts-activity{{ !$activity->is_enabled ? ' is-disabled' : '' }}{{ $activity->code === 'quiz_weekly_rank_rewards' ? ' get-hearts-activity--weekly-quiz-reward' : '' }}" @if($activity->code === 'daily_attendance') data-daily-check-in-card @endif>
+                <article class="get-hearts-activity{{ !$activity->is_enabled ? ' is-disabled' : '' }}{{ $activity->code === 'quiz_weekly_rank_rewards' ? ' get-hearts-activity--weekly-quiz-reward' : '' }}{{ $activity->code === 'quiz_creator_reward' ? ' get-hearts-activity--quiz-creator-reward' : '' }}" @if($activity->code === 'daily_attendance') data-daily-check-in-card @endif>
                     <div class="get-hearts-activity-main">
                         <span class="get-hearts-activity-icon get-hearts-activity-icon--{{ $activity->icon }}" aria-hidden="true">
                             @switch($activity->icon)
@@ -76,15 +76,13 @@
                         </div>
                     @elseif($activity->code === 'quiz_perfect')
                         <p class="get-hearts-activity-note">{{ __('ui.quiz_perfect_daily_rule') }}</p>
-                    @elseif($activity->code === 'quiz_creator_reward')
-                        <p class="get-hearts-activity-note">{{ __('ui.quiz_creator_reward_rule') }}</p>
                     @elseif($activity->code === 'invite_friend')
                         <p class="get-hearts-activity-note">@if($activity->is_enabled){{ __('ui.invite_reward_description', ['amount' => number_format($activity->heart_amount)]) }}@else {{ __('ui.activity_unavailable') }}@endif</p>
                     @elseif($activity->code === 'idol_registration_approved')
                         <p class="get-hearts-activity-note">@if($activity->is_enabled){{ __('ui.idol_registration_reward_description', ['amount' => number_format($activity->heart_amount)]) }}@else {{ __('ui.activity_unavailable') }}@endif</p>
                     @elseif($activity->code === 'watch_ads' && $activity->is_enabled)
                         <p class="get-hearts-activity-note">{{ __('rewarded_ad.today') }} {{ number_format($activity->progress) }}</p>
-                    @elseif($activity->code !== 'quiz_weekly_rank_rewards')
+                    @elseif(!in_array($activity->code, ['quiz_weekly_rank_rewards', 'quiz_creator_reward'], true))
                         <div class="get-hearts-progress">
                             <span class="get-hearts-unlimited">@if($activity->is_enabled)??<small>{{ __('ui.no_daily_limit') }}</small>@else<small>{{ __('ui.unavailable') }}</small>@endif</span>
                         </div>

@@ -73,7 +73,7 @@ $translations = [
     'activity_quiz_creator_reward_2' => '퀴즈 제작자 보상 (2문항)', 'activity_quiz_creator_reward_2_desc' => '다른 회원이 2문항 퀴즈를 처음 완료하면 정답 여부와 관계없이 제작자에게 지급됩니다.',
     'activity_quiz_creator_reward_3' => '퀴즈 제작자 보상 (3문항)', 'activity_quiz_creator_reward_3_desc' => '다른 회원이 3문항 퀴즈를 처음 완료하면 정답 여부와 관계없이 제작자에게 지급됩니다.',
     'activity_quiz_creator_reward' => '퀴즈 제작자 보상', 'activity_quiz_creator_reward_desc' => '다른 회원이 퀴즈를 처음 완료하면 문항 수에 맞는 하트가 지급됩니다.',
-    'quiz_creator_reward_scope' => '퀴즈와 참여자마다 1회 지급',
+    'quiz_creator_reward_scope' => '정답 여부와 관계없이 1회 지급',
     'quiz_creator_reward_rule' => '정답 여부와 관계없이, 다른 회원이 퀴즈를 처음 완료하면 제작자가 하트를 받습니다.',
     'activity_quiz_perfect' => '퀴즈 풀기', 'activity_quiz_perfect_desc' => '모든 문제를 맞혀야 하트를 받을 수 있어요. 퀴즈별 하루 1회 참여하며, 오답도 참여로 기록됩니다.',
     'quiz_perfect_daily_rule' => '퀴즈별로 한국 시간(KST) 기준 하루 한 번 참여할 수 있으며, 오답도 참여 기록에 포함됩니다.',

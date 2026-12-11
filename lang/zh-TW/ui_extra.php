@@ -430,7 +430,7 @@ return array (
     'like' => '按讚',
   'idol_ranking_hero_title' => '偶像排行榜',
   'idol_ranking_hero_subtitle' => '為你喜愛的偶像加油。每一顆愛心都很重要。',
-    'fan_posts_hero_subtitle' => '來看看粉絲們親自撰寫的貼文吧！',
+    'fan_posts_hero_subtitle' => '和世界各地的粉絲聊聊你最愛的偶像吧！',
   'fan_post_automated_engagement_notice' => '粉絲貼文的按讚數和人氣排名可能包含自動化帳號的活動。',
     'fan_post_image_alt' => '《:title》的圖片',
     'fan_post_video_alt' => '《:title》的影片縮圖',

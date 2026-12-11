@@ -73,7 +73,7 @@ $translations = [
     'activity_quiz_creator_reward_2' => 'Quiz Creator Reward (2 Questions)', 'activity_quiz_creator_reward_2_desc' => 'Paid to the creator when another member completes a 2-question quiz for the first time, regardless of score.',
     'activity_quiz_creator_reward_3' => 'Quiz Creator Reward (3 Questions)', 'activity_quiz_creator_reward_3_desc' => 'Paid to the creator when another member completes a 3-question quiz for the first time, regardless of score.',
     'activity_quiz_creator_reward' => 'Quiz Creator Reward', 'activity_quiz_creator_reward_desc' => 'The creator receives Hearts based on the question count when another member completes the quiz for the first time.',
-    'quiz_creator_reward_scope' => 'Once per quiz and participating member',
+    'quiz_creator_reward_scope' => 'Paid once, whether answers are correct or not',
     'quiz_creator_reward_rule' => 'The creator receives Hearts when another member completes a quiz for the first time, regardless of score.',
     'activity_quiz_perfect' => 'Solve Quizzes', 'activity_quiz_perfect_desc' => 'Earn Hearts only by answering every question correctly. Each quiz can be attempted once per day, including attempts with incorrect answers.',
     'quiz_perfect_daily_rule' => 'Each quiz can be attempted once per day in Korea Standard Time (KST). Incorrect attempts count.',

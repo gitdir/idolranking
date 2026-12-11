@@ -184,7 +184,7 @@ return array_merge(require __DIR__.'/ui_extra.php', require __DIR__.'/ui_rights.
     'activity_quiz_creator_reward_3_desc' => 'จ่ายให้กับครีเอเตอร์เมื่อสมาชิกคนอื่นทำแบบทดสอบ 3 ข้อเป็นครั้งแรก โดยไม่คำนึงถึงคะแนน',
     'activity_quiz_creator_reward' => 'รางวัลผู้สร้างแบบทดสอบ',
     'activity_quiz_creator_reward_desc' => 'ผู้สร้างจะได้รับ Heart ตามจำนวนคำถามเมื่อมีสมาชิกคนอื่นทำแบบทดสอบเป็นครั้งแรก',
-    'quiz_creator_reward_scope' => 'หนึ่งครั้งต่อคำถามและสมาชิกที่เข้าร่วม',
+  'quiz_creator_reward_scope' => 'มอบให้หนึ่งครั้ง ไม่ว่าคำตอบจะถูกหรือผิด',
     'quiz_creator_reward_rule' => 'ผู้สร้างจะได้รับ Heart เมื่อสมาชิกคนอื่นทำแบบทดสอบเป็นครั้งแรก โดยไม่คำนึงถึงคะแนน',
     'activity_quiz_perfect' => 'แก้แบบทดสอบ',
     'activity_quiz_perfect_desc' => 'รับ Heart โดยการตอบทุกคำถามให้ถูกต้องเท่านั้น คุณสามารถลองทำแบบทดสอบแต่ละข้อได้วันละครั้ง รวมถึงการทดสอบที่มีคำตอบที่ไม่ถูกต้องด้วย',
