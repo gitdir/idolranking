@@ -693,7 +693,7 @@ class QuizFeatureTest extends TestCase
             ->assertOk()->assertSee('href="'.route('quizzes.edit', $this->quizIdx).'"', false)
             ->assertSee('href="'.route('member.fan-posts', ['member_code' => 'CreatorMember1']).'"', false)
             ->assertSee('href="'.route('quizzes.index').'">'.__('quiz.back_to_quiz_list'), false)
-            ->assertSee('class="quiz-card-eyebrow" data-quiz-title>Choose blue</p>', false)
+            ->assertSee('class="quiz-card-eyebrow" data-quiz-prompt style="overflow-wrap: anywhere">Choose blue</p>', false)
             ->assertDontSee('id="quiz-detail-title"', false)
             ->assertDontSee('class="quiz-question-type"', false);
         $ownerMarkup = $ownerDetail->getContent();
@@ -939,7 +939,7 @@ class QuizFeatureTest extends TestCase
             ->assertOk()->assertSee('Which one?')->assertDontSee('Mixed Question Types');
         $this->withSession(['member_idx' => 3])->get(route('quizzes.show', $createdIdx))
             ->assertOk()->assertSee('Girl Group')->assertSee('Which one?')->assertSee(\App\Support\PublicUrl::idol(104, localized: true))
-            ->assertSee('class="quiz-card-eyebrow" data-quiz-title>Which one?</p>', false)
+            ->assertSee('class="quiz-card-eyebrow" data-quiz-prompt style="overflow-wrap: anywhere">Which one?</p>', false)
             ->assertSee('class="quiz-list-hero quiz-detail-hero" aria-labelledby="quiz-detail-hero-title"', false)
             ->assertDontSee('quiz-detail-title-section')
             ->assertDontSee('quiz-detail-author');
@@ -951,7 +951,7 @@ class QuizFeatureTest extends TestCase
         $this->withSession(['member_idx' => 1])->get(route('quizzes.show', $createdIdx))
             ->assertOk()->assertSee(__('quiz.creator_unlimited_retries'))
             ->assertSee('name="selected_choice_order"', false)->assertDontSee(__('quiz.owner_preview'))
-            ->assertSee('class="quiz-card-eyebrow" data-quiz-title>Which one?</p>', false)
+            ->assertSee('class="quiz-card-eyebrow" data-quiz-prompt style="overflow-wrap: anywhere">Which one?</p>', false)
             ->assertDontSee('quiz-detail-title-section')
             ->assertDontSee(__('quiz.perfect_score_reward_label'))
             ->assertDontSee(__('quiz.participation_limit_title'))
@@ -1011,7 +1011,7 @@ class QuizFeatureTest extends TestCase
 
         $this->get(route('quizzes.show', $quizIdx))->assertOk()
             ->assertSee('<title>First displayed question', false)
-            ->assertSee('class="quiz-card-eyebrow" data-quiz-title>First displayed question</p>', false)
+            ->assertSee('class="quiz-card-eyebrow" data-quiz-prompt style="overflow-wrap: anywhere">First displayed question</p>', false)
             ->assertDontSee('Historical custom title');
     }
 
@@ -1314,7 +1314,7 @@ class QuizFeatureTest extends TestCase
         $this->withSession(['member_idx' => 1])->get($showUrl)
             ->assertOk()->assertSee(__('quiz.creator_unlimited_retries'))
             ->assertSee('name="selected_choice_order"', false)->assertDontSee(__('quiz.owner_preview'))
-            ->assertSee('<p class="quiz-card-eyebrow" data-quiz-title>Choose blue</p>', false)
+            ->assertSee('<p class="quiz-card-eyebrow" data-quiz-prompt style="overflow-wrap: anywhere">Choose blue</p>', false)
             ->assertSee(__('quiz.question_progress_badge', ['current' => 1, 'total' => 1]))
             ->assertDontSee(__('quiz.perfect_score_reward_label'))
             ->assertDontSee(__('quiz.participation_limit_title'))

@@ -333,7 +333,6 @@ if (quizDetail) {
             order: Number(choice.dataset.quizChoice), text: choice.textContent,
         })),
     }));
-    const originalTitle = quizDetail.querySelector('[data-quiz-title]')?.textContent;
     let translatedQuestions = null;
     let showingTranslation = false;
     let translationPending = false;
@@ -344,9 +343,6 @@ if (quizDetail) {
             card.querySelectorAll('[data-quiz-choice]').forEach((choice) => {
                 choice.textContent = content.choices.find((item) => item.order === Number(choice.dataset.quizChoice)).text;
             });
-        });
-        quizDetail.querySelectorAll('[data-quiz-title]').forEach((title) => {
-            title.textContent = questions === originals ? originalTitle : questions[0].prompt;
         });
         showingTranslation = questions !== originals;
         translationButtons.forEach((button) => {

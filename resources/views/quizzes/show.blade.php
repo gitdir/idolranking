@@ -137,8 +137,8 @@
 
                 @foreach($questions as $question)
                     <article class="quiz-question-card" data-quiz-question="{{ $question->question_order }}" @if((int) $question->question_order !== 1) hidden @endif>
-                        <div class="quiz-question-heading">
-                            <p class="quiz-card-eyebrow" data-quiz-title>{{ $quiz->title }}</p>
+                        <div class="quiz-question-heading" style="margin-bottom: 16px">
+                            <p class="quiz-card-eyebrow" data-quiz-prompt style="overflow-wrap: anywhere">{{ $question->prompt }}</p>
                             <span class="quiz-question-heading-controls">
                                 @if(!\App\Support\FanPostLanguages::matchesUiLocale($quizSourceLanguage, app()->getLocale()))
                                     <button class="quiz-translate-button" type="button" data-quiz-translate
@@ -149,7 +149,6 @@
                             </span>
                         </div>
                         <p class="quiz-translation-status" data-quiz-translation-status role="status" aria-live="polite" hidden></p>
-                        <h2 data-quiz-prompt>{{ $question->prompt }}</h2>
                         @if ($question->image_path)
                             @php($questionImage = \App\Support\ManagedImageStorage::publicUrl($question->image_path))
                             <img class="quiz-question-image" src="{{ $questionImage }}" alt="{{ $questionImage !== \App\Support\ManagedImageStorage::defaultUrl() ? __('ui.quiz_question_image_alt', ['number' => $question->question_order]) : '' }}">
