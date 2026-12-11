@@ -11,7 +11,7 @@
     </header>
 
     <nav class="admin-settings-tabs">
-        <a href="{{ route('admin.settings.edit', 'general') }}" @if ($section === 'general') aria-current="page" @endif>기본 설정</a>
+        <a href="{{ route('admin.settings.edit', 'images') }}" @if ($section === 'images') aria-current="page" @endif>이미지 설정</a>
         <a href="{{ route('admin.settings.edit', 'seo') }}" @if ($section === 'seo') aria-current="page" @endif>SEO 설정</a>
         <a href="{{ route('admin.settings.edit', 'management') }}" @if ($section === 'management') aria-current="page" @endif>기능 관리</a>
         <a href="{{ route('admin.scraping.index') }}">스크래핑</a>
@@ -29,43 +29,52 @@
         <div class="admin-alert-error" role="alert">{{ $errors->first() }}</div>
     @endif
 
-    <form @class(['admin-settings-form', 'admin-settings-form--seo' => $section === 'seo']) method="post" enctype="multipart/form-data" action="{{ route('admin.settings.update', $section) }}">
+    @if ($section === 'seo')
+    <form class="admin-settings-form admin-settings-form--seo" method="post" action="{{ route('admin.settings.update', $section) }}">
         @csrf
         @method('put')
-
-        @if ($section === 'general')
+            <nav class="admin-settings-tabs" aria-label="SEO 언어 선택">
+                @foreach (config('locales.public') as $locale => $language)
+                    <a href="{{ route('admin.settings.edit', ['section' => 'seo', 'locale' => $locale]) }}"
+                       @if ($seoLocale === $locale) aria-current="page" @endif>{{ $language }}</a>
+                @endforeach
+            </nav>
+            <input type="hidden" name="seo_locale" value="{{ $seoLocale }}">
+            <p>비워 둔 언어별 항목에는 표시된 기존 번역 문구가 사용됩니다.</p>
+            <h2>{{ config('locales.public')[$seoLocale] }} SEO 설정</h2>
             <label>
                 사이트 제목
-                <input name="site_title" maxlength="100" value="{{ old('site_title', $settings['site_title'] ?? 'IDOL RANKING') }}">
+                <input name="localized_site_title" maxlength="100"
+                       value="{{ old('localized_site_title', $settings[\App\Support\SiteSettings::localizedSeoKey($seoLocale, 'site_title')] ?? '') }}"
+                       placeholder="{{ __('seo.title', [], $seoLocale) }}">
             </label>
             <label>
                 사이트 설명
-                <textarea name="site_description" maxlength="500">{{ old('site_description', $settings['site_description'] ?? '') }}</textarea>
+                <textarea name="localized_site_description" maxlength="500"
+                          placeholder="{{ __('seo.homepage_description', [], $seoLocale) }}">{{ old('localized_site_description', $settings[\App\Support\SiteSettings::localizedSeoKey($seoLocale, 'site_description')] ?? '') }}</textarea>
             </label>
-        @elseif ($section === 'seo')
-            <h2>기본 SEO</h2>
-            <label>
-                사이트 제목
-                <input name="site_title" maxlength="100" value="{{ old('site_title', $settings['site_title'] ?? '') }}">
-            </label>
-            <label>
-                사이트 설명
-                <textarea name="site_description" maxlength="500">{{ old('site_description', $settings['site_description'] ?? '') }}</textarea>
-            </label>
-            <label>
-                키워드
-                <input name="site_keywords" maxlength="500" value="{{ old('site_keywords', $settings['site_keywords'] ?? '') }}">
-            </label>
-
-            <h2>SNS 공유 설정</h2>
             <label>
                 SNS 공유 제목
-                <input name="social_title" maxlength="100" value="{{ old('social_title', $settings['social_title'] ?? '') }}">
+                <input name="localized_social_title" maxlength="100"
+                       value="{{ old('localized_social_title', $settings[\App\Support\SiteSettings::localizedSeoKey($seoLocale, 'social_title')] ?? '') }}"
+                       placeholder="{{ __('seo.title', [], $seoLocale) }}">
             </label>
             <label>
                 SNS 공유 설명
-                <textarea name="social_description" maxlength="500">{{ old('social_description', $settings['social_description'] ?? '') }}</textarea>
+                <textarea name="localized_social_description" maxlength="500"
+                          placeholder="{{ __('seo.homepage_description', [], $seoLocale) }}">{{ old('localized_social_description', $settings[\App\Support\SiteSettings::localizedSeoKey($seoLocale, 'social_description')] ?? '') }}</textarea>
             </label>
+            <label>
+                키워드
+                <input name="localized_site_keywords" maxlength="500" value="{{ old('localized_site_keywords', $settings[\App\Support\SiteSettings::localizedSeoKey($seoLocale, 'site_keywords')] ?? '') }}">
+            </label>
+            <button class="admin-settings-save">언어별 SEO 설정 저장</button>
+    </form>
+    @elseif ($section === 'images')
+    <form class="admin-settings-form admin-settings-form--seo" method="post" enctype="multipart/form-data" action="{{ route('admin.settings.update', $section) }}">
+        @csrf
+        @method('put')
+            <h2>이미지 설정</h2>
             <label>
                 SNS 공유 기본 이미지
                 <input type="file" name="social_image" accept="image/jpeg,image/png,image/webp">
@@ -103,7 +112,13 @@
                 </section>
             @endforeach
             </div>
-        @elseif ($section === 'management')
+            <button class="admin-settings-save">이미지 설정 저장</button>
+    </form>
+    @else
+    <form class="admin-settings-form" method="post" action="{{ route('admin.settings.update', $section) }}">
+        @csrf
+        @method('put')
+        @if ($section === 'management')
             <?php
                 $features = [
                     'fan_post_view_boost_enabled' => ['팬포스트 조회수 자동 증가', '켜면 매분 공개된 팬포스트 중 하나의 조회수를 1~5 사이의 무작위 값만큼 올립니다. 대상 글이 없으면 아무 작업도 하지 않습니다.'],
@@ -174,4 +189,5 @@
 
         <button class="admin-settings-save">설정 저장</button>
     </form>
+    @endif
 @endsection

@@ -10,6 +10,8 @@ class SiteSettings
 {
     public const SUPPORT_EMAIL = 'help@idolranking.com';
 
+    public const LOCALIZED_SEO_FIELDS = ['site_title', 'site_description', 'site_keywords', 'social_title', 'social_description'];
+
     private const CACHE_KEY = 'site_settings.public.v1';
 
     public static function all(): array
@@ -26,5 +28,10 @@ class SiteSettings
     public static function forget(): void
     {
         Cache::forget(self::CACHE_KEY);
+    }
+
+    public static function localizedSeoKey(string $locale, string $field): string
+    {
+        return 'seo_'.$locale.'_'.$field;
     }
 }

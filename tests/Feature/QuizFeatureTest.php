@@ -22,7 +22,8 @@ class QuizFeatureTest extends TestCase
             'data' => ['translations' => [['translatedText' => 'Translated text']]],
         ])]);
 
-        $this->get(route('quizzes.show', $this->quizIdx))->assertOk()->assertSee('data-quiz-translate', false);
+        $this->get(route('quizzes.show', $this->quizIdx))->assertOk()->assertSee('data-quiz-translate', false)
+            ->assertSee('"@type":"Quiz"', false)->assertDontSee('correct_choice', false);
         Http::assertNothingSent();
 
         $response = $this->postJson(route('quizzes.translation', $this->quizIdx), ['quiz_version' => 1]);

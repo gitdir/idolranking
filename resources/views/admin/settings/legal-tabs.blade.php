@@ -1,5 +1,5 @@
 <nav class="admin-settings-tabs" aria-label="관리 설정">
-    <a href="{{ route('admin.settings.edit', 'general') }}">기본 설정</a>
+    <a href="{{ route('admin.settings.edit', 'images') }}">이미지 설정</a>
     <a href="{{ route('admin.settings.edit', 'seo') }}">SEO 설정</a>
     <a href="{{ route('admin.settings.edit', 'management') }}">기능 관리</a>
     <a href="{{ route('admin.scraping.index') }}">스크래핑</a>

@@ -6,7 +6,7 @@
 <div class="admin-instagram">
     <header class="admin-page-heading"><div><h1>인스타그램</h1><p>공식 Meta Graph API로 아이돌 계정의 새 게시물을 수집합니다.</p></div></header>
     <nav class="admin-settings-tabs" aria-label="관리 설정">
-        <a href="{{ route('admin.settings.edit', 'general') }}">기본 설정</a>
+        <a href="{{ route('admin.settings.edit', 'images') }}">이미지 설정</a>
         <a href="{{ route('admin.settings.edit', 'seo') }}">SEO 설정</a>
         <a href="{{ route('admin.settings.edit', 'management') }}">기능 관리</a>
         <a href="{{ route('admin.scraping.index') }}">스크래핑</a>

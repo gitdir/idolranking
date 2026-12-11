@@ -738,11 +738,16 @@ class QuizController extends Controller
         $rewardEnabled = (bool) ($reward?->is_enabled ?? false);
         $creatorRewardSettings = $this->creatorRewardSettings();
 
+        $structuredData = \App\Support\StructuredData::quiz(
+            $quiz, route('quizzes.show', ['idx' => $quiz->idx]),
+            \App\Support\ManagedImageStorage::publicUrl($quiz->cover_image_path)
+        );
+
         return view('quizzes.show', compact(
             'quiz', 'member', 'isOwner', 'canEdit', 'canParticipate', 'state', 'attempt', 'questions',
             'resultQuestions', 'rewardMin', 'rewardMax', 'rewardEnabled', 'creatorRewardSettings', 'questionVersion', 'displayQuestionCount',
             'randomDummyMode', 'randomRequestKey', 'randomRetryRequestKey', 'ownerRetryToken', 'canReplayDummy',
-            'quizLikeCount', 'quizLiked', 'quizLikeQuestionVersion', 'showQuizStatistics', 'quizViewCount',
+            'quizLikeCount', 'quizLiked', 'quizLikeQuestionVersion', 'showQuizStatistics', 'quizViewCount', 'structuredData',
             'quizParticipantCount', 'actor', 'quizSourceLanguage'
         ));
     }

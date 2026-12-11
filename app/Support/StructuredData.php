@@ -26,6 +26,28 @@ final class StructuredData
         return self::page('CollectionPage', $title, $description, $url, route('home').'#website');
     }
 
+    public static function quiz(object $quiz, string $url, ?string $image): array
+    {
+        // 정답이나 비공개 참여 정보는 공개 퀴즈의 구조화 데이터에 포함하지 않는다.
+        return array_filter([
+            '@context' => 'https://schema.org', '@type' => 'Quiz', '@id' => $url,
+            'url' => $url, 'name' => $quiz->title,
+            'inLanguage' => FanPostLanguages::canonicalCode($quiz->language_code),
+            'dateCreated' => \Illuminate\Support\Carbon::parse($quiz->created_at, 'UTC')->toIso8601String(),
+            'image' => self::publicImage($image),
+        ], fn ($value) => $value !== null && $value !== '');
+    }
+
+    public static function garden(string $title, ?string $description, string $url): array
+    {
+        $page = self::page('WebPage', $title, self::plainText($description) ?? '', $url, route('home').'#website');
+        if ($page['description'] === '') {
+            unset($page['description']);
+        }
+
+        return $page;
+    }
+
     private static function page(string $type, string $title, string $description, string $url, string $websiteId): array
     {
         return [

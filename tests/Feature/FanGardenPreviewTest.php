@@ -567,10 +567,12 @@ class FanGardenPreviewTest extends TestCase
         DB::table('fan_gardens')->insert(['member_idx' => 1]);
 
         $url = route('fan-garden.show', ['member_code' => 'gardenOwner01']);
-        $this->get($url)->assertOk()->assertSee('content="index, follow"', false);
+        $this->get($url)->assertOk()->assertSee('content="index, follow"', false)
+            ->assertSee('"@type":"WebPage"', false)->assertSee('"url":"'.$url.'"', false);
         $this->assertStringContainsString($url, $this->get('/sitemap.xml')->assertOk()->streamedContent());
         DB::table('members')->where('idx', 1)->update(['member_level' => 10]);
-        $this->get($url)->assertOk()->assertSee('content="noindex, follow"', false);
+        $this->get($url)->assertOk()->assertSee('content="noindex, follow"', false)
+            ->assertDontSee('"@type":"WebPage"', false);
         $this->assertStringNotContainsString($url, $this->get('/sitemap.xml')->assertOk()->streamedContent());
     }
 

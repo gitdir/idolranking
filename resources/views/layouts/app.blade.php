@@ -8,13 +8,10 @@
         $isHomepage = $logicalRoute === 'home';
         $alternateUrls = $pageSeo['alternates'] ?? \App\Support\PublicNavigation::alternateUrls($logicalRoute ?? '', $pageSeo['canonical_query'] ?? []);
         $urlLocale = \App\Support\PublicNavigation::pageLocale(request());
-        $isLocalizedHomepage = $isHomepage && ($urlLocale !== null || app()->getLocale() !== 'en');
-        if ($isLocalizedHomepage) {
-            $pageSeo['title'] = __('seo.title');
-            $pageSeo['description'] = __('seo.description');
-        }
-        $seoTitle = collect([$pageSeo['title'] ?? null, $publicSettings['social_title'] ?? null, $publicSettings['site_title'] ?? null])
-            ->first(fn ($value) => is_string($value) && trim($value) !== '') ?? __('seo.title');
+        $usesLocalizedSeo = $urlLocale !== null || app()->getLocale() !== 'en';
+        $localized = static fn (string $field) => $publicSettings[\App\Support\SiteSettings::localizedSeoKey(app()->getLocale(), $field)] ?? null;
+        $firstText = static fn (array $values) => collect($values)->first(fn ($value) => is_string($value) && trim($value) !== '');
+        $seoTitle = $firstText([$pageSeo['title'] ?? null, $usesLocalizedSeo ? $localized('site_title') : ($publicSettings['site_title'] ?? null), $usesLocalizedSeo ? null : ($publicSettings['social_title'] ?? null)]) ?? __('seo.title');
         // 상세 제목은 번역 원문을 사용하고 각 메타 태그에서 한 번만 이스케이프한다.
         // Inline Blade sections are escaped by startSection(); metadata uses raw text until output.
         $sectionTitle = $__env->hasSection('title')
@@ -23,21 +20,36 @@
         $seoTitle = isset(\App\Support\PublicNavigation::DETAIL_PATHS[$logicalRoute])
             ? trim($seoTitle)
             : trim($sectionTitle);
-        $configuredDescription = collect([$pageSeo['description'] ?? null, $publicSettings['social_description'] ?? null, $publicSettings['site_description'] ?? null])
+        // 일반 메타 설명은 사이트 설명을 우선하고, 기존 공통 SNS 설명은 빈 값의 호환 기본값으로만 사용한다.
+        $configuredDescription = collect([$pageSeo['description'] ?? null, $usesLocalizedSeo ? $localized('site_description') : ($publicSettings['site_description'] ?? null), $usesLocalizedSeo ? null : ($publicSettings['social_description'] ?? null)])
             ->first(fn ($value) => is_string($value) && trim($value) !== '');
         $seoDescription = $configuredDescription ?? __('seo.description');
-        $metaDescription = $isHomepage && ($isLocalizedHomepage || $configuredDescription === null)
-            ? __('seo.homepage_description')
-            : $seoDescription;
-        if ($isLocalizedHomepage && $alternateUrls !== []) {
-            $seoDescription = $metaDescription;
+        $metaDescription = $seoDescription;
+        $ogTitle = $seoTitle;
+        $ogDescription = $seoDescription;
+        if ($isHomepage) {
+            $seoTitle = collect([$pageSeo['title'] ?? null, $usesLocalizedSeo ? $localized('site_title') : ($publicSettings['site_title'] ?? null), __('seo.title')])
+                ->first(fn ($value) => is_string($value) && trim($value) !== '') ?? __('seo.title');
+            $metaDescription = collect([$pageSeo['description'] ?? null, $usesLocalizedSeo ? $localized('site_description') : ($publicSettings['site_description'] ?? null), __('seo.homepage_description')])
+                ->first(fn ($value) => is_string($value) && trim($value) !== '') ?? __('seo.homepage_description');
+            // 공유 문구는 사이트 문구와 독립적으로 선택하며, 페이지 지정값은 OG에서도 항상 우선한다.
+            $ogTitle = collect([$pageSeo['title'] ?? null, $usesLocalizedSeo ? $localized('social_title') : ($publicSettings['social_title'] ?? null), __('seo.title')])
+                ->first(fn ($value) => is_string($value) && trim($value) !== '') ?? __('seo.title');
+            $ogDescription = collect([$pageSeo['description'] ?? null, $usesLocalizedSeo ? $localized('social_description') : ($publicSettings['social_description'] ?? null), $usesLocalizedSeo ? __('seo.homepage_description') : __('seo.description')])
+                ->first(fn ($value) => is_string($value) && trim($value) !== '') ?? __('seo.description');
+        } else {
+            $ogTitle = $firstText([$pageSeo['title'] ?? null, $usesLocalizedSeo ? $localized('social_title') : ($publicSettings['social_title'] ?? null), $seoTitle]) ?? $seoTitle;
+            $ogDescription = $firstText([$pageSeo['description'] ?? null, $usesLocalizedSeo ? $localized('social_description') : ($publicSettings['social_description'] ?? null), $seoDescription]) ?? $seoDescription;
         }
+        $keywords = $firstText([$pageSeo['keywords'] ?? null, $usesLocalizedSeo ? $localized('site_keywords') : null, $publicSettings['site_keywords'] ?? null]);
         $seoImage = $pageSeo['image'] ?? ($publicSettings['social_image_path'] ?? null);
         $seoImageUrl = \App\Support\ManagedImageStorage::publicUrl($seoImage);
         if (app()->isProduction()) {
             $seoImageUrl = preg_replace('/^http:/i', 'https:', $seoImageUrl);
         }
         $canonicalUrl = $alternateUrls[app()->getLocale()] ?? $pageSeo['url'] ?? request()->url();
+        // Open Graph 언어 코드는 URL 언어와 일치시키고, x-default는 언어 대체 목록에서 제외한다.
+        $ogLocale = \App\Support\PublicNavigation::OG_LOCALES[app()->getLocale()] ?? 'en_US';
         $authenticatedMember = request()->attributes->get('currentMember');
         $activityMember = request()->attributes->get('activityMember');
         $activityMemberIsAuthenticated = $authenticatedMember !== null && $activityMember !== null
@@ -51,7 +63,7 @@
     <meta name="default-image" content="{{ \App\Support\ManagedImageStorage::defaultUrl() }}">
     <title>{{ $seoTitle }}</title>
     @if($metaDescription)<meta name="description" content="{{ $metaDescription }}">@endif
-    @if($publicSettings['site_keywords'] ?? null)<meta name="keywords" content="{{ $publicSettings['site_keywords'] }}">@endif
+    @if($keywords)<meta name="keywords" content="{{ $keywords }}">@endif
     @if($pageSeo['robots'] ?? null)<meta name="robots" content="{{ $pageSeo['robots'] }}">@endif
     <link rel="canonical" href="{{ $canonicalUrl }}">
     <link rel="alternate" type="application/rss+xml" title="IdolRanking RSS" href="{{ rtrim(config('app.url'), '/').route('rss', absolute: false) }}">
@@ -59,13 +71,19 @@
         <link rel="alternate" hreflang="{{ $language }}" href="{{ $alternateUrl }}">
     @endforeach
     <meta property="og:type" content="{{ $pageSeo['type'] ?? 'website' }}">
-    <meta property="og:title" content="{{ $seoTitle }}">
-    @if($seoDescription)<meta property="og:description" content="{{ $seoDescription }}">@endif
+    <meta property="og:locale" content="{{ $ogLocale }}">
+    @foreach (array_keys($alternateUrls) as $alternateLocale)
+        @if ($alternateLocale !== 'x-default' && $alternateLocale !== app()->getLocale())
+            <meta property="og:locale:alternate" content="{{ \App\Support\PublicNavigation::OG_LOCALES[$alternateLocale] }}">
+        @endif
+    @endforeach
+    <meta property="og:title" content="{{ $ogTitle }}">
+    @if($ogDescription)<meta property="og:description" content="{{ $ogDescription }}">@endif
     <meta property="og:image" content="{{ $seoImageUrl }}">
     <meta property="og:url" content="{{ $canonicalUrl }}">
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="{{ $seoTitle }}">
-    @if($seoDescription)<meta name="twitter:description" content="{{ $seoDescription }}">@endif
+    <meta name="twitter:title" content="{{ $ogTitle }}">
+    @if($ogDescription)<meta name="twitter:description" content="{{ $ogDescription }}">@endif
     <meta name="twitter:image" content="{{ $seoImageUrl }}">
     @if(!str_contains(strtolower($pageSeo['robots'] ?? ''), 'noindex'))
         <x-structured-data :data="$structuredData ?? match (true) {

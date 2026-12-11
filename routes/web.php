@@ -443,7 +443,7 @@ Route::prefix('admin')->name('admin.')->middleware(RequireAdmin::class)->group(f
     Route::get('/ip-access', [AdminIpAccessController::class, 'index'])->name('ip-access.index');
     Route::post('/ip-access', [AdminIpAccessController::class, 'store'])->name('ip-access.store');
     Route::patch('/ip-access/{idx}', [AdminIpAccessController::class, 'toggle'])->whereNumber('idx')->name('ip-access.toggle');
-    Route::get('/settings/{section?}', [AdminSettingsController::class, 'edit'])->where('section', 'general|seo|management|custom-code')->name('settings.edit');
+    Route::get('/settings/{section?}', [AdminSettingsController::class, 'edit'])->where('section', 'images|seo|management|custom-code')->name('settings.edit');
     Route::get('/settings/legal/{type}', [AdminLegalDocumentController::class, 'edit'])->where('type', 'privacy|terms')->name('legal.edit');
     Route::put('/settings/legal/{type}', [AdminLegalDocumentController::class, 'update'])->where('type', 'privacy|terms')->name('legal.update');
     Route::get('/settings/scraping', [AdminScrapingController::class, 'index'])->name('scraping.index');
@@ -460,5 +460,5 @@ Route::prefix('admin')->name('admin.')->middleware(RequireAdmin::class)->group(f
     Route::post('/settings/scraping/sources/{idx}/test', [AdminScrapingController::class, 'test'])->whereNumber('idx')->name('scraping.sources.test');
     Route::post('/settings/scraping/sources/{idx}/collect', [AdminScrapingController::class, 'collectNow'])->whereNumber('idx')->name('scraping.sources.collect');
     Route::post('/settings/scraping/sources/{idx}/import-html', [AdminScrapingController::class, 'importHtml'])->whereNumber('idx')->name('scraping.sources.import-html');
-    Route::put('/settings/{section}', [AdminSettingsController::class, 'update'])->where('section', 'general|seo|management|custom-code')->name('settings.update');
+    Route::put('/settings/{section}', [AdminSettingsController::class, 'update'])->where('section', 'images|seo|management|custom-code')->name('settings.update');
 });

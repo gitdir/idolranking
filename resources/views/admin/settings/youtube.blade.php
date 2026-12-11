@@ -6,7 +6,7 @@
 <div class="admin-instagram">
     <header class="admin-page-heading"><div><h1>유튜브</h1><p>공식 YouTube Data API v3로 아이돌과 그룹의 최신 영상을 수집합니다.</p></div></header>
     <nav class="admin-settings-tabs" aria-label="관리 설정">
-        <a href="{{ route('admin.settings.edit', 'general') }}">기본 설정</a>
+        <a href="{{ route('admin.settings.edit', 'images') }}">이미지 설정</a>
         <a href="{{ route('admin.settings.edit', 'seo') }}">SEO 설정</a>
         <a href="{{ route('admin.settings.edit', 'management') }}">기능 관리</a>
         <a href="{{ route('admin.scraping.index') }}">스크래핑</a>

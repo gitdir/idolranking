@@ -11,18 +11,22 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class SettingsController extends Controller
 {
-    private const SECTIONS = ['general', 'seo', 'management', 'custom-code'];
+    private const SECTIONS = ['images', 'seo', 'management', 'custom-code'];
 
-    public function edit(string $section = 'general')
+    public function edit(string $section = 'images')
     {
         abort_unless(in_array($section, self::SECTIONS, true), 404);
+        $seoLocale = request()->query('locale', 'ko');
+        $seoLocale = is_string($seoLocale) && array_key_exists($seoLocale, config('locales.public')) ? $seoLocale : 'ko';
         return view('admin.settings.edit', [
             'section' => $section,
             'settings' => SiteSettings::all(),
+            'seoLocale' => $seoLocale,
             'weeklyDummyCreations' => $section === 'management' && Schema::hasTable('weekly_dummy_member_creations')
                 ? DB::table('weekly_dummy_member_creations as c')->join('members as m', 'm.idx', '=', 'c.member_idx')
                     ->orderByDesc('c.week_start_date')->limit(10)->get(['c.week_start_date', 'c.created_at', 'm.member_code', 'm.nickname'])
@@ -34,8 +38,7 @@ class SettingsController extends Controller
     {
         abort_unless(in_array($section, self::SECTIONS, true), 404);
         $rules = match ($section) {
-            'general' => ['site_title'=>['nullable','string','max:100'],'site_description'=>['nullable','string','max:500']],
-            'seo' => ['site_title'=>['nullable','string','max:100'],'site_description'=>['nullable','string','max:500'],'site_keywords'=>['nullable','string','max:500'],'social_title'=>['nullable','string','max:100'],'social_description'=>['nullable','string','max:500'],'social_image'=>['nullable','image','mimes:jpg,jpeg,png,webp','max:5120'],'remove_social_image'=>['nullable','boolean']],
+            'images', 'seo' => [],
             'management' => [
                 'fan_post_view_boost_enabled' => ['required', 'boolean'],
                 AutomaticFanPostLikes::ENABLED => ['sometimes', 'required', 'boolean'],
@@ -51,6 +54,14 @@ class SettingsController extends Controller
         $uploadFields = ['social_image', ...array_keys(SiteIcons::FORMATS)];
         $labels = [];
         if ($section === 'seo') {
+            $rules['seo_locale'] = ['required', 'string', Rule::in(array_keys(config('locales.public')))];
+            foreach (SiteSettings::LOCALIZED_SEO_FIELDS as $field) {
+                $rules['localized_'.$field] = ['nullable', 'string', 'max:'.(str_ends_with($field, 'title') ? 100 : 500)];
+            }
+        }
+        if ($section === 'images') {
+            $rules['social_image'] = ['nullable','image','mimes:jpg,jpeg,png,webp','max:5120'];
+            $rules['remove_social_image'] = ['nullable','boolean'];
             foreach (SiteIcons::FORMATS as $field => $format) {
                 $size = $format['size'];
                 $rules[$field] = [
@@ -69,10 +80,20 @@ class SettingsController extends Controller
         $data = $request->validate($rules, messages: $messages, attributes: $labels);
         $admin = $request->attributes->get('currentMember');
         $removeFields = array_map(fn ($field) => 'remove_'.$field, $uploadFields);
-        $values = collect($data)->except([...$uploadFields, ...$removeFields])->map(fn ($value) => (string) ($value ?? ''))->all();
+        $localizedFields = array_map(fn ($field) => 'localized_'.$field, SiteSettings::LOCALIZED_SEO_FIELDS);
+        $values = collect($data)->except([...$uploadFields, ...$removeFields, 'seo_locale', ...$localizedFields])->map(fn ($value) => (string) ($value ?? ''))->all();
+        $localizedValues = [];
+        if ($section === 'seo') {
+            foreach (SiteSettings::LOCALIZED_SEO_FIELDS as $field) {
+                if (array_key_exists('localized_'.$field, $data)) {
+                    abort_unless(isset($data['seo_locale']), 422);
+                    $localizedValues[SiteSettings::localizedSeoKey($data['seo_locale'], $field)] = trim((string) ($data['localized_'.$field] ?? ''));
+                }
+            }
+        }
         $newFiles = [];
         try {
-            foreach ($uploadFields as $field) {
+            foreach ($section === 'images' ? $uploadFields : [] as $field) {
                 if (!empty($data['remove_'.$field])) {
                     $values[$field.'_path'] = '';
                 }
@@ -85,11 +106,20 @@ class SettingsController extends Controller
                     $values[$field.'_path'] = 'storage/'.$path;
                 }
             }
-            DB::transaction(function () use ($values, $admin): void {
+            DB::transaction(function () use ($values, $localizedValues, $admin): void {
                 foreach ($values as $key => $value) {
                     DB::table('site_settings')->updateOrInsert(['setting_key' => $key], [
                         'setting_value' => $value, 'updated_by_member_idx' => $admin->idx, 'updated_at' => now(),
                     ]);
+                }
+                foreach ($localizedValues as $key => $value) {
+                    if ($value === '') {
+                        DB::table('site_settings')->where('setting_key', $key)->delete();
+                    } else {
+                        DB::table('site_settings')->updateOrInsert(['setting_key' => $key], [
+                            'setting_value' => $value, 'updated_by_member_idx' => $admin->idx, 'updated_at' => now(),
+                        ]);
+                    }
                 }
             });
         } catch (\Throwable $exception) {

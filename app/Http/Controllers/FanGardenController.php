@@ -102,6 +102,8 @@ class FanGardenController extends Controller
 
         $customTitle = $gardenState['title'] ?? null;
         $gardenTitle = $member === null ? null : ($customTitle ?? $this->defaultTitle($member));
+        $gardenIndexable = $ownerIdx !== null && (int) $member->member_level !== 10
+            && DB::table('fan_gardens')->where('member_idx', $ownerIdx)->exists();
         $shopItems = $gardens->shopProducts($isAdmin);
         $categoryLabels = collect(config('fan_garden.product_categories'))
             ->mapWithKeys(fn ($code) => [$code => __('fan_garden.category_'.$code)]);
@@ -136,6 +138,9 @@ class FanGardenController extends Controller
             'customGardenTitle' => $customTitle,
             'gardenTitleLimit' => self::TITLE_LIMIT,
             'gardenDescription' => $gardenState['description'] ?? null,
+            'structuredData' => $gardenIndexable
+                ? \App\Support\StructuredData::garden($gardenTitle, $gardenState['description'] ?? null,
+                    route('fan-garden.show', ['member_code' => $member->member_code])) : null,
             'gardenDescriptionLimit' => self::DESCRIPTION_LIMIT,
             'gardenSaveUrl' => $canEdit ? route('fan-garden.save', ['member_code' => $member->member_code]) : null,
             'ownerHeartBalance' => $ownerHeartBalance,
@@ -152,9 +157,7 @@ class FanGardenController extends Controller
                 'title' => ($gardenTitle ?? __('fan_garden.page_title')).' | IDOL RANKING',
                 'description' => __('fan_garden.page_description'),
                 'image' => 'images/fan-garden/garden-scene.webp',
-                'robots' => $ownerIdx !== null && (int) $member->member_level !== 10
-                    && DB::table('fan_gardens')->where('member_idx', $ownerIdx)->exists()
-                    ? 'index, follow' : 'noindex, follow',
+                'robots' => $gardenIndexable ? 'index, follow' : 'noindex, follow',
             ],
         ]);
     }

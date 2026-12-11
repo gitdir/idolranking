@@ -17,6 +17,8 @@ class RankingLinksTest extends TestCase
         }
 
         DB::statement("CREATE TABLE members (idx INTEGER PRIMARY KEY, member_code TEXT, email TEXT, nickname TEXT, profile_image_path TEXT, country_code TEXT, heart_balance INTEGER DEFAULT 0, member_level INTEGER DEFAULT 1, is_dummy INTEGER DEFAULT 0, status TEXT DEFAULT 'active', deleted_at TEXT)");
+        DB::statement('CREATE TABLE fan_gardens (idx INTEGER PRIMARY KEY, member_idx INTEGER)');
+        DB::statement('CREATE TABLE quizzes (idx INTEGER PRIMARY KEY, member_idx INTEGER, idol_idx INTEGER, deleted_at TEXT)');
         DB::statement("CREATE TABLE idols (idx INTEGER PRIMARY KEY, slug TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT ('test-' || lower(hex(randomblob(8)))), type TEXT, gender TEXT, name TEXT, english_name TEXT, agency TEXT, birth_date TEXT, height_cm REAL, weight_kg REAL, blood_type TEXT, position TEXT, sns TEXT, image_path TEXT, content TEXT, status TEXT DEFAULT 'active', view_count INTEGER DEFAULT 0)");
         DB::statement("CREATE TABLE idol_debuts (idx INTEGER PRIMARY KEY AUTOINCREMENT, idol_idx INTEGER NOT NULL, country_code TEXT NOT NULL, debut_date TEXT NOT NULL, created_at TEXT, updated_at TEXT, UNIQUE(idol_idx, country_code))");
         DB::statement("CREATE TABLE idol_localizations (idx INTEGER PRIMARY KEY AUTOINCREMENT, idol_idx INTEGER NOT NULL, language_code TEXT NOT NULL, localized_name TEXT, description TEXT, agency TEXT, position TEXT, genre TEXT, leader TEXT, created_at TEXT, updated_at TEXT, UNIQUE(idol_idx, language_code))");
@@ -473,6 +475,57 @@ class RankingLinksTest extends TestCase
         }
     }
 
+    public function test_localized_home_metadata_uses_independent_settings_and_preserves_page_metadata(): void
+    {
+        $this->enablePrefixedPublicUrls();
+        $this->database();
+        $this->addRealRecords();
+        DB::statement('CREATE TABLE site_settings (setting_key TEXT PRIMARY KEY, setting_value TEXT)');
+        DB::table('site_settings')->insert([
+            ['setting_key' => 'site_title', 'setting_value' => 'Global site title'],
+            ['setting_key' => 'site_description', 'setting_value' => 'Global site description'],
+            ['setting_key' => 'social_title', 'setting_value' => 'Global sharing title'],
+            ['setting_key' => 'social_description', 'setting_value' => 'Global sharing description'],
+        ]);
+        \App\Support\SiteSettings::forget();
+
+        foreach (array_keys(config('locales.public')) as $locale) {
+            $url = \App\Support\PublicNavigation::url('home', locale: $locale);
+            $page = $this->page($url);
+            $this->assertSame(__('seo.title', [], $locale), $page->evaluate('string(//title)'));
+            $this->assertSame(__('seo.homepage_description', [], $locale), $page->evaluate('string(//meta[@name="description"]/@content)'));
+            $this->assertSame(__('seo.title', [], $locale), $page->evaluate('string(//meta[@property="og:title"]/@content)'));
+            $this->assertSame(__('seo.homepage_description', [], $locale), $page->evaluate('string(//meta[@property="og:description"]/@content)'));
+            $this->assertSame($url, $page->evaluate('string(//link[@rel="canonical"]/@href)'));
+            $this->assertSame(\App\Support\PublicNavigation::OG_LOCALES[$locale], $page->evaluate('string(//meta[@property="og:locale"]/@content)'));
+
+            foreach (\App\Support\SiteSettings::LOCALIZED_SEO_FIELDS as $field) {
+                DB::table('site_settings')->insert([
+                    'setting_key' => \App\Support\SiteSettings::localizedSeoKey($locale, $field),
+                    'setting_value' => $locale.' '.$field,
+                ]);
+            }
+            \App\Support\SiteSettings::forget();
+            $page = $this->page($url);
+            $this->assertSame($locale.' site_title', $page->evaluate('string(//title)'));
+            $this->assertSame($locale.' site_description', $page->evaluate('string(//meta[@name="description"]/@content)'));
+            $this->assertSame($locale.' social_title', $page->evaluate('string(//meta[@property="og:title"]/@content)'));
+            $this->assertSame($locale.' social_description', $page->evaluate('string(//meta[@property="og:description"]/@content)'));
+        }
+
+        DB::table('site_settings')->where('setting_key', \App\Support\SiteSettings::localizedSeoKey('en', 'social_description'))
+            ->update(['setting_value' => '']);
+        \App\Support\SiteSettings::forget();
+        $english = $this->page(\App\Support\PublicNavigation::url('home', locale: 'en'));
+        $this->assertSame('en site_description', $english->evaluate('string(//meta[@name="description"]/@content)'));
+        $this->assertSame(__('seo.homepage_description', [], 'en'), $english->evaluate('string(//meta[@property="og:description"]/@content)'));
+
+        $ranking = $this->page(\App\Support\PublicNavigation::url('ranking.idol', locale: 'en'));
+        $this->assertSame('Idol Ranking | IDOL RANKING', $ranking->evaluate('string(//title)'));
+        $this->assertStringContainsString(__('seo.description', [], 'en'), $ranking->evaluate('string(//meta[@name="description"]/@content)'));
+        $this->assertSame($ranking->evaluate('string(//title)'), $ranking->evaluate('string(//meta[@property="og:title"]/@content)'));
+    }
+
     public function test_phase_two_publishes_reciprocal_seo_for_all_base_pages(): void
     {
         $this->enablePrefixedPublicUrls();
@@ -497,6 +550,8 @@ class RankingLinksTest extends TestCase
                 $this->assertSame(1, $xpath->query('//link[@rel="canonical"]')->length);
                 $this->assertSame($expected[$locale], $xpath->evaluate('string(//link[@rel="canonical"]/@href)'));
                 $this->assertSame($expected[$locale], $xpath->evaluate('string(//meta[@property="og:url"]/@content)'));
+                $this->assertSame(\App\Support\PublicNavigation::OG_LOCALES[$locale], $xpath->evaluate('string(//meta[@property="og:locale"]/@content)'));
+                $this->assertSame(9, $xpath->query('//meta[@property="og:locale:alternate"]')->length);
                 $localeHome = $locale === 'ko' ? rtrim(url('/'), '/').'/' : url($prefix);
                 $this->assertSame($localeHome, $xpath->evaluate('string(//header//a[@class="brand"]/@href)'));
                 $this->assertSame($localeHome, $xpath->evaluate('string(//footer//a[@class="footer-brand"]/@href)'));
@@ -801,7 +856,8 @@ class RankingLinksTest extends TestCase
         ]);
         \App\Support\SiteSettings::forget();
         $this->withSession(['locale' => 'en'])->get(route('home'))->assertOk()
-            ->assertSee('<meta name="description" content="Admin social description">', false);
+            ->assertSee('<meta name="description" content="Admin site description">', false)
+            ->assertSee('<meta property="og:description" content="Admin social description">', false);
         $this->withSession(['locale' => 'ko'])->get(route('home'))->assertOk()
             ->assertSee('<meta name="description" content="'.e(__('seo.homepage_description', [], 'ko')).'">', false);
 

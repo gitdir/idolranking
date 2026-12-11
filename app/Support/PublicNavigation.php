@@ -9,6 +9,7 @@ final class PublicNavigation
     public const DEFAULT_LOCALE = 'ko';
 
     public const PREFIXES = ['en' => 'en', self::DEFAULT_LOCALE => '', 'ja' => 'ja', 'es' => 'es', 'id' => 'id', 'pt-BR' => 'pt-br', 'zh-CN' => 'zh-cn', 'zh-TW' => 'zh-tw', 'th' => 'th', 'vi' => 'vi'];
+    public const OG_LOCALES = ['en' => 'en_US', 'ko' => 'ko_KR', 'ja' => 'ja_JP', 'es' => 'es_ES', 'id' => 'id_ID', 'pt-BR' => 'pt_BR', 'zh-CN' => 'zh_CN', 'zh-TW' => 'zh_TW', 'th' => 'th_TH', 'vi' => 'vi_VN'];
 
     public const PATHS = ['home' => '', 'ranking.idol' => 'ranking/idol', 'ranking.group' => 'ranking/group'];
     public const DETAIL_PATHS = ['idol.show' => 'idol', 'group.show' => 'group'];

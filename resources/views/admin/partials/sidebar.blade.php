@@ -33,7 +33,7 @@
             ['admin.fan-garden-sales.index', '판매 내역'],
             ['admin.fan-garden-settings.edit', '팬가든 설정'],
         ]],
-        ['admin.settings.edit', '환경설정', 'settings', ['section' => 'general']],
+        ['admin.settings.edit', '환경설정', 'settings', ['section' => 'images']],
     ];
     $adminRoutePatterns = [
         'admin.index' => ['admin.index'],

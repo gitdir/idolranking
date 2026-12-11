@@ -32,4 +32,4 @@ Members can grow flowers through voting, customize their gardens, and visit publ
 - [Fan Posts](https://idolranking.com/fan-posts)
 - [Get Hearts](https://idolranking.com/get-hearts)
 - [K-pop quizzes](https://idolranking.com/quizzes)
-- [Fan Garden](https://idolranking.com/fan-garden)
+- [Visit a random public Fan Garden](https://idolranking.com/fan-garden)
