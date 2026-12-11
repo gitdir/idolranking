@@ -176,21 +176,12 @@
                     </a>
                     <div class="quiz-list-card-content">
                         <h3><a href="{{ route('quizzes.show', $quiz->idx) }}">{{ $quiz->title }}</a></h3>
-                        <div class="quiz-list-card-author">
-                            <x-member-link :member-code="$quiz->creator_member_code" :label="__('ui.member_view_posts_label', ['name' => $quiz->creator_nickname])" class="post-author-avatar-link quiz-list-author-avatar-link"><img src="{{ $quiz->creator_image_url }}" alt="" width="48" height="48" loading="lazy" decoding="async"></x-member-link>
-                            <span class="quiz-list-author-copy">
-                                <x-member-link :member-code="$quiz->creator_member_code" class="quiz-list-author-name"><x-country-flag :code="$quiz->creator_country_code" /><span translate="no">{{ $quiz->creator_nickname }}</span></x-member-link>
-                            </span>
                             @if($rewardEnabled)
                                 <span class="quiz-list-reward" aria-label="{{ __('quiz.reward_range', ['label' => __('quiz.perfect_score_reward_label'), 'range' => number_format($rewardMin).'–'.number_format($rewardMax)]) }}">
                                     <svg class="heart-icon--small" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-heart"/></svg>
                                     <span>+{{ number_format($rewardMin) }}@if($rewardMax !== $rewardMin)~{{ number_format($rewardMax) }}@endif</span>
                                 </span>
                             @endif
-                        </div>
-                        @if(!$quiz->is_owner && $quiz->attempt_status === 'in_progress')
-                            <span class="quiz-list-attempt-status is-{{ $quiz->attempt_status }}">{{ __('quiz.status_'.$quiz->attempt_status) }}</span>
-                        @endif
                     </div>
                 </article>
             @endforeach

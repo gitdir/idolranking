@@ -138,10 +138,18 @@
                 @foreach($questions as $question)
                     <article class="quiz-question-card" data-quiz-question="{{ $question->question_order }}" @if((int) $question->question_order !== 1) hidden @endif>
                         <div class="quiz-question-heading">
-                            <p class="quiz-card-eyebrow">{{ $quiz->title }}</p>
-                            <span class="quiz-question-progress" aria-label="{{ __('quiz.question_progress_badge', ['current' => $question->question_order, 'total' => $displayQuestionCount]) }}">{{ __('quiz.question_progress_badge', ['current' => $question->question_order, 'total' => $displayQuestionCount]) }}</span>
+                            <p class="quiz-card-eyebrow" data-quiz-title>{{ $quiz->title }}</p>
+                            <span class="quiz-question-heading-controls">
+                                @if(!\App\Support\FanPostLanguages::matchesUiLocale($quizSourceLanguage, app()->getLocale()))
+                                    <button class="quiz-translate-button" type="button" data-quiz-translate
+                                        data-endpoint="{{ route('quizzes.translation', $quiz->idx) }}" data-version="{{ $questionVersion }}" data-csrf="{{ csrf_token() }}"
+                                        aria-label="{{ __('js.translate') }}" aria-pressed="false"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 4.5 6 4.5 9S15 18 12 21M12 3c-3 3-4.5 6-4.5 9s1.5 6 4.5 9"/></svg><span data-quiz-translate-label>{{ __('js.translate') }}</span></button>
+                                @endif
+                                <span class="quiz-question-progress" aria-label="{{ __('quiz.question_progress_badge', ['current' => $question->question_order, 'total' => $displayQuestionCount]) }}">{{ __('quiz.question_progress_badge', ['current' => $question->question_order, 'total' => $displayQuestionCount]) }}</span>
+                            </span>
                         </div>
-                        <h2>{{ $question->prompt }}</h2>
+                        <p class="quiz-translation-status" data-quiz-translation-status role="status" aria-live="polite" hidden></p>
+                        <h2 data-quiz-prompt>{{ $question->prompt }}</h2>
                         @if ($question->image_path)
                             @php($questionImage = \App\Support\ManagedImageStorage::publicUrl($question->image_path))
                             <img class="quiz-question-image" src="{{ $questionImage }}" alt="{{ $questionImage !== \App\Support\ManagedImageStorage::defaultUrl() ? __('ui.quiz_question_image_alt', ['number' => $question->question_order]) : '' }}">
@@ -154,7 +162,7 @@
                                 @if($randomDummyMode)<input type="hidden" name="request_key" value="{{ $randomRequestKey }}">@endif
                                 @if($ownerRetryToken)<input type="hidden" name="owner_retry_token" value="{{ $ownerRetryToken }}">@endif
                                 @foreach($question->choices as $choice)
-                                    <label class="quiz-play-choice"><input type="radio" name="selected_choice_order" value="{{ $choice->choice_order }}" required><span>{{ $choice->choice_text }}</span></label>
+                                    <label class="quiz-play-choice"><input type="radio" name="selected_choice_order" value="{{ $choice->choice_order }}" required><span data-quiz-choice="{{ $choice->choice_order }}">{{ $choice->choice_text }}</span></label>
                                 @endforeach
                                 <div class="quiz-question-navigation">
                                     @if((int) $question->question_order > 1)
@@ -168,7 +176,7 @@
                                 </div>
                             </form>
                         @else
-                            <ul class="quiz-preview-choices">@foreach($question->choices as $choice)<li>{{ $choice->choice_text }}</li>@endforeach</ul>
+                            <ul class="quiz-preview-choices">@foreach($question->choices as $choice)<li data-quiz-choice="{{ $choice->choice_order }}">{{ $choice->choice_text }}</li>@endforeach</ul>
                         @endif
                     </article>
                 @endforeach
@@ -190,9 +198,7 @@
                         <span class="post-stat post-stat--recommendations" aria-label="{{ __('ui.recommendations_aria', ['amount' => number_format($quizLikeCount)]) }}" title="{{ __('ui.recommendations_aria', ['amount' => number_format($quizLikeCount)]) }}"><svg aria-hidden="true"><use href="#icon-recommend"/></svg><span>{{ number_format($quizLikeCount) }}</span></span>
                     </div>
                 </div>
-                <h3>{{ $quiz->title }}</h3>
-                <div class="quiz-detail-info-author"><x-member-link :member-code="$quiz->creator_member_code" :label="__('ui.member_view_posts_label', ['name' => $quiz->creator_nickname])" class="post-author-avatar-link quiz-detail-info-author-avatar"><img src="{{ $creatorImageUrl }}" alt="" width="48" height="48"></x-member-link><x-member-link :member-code="$quiz->creator_member_code" class="quiz-list-author-name"><x-country-flag :code="$quiz->creator_country_code" /><span translate="no">{{ $quiz->creator_nickname }}</span></x-member-link>@if(!$isOwner && $rewardEnabled && $rewardMax > 0)<strong><svg class="heart-icon--small" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-heart"/></svg>+{{ $rewardText }}</strong>@endif</div>
-                <dl class="quiz-detail-meta">
+                <dl class="quiz-detail-meta" style="margin-top: 14px">
                     <div><dt>{{ __('quiz.idol_category_label') }}</dt><dd>{{ $idolCategory }}</dd></div>
                     <div><dt>{{ __('quiz.idol_selector_label') }}</dt><dd>@if($quiz->idol_idx && $quiz->idol_name && $quiz->idol_status === 'active')<a href="{{ \App\Support\PublicUrl::idol((int) $quiz->idol_idx, localized: true) }}" translate="no">{{ $quiz->idol_name }}</a>@else—@endif</dd></div>
                     <div><dt>{{ __('quiz.total_questions_label') }}</dt><dd>{{ __('quiz.question_count', ['count' => $quiz->question_count]) }}</dd></div>

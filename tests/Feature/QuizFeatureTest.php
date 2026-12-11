@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Http;
 use App\Support\QuizWeeklyParticipationRanking;
 use Carbon\Carbon;
 use Tests\TestCase;
@@ -12,6 +13,61 @@ use Tests\TestCase;
 class QuizFeatureTest extends TestCase
 {
     private int $quizIdx;
+
+    public function test_quiz_translation_is_on_demand_and_returns_only_text_in_saved_order(): void
+    {
+        DB::table('quizzes')->where('idx', $this->quizIdx)->update(['language_code' => null]);
+        config(['cache.stores.idol-profile-translations' => ['driver' => 'array'], 'services.google_translate.api_key' => 'test-key']);
+        Http::fake(['translation.googleapis.com/*' => Http::response([
+            'data' => ['translations' => [['translatedText' => 'Translated text']]],
+        ])]);
+
+        $this->get(route('quizzes.show', $this->quizIdx))->assertOk()->assertSee('data-quiz-translate', false);
+        Http::assertNothingSent();
+
+        $response = $this->postJson(route('quizzes.translation', $this->quizIdx), ['quiz_version' => 1]);
+        $response->assertOk()->assertJsonPath('success', true)
+            ->assertJsonPath('questions.0.order', 1)
+            ->assertJsonPath('questions.0.prompt', 'Translated text');
+        $this->assertSame([1, 2, 3, 4], array_column($response->json('questions.0.choices'), 'order'));
+        $this->assertSame(['order', 'prompt', 'choices'], array_keys($response->json('questions.0')));
+        $this->assertSame(['order', 'text'], array_keys($response->json('questions.0.choices.0')));
+        $this->assertSame('Choose blue', DB::table('quiz_questions')->where('quiz_idx', $this->quizIdx)->value('prompt'));
+        Http::assertSent(fn ($request) => ! array_key_exists('source', $request->data())
+            && ! str_contains(json_encode($request->data()), 'correct_choice'));
+
+        $this->postJson(route('quizzes.translation', $this->quizIdx), ['quiz_version' => 1])->assertOk();
+        Http::assertSentCount(5);
+    }
+
+    public function test_quiz_registration_language_controls_translation_visibility_across_site_locales(): void
+    {
+        $locales = array_keys(config('locales.public'));
+        foreach ($locales as $locale) {
+            $this->withSession(['locale' => $locale, 'member_idx' => 1])->post(route('quizzes.store'), [
+                'idol_category' => 'boy', 'idol_idx' => 101,
+                'questions' => [$this->question('choice', 'Question '.$locale, ['1', '2', '3', '4'], 1)],
+            ])->assertRedirect();
+            $quiz = DB::table('quizzes')->where('title', 'Question '.$locale)->first();
+            $this->assertSame($locale, $quiz->language_code);
+            DB::table('quiz_creation_histories')->where('quiz_idx', $quiz->idx)->delete();
+            $this->withSession(['locale' => $locale])->get(route('quizzes.show', $quiz->idx))
+                ->assertOk()->assertDontSee('data-quiz-translate', false);
+            if ($locale === 'pt-BR' || $locale === 'zh-TW') {
+                DB::table('quizzes')->where('idx', $quiz->idx)->update([
+                    'language_code' => $locale === 'pt-BR' ? 'pt-br' : 'zh-Hant',
+                ]);
+                $this->withSession(['locale' => $locale])->get(route('quizzes.show', $quiz->idx))
+                    ->assertOk()->assertDontSee('data-quiz-translate', false);
+            }
+            $other = $locale === 'en' ? 'ko' : 'en';
+            $this->withSession(['locale' => $other])->get(route('quizzes.show', $quiz->idx))
+                ->assertOk()->assertSee('data-quiz-translate', false);
+            DB::table('quizzes')->where('idx', $quiz->idx)->update(['language_code' => null]);
+            $this->withSession(['locale' => $locale])->get(route('quizzes.show', $quiz->idx))
+                ->assertOk()->assertSee('data-quiz-translate', false);
+        }
+    }
 
     protected function setUp(): void
     {
@@ -34,7 +90,7 @@ class QuizFeatureTest extends TestCase
         DB::statement('CREATE TABLE admin_activity_logs (idx INTEGER PRIMARY KEY AUTOINCREMENT, actor_member_idx INTEGER, action TEXT, target_type TEXT, target_idx INTEGER, reason TEXT, summary TEXT, created_at TEXT)');
         DB::statement('CREATE TABLE member_access_logs (idx INTEGER PRIMARY KEY AUTOINCREMENT, member_idx INTEGER, visitor_id TEXT, is_bot INTEGER DEFAULT 0, ip_address TEXT, request_path TEXT NOT NULL, user_agent TEXT, created_at TEXT)');
         DB::statement('CREATE TABLE admin_dummy_activity_requests (idx INTEGER PRIMARY KEY AUTOINCREMENT, actor_member_idx INTEGER, member_idx INTEGER, action_code TEXT, request_key TEXT, payload_hash TEXT, result_type TEXT, result_idx INTEGER, created_at TEXT, completed_at TEXT, updated_at TEXT, UNIQUE(actor_member_idx, action_code, request_key))');
-        DB::statement('CREATE TABLE quizzes (idx INTEGER PRIMARY KEY AUTOINCREMENT, member_idx INTEGER, actor_member_idx INTEGER, title TEXT, idol_idx INTEGER, cover_image_path TEXT, question_count INTEGER, quiz_version INTEGER DEFAULT 1, deleted_at TEXT, created_at TEXT, updated_at TEXT)');
+        DB::statement('CREATE TABLE quizzes (idx INTEGER PRIMARY KEY AUTOINCREMENT, member_idx INTEGER, actor_member_idx INTEGER, title TEXT, language_code TEXT, idol_idx INTEGER, cover_image_path TEXT, question_count INTEGER, quiz_version INTEGER DEFAULT 1, deleted_at TEXT, created_at TEXT, updated_at TEXT)');
         DB::statement('CREATE TABLE quiz_creation_histories (idx INTEGER PRIMARY KEY AUTOINCREMENT, member_idx INTEGER, quiz_idx INTEGER UNIQUE, created_at TEXT)');
         DB::statement('CREATE TABLE quiz_questions (idx INTEGER PRIMARY KEY AUTOINCREMENT, quiz_idx INTEGER, quiz_version INTEGER DEFAULT 1, question_order INTEGER, question_type TEXT, prompt TEXT, image_path TEXT, correct_choice_order INTEGER, created_at TEXT, updated_at TEXT, UNIQUE(quiz_idx, quiz_version, question_order))');
         DB::statement('CREATE TABLE quiz_question_choices (question_idx INTEGER, choice_order INTEGER, choice_text TEXT, PRIMARY KEY(question_idx, choice_order))');
@@ -159,7 +215,7 @@ class QuizFeatureTest extends TestCase
 
         $this->withSession(['member_idx' => 1])->get(route('quizzes.create'))
             ->assertOk()->assertSee(__('quiz.basic_info_heading'))->assertSee('name="idol_category"', false)
-            ->assertSee(__('quiz.title_label'))->assertSee('name="title"', false)->assertSee('required', false)
+            ->assertDontSee('name="title"', false)
             ->assertSee(__('ui.idol'))->assertSee('data-quiz-idol-selection', false)
             ->assertSee('id="quiz-idol-dialog"', false)->assertSee('data-quiz-idol-open', false)
             ->assertDontSee('data-idol-category-options', false)->assertDontSee('data-idol-select', false)
@@ -266,10 +322,11 @@ class QuizFeatureTest extends TestCase
         ];
         $session = ['member_idx' => 3];
         $this->withSession($session)->post(route('quizzes.store'), $payload)->assertRedirect();
-        $quiz = DB::table('quizzes')->where('title', 'Random dummy quiz')->first();
+        $quiz = DB::table('quizzes')->where('title', 'Question for random dummy')->first();
         $this->assertNotNull($quiz);
         $this->assertSame(5, (int) $quiz->member_idx);
         $this->assertSame(3, (int) $quiz->actor_member_idx);
+        $this->assertSame('en', $quiz->language_code);
         $this->assertSame(1, DB::table('quiz_creation_histories')->where('member_idx', 5)->count());
         $reservation = DB::table('admin_dummy_activity_requests')->where('actor_member_idx', 3)
             ->where('action_code', 'quiz_create')->where('request_key', $payload['request_key'])->first();
@@ -278,7 +335,7 @@ class QuizFeatureTest extends TestCase
         $this->assertNotNull($reservation->completed_at);
 
         $this->withSession($session)->post(route('quizzes.store'), $payload)->assertRedirect(route('quizzes.show', $quiz->idx));
-        $this->assertSame(1, DB::table('quizzes')->where('title', 'Random dummy quiz')->count());
+        $this->assertSame(1, DB::table('quizzes')->where('title', 'Question for random dummy')->count());
         $this->assertSame(1, DB::table('quiz_creation_histories')->where('member_idx', 5)->count());
     }
 
@@ -436,7 +493,7 @@ class QuizFeatureTest extends TestCase
         $this->assertSame(0, DB::table('heart_histories')->where('member_idx', 1)
             ->where('operation_key', 'quiz_create:'.$quizIdx)->count());
         $this->assertSame(0, (int) DB::table('members')->where('idx', 1)->value('heart_balance'));
-        $this->assertSame('Rewarded Quiz Title', DB::table('quizzes')->where('idx', $quizIdx)->value('title'));
+        $this->assertSame('Rewarded quiz', DB::table('quizzes')->where('idx', $quizIdx)->value('title'));
     }
 
     public function test_legacy_creation_reward_setting_does_not_affect_quiz_creation(): void
@@ -466,10 +523,10 @@ class QuizFeatureTest extends TestCase
         ]);
 
         $listResponse = $this->withSession(['member_idx' => 2])->get(route('quizzes.index', [
-            'q' => 'Test Quiz', 'questions' => 1, 'sort' => 'latest',
+            'q' => 'Choose blue', 'questions' => 1, 'sort' => 'latest',
         ]));
         $listResponse->assertOk()
-            ->assertSee('Test Quiz')
+            ->assertSee('Choose blue')
             ->assertSee(__('quiz.question_badge', ['count' => 1]))
             ->assertSee('data-result-count="1"', false)
             ->assertDontSee('quiz-list-completed-badge', false)
@@ -491,7 +548,7 @@ class QuizFeatureTest extends TestCase
             $this->withSession(['member_idx' => 2])->get(route('quizzes.index', [
                 'q' => $term, 'questions' => 1, 'sort' => 'oldest', 'idol_category' => 'boy',
             ]))->assertOk()
-                ->assertSee('Test Quiz')
+                ->assertSee('Choose blue')
                 ->assertSee('data-result-count="1"', false)
                 ->assertSee(__('quiz.category_list_results', [
                     'category' => __('quiz.idol_category_boy'), 'count' => '1',
@@ -513,7 +570,7 @@ class QuizFeatureTest extends TestCase
         DB::table('quizzes')->where('idx', $this->quizIdx)->update(['idol_idx' => 102]);
         $this->withSession(['member_idx' => 2])->get(route('quizzes.index', [
             'q' => 'Official Boy Group', 'questions' => 1, 'sort' => 'most_questions', 'idol_category' => 'boy_group',
-        ]))->assertOk()->assertSee('Test Quiz')->assertSee('data-result-count="1"', false);
+        ]))->assertOk()->assertSee('Choose blue')->assertSee('data-result-count="1"', false);
     }
 
     public function test_guest_quiz_list_hides_filters_and_search_without_an_idol_selector(): void
@@ -524,7 +581,7 @@ class QuizFeatureTest extends TestCase
             ->assertSee(__('quiz.list_results', ['count' => '1']))
             ->assertSee('class="quiz-list-idol-badge"', false)->assertSee('Boy Idol')
             ->assertSee('class="quiz-list-question-badge"', false)
-            ->assertSee('href="'.route('member.fan-posts', ['member_code' => 'CreatorMember1']).'"', false)
+            ->assertDontSee('class="quiz-list-card-author"', false)
             ->assertSeeInOrder(['class="quiz-list-idol-badge"', 'class="quiz-list-question-badge"'])
             ->assertDontSee('data-idol-selector', false)
             ->assertDontSee('quiz-list-count-filters', false)
@@ -629,14 +686,14 @@ class QuizFeatureTest extends TestCase
     public function test_only_creator_or_administrator_can_open_quiz_editor(): void
     {
         $this->withSession(['member_idx' => 1])->get(route('quizzes.edit', $this->quizIdx))
-            ->assertOk()->assertSee(__('quiz.edit_title'))->assertSee('value="Test Quiz"', false)->assertSee('value="Choose blue"', false)
+            ->assertOk()->assertSee(__('quiz.edit_title'))->assertDontSee('name="title"', false)->assertSee('value="Choose blue"', false)
             ->assertDontSee('data-preview-quiz', false)->assertDontSee('data-quiz-preview', false)
             ->assertSee('name="quiz_version" value="1"', false);
         $ownerDetail = $this->withSession(['member_idx' => 1])->get(route('quizzes.show', $this->quizIdx))
             ->assertOk()->assertSee('href="'.route('quizzes.edit', $this->quizIdx).'"', false)
             ->assertSee('href="'.route('member.fan-posts', ['member_code' => 'CreatorMember1']).'"', false)
             ->assertSee('href="'.route('quizzes.index').'">'.__('quiz.back_to_quiz_list'), false)
-            ->assertSee('class="quiz-card-eyebrow">Test Quiz</p>', false)
+            ->assertSee('class="quiz-card-eyebrow" data-quiz-title>Choose blue</p>', false)
             ->assertDontSee('id="quiz-detail-title"', false)
             ->assertDontSee('class="quiz-question-type"', false);
         $ownerMarkup = $ownerDetail->getContent();
@@ -771,7 +828,7 @@ class QuizFeatureTest extends TestCase
         ])->assertRedirect(route('quizzes.show', $quizIdx))->assertSessionHas('quiz_updated', true);
 
         $updatedQuiz = DB::table('quizzes')->where('idx', $quizIdx)->first();
-        $this->assertSame('Updated Quiz Title', $updatedQuiz->title);
+        $this->assertSame('Updated image question', $updatedQuiz->title);
         $this->assertSame(2, (int) $updatedQuiz->quiz_version);
         $this->assertSame(3, (int) $updatedQuiz->question_count);
         $this->assertSame(104, (int) $updatedQuiz->idol_idx);
@@ -794,10 +851,10 @@ class QuizFeatureTest extends TestCase
         $this->assertSame($completedBeforeEdit->awarded_hearts, DB::table('quiz_attempts')->where('idx', $completedBeforeEdit->idx)->value('awarded_hearts'));
         $this->assertSame($perfectRewardBeforeEdit->amount, DB::table('heart_histories')->where('idx', $perfectRewardBeforeEdit->idx)->value('amount'));
         $this->withSession(['member_idx' => 8])->get(route('quizzes.show', $quizIdx))
-            ->assertOk()->assertSee('Old first question')->assertSee('Old second question')->assertDontSee('Updated image question');
+            ->assertOk()->assertSee('Old first question')->assertSee('Old second question')->assertSee('Updated image question');
 
         $this->withSession(['member_idx' => 2])->get(route('quizzes.show', $quizIdx))
-            ->assertOk()->assertSee('Old second question')->assertDontSee('Updated image question');
+            ->assertOk()->assertSee('Old second question')->assertSee('Updated image question');
         $this->withSession(['member_idx' => 2])->post(route('quizzes.answer', $quizIdx), [
             'answers' => [1 => 2, 2 => 2], 'question_order' => 2, 'selected_choice_order' => 2, 'quiz_version' => 1,
         ])->assertRedirect();
@@ -875,14 +932,14 @@ class QuizFeatureTest extends TestCase
         $createdIdx = (int) basename(parse_url($quizLocation, PHP_URL_PATH));
         $this->assertSame(3, DB::table('quizzes')->where('idx', $createdIdx)->value('question_count'));
         $createdQuiz = DB::table('quizzes')->where('idx', $createdIdx)->first();
-        $this->assertSame('Mixed Question Types', $createdQuiz->title);
+        $this->assertSame('Which one?', $createdQuiz->title);
         $this->assertSame(104, (int) $createdQuiz->idol_idx);
         $this->assertTrue(Storage::disk('public')->exists(substr($createdQuiz->cover_image_path, strlen('storage/'))));
         $this->withSession(['member_idx' => 2])->get(route('quizzes.index', ['idol_category' => 'girl_group']))
-            ->assertOk()->assertSee('Mixed Question Types')->assertDontSee('Which one?');
+            ->assertOk()->assertSee('Which one?')->assertDontSee('Mixed Question Types');
         $this->withSession(['member_idx' => 3])->get(route('quizzes.show', $createdIdx))
-            ->assertOk()->assertSee('Girl Group')->assertSee('Mixed Question Types')->assertSee('Which one?')->assertSee(\App\Support\PublicUrl::idol(104, localized: true))
-            ->assertSee('class="quiz-card-eyebrow">Mixed Question Types</p>', false)
+            ->assertOk()->assertSee('Girl Group')->assertSee('Which one?')->assertSee(\App\Support\PublicUrl::idol(104, localized: true))
+            ->assertSee('class="quiz-card-eyebrow" data-quiz-title>Which one?</p>', false)
             ->assertSee('class="quiz-list-hero quiz-detail-hero" aria-labelledby="quiz-detail-hero-title"', false)
             ->assertDontSee('quiz-detail-title-section')
             ->assertDontSee('quiz-detail-author');
@@ -894,14 +951,14 @@ class QuizFeatureTest extends TestCase
         $this->withSession(['member_idx' => 1])->get(route('quizzes.show', $createdIdx))
             ->assertOk()->assertSee(__('quiz.creator_unlimited_retries'))
             ->assertSee('name="selected_choice_order"', false)->assertDontSee(__('quiz.owner_preview'))
-            ->assertSee('class="quiz-card-eyebrow">Mixed Question Types</p>', false)
+            ->assertSee('class="quiz-card-eyebrow" data-quiz-title>Which one?</p>', false)
             ->assertDontSee('quiz-detail-title-section')
             ->assertDontSee(__('quiz.perfect_score_reward_label'))
             ->assertDontSee(__('quiz.participation_limit_title'))
             ->assertDontSee(__('quiz.preview_title'))
             ->assertDontSee(__('quiz.creator_test_only'));
         $this->withSession(['member_idx' => 2])->get(route('quizzes.index'))
-            ->assertOk()->assertSee('Mixed Question Types')
+            ->assertOk()->assertSee('Which one?')
             ->assertSee('images/no-image.png');
     }
 
@@ -910,7 +967,6 @@ class QuizFeatureTest extends TestCase
         $this->withSession(['member_idx' => 1])->from(route('quizzes.create'))
             ->post(route('quizzes.store'), ['title' => 'Retain this title', 'idol_category' => 'boy', 'idol_idx' => 101, 'questions' => [['type' => 'choice', 'prompt' => 'Keep this value', 'choices' => ['A'], 'correct_choice_order' => 8]]])
             ->assertRedirect(route('quizzes.create'))->assertSessionHas('quiz_alert')
-            ->assertSessionHas('_old_input.title', 'Retain this title')
             ->assertSessionHas('_old_input.questions.0.prompt', 'Keep this value');
         $this->assertSame(1, DB::table('quizzes')->count());
         $this->withSession(['member_idx' => 1])->get(route('quizzes.create'))
@@ -919,15 +975,44 @@ class QuizFeatureTest extends TestCase
             ->assertSee('data-quiz-idol-name', false);
     }
 
-    public function test_quiz_title_is_required_to_create_a_quiz(): void
+    public function test_quiz_title_is_derived_from_first_question(): void
     {
         $this->withSession(['member_idx' => 1])->from(route('quizzes.create'))
             ->post(route('quizzes.store'), [
                 'idol_category' => 'boy', 'idol_idx' => 101,
                 'questions' => [$this->question('choice', 'A valid question', ['A', 'B', 'C', 'D'], 1)],
-            ])->assertRedirect(route('quizzes.create'))->assertSessionHas('quiz_alert');
+            ])->assertRedirect();
 
-        $this->assertSame(1, DB::table('quizzes')->count());
+        $this->assertSame('A valid question', DB::table('quizzes')->orderByDesc('idx')->value('title'));
+        $this->assertSame(2, DB::table('quizzes')->count());
+    }
+
+    public function test_quiz_cards_and_detail_use_current_first_question_without_author_markup(): void
+    {
+        $quizIdx = $this->createQuiz([
+            $this->question('choice', 'First displayed question', ['A', 'B', 'C', 'D'], 1),
+            $this->question('choice', 'Second question', ['A', 'B', 'C', 'D'], 2),
+        ], 'Unused submitted title');
+        DB::table('quizzes')->where('idx', $quizIdx)->update(['title' => 'Historical custom title']);
+
+        $list = $this->flushSession()->get(route('quizzes.index'))->assertOk();
+        $html = $list->getContent();
+        preg_match_all('/<article class="quiz-list-card">.*?<\/article>/s', $html, $cards);
+        $card = collect($cards[0])->first(fn (string $markup): bool => str_contains($markup, 'First displayed question'));
+        $this->assertNotNull($card);
+        $this->assertStringContainsString('First displayed question', $card);
+        $this->assertStringNotContainsString('Second question', $card);
+        $this->assertStringNotContainsString('Historical custom title', $card);
+        $this->assertStringNotContainsString('quiz-list-card-author', $card);
+        $this->assertStringContainsString('quiz-list-reward', $card);
+        $this->assertStringContainsString('post-stat--recommendations', $card);
+        $this->assertStringContainsString('quiz-list-idol-badge', $card);
+        $this->assertStringContainsString('quiz-list-question-badge', $card);
+
+        $this->get(route('quizzes.show', $quizIdx))->assertOk()
+            ->assertSee('<title>First displayed question', false)
+            ->assertSee('class="quiz-card-eyebrow" data-quiz-title>First displayed question</p>', false)
+            ->assertDontSee('Historical custom title');
     }
 
     public function test_single_question_result_is_immediate_and_award_is_idempotent(): void
@@ -1229,7 +1314,7 @@ class QuizFeatureTest extends TestCase
         $this->withSession(['member_idx' => 1])->get($showUrl)
             ->assertOk()->assertSee(__('quiz.creator_unlimited_retries'))
             ->assertSee('name="selected_choice_order"', false)->assertDontSee(__('quiz.owner_preview'))
-            ->assertSee('<p class="quiz-card-eyebrow">Test Quiz</p>', false)
+            ->assertSee('<p class="quiz-card-eyebrow" data-quiz-title>Choose blue</p>', false)
             ->assertSee(__('quiz.question_progress_badge', ['current' => 1, 'total' => 1]))
             ->assertDontSee(__('quiz.perfect_score_reward_label'))
             ->assertDontSee(__('quiz.participation_limit_title'))
@@ -1537,7 +1622,7 @@ class QuizFeatureTest extends TestCase
         $response->assertOk()->assertSee(__('quiz.weekly_quiz_ranking_title'))
             ->assertSee(__('quiz.monthly_quiz_ranking_title'))
             ->assertSee(route('quizzes.show', $this->quizIdx), false)
-            ->assertSee('Test Quiz')->assertSee('Another Quiz')
+            ->assertSee('Choose blue')->assertSee('Another quiz')
             ->assertDontSee(__('quiz.weekly_participation_count', ['count' => 3]));
 
         $html = $response->getContent();
@@ -1574,7 +1659,7 @@ class QuizFeatureTest extends TestCase
         $this->get(route('quizzes.index'))->assertOk()
             ->assertSee(__('quiz.monthly_quiz_ranking_empty'))
             ->assertSee(__('quiz.weekly_quiz_ranking_title'))
-            ->assertSee('Test Quiz');
+            ->assertSee('Choose blue');
     }
 
     public function test_weekly_ranking_breaks_equal_count_ties_by_reached_time_then_member_id(): void
@@ -1714,6 +1799,7 @@ class QuizFeatureTest extends TestCase
         $ownQuiz = DB::table('quizzes')->where('member_idx', 4)->first();
         $this->assertNotNull($ownQuiz);
         $this->assertSame(3, (int) $ownQuiz->actor_member_idx);
+        $this->assertSame('en', $ownQuiz->language_code);
         $this->assertDatabaseHas('quiz_creation_histories', ['member_idx' => 4, 'quiz_idx' => $ownQuiz->idx]);
         $this->get(route('quizzes.edit', $ownQuiz->idx))->assertOk();
         $this->put(route('quizzes.update', $ownQuiz->idx), [
@@ -1721,7 +1807,7 @@ class QuizFeatureTest extends TestCase
             'questions' => [$this->question('choice', 'Edited question', ['A', 'B', 'C', 'D'], 1)],
         ])->assertRedirect();
         $this->assertDatabaseHas('quizzes', ['idx' => $ownQuiz->idx, 'member_idx' => 4,
-            'actor_member_idx' => 3, 'title' => 'Edited quiz']);
+            'actor_member_idx' => 3, 'title' => 'Edited question', 'language_code' => 'en']);
         $this->get(route('quizzes.edit', $this->quizIdx))->assertForbidden();
         $this->post(route('quizzes.answer', $this->quizIdx), [
             'question_order' => 1, 'selected_choice_order' => 2,

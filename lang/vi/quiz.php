@@ -40,7 +40,6 @@ return [
     'daily_creation_remaining' => 'Hôm nay bạn có thể tạo tối đa :limit quiz. Còn lại: :remaining.',
     'daily_creation_limit_reached' => 'Bạn đã đạt đến giới hạn câu hỏi :limit ngày hôm nay. Còn lại: :remaining. Vui lòng thử lại vào ngày mai.',
     'basic_info_heading' => 'Thông tin quiz',
-    'title_label' => 'Tiêu đề bài kiểm tra',
     'idol_choose_option' => 'Chọn một thần tượng hoặc nhóm',
     'cover_image_label' => 'Ảnh bìa',
     'choose_file' => 'Chọn tệp',

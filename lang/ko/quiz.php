@@ -40,7 +40,6 @@ return [
     'daily_creation_remaining' => '오늘 퀴즈를 최대 :limit개 만들 수 있습니다. 남은 횟수: :remaining회.',
     'daily_creation_limit_reached' => '오늘 퀴즈 생성 한도 :limit개에 도달했습니다. 남은 횟수: :remaining회. 내일 다시 시도해 주세요.',
     'basic_info_heading' => '퀴즈 기본 정보',
-    'title_label' => '퀴즈 제목',
     'idol_choose_option' => '아이돌·그룹을 선택해 주세요',
     'cover_image_label' => '커버 이미지',
     'choose_file' => '파일 선택',

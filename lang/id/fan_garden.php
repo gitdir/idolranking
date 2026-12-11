@@ -72,7 +72,7 @@ return array (
     'zoom_in' => 'Perbesar',
     'zoom_out' => 'Perkecil',
     'zoom_reset' => 'Atur ulang zoom',
-    'top_voted_description' => 'Memberi suara untuk idol meningkatkan afeksi. Setelah mencapai tingkat tertentu, kamu bisa menanam benih bunga. Semakin besar afeksimu, semakin indah bunga itu tumbuh.',
+    'top_voted_description' => 'Memberi suara untuk idol meningkatkan afeksi. Setelah mencapai tingkat tertentu, kamu bisa menanam benih bunga. Semakin besar afeksimu, semakin indah bunga itu tumbuh. (Jenis bunga dipilih secara acak.)',
     'top_voted' => 'Idol Favorit Saya',
     'affection' => 'Tingkat dukungan',
     'plant_seed' => 'Tanam benih untuk :name',

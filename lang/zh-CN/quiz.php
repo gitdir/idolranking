@@ -40,7 +40,6 @@ return array (
   'daily_creation_remaining' => '今天最多可以创建 :limit 个测验。剩余：:remaining。',
   'daily_creation_limit_reached' => '您今天的测验次数已达上限 :limit 次。剩余次数：:remaining 次。请明天再试。',
   'basic_info_heading' => '测验基本信息',
-  'title_label' => '测验标题',
   'idol_choose_option' => '选择一位偶像或一个组合',
   'cover_image_label' => '封面图片',
   'choose_file' => '选择文件',

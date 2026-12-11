@@ -82,9 +82,9 @@ final class IdolProfileTranslation
             try {
                 for ($attempt = 0; $attempt < 3; $attempt++) {
                     $response = Http::asJson()->withQueryParameters(['key' => $key])->connectTimeout(3)->timeout(8)
-                        ->post('https://translation.googleapis.com/language/translate/v2', [
+                        ->post('https://translation.googleapis.com/language/translate/v2', array_filter([
                             'q' => $job['payload'], 'source' => $job['source'], 'target' => $job['target'], 'format' => 'text',
-                        ]);
+                        ], fn ($value) => $value !== ''));
                     $retryAfter = $response->header('Retry-After');
                     $timestamp = $retryAfter && !ctype_digit($retryAfter) ? strtotime($retryAfter) : false;
                     $delay = $timestamp !== false ? max(1, $timestamp - time()) : (int) ($retryAfter ?: 2 ** $attempt);

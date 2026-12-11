@@ -172,6 +172,8 @@ Route::middleware(EnsureQuizzesEnabled::class)->group(function (): void {
     Route::delete('/quizzes/{idx}', [QuizController::class, 'destroy'])->middleware(RequireMember::class)->whereNumber('idx')->name('quizzes.destroy');
     Route::post('/quizzes/{idx}/like', [QuizController::class, 'toggleLike'])->middleware(RequireMember::class)->whereNumber('idx')->name('quizzes.like');
     Route::get('/quizzes/{idx}', [QuizController::class, 'show'])->whereNumber('idx')->name('quizzes.show');
+    Route::post('/quizzes/{idx}/translation', [QuizController::class, 'translation'])
+        ->middleware('throttle:public-translations')->whereNumber('idx')->name('quizzes.translation');
     Route::post('/quizzes/{idx}/answer', [QuizController::class, 'answer'])->middleware(RequireMember::class)
         ->whereNumber('idx')->name('quizzes.answer');
 });

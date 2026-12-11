@@ -72,7 +72,7 @@ return array (
     'zoom_in' => '放大',
     'zoom_out' => '縮小',
     'zoom_reset' => '重設縮放',
-    'top_voted_description' => '為偶像投票可以提升好感度。達到一定好感度後，就可以種下花種。好感度越高，花朵就會長得越美麗。',
+    'top_voted_description' => '為偶像投票可以提升好感度。達到一定好感度後，就可以種下花種。好感度越高，花朵就會長得越美麗。（花的種類隨機決定。）',
     'top_voted' => '我最喜愛的偶像',
     'affection' => '喜愛度',
     'plant_seed' => '為 :name 播種',

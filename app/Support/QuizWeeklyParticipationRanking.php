@@ -70,7 +70,7 @@ final class QuizWeeklyParticipationRanking
             $quizIdx = (int) $attempt->quiz_idx;
             $quizzes[$quizIdx] ??= (object) [
                 'quiz_idx' => $quizIdx,
-                'title' => $attempt->title,
+                'title' => $attempt->first_question ?? $attempt->title,
                 'creator_member_idx' => (int) $attempt->creator_member_idx,
                 'completion_count' => 0,
                 'reached_at' => null,
@@ -110,10 +110,15 @@ final class QuizWeeklyParticipationRanking
             ->where('attempt.completed_at', '>=', $startUtc->format('Y-m-d H:i:s.u'))
             ->where('attempt.completed_at', '<', $endUtc->format('Y-m-d H:i:s.u'))
             ->orderBy('attempt.completed_at')->orderBy('attempt.idx')
-            ->get([
+            ->select([
                 'attempt.idx', 'attempt.quiz_idx', 'attempt.member_idx', 'attempt.completed_at',
                 'member.nickname', 'quiz.title', 'quiz.member_idx as creator_member_idx',
-            ]);
+            ])
+            ->addSelect(['first_question' => DB::table('quiz_questions as first_question')
+                ->select('first_question.prompt')->whereColumn('first_question.quiz_idx', 'quiz.idx')
+                ->whereColumn('first_question.quiz_version', 'quiz.quiz_version')
+                ->orderBy('first_question.question_order')->limit(1)])
+            ->get();
 
         $dailyQuizzes = [];
         return $attempts->filter(function (object $attempt) use (&$dailyQuizzes): bool {

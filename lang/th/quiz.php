@@ -40,7 +40,6 @@ return [
     'daily_creation_remaining' => 'วันนี้คุณสามารถสร้างแบบทดสอบ :limit ได้สูงสุด ที่เหลืออยู่ : :remaining.',
     'daily_creation_limit_reached' => 'คุณมีแบบทดสอบ :limit ถึงขีดจำกัดของวันนี้แล้ว ที่เหลืออยู่ : :remaining. โปรดลองอีกครั้งพรุ่งนี้',
     'basic_info_heading' => 'ข้อมูลพื้นฐานแบบทดสอบ',
-    'title_label' => 'ชื่อแบบทดสอบ',
     'idol_choose_option' => 'เลือกไอดอลหรือกลุ่ม',
     'cover_image_label' => 'ภาพปก',
     'choose_file' => 'เลือกไฟล์',

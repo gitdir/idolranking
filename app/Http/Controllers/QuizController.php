@@ -7,6 +7,8 @@ use App\Support\PublicQuizList;
 use App\Support\PublicRssFeed;
 use App\Support\RandomDummyActivity;
 use App\Support\QuizWeeklyParticipationRanking;
+use App\Support\IdolProfileTranslation;
+use App\Support\FanPostLanguages;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -47,8 +49,11 @@ class QuizController extends Controller
         $query = PublicQuizList::query()
             ->select('quiz.idx', 'quiz.title', 'quiz.member_idx', 'quiz.question_count', 'quiz.created_at',
                 'quiz.idol_idx', 'quiz.cover_image_path', DB::raw(app(\App\Support\IdolLocalizationResolver::class)->publicNameExpression('idol').' AS idol_name'), 'idol.type as idol_type',
-                'creator.member_code as creator_member_code', 'creator.nickname as creator_nickname', 'creator.profile_image_path as creator_image_path',
-                'creator.country_code as creator_country_code');
+                'creator.nickname as creator_nickname')
+            ->addSelect(['first_question' => DB::table('quiz_questions as first_question')
+                ->select('first_question.prompt')->whereColumn('first_question.quiz_idx', 'quiz.idx')
+                ->whereColumn('first_question.quiz_version', 'quiz.quiz_version')
+                ->orderBy('first_question.question_order')->limit(1)]);
 
         $isAdmin = $member !== null && (int) $member->member_level === 10;
         $query->addSelect(['quiz_like_count' => DB::table('quiz_likes as quiz_like')
@@ -69,6 +74,13 @@ class QuizController extends Controller
         if ($search !== '') {
             $query->where(function ($builder) use ($search) {
                 $builder->where('quiz.title', 'like', '%'.$search.'%')
+                    ->orWhereExists(function ($firstQuestion) use ($search) {
+                        $firstQuestion->selectRaw('1')->from('quiz_questions as quiz_search_question')
+                            ->whereColumn('quiz_search_question.quiz_idx', 'quiz.idx')
+                            ->whereColumn('quiz_search_question.quiz_version', 'quiz.quiz_version')
+                            ->where('quiz_search_question.question_order', 1)
+                            ->where('quiz_search_question.prompt', 'like', '%'.$search.'%');
+                    })
                     ->orWhere('idol.name', 'like', '%'.$search.'%')
                     ->orWhere('idol.english_name', 'like', '%'.$search.'%')
                     ->orWhere('creator.nickname', 'like', '%'.$search.'%');
@@ -140,7 +152,7 @@ class QuizController extends Controller
             $quiz->is_owner = $member !== null && (int) $quiz->member_idx === (int) $member->idx;
             $quiz->attempt_status = $states->get($quiz->idx)->status ?? 'not_started';
             $quiz->completed_today = $member !== null && $completedToday->has($quiz->idx);
-            $quiz->creator_image_url = \App\Support\ManagedImageStorage::publicUrl($quiz->creator_image_path);
+            $quiz->title = $quiz->first_question ?? $quiz->title;
             $quiz->cover_image_url = \App\Support\ManagedImageStorage::publicUrl($quiz->cover_image_path);
             $quiz->created_at_label = \Illuminate\Support\Carbon::parse($quiz->created_at)
                 ->locale(app()->getLocale())->diffForHumans();
@@ -248,7 +260,6 @@ class QuizController extends Controller
             'girl' => ['individual', 'female'], 'girl_group' => ['group', 'female'],
         ];
         $basicInfo = Validator::make($request->all(), [
-            'title' => ['required', 'string', 'max:255'],
             'idol_category' => ['required', Rule::in(array_keys($categoryParts))],
             'idol_idx' => ['required', 'integer', 'min:1'],
             'quiz_version' => ['required', 'integer', 'min:1'],
@@ -323,7 +334,7 @@ class QuizController extends Controller
                 $nextVersion = (int) $lockedQuiz->quiz_version + 1;
                 $now = now();
                 DB::table('quizzes')->where('idx', $quiz->idx)->update([
-                    'title' => trim($basicInfo->validated()['title']),
+                    'title' => mb_substr($questions[0]['prompt'], 0, 255),
                     'actor_member_idx' => (int) $request->attributes->get('activityActor')->idx,
                     'idol_idx' => $idolIdx,
                     'cover_image_path' => $coverImagePath,
@@ -362,7 +373,6 @@ class QuizController extends Controller
             'girl_group' => ['group', 'female'],
         ];
         $basicInfo = Validator::make($request->all(), [
-            'title' => ['required', 'string', 'max:255'],
             'idol_category' => ['required', Rule::in(array_keys($categoryParts))],
             'idol_idx' => ['required', 'integer', 'min:1'],
             'cover_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
@@ -471,7 +481,8 @@ class QuizController extends Controller
                 $quizIdx = (int) DB::table('quizzes')->insertGetId([
                     'member_idx' => $creatorIdx,
                     'actor_member_idx' => $actorIdx,
-                    'title' => trim($basicInfo->validated()['title']),
+                    'title' => mb_substr($questions[0]['prompt'], 0, 255),
+                    'language_code' => FanPostLanguages::canonicalCode(app()->getLocale()),
                     'idol_idx' => $idolIdx,
                     'cover_image_path' => $coverImagePath,
                     'question_count' => count($questions),
@@ -512,13 +523,53 @@ class QuizController extends Controller
         return redirect()->route('quizzes.show', $created['idx'])->with('quiz_created', ! $created['replay']);
     }
 
+    public function translation(Request $request, int $idx, IdolProfileTranslation $translator)
+    {
+        $data = $request->validate(['quiz_version' => ['required', 'integer', 'min:1']]);
+        $quiz = PublicQuizList::query()->where('quiz.idx', $idx)->first(['quiz.language_code']);
+        abort_if($quiz === null, 404);
+        $questions = DB::table('quiz_questions')->where('quiz_idx', $idx)
+            ->where('quiz_version', $data['quiz_version'])->orderBy('question_order')
+            ->get(['idx', 'question_order', 'prompt']);
+        abort_if($questions->isEmpty(), 404);
+        $choices = DB::table('quiz_question_choices')->whereIn('question_idx', $questions->pluck('idx'))
+            ->orderBy('question_idx')->orderBy('choice_order')->get(['question_idx', 'choice_order', 'choice_text'])
+            ->groupBy('question_idx');
+        $source = FanPostLanguages::canonicalCode($quiz->language_code);
+        $target = app()->getLocale();
+        $translate = function (string $text) use ($translator, $source, $target): string {
+            if (trim($text) === '' || FanPostLanguages::matchesUiLocale($source, $target)) return $text;
+            $result = $translator->generate($translator->prepare($text, $source ?? '', $target, []), false);
+            if ($result === null) throw new \RuntimeException('Quiz translation unavailable.');
+            return $result;
+        };
+        try {
+            $translated = $questions->map(fn ($question) => [
+                'order' => (int) $question->question_order,
+                'prompt' => $translate($question->prompt),
+                'choices' => ($choices->get($question->idx) ?? collect())->map(fn ($choice) => [
+                    'order' => (int) $choice->choice_order,
+                    'text' => $translate($choice->choice_text),
+                ])->values()->all(),
+            ])->all();
+        } catch (Throwable $exception) {
+            report($exception);
+            return response()->json(['success' => false, 'message' => __('js.translation_error')], 503)
+                ->header('Cache-Control', 'no-store');
+        }
+        return response()->json(['success' => true, 'questions' => $translated])
+            ->header('Cache-Control', 'no-store');
+    }
+
     public function show(Request $request, int $idx)
     {
         $quiz = PublicQuizList::query()->where('quiz.idx', $idx)
-            ->first(['quiz.idx', 'quiz.title', 'quiz.member_idx', 'quiz.idol_idx', 'quiz.cover_image_path', 'quiz.question_count', 'quiz.quiz_version', 'quiz.created_at',
+            ->first(['quiz.idx', 'quiz.title', 'quiz.language_code', 'quiz.member_idx', 'quiz.idol_idx', 'quiz.cover_image_path', 'quiz.question_count', 'quiz.quiz_version', 'quiz.created_at',
                 'creator.member_code as creator_member_code', 'creator.nickname as creator_nickname', 'creator.country_code as creator_country_code', 'creator.profile_image_path as creator_image_path',
                 DB::raw(app(\App\Support\IdolLocalizationResolver::class)->publicNameExpression('idol').' AS idol_name'), 'idol.type as idol_type', 'idol.gender as idol_gender', 'idol.status as idol_status']);
         abort_if($quiz === null, 404);
+        $quiz->title = DB::table('quiz_questions')->where('quiz_idx', $idx)
+            ->where('quiz_version', $quiz->quiz_version)->orderBy('question_order')->value('prompt') ?? $quiz->title;
 
         $actor = $request->attributes->get('currentMember');
         $member = $request->attributes->get('currentMember');
@@ -651,6 +702,7 @@ class QuizController extends Controller
                 return $question;
             });
         session()->put($choiceSessionKey, $choiceOrders);
+        $quizSourceLanguage = FanPostLanguages::canonicalCode($quiz->language_code);
 
         $resultQuestions = collect();
         if ($state === 'completed') {
@@ -691,7 +743,7 @@ class QuizController extends Controller
             'resultQuestions', 'rewardMin', 'rewardMax', 'rewardEnabled', 'creatorRewardSettings', 'questionVersion', 'displayQuestionCount',
             'randomDummyMode', 'randomRequestKey', 'randomRetryRequestKey', 'ownerRetryToken', 'canReplayDummy',
             'quizLikeCount', 'quizLiked', 'quizLikeQuestionVersion', 'showQuizStatistics', 'quizViewCount',
-            'quizParticipantCount', 'actor'
+            'quizParticipantCount', 'actor', 'quizSourceLanguage'
         ));
     }
 
@@ -1131,7 +1183,6 @@ class QuizController extends Controller
         }
 
         return [
-            'title' => trim($validated['title']),
             'idol_idx' => (int) $validated['idol_idx'],
             'cover_image_hash' => $imageHash($request->file('cover_image')),
             'questions' => $questionPayload,

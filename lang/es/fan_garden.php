@@ -72,7 +72,7 @@ return array (
     'zoom_in' => 'Acercar',
     'zoom_out' => 'Alejar',
     'zoom_reset' => 'Restablecer zoom',
-    'top_voted_description' => 'Votar por un idol aumenta tu nivel de afecto. Al alcanzar cierto nivel, puedes plantar una semilla de flor. Cuanto más crece tu afecto, más hermosa se vuelve la flor.',
+    'top_voted_description' => 'Votar por un idol aumenta tu nivel de afecto. Al alcanzar cierto nivel, puedes plantar una semilla de flor. Cuanto más crece tu afecto, más hermosa se vuelve la flor. (El tipo de flor se elige al azar.)',
     'top_voted' => 'Mis idols favoritos',
     'affection' => 'Afecto',
     'plant_seed' => 'Plantar una semilla para :name',

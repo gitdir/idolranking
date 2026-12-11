@@ -683,6 +683,7 @@ CREATE TABLE `quizzes` (
   `member_idx` bigint unsigned NOT NULL COMMENT 'Quiz creator',
   `actor_member_idx` bigint unsigned NOT NULL COMMENT 'Authenticated creator',
   `title` varchar(255) NOT NULL COMMENT 'Quiz title',
+  `language_code` varchar(10) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT '퀴즈 최초 등록 시 사용한 원문 언어 코드; 기존 퀴즈는 NULL',
   `idol_idx` bigint unsigned DEFAULT NULL COMMENT 'Selected active idol or group',
   `cover_image_path` varchar(1024) DEFAULT NULL COMMENT 'Optional managed quiz cover image',
   `question_count` tinyint unsigned NOT NULL,

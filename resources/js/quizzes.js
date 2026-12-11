@@ -326,6 +326,70 @@ const quizDetail = document.querySelector('[data-quiz-detail]');
 if (quizDetail) {
     const questionCards = [...quizDetail.querySelectorAll('[data-quiz-question]')];
     const questionForms = [...quizDetail.querySelectorAll('[data-quiz-answer-form]')];
+    const translationButtons = [...quizDetail.querySelectorAll('[data-quiz-translate]')];
+    const originals = questionCards.map((card) => ({
+        prompt: card.querySelector('[data-quiz-prompt]').textContent,
+        choices: [...card.querySelectorAll('[data-quiz-choice]')].map((choice) => ({
+            order: Number(choice.dataset.quizChoice), text: choice.textContent,
+        })),
+    }));
+    const originalTitle = quizDetail.querySelector('[data-quiz-title]')?.textContent;
+    let translatedQuestions = null;
+    let showingTranslation = false;
+    let translationPending = false;
+    const displayTranslation = (questions) => {
+        questionCards.forEach((card, index) => {
+            const content = questions[index];
+            card.querySelector('[data-quiz-prompt]').textContent = content.prompt;
+            card.querySelectorAll('[data-quiz-choice]').forEach((choice) => {
+                choice.textContent = content.choices.find((item) => item.order === Number(choice.dataset.quizChoice)).text;
+            });
+        });
+        quizDetail.querySelectorAll('[data-quiz-title]').forEach((title) => {
+            title.textContent = questions === originals ? originalTitle : questions[0].prompt;
+        });
+        showingTranslation = questions !== originals;
+        translationButtons.forEach((button) => {
+            button.querySelector('[data-quiz-translate-label]').textContent = window.idolRankingT(showingTranslation ? 'show_original' : 'translate');
+            button.setAttribute('aria-label', window.idolRankingT(showingTranslation ? 'show_original' : 'translate'));
+            button.setAttribute('aria-pressed', String(showingTranslation));
+        });
+    };
+    quizDetail.addEventListener('click', async (event) => {
+        const button = event.target instanceof Element ? event.target.closest('[data-quiz-translate]') : null;
+        if (!button || translationPending) return;
+        if (showingTranslation) { displayTranslation(originals); return; }
+        if (translatedQuestions) { displayTranslation(translatedQuestions); return; }
+        translationPending = true;
+        translationButtons.forEach((item) => { item.disabled = true; });
+        const status = button.closest('[data-quiz-question]').querySelector('[data-quiz-translation-status]');
+        status.hidden = false;
+        status.textContent = window.idolRankingT('translation_loading');
+        try {
+            const response = await fetch(button.dataset.endpoint, {
+                method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json',
+                    'X-CSRF-TOKEN': button.dataset.csrf },
+                body: JSON.stringify({ quiz_version: Number(button.dataset.version) }),
+            });
+            const result = await response.json();
+            if (!response.ok || !result.success || !Array.isArray(result.questions)
+                || result.questions.length !== questionCards.length
+                || result.questions.some((question, index) => question.order !== Number(questionCards[index].dataset.quizQuestion)
+                    || !Array.isArray(question.choices)
+                    || question.choices.length !== originals[index].choices.length
+                    || originals[index].choices.some((choice) => !question.choices.some((item) => item.order === choice.order && typeof item.text === 'string')))) {
+                throw new Error('Invalid quiz translation');
+            }
+            translatedQuestions = result.questions;
+            displayTranslation(translatedQuestions);
+            status.hidden = true;
+        } catch {
+            status.textContent = window.idolRankingT('translation_error');
+        } finally {
+            translationPending = false;
+            translationButtons.forEach((item) => { item.disabled = false; });
+        }
+    });
     const answers = new Map();
     let currentQuestionPosition = 1;
     let hasStarted = false;

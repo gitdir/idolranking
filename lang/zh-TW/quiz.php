@@ -40,7 +40,6 @@ return array (
   'daily_creation_remaining' => '今天最多可以建立 :limit 個問答。剩餘：:remaining。',
   'daily_creation_limit_reached' => '您今天的問答次數已達上限 :limit 次。剩餘次數：:remaining 次。請明天再試。',
   'basic_info_heading' => '問答基本資訊',
-  'title_label' => '問答標題',
   'idol_choose_option' => '選擇一位偶像或一個團體',
   'cover_image_label' => '封面圖片',
   'choose_file' => '選擇檔案',

@@ -40,7 +40,6 @@ return array (
   'daily_creation_remaining' => '本日作成できるクイズの数は最大で:limit個です。残りは:remaining個です。',
   'daily_creation_limit_reached' => '本日のクイズの受験回数は:limit回に達しました。残りは:remaining回です。明日もう一度お試しください。',
   'basic_info_heading' => 'クイズの基本情報',
-  'title_label' => 'クイズタイトル',
   'idol_choose_option' => 'アイドルまたはグループを選択してください',
   'cover_image_label' => '表紙画像',
   'choose_file' => 'ファイルを選択',

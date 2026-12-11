@@ -40,7 +40,6 @@ return array (
   'daily_creation_remaining' => 'Anda dapat membuat hingga :limit kuis hari ini. Sisa: :remaining.',
   'daily_creation_limit_reached' => 'Anda telah mencapai batas :limit kuis hari ini. Tersisa: :remaining. Silakan coba lagi besok.',
   'basic_info_heading' => 'Informasi Dasar Kuis',
-  'title_label' => 'Judul Kuis',
   'idol_choose_option' => 'Pilih seorang idola atau grup.',
   'cover_image_label' => 'Gambar Sampul',
   'choose_file' => 'Pilih File',

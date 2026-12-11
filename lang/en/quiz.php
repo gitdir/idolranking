@@ -40,7 +40,6 @@ return [
     'daily_creation_remaining' => 'You can create up to :limit quizzes today. Remaining: :remaining.',
     'daily_creation_limit_reached' => 'You have reached today’s limit of :limit quizzes. Remaining: :remaining. Please try again tomorrow.',
     'basic_info_heading' => 'Quiz Basic Information',
-    'title_label' => 'Quiz Title',
     'idol_choose_option' => 'Select an idol or group',
     'cover_image_label' => 'Cover Image',
     'choose_file' => 'Choose File',

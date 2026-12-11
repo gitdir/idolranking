@@ -9,7 +9,6 @@
     $visibleQuestionCount = is_array($oldQuestions) ? min(3, max(1, count($oldQuestions))) : 1;
     $existingQuestionMap = collect($existingQuestions ?? [])->keyBy('idx');
     $isEditing = isset($editingQuiz);
-    $quizTitle = old('title', $editingQuiz->title ?? '');
     $coverImagePath = $editingQuiz->cover_image_path ?? null;
     $coverImageUrl = $coverImagePath ? \App\Support\ManagedImageStorage::publicUrl($coverImagePath) : '';
     $removeCoverImage = old('remove_cover_image', '0') === '1';
@@ -83,13 +82,6 @@
                                 <small>{{ __('quiz.idol_selection_help') }}</small>
                                 <x-idol-registration-prompt :approval-reward-amount="$approvalRewardAmount" />
                             </div>
-                        </div>
-                    </div>
-                    <div class="fan-post-create-field quiz-create-cover-field">
-                        <label class="fan-post-create-label" for="quiz-title">{{ __('quiz.title_label') }} <span>*</span></label>
-                        <div>
-                            <input id="quiz-title" class="fan-post-create-input" type="text" name="title" maxlength="255" value="{{ $quizTitle }}" required>
-                            @error('title')<small class="field-error">{{ $message }}</small>@enderror
                         </div>
                     </div>
                     <div class="fan-post-create-field quiz-create-cover-field">

@@ -40,7 +40,6 @@ return array (
   'daily_creation_remaining' => 'Hoy puedes crear hasta :limit cuestionarios. Restantes: :remaining.',
   'daily_creation_limit_reached' => 'Has alcanzado el límite de cuestionarios :limit por hoy. Quedan: :remaining. Inténtalo de nuevo mañana.',
   'basic_info_heading' => 'Información básica del cuestionario',
-  'title_label' => 'Título del cuestionario',
   'idol_choose_option' => 'Selecciona un ídolo o grupo.',
   'cover_image_label' => 'Imagen de portada',
   'choose_file' => 'Seleccionar archivo',
