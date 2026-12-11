@@ -123,7 +123,7 @@ if (dialog) {
         if (!button || button.disabled || !canPlace) return;
         const id = Number(button.dataset.id);
         if (button.dataset.action === 'delete' && !window.confirm(labels.confirm)) return;
-        if (button.dataset.action !== 'retrieve') dialog.close();
+        if (button.dataset.action === 'delete') dialog.close();
         garden.dispatchEvent(new CustomEvent('garden:inventory-action', {
             detail: { action: button.dataset.action, id: button.dataset.id ? id : null },
         }));

@@ -192,6 +192,7 @@
 }
 .fan-garden-edit-actions, .fan-garden-item-tools { position: absolute; display: flex; gap: 4px; }
 .fan-garden-edit-actions { top: 14px; right: 14px; gap: 5px; }
+.fan-garden-stage:has([data-garden-editing]) .fan-garden-edit-actions { right: calc(var(--garden-action-inset) + var(--garden-action-size) + var(--garden-action-gap)); }
 .fan-garden-edit-actions .fan-garden-button { position: relative; box-sizing: border-box; height: 30px; min-height: 0; gap: 4px; padding: 0 9px; border-color: #d3dfc1; border-radius: 6px; background: #fcfdf5; color: #42613b; font-size: 12px; }
 .fan-garden-edit-actions [data-garden-save] { border-color: #42613b; background: #42613b; color: #fcfdf5; }
 .fan-garden-edit-actions svg { flex: none; width: 14px; height: 14px; }
@@ -358,6 +359,8 @@
     .fan-garden-left, .fan-garden-right { display: contents; }
     .fan-garden-stage { display: grid; grid-row: 1; gap: 14px; }
     .fan-garden-controller-row { display: flex; min-width: 0; align-items: center; gap: 6px; }
+    .fan-garden-controller-row:has([data-garden-edit-actions]:not([hidden])) { flex-wrap: wrap; }
+    .fan-garden-controller-row:has([data-garden-edit-actions]:not([hidden])) .fan-garden-zoom { flex-basis: 100%; }
     .fan-garden-controller-row > * { position: static; }
     .fan-garden-primary-actions, .fan-garden-edit-actions { flex: none; }
     .fan-garden-zoom { flex: 1 1 auto; min-width: 0; grid-template-columns: auto minmax(0, 1fr) repeat(3, clamp(26px, 8vw, 36px)); align-items: center; gap: 3px; }

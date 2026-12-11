@@ -48,6 +48,7 @@ if (edit) {
     const layer = scene.querySelector('.fan-garden-plots');
     const grass = scene.querySelector('.fan-garden-background');
     const actions = garden.querySelector('[data-garden-edit-actions]');
+    const inventoryDialog = garden.querySelector('[data-garden-inventory-dialog]');
     const tools = garden.querySelector('[data-garden-item-tools]');
     const alertDialog = garden.querySelector('#garden-save-alert');
     const alertMessage = alertDialog.querySelector('[data-garden-save-alert-message]');
@@ -206,7 +207,7 @@ if (edit) {
             seed.disabled = Boolean(draft) || seed.dataset.gardenRipe !== 'true';
         }
         viewport.toggleAttribute('data-garden-editing', !!draft);
-        edit.closest('.fan-garden-primary-actions').hidden = !!draft;
+        edit.hidden = !!draft;
         actions.hidden = !draft;
         tools.hidden = !selected;
         remove.disabled = !selected?.is_removable;
@@ -291,7 +292,7 @@ if (edit) {
         if (draft) return;
         draft = { ...structuredClone(state), delete_items: [], delete_flowers: [] };
         render();
-        saveButton.focus();
+        if (!inventoryDialog?.open) saveButton.focus();
     };
     edit.addEventListener('click', beginEditor);
     cancelButton.addEventListener('click', () => { if (!saving) closeEditor(); });
@@ -504,6 +505,11 @@ if (edit) {
                 draft.background = item.image;
             } else if (action === 'place') {
                 if (item.type !== 'placeable' || !item.image || draft.items.some(placed => placed.key === `item:${id}`)) return;
+                const nextCount = draft.items.length + 1;
+                if (nextCount > Number(inventoryDialog.dataset.placedLimit) && nextCount > state.items.length) {
+                    showSaveError(inventoryDialog.dataset.placementFull);
+                    return;
+                }
                 const placed = {
                     ...item, key: `item:${id}`, position_x: 0, position_y: 0, flip_x: false,
                     rotation_angle: 0, scale: 1, resizable: true,
@@ -515,6 +521,6 @@ if (edit) {
             }
         }
         render();
-        if (action !== 'retrieve') saveButton.focus();
+        if (!inventoryDialog?.open && action !== 'retrieve') saveButton.focus();
     });
 }
