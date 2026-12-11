@@ -216,6 +216,7 @@
 .fan-garden-zoom button:disabled { opacity: .45; }
 .fan-garden-zoom svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; pointer-events: none; }
 .fan-garden-sidebar { display: grid; gap: 12px; min-width: 0; padding: 12px; border-radius: 15px; background: #f1f3fd; }
+.fan-garden-sidebar > .idol-detail-horizontal-ad { margin-top: 6px; }
 .fan-garden-card { min-width: 0; padding: 15px; border: 1px solid var(--garden-line); border-radius: 12px; background: #fff; }
 .fan-garden-card h2 { margin: 0 0 14px; font-size: 17px; overflow-wrap: anywhere; }
 #garden-visitors-title { margin-bottom: -1px; }
