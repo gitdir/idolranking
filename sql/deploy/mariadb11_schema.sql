@@ -644,6 +644,23 @@ CREATE TABLE `heart_histories` (
   CONSTRAINT `fk_hearts_vote_idx` FOREIGN KEY (`vote_idx`) REFERENCES `idol_votes` (`idx`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='추가 기록 방식의 하트 원장; 기존 이력 변경/삭제는 애플리케이션에서 금지';
 
+CREATE TABLE `rewarded_ad_participations` (
+  `idx` bigint unsigned NOT NULL AUTO_INCREMENT COMMENT '광고 참여 ID',
+  `member_idx` bigint unsigned NOT NULL COMMENT '보상 대상 활동 회원 ID',
+  `actor_member_idx` bigint unsigned NOT NULL COMMENT '참여를 시작한 실제 작업자 회원 ID',
+  `token_hash` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT '원본 토큰을 저장하지 않는 SHA-256 해시',
+  `expires_at` datetime(6) NOT NULL COMMENT 'UTC 기준 참여 만료 시각',
+  `used_at` datetime(6) DEFAULT NULL COMMENT 'UTC 기준 지급 또는 취소로 사용 완료한 시각',
+  `created_at` datetime(6) NOT NULL COMMENT 'UTC 기준 최초 생성 시각',
+  `updated_at` datetime(6) NOT NULL COMMENT 'UTC 기준 마지막 변경 시각',
+  PRIMARY KEY (`idx`),
+  UNIQUE KEY `uq_rewarded_ad_participations_member_idx` (`member_idx`),
+  UNIQUE KEY `uq_rewarded_ad_participations_token_hash` (`token_hash`),
+  KEY `idx_rewarded_ad_participations_actor_member_idx` (`actor_member_idx`),
+  CONSTRAINT `fk_rewarded_ad_participations_member_idx` FOREIGN KEY (`member_idx`) REFERENCES `members` (`idx`),
+  CONSTRAINT `fk_rewarded_ad_participations_actor_member_idx` FOREIGN KEY (`actor_member_idx`) REFERENCES `members` (`idx`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='회원별 단일 보상형 웹 광고 참여';
+
 CREATE TABLE `daily_check_ins` (
   `idx` bigint unsigned NOT NULL AUTO_INCREMENT,
   `member_idx` bigint unsigned NOT NULL,

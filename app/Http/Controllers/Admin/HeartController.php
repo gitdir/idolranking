@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Support\AdminActivityLogger;
 use App\Support\HeartRewardManager;
+use App\Support\RewardedAdSettings;
 use App\Support\WeeklyMission;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -54,7 +55,8 @@ class HeartController extends Controller
                 'is_enabled' => (bool) ($setting?->is_enabled ?? true),
             ]);
         });
-        return view('admin.hearts.settings', ['actions' => $actions, 'weeklySettings' => $settings]);
+        return view('admin.hearts.settings', ['actions' => $actions, 'weeklySettings' => $settings,
+            'rewardedAdPayoutsEnabled' => RewardedAdSettings::payoutsEnabled()]);
     }
 
     public function updateWeeklyMissions(Request $request)
@@ -119,6 +121,7 @@ class HeartController extends Controller
             'heart_amount' => ['required', 'integer', 'min:0', 'max:2147483647'],
             'daily_limit' => [Rule::requiredIf($definition['limit_type'] === 'daily' && !$isDailyAttendance), 'nullable', 'integer', 'min:0'],
             'is_enabled' => ['nullable', 'boolean'],
+            'payouts_enabled' => [$actionCode === 'watch_ads' ? 'nullable' : 'prohibited', 'boolean'],
         ], [
             'heart_amount.required' => '지급 하트를 입력해 주세요.',
             'heart_amount.integer' => '지급 하트는 0 이상의 정수여야 합니다.',
@@ -164,6 +167,14 @@ class HeartController extends Controller
         }
         DB::transaction(function () use ($request, $setting, $values, $actionCode, $isRangeAction): void {
             DB::table('heart_reward_settings')->where('idx', $setting->idx)->update($values);
+            if ($actionCode === 'watch_ads') {
+                // 지급 스위치는 광고 노출 스위치와 독립적으로 보관한다.
+                DB::table('site_settings')->updateOrInsert(['setting_key' => RewardedAdSettings::PAYOUTS_ENABLED], [
+                    'setting_value' => $request->boolean('payouts_enabled') ? '1' : '0',
+                    'updated_by_member_idx' => (int) $request->attributes->get('currentMember')->idx,
+                    'updated_at' => now('UTC'),
+                ]);
+            }
             $oldAmount = $isRangeAction
                 ? ($setting->min_heart_amount ?? $setting->heart_amount).'-'.($setting->max_heart_amount ?? $setting->heart_amount)
                 : (string) $setting->heart_amount;
@@ -172,7 +183,8 @@ class HeartController extends Controller
                 : (string) $values['heart_amount'];
             AdminActivityLogger::record((int) $request->attributes->get('currentMember')->idx,
                 'heart_reward_setting_updated', 'heart_reward_setting', (int) $setting->idx, null,
-                sprintf('%s: %s/%d/%d → %s/%d/%d', $actionCode, $oldAmount, $setting->daily_limit, $setting->is_enabled, $newAmount, $values['daily_limit'], $values['is_enabled']));
+                sprintf('%s: %s/%d/%d → %s/%d/%d', $actionCode, $oldAmount, $setting->daily_limit, $setting->is_enabled, $newAmount, $values['daily_limit'], $values['is_enabled'])
+                    .($actionCode === 'watch_ads' ? ', payout='.($request->boolean('payouts_enabled') ? '1' : '0') : ''));
         });
         return back()->with('admin_success', '하트 지급 설정을 저장했습니다.');
     }

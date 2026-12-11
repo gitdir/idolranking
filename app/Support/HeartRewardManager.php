@@ -163,6 +163,82 @@ final class HeartRewardManager
         return $amount;
     }
 
+    public function startRewardedAd(int $memberIdx, int $actorIdx): array
+    {
+        return DB::transaction(function () use ($memberIdx, $actorIdx): array {
+            $setting = DB::table('heart_reward_settings')->where('action_code', 'watch_ads')->lockForUpdate()->first();
+            $payoutsEnabled = RewardedAdSettings::payoutsEnabled(true);
+            $member = DB::table('members')->where('idx', $memberIdx)->where('member_level', '>', 0)
+                ->where('status', 'active')->whereNull('deleted_at')->lockForUpdate()->first(['idx']);
+            if (!$setting || !(bool) $setting->is_enabled || (int) $setting->heart_amount < 1 || !$member) {
+                return ['status' => 'unavailable'];
+            }
+            if (app()->isProduction() && $payoutsEnabled
+                && (int) $setting->daily_limit > 0) {
+                [$start, $end] = BusinessTime::day();
+                $count = DB::table('heart_histories')->where('member_idx', $memberIdx)->where('reason', 'ad_reward')
+                    ->where('created_at', '>=', $start)->where('created_at', '<', $end)->count();
+                if ($count >= (int) $setting->daily_limit) return ['status' => 'limit'];
+            }
+            $now = now('UTC');
+            $row = DB::table('rewarded_ad_participations')->where('member_idx', $memberIdx)->lockForUpdate()->first();
+            if ($row && $row->used_at === null && $row->expires_at > $now) {
+                return ['status' => 'active'];
+            }
+            $token = bin2hex(random_bytes(32));
+            $values = ['actor_member_idx' => $actorIdx, 'token_hash' => hash('sha256', $token),
+                'expires_at' => $now->copy()->addMinutes(10), 'used_at' => null, 'updated_at' => $now];
+            if ($row) {
+                DB::table('rewarded_ad_participations')->where('idx', $row->idx)->update($values);
+            } else {
+                DB::table('rewarded_ad_participations')->insert($values + ['member_idx' => $memberIdx, 'created_at' => $now]);
+            }
+            return ['status' => 'ready', 'token' => $token];
+        });
+    }
+
+    public function finishRewardedAd(int $memberIdx, int $actorIdx, string $token, bool $grant): array
+    {
+        return DB::transaction(function () use ($memberIdx, $actorIdx, $token, $grant): array {
+            // 설정 → 회원 → 참여 행 순서로 잠가 발급·취소·지급 요청을 직렬화한다.
+            $setting = DB::table('heart_reward_settings')->where('action_code', 'watch_ads')->lockForUpdate()->first();
+            $payoutsEnabled = RewardedAdSettings::payoutsEnabled(true);
+            $member = DB::table('members')->where('idx', $memberIdx)->where('member_level', '>', 0)
+                ->where('status', 'active')->whereNull('deleted_at')->lockForUpdate()->first(['idx', 'heart_balance']);
+            $row = DB::table('rewarded_ad_participations')->where('member_idx', $memberIdx)->lockForUpdate()->first();
+            $hash = hash('sha256', $token);
+            if (!$member || !$row || (int) $row->actor_member_idx !== $actorIdx
+                || !hash_equals($row->token_hash, $hash) || $row->used_at !== null
+                || $row->expires_at <= now('UTC')) {
+                return ['status' => 'invalid'];
+            }
+            if (!$grant) {
+                DB::table('rewarded_ad_participations')->where('idx', $row->idx)->update(['used_at' => now('UTC'), 'updated_at' => now('UTC')]);
+                return ['status' => 'released'];
+            }
+            if (!app()->isProduction() || !$payoutsEnabled
+                || config('services.google_ad_manager.rewarded_ad_unit') !== '/23378428901/idolranking_rewarded'
+                || !$setting || !(bool) $setting->is_enabled || (int) $setting->heart_amount < 1) {
+                return ['status' => 'unavailable'];
+            }
+            [$start, $end] = BusinessTime::day();
+            $count = DB::table('heart_histories')->where('member_idx', $memberIdx)->where('reason', 'ad_reward')
+                ->where('created_at', '>=', $start)->where('created_at', '<', $end)->count();
+            $limit = max(0, (int) $setting->daily_limit);
+            if ($limit > 0 && $count >= $limit) return ['status' => 'limit'];
+            $key = 'watch_ads:'.$hash;
+            if (DB::table('heart_histories')->where('member_idx', $memberIdx)->where('operation_key', $key)->exists()) {
+                return ['status' => 'invalid'];
+            }
+            $now = now('UTC');
+            DB::table('rewarded_ad_participations')->where('idx', $row->idx)->update(['used_at' => $now, 'updated_at' => $now]);
+            $amount = (int) $setting->heart_amount;
+            $balance = $this->recordReward($memberIdx, (int) $member->heart_balance, $amount,
+                'ad_reward', $key, ['actor_member_idx' => $actorIdx, 'memo' => 'GPT 보상 이벤트 기반 광고 참여']);
+            return ['status' => 'paid', 'amount' => $amount, 'heart_balance' => $balance, 'progress' => $count + 1, 'limit' => $limit];
+        });
+    }
+
     /** Call within a transaction with the recipient row locked and the weekly key checked. */
     public function recordWeeklyReward(object $member, int $actorIdx, string $reason, string $key, int $amount): void
     {

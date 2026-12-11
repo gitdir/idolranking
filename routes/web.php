@@ -149,6 +149,9 @@ Route::patch('/idol/{idx}/representative-image', [AdminFanPostController::class,
 Route::get('/fan-posts', PublicFanPostController::class)->name('fan-posts.index');
 Route::get('/search', SearchController::class)->name('search');
 Route::get('/get-hearts', GetHeartsController::class)->name('get-hearts');
+Route::post('/ads/rewarded/participations', [GetHeartsController::class, 'startRewardedAd'])->middleware(RequireMember::class)->name('ads.rewarded.start');
+Route::post('/ads/rewarded/rewards', [GetHeartsController::class, 'finishRewardedAd'])->middleware(RequireMember::class)->name('ads.rewarded.reward');
+Route::post('/ads/rewarded/releases', [GetHeartsController::class, 'releaseRewardedAd'])->middleware(RequireMember::class)->name('ads.rewarded.release');
 Route::get('/fan-garden', \App\Http\Controllers\FanGardenController::class)->name('fan-garden.index');
 Route::get('/fan-garden/discover/random', [\App\Http\Controllers\FanGardenController::class, 'random'])->name('fan-garden.random');
 Route::post('/fan-garden/shop/purchase', [\App\Http\Controllers\FanGardenController::class, 'purchase'])->name('fan-garden.purchase');

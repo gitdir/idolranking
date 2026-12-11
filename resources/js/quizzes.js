@@ -427,7 +427,13 @@ if (quizDetail) {
         if (nextButton) showQuestion(Number(nextButton.dataset.quizNext) + 1);
     });
 
+    if (quizDetail.dataset.quizGuest === 'true') questionForms.forEach((form) => { form.noValidate = true; });
     questionForms.forEach((form) => form.addEventListener('submit', (event) => {
+        if (quizDetail.dataset.quizGuest === 'true') {
+            event.preventDefault();
+            quizDetail.querySelector('#quiz-login-alert').showModal();
+            return;
+        }
         if (quizDetail.dataset.quizAlreadyCompleted === 'true') {
             event.preventDefault();
             quizDetail.querySelector('#quiz-already-alert').showModal();

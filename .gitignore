@@ -68,6 +68,7 @@ Thumbs.db
 !/sql/schema/001_initial_schema.sql
 !/sql/schema/partner_banners.sql
 /sql/patches/*
+!/sql/patches/20261211_003_create_rewarded_ad_participations.sql
 !/sql/patches/20261211_001_add_quiz_language_code.sql
 !/sql/patches/20261211_002_add_fan_garden_description.sql
 !/scripts/deploy/verify-fan-garden-description.php

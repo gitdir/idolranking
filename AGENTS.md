@@ -1,5 +1,7 @@
 # IdolRanking — Codex 필수 지침
 
+격리 복원용 MariaDB는 운영 DB에서 `SELECT VERSION()`으로 확인한 정확한 버전을 사용한다. `scripts/deploy/resolve-mariadb.ps1`이 `IDOLRANKING_TOOLS_DIR`(기본값: 프로젝트 드라이브의 `tools\mariadb`)에서 검증하고, 없으면 MariaDB 공식 보관소의 같은 버전 Windows ZIP을 받는다. 재사용 바이너리는 임시 복원 데이터 정리 대상이 아니다. 로컬 MySQL 설치를 변경하지 않는다.
+
 이 문서는 모든 작업에 적용한다. 관련 기능을 수정하기 **전에** 아래 문서 지도에서 해당 문서를 읽고 실제 소스·DB·운영 상태를 확인한다. 상세 정책과 이전 지침 원문은 `PROJECT_POLICIES_HISTORY.md`에 보존되어 있다. 충돌 시 이 문서의 현재 정책과 실제 구현을 우선하고, 역사적 설명을 현재 운영 사실로 단정하지 않는다.
 
 ## 문서 지도와 시작 절차

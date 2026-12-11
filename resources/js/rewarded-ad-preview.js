@@ -1,66 +1,78 @@
-const dialog = document.querySelector('#watch-ad-dialog');
 const trigger = document.querySelector('[data-watch-ad-open]');
+const alertDialog = document.querySelector('#watch-ad-alert');
 
-if (dialog && trigger) {
-    const consent = dialog.querySelector('[data-watch-ad-consent]');
-    const status = dialog.querySelector('[data-watch-ad-status]');
-    let attempt;
-    let script;
-    const diagnose = (event, details = {}) => {
-        if (dialog.hasAttribute('data-watch-ad-diagnostics')) {
-            console.info('[Rewarded ad test]', event, { adUnit: dialog.dataset.adUnit, ...details });
-        }
+if (trigger && alertDialog) {
+    let attempt = null;
+    let script = document.querySelector('script[src="https://securepubads.g.doubleclick.net/tag/js/gpt.js"]');
+    const originalLabel = trigger.textContent;
+    const alertMessage = alertDialog.querySelector('[data-watch-ad-alert-message]');
+    const post = async (url, token) => {
+        const response = await fetch(url, { method: 'POST', headers: {
+            Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': trigger.dataset.csrf,
+        }, body: JSON.stringify(token ? { token } : {}) });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.message || trigger.dataset.error);
+        return result;
+    };
+    const showAlert = (message) => {
+        alertMessage.textContent = message;
+        if (!alertDialog.open) alertDialog.showModal();
     };
 
+    const log = (event, details = {}) => {
+        console.info('[Rewarded ad test]', event, { adUnit: trigger.dataset.adUnit, ...details });
+    };
+    const notify = (outcome) => {
+        const message = trigger.dataset[outcome];
+        showAlert(message);
+    };
     const finish = (current, outcome) => {
         if (attempt !== current) return;
         attempt = null;
         clearTimeout(current.timeout);
         for (const [name, listener] of Object.entries(current.events)) {
-            current.service.removeEventListener(name, listener);
+            current.service?.removeEventListener(name, listener);
         }
-        if (current.slot) window.googletag.destroySlots([current.slot]);
-        consent.disabled = false;
+        try {
+            if (current.slot) window.googletag?.destroySlots([current.slot]);
+        } catch {
+            log('slot_cleanup_failure');
+        }
         trigger.disabled = false;
-        status.textContent = outcome ? dialog.dataset[outcome] : '';
-        diagnose(outcome ?? 'Cancelled');
-        if (!dialog.open) {
-            trigger.focus();
-            if (outcome) {
-                document.dispatchEvent(new CustomEvent('idolranking:notify', { detail: {
-                    type: outcome === 'completed' || outcome === 'closed' ? 'info' : 'error',
-                    title: dialog.querySelector('h2').textContent,
-                    message: dialog.dataset[outcome],
-                }}));
-            }
+        trigger.textContent = originalLabel;
+        if (current.token && (!current.granted || trigger.dataset.payoutsEnabled !== 'true')) {
+            post(trigger.dataset.releaseUrl, current.token).catch(() => {});
+        }
+        if (outcome) {
+            log(outcome);
+            notify(outcome);
         }
     };
 
-    trigger.addEventListener('click', () => {
-        if (attempt || dialog.open) return;
-        status.textContent = '';
-        dialog.showModal();
-        document.documentElement.classList.add('watch-ad-open');
-    });
-    dialog.querySelector('[data-watch-ad-close]').addEventListener('click', () => dialog.close());
-    dialog.addEventListener('close', () => {
-        document.documentElement.classList.remove('watch-ad-open');
-        if (attempt?.visible) return;
-        if (attempt) finish(attempt);
-        else trigger.focus();
-    });
-
-    consent.addEventListener('click', () => {
-        if (attempt || !dialog.open) return;
-        const current = { events: {}, visible: false, granted: false };
-        diagnose('Consent given; requesting GPT slot');
-        attempt = current;
-        consent.disabled = true;
+    // 버튼 클릭 자체가 사전 안내에 대한 명시적 선택이다. 브라우저 이벤트는 지급 근거로 사용하지 않는다.
+    trigger.addEventListener('click', async () => {
+        if (attempt || trigger.disabled || alertDialog.open) return;
+        if (trigger.dataset.signedIn !== 'true') {
+            showAlert(trigger.dataset.loginRequired);
+            return;
+        }
+        const current = attempt = { events: {}, visible: false, granted: false };
         trigger.disabled = true;
-        status.textContent = dialog.dataset.loading;
+        trigger.textContent = trigger.dataset.loading;
+        log('request');
+
+        try {
+            current.token = (await post(trigger.dataset.startUrl)).token;
+        } catch (error) {
+            finish(current);
+            showAlert(error.message || trigger.dataset.error);
+            return;
+        }
+        if (attempt !== current) return;
 
         const gpt = window.googletag ??= { cmd: [] };
         current.timeout = setTimeout(() => {
+            log('timeout');
             if (!gpt.apiReady && script) {
                 script.remove();
                 script = null;
@@ -71,49 +83,67 @@ if (dialog && trigger) {
         gpt.cmd.push(() => {
             if (attempt !== current) return;
             try {
-                current.slot = gpt.defineOutOfPageSlot(dialog.dataset.adUnit, gpt.enums.OutOfPageFormat.REWARDED);
-                if (!current.slot) {
-                    finish(current, 'unsupported');
-                    return;
-                }
-                diagnose('REWARDED slot initialized');
+                current.slot = gpt.defineOutOfPageSlot(trigger.dataset.adUnit, gpt.enums.OutOfPageFormat.REWARDED);
+                if (!current.slot) return finish(current, 'unsupported');
 
                 const service = current.service = gpt.pubads();
                 current.slot.addService(service);
                 current.events = {
                     rewardedSlotReady(event) {
                         if (event.slot !== current.slot || current.visible) return;
-                        diagnose('rewardedSlotReady');
+                        log('ready');
                         clearTimeout(current.timeout);
-                        current.visible = true;
-                        dialog.close();
                         try {
-                            if (!event.makeRewardedVisible()) finish(current, 'unavailable');
+                            if (!event.makeRewardedVisible()) return finish(current, 'unavailable');
+                            current.visible = true;
+                            log('displayed');
                         } catch {
                             finish(current, 'error');
                         }
                     },
                     rewardedSlotGranted(event) {
-                        // A GPT browser event changes preview feedback only.
-                        if (event.slot === current.slot && current.visible) {
-                            current.granted = true;
-                            diagnose('rewardedSlotGranted', { amount: event.payload?.amount, type: event.payload?.type });
+                        if (event.slot !== current.slot || !current.visible) return;
+                        current.granted = true;
+                        log('granted', { amount: event.payload?.amount, type: event.payload?.type });
+                        if (trigger.dataset.payoutsEnabled === 'true') {
+                            post(trigger.dataset.rewardUrl, current.token).then((result) => {
+                                document.querySelectorAll('[data-get-hearts-balance]').forEach((element) => {
+                                    element.textContent = Number(result.heart_balance).toLocaleString();
+                                });
+                                if (document.body.dataset.activityMemberIsAuthenticated === 'true') {
+                                    document.querySelectorAll('[data-member-heart-balance]').forEach((element) => {
+                                        element.textContent = Number(result.heart_balance).toLocaleString();
+                                    });
+                                }
+                                const today = document.querySelector('[data-get-hearts-today-earned]');
+                                if (today) today.textContent = `+${Number(result.today_earned).toLocaleString()}`;
+                                const progress = trigger.closest('.get-hearts-activity')?.querySelector('.get-hearts-progress');
+                                if (progress && result.limit > 0) {
+                                    progress.querySelector('strong').textContent = `${result.progress.toLocaleString()} / ${result.limit.toLocaleString()}`;
+                                    progress.querySelector('i').style.width = `${Math.min(100, result.progress / result.limit * 100)}%`;
+                                }
+                                current.rewardMessage = result.message;
+                                if (current.closed) showAlert(current.rewardMessage);
+                            }).catch((error) => {
+                                current.rewardMessage = error.message || trigger.dataset.error;
+                                if (current.closed) showAlert(current.rewardMessage);
+                            });
                         }
                     },
                     rewardedSlotClosed(event) {
                         if (event.slot !== current.slot) return;
-                        diagnose('rewardedSlotClosed', { granted: current.granted });
-                        finish(current, current.granted ? 'completed' : 'closed');
+                        log('closed', { granted: current.granted });
+                        current.closed = true;
+                        if (current.rewardMessage) showAlert(current.rewardMessage);
+                        finish(current, current.granted && trigger.dataset.payoutsEnabled === 'true' ? null : (current.granted ? 'completed' : 'closed'));
                     },
                     slotRenderEnded(event) {
                         if (event.slot !== current.slot) return;
-                        diagnose('slotRenderEnded', { isEmpty: event.isEmpty });
+                        log('slotRenderEnded', { isEmpty: event.isEmpty });
                         if (event.isEmpty) finish(current, 'unavailable');
                     },
                 };
-                for (const [name, listener] of Object.entries(current.events)) {
-                    service.addEventListener(name, listener);
-                }
+                for (const [name, listener] of Object.entries(current.events)) service.addEventListener(name, listener);
                 gpt.enableServices();
                 gpt.display(current.slot);
             } catch {
@@ -123,16 +153,17 @@ if (dialog && trigger) {
 
         if (!gpt.apiReady && !script) {
             const loader = script = document.createElement('script');
-            script.src = 'https://securepubads.g.doubleclick.net/tag/js/gpt.js';
-            script.async = true;
-            script.crossOrigin = 'anonymous';
-            script.addEventListener('error', () => {
+            loader.src = 'https://securepubads.g.doubleclick.net/tag/js/gpt.js';
+            loader.async = true;
+            loader.crossOrigin = 'anonymous';
+            loader.addEventListener('error', () => {
                 if (script !== loader) return;
+                log('script_failure');
                 loader.remove();
                 script = null;
-                if (attempt) finish(attempt, 'error');
+                finish(current, 'error');
             }, { once: true });
-            document.head.appendChild(script);
+            document.head.appendChild(loader);
         }
     });
 }

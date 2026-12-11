@@ -20,7 +20,7 @@
     };
     $registeredAt = \Illuminate\Support\Carbon::parse($quiz->created_at, 'UTC')->timezone(\App\Support\BusinessTime::ZONE);
 @endphp
-<section class="quiz-page quiz-detail-page" data-quiz-detail data-quiz-already-completed="{{ $state === 'already_completed' ? 'true' : 'false' }}">
+<section class="quiz-page quiz-detail-page" data-quiz-detail data-quiz-guest="{{ request()->attributes->get('currentMember') === null ? 'true' : 'false' }}" data-quiz-already-completed="{{ $state === 'already_completed' ? 'true' : 'false' }}">
     <header class="quiz-list-hero quiz-detail-hero" aria-labelledby="quiz-detail-hero-title">
         <div class="quiz-list-hero-copy">
             <h1 id="quiz-detail-hero-title">{{ __('quiz.list_hero_title') }}</h1>
@@ -132,9 +132,6 @@
                     </div>
                 </section>
             @else
-                @if(!$member && !$randomDummyMode)<p class="quiz-status-note">{{ __('quiz.sign_in_to_play') }}</p>
-                @endif
-
                 @foreach($questions as $question)
                     <article class="quiz-question-card" data-quiz-question="{{ $question->question_order }}" @if((int) $question->question_order !== 1) hidden @endif>
                         <div class="quiz-question-heading" style="margin-bottom: 16px">
@@ -212,6 +209,11 @@
     <x-confirmation-dialog id="quiz-already-alert" title-id="quiz-already-alert-title" description-id="quiz-already-alert-message">
         <h2 id="quiz-already-alert-title">{{ __('fan_garden.alert_title') }}</h2>
         <p id="quiz-already-alert-message">{{ __('quiz.already_participated') }}</p>
+        <form method="dialog" class="drawer-logout-actions"><button type="submit">{{ __('ui.close') }}</button></form>
+    </x-confirmation-dialog>
+    <x-confirmation-dialog id="quiz-login-alert" title-id="quiz-login-alert-title" description-id="quiz-login-alert-message">
+        <h2 id="quiz-login-alert-title">{{ __('fan_garden.alert_title') }}</h2>
+        <p id="quiz-login-alert-message">{{ __('rewarded_ad.login_required') }}</p>
         <form method="dialog" class="drawer-logout-actions"><button type="submit">{{ __('ui.close') }}</button></form>
     </x-confirmation-dialog>
     @if(session('quiz_already_participated_redirect'))<script>document.addEventListener('DOMContentLoaded', () => { const dialog = document.getElementById('quiz-already-alert'); dialog.addEventListener('close', () => { window.location.href = @json(route('quizzes.index')); }, { once: true }); dialog.showModal(); });</script>@endif

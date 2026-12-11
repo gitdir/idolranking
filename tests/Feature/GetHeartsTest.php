@@ -18,7 +18,9 @@ class GetHeartsTest extends TestCase
         DB::statement('CREATE TABLE fan_posts (idx INTEGER PRIMARY KEY, fan_post_code TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT (\'Fp\' || hex(randomblob(5))), member_idx INTEGER, idol_idx INTEGER, status TEXT, deleted_at TEXT)');
         DB::statement('CREATE TABLE fan_post_likes (fan_post_idx INTEGER, member_idx INTEGER)');
         DB::statement('CREATE TABLE heart_reward_settings (idx INTEGER PRIMARY KEY AUTOINCREMENT, action_code TEXT UNIQUE, heart_amount INTEGER, min_heart_amount INTEGER NULL, max_heart_amount INTEGER NULL, daily_limit INTEGER DEFAULT 0, is_enabled INTEGER DEFAULT 1, created_at TEXT, updated_at TEXT)');
+        DB::statement('CREATE TABLE site_settings (setting_key TEXT PRIMARY KEY, setting_value TEXT NOT NULL, updated_by_member_idx INTEGER, updated_at TEXT)');
         DB::statement('CREATE TABLE heart_histories (idx INTEGER PRIMARY KEY AUTOINCREMENT, member_idx INTEGER, amount INTEGER, balance_after INTEGER, reason TEXT, vote_idx INTEGER, comment_idx INTEGER, reversal_of_history_idx INTEGER, operation_key TEXT, actor_member_idx INTEGER, memo TEXT, created_at TEXT, UNIQUE (member_idx, operation_key))');
+        DB::statement('CREATE TABLE rewarded_ad_participations (idx INTEGER PRIMARY KEY AUTOINCREMENT, member_idx INTEGER NOT NULL UNIQUE, actor_member_idx INTEGER NOT NULL, token_hash TEXT NOT NULL UNIQUE, expires_at TEXT NOT NULL, used_at TEXT, created_at TEXT, updated_at TEXT)');
         DB::statement('CREATE TABLE daily_check_ins (idx INTEGER PRIMARY KEY AUTOINCREMENT, member_idx INTEGER NOT NULL, actor_member_idx INTEGER NOT NULL, language_code TEXT, content TEXT NOT NULL, awarded_hearts INTEGER NOT NULL, check_in_date TEXT NOT NULL, created_at TEXT, updated_at TEXT, deleted_at TEXT, UNIQUE (member_idx, check_in_date))');
         DB::statement('CREATE TABLE admin_activity_logs (idx INTEGER PRIMARY KEY AUTOINCREMENT, actor_member_idx INTEGER, action TEXT, target_type TEXT, target_idx INTEGER, reason TEXT, summary TEXT, created_at TEXT)');
         DB::statement('CREATE TABLE partner_banners (idx INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, image_path TEXT, target_url TEXT, heart_reward INTEGER DEFAULT 10, reward_enabled INTEGER DEFAULT 0, is_active INTEGER DEFAULT 1, display_order INTEGER DEFAULT 0, starts_at TEXT, ends_at TEXT, created_at TEXT, updated_at TEXT)');
@@ -54,6 +56,12 @@ class GetHeartsTest extends TestCase
                 'min_heart_amount' => null, 'max_heart_amount' => null, 'daily_limit' => 0, 'is_enabled' => 1,
             ]);
         }
+    }
+
+    private function setRewardedAdPayouts(bool $enabled): void
+    {
+        DB::table('site_settings')->updateOrInsert(['setting_key' => \App\Support\RewardedAdSettings::PAYOUTS_ENABLED],
+            ['setting_value' => $enabled ? '1' : '0', 'updated_at' => now('UTC')]);
     }
 
     public function test_quiz_reward_cards_use_separate_settings_history_and_routes(): void
@@ -522,18 +530,32 @@ class GetHeartsTest extends TestCase
             ['member_idx' => 7, 'amount' => 50, 'reason' => 'ad_reward', 'created_at' => '2026-11-30 14:59:59'],
             ['member_idx' => 7, 'amount' => 50, 'reason' => 'ad_reward', 'created_at' => '2026-11-30 15:00:00'],
         ]);
-        $this->get('/get-hearts')->assertOk()->assertDontSee('data-watch-ad-open', false);
+        $this->get('/get-hearts')->assertOk()
+            ->assertSee('data-watch-ad-open', false)
+            ->assertSee('data-signed-in="false"', false)
+            ->assertSee('data-login-required="'.__('rewarded_ad.login_required').'"', false);
         $this->withSession(['member_idx' => 7])->get('/get-hearts')->assertOk()
             ->assertSee('data-watch-ad-open', false)
+            ->assertSee('data-signed-in="true"', false)
             ->assertSee('data-ad-unit="/22639388115/rewarded_web_example"', false)
             ->assertDontSee('/23378428901/configured_live_unit')
             ->assertSee('1 / 10');
+        DB::table('members')->insert([
+            ['idx' => 8, 'member_code' => 'AdAdmin00008', 'email' => 'admin@example.test', 'nickname' => 'Preview Admin', 'member_level' => 10, 'is_dummy' => 0],
+            ['idx' => 9, 'member_code' => 'AdDummy00009', 'email' => 'dummy@example.test', 'nickname' => 'Preview Dummy', 'member_level' => 1, 'is_dummy' => 1],
+        ]);
+        foreach ([8, 9] as $memberIdx) {
+            $this->withSession(['member_idx' => $memberIdx])->get('/get-hearts')->assertOk()
+                ->assertSee('data-watch-ad-open', false)->assertSee('data-signed-in="true"', false);
+        }
+        $this->withSession(['member_idx' => 8, \App\Http\Middleware\ResolveActivityMember::SESSION_KEY => 9])
+            ->get('/get-hearts')->assertOk()->assertSee('data-watch-ad-open', false);
 
         DB::table('heart_reward_settings')->where('action_code', 'watch_ads')->update(['daily_limit' => 1]);
-        $this->get('/get-hearts')->assertOk()->assertDontSee('data-watch-ad-open', false);
+        $this->get('/get-hearts')->assertOk()->assertSee('data-watch-ad-open', false);
         DB::table('heart_reward_settings')->where('action_code', 'watch_ads')->update(['heart_amount' => 75, 'daily_limit' => 0]);
         $this->get('/get-hearts')->assertOk()->assertSee('data-watch-ad-open', false)
-            ->assertSee('75 '. __('ui.balance_hearts'));
+            ->assertSee('+75')->assertSee(__('rewarded_ad.conditions'));
 
         DB::table('heart_reward_settings')->where('action_code', 'watch_ads')->update(['is_enabled' => 0]);
         $this->get('/get-hearts')->assertOk()->assertDontSee('data-watch-ad-open', false);
@@ -546,7 +568,7 @@ class GetHeartsTest extends TestCase
         $this->assertDatabaseCount('heart_histories', 2);
     }
 
-    public function test_production_rewarded_ad_test_requires_flag_and_an_authenticated_admin(): void
+    public function test_production_rewarded_ad_test_requires_flag_but_not_a_member_type(): void
     {
         $this->database();
         $this->app->instance('env', 'production');
@@ -565,9 +587,12 @@ class GetHeartsTest extends TestCase
         $this->withSession(['member_idx' => 7])->get('/get-hearts')->assertOk()->assertDontSee($unit);
 
         config(['services.google_ad_manager.rewarded_production_test' => true]);
-        foreach ([null, 8, 9] as $memberIdx) {
+        DB::table('heart_reward_settings')->where('action_code', 'watch_ads')->update(['is_enabled' => 1]);
+        foreach ([null, 8, 9, 7] as $memberIdx) {
             $this->withSession(['member_idx' => $memberIdx])->get('/get-hearts')->assertOk()
-                ->assertDontSee('data-watch-ad-open', false)->assertDontSee($unit);
+                ->assertSee('data-watch-ad-open', false)
+                ->assertSee('data-ad-unit="'.$unit.'"', false)
+                ->assertSee('data-signed-in="'.($memberIdx === null ? 'false' : 'true').'"', false);
         }
 
         $this->withSession(['member_idx' => 7, \App\Http\Middleware\ResolveActivityMember::SESSION_KEY => 9])
@@ -575,9 +600,15 @@ class GetHeartsTest extends TestCase
             ->assertSee('data-watch-ad-open', false)
             ->assertSee('data-ad-unit="'.$unit.'"', false)
             ->assertSee('data-watch-ad-diagnostics', false)
-            ->assertSee('data-watch-ad-consent', false)
+            ->assertSee(__('rewarded_ad.conditions'))
+            ->assertSee('id="watch-ad-alert"', false)
+            ->assertDontSee('id="watch-ad-dialog"', false)
             ->assertDontSee('securepubads.g.doubleclick.net/tag/js/gpt.js')
             ->assertDontSee('/22639388115/rewarded_web_example');
+
+        $this->withSession(['member_idx' => 8, 'impersonator_member_idx' => 7, 'impersonated_member_idx' => 8])
+            ->get('/get-hearts')->assertOk()->assertSee('data-watch-ad-open', false)
+            ->assertSee('data-signed-in="true"', false);
 
         $this->assertSame(0, app(HeartRewardManager::class)->award(8, 'watch_ads', 'watch_ads:production-test'));
         $this->assertDatabaseCount('heart_histories', 0);
@@ -597,6 +628,173 @@ class GetHeartsTest extends TestCase
 
         $this->assertSame(0, DB::table('heart_histories')->count());
         $this->assertSame(0, (int) DB::table('members')->whereIn('idx', [7, 8])->sum('heart_balance'));
+    }
+
+    public function test_rewarded_ad_token_pays_once_with_kst_limit_and_reuse(): void
+    {
+        $this->database();
+        $this->withSession(['_token' => 'rewarded-ad-test-csrf'])->withHeader('X-CSRF-TOKEN', 'rewarded-ad-test-csrf');
+        $this->app->instance('env', 'production');
+        $this->setRewardedAdPayouts(true);
+        config(['services.google_ad_manager.rewarded_ad_unit' => '/23378428901/idolranking_rewarded']);
+        DB::table('members')->insert(['idx' => 7, 'member_code' => 'Rewarded0007', 'email' => 'rewarded@example.test',
+            'nickname' => 'rewarded', 'heart_balance' => 0, 'member_level' => 1, 'status' => 'active']);
+        DB::table('heart_reward_settings')->where('action_code', 'watch_ads')->update(['daily_limit' => 2]);
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-10 15:00:01 UTC'));
+        $token = $this->withSession(['member_idx' => 7])->postJson('/ads/rewarded/participations')->assertOk()->json('token');
+        $this->assertSame(hash('sha256', $token), DB::table('rewarded_ad_participations')->value('token_hash'));
+        $this->assertDatabaseMissing('rewarded_ad_participations', ['token_hash' => $token]);
+        $this->postJson('/ads/rewarded/participations')->assertStatus(409);
+        $this->assertSame(hash('sha256', $token), DB::table('rewarded_ad_participations')->value('token_hash'));
+        $this->postJson('/ads/rewarded/rewards', ['token' => $token])->assertOk()
+            ->assertJsonPath('amount', 50)->assertJsonPath('heart_balance', 50)->assertJsonPath('progress', 1);
+        $this->postJson('/ads/rewarded/rewards', ['token' => $token])->assertStatus(409);
+        $this->assertDatabaseHas('heart_histories', ['member_idx' => 7, 'actor_member_idx' => 7,
+            'reason' => 'ad_reward', 'amount' => 50, 'operation_key' => 'watch_ads:'.hash('sha256', $token)]);
+        $this->assertSame(1, DB::table('heart_histories')->count());
+        $next = $this->postJson('/ads/rewarded/participations')->assertOk()->json('token');
+        DB::table('heart_reward_settings')->where('action_code', 'watch_ads')->update(['daily_limit' => 1]);
+        $this->postJson('/ads/rewarded/participations')->assertStatus(409)
+            ->assertJsonPath('message', __('rewarded_ad.limit'));
+        $this->postJson('/ads/rewarded/rewards', ['token' => $next])->assertStatus(409)
+            ->assertJsonPath('message', __('rewarded_ad.limit'));
+        $this->assertSame(50, (int) DB::table('members')->where('idx', 7)->value('heart_balance'));
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-11 15:00:01 UTC'));
+        $this->postJson('/ads/rewarded/rewards', ['token' => $next])->assertStatus(409);
+    }
+
+    public function test_rewarded_ad_release_expiry_identity_and_payout_switch(): void
+    {
+        $this->database();
+        $this->withSession(['_token' => 'rewarded-ad-test-csrf'])->withHeader('X-CSRF-TOKEN', 'rewarded-ad-test-csrf');
+        $this->app->instance('env', 'production');
+        $this->setRewardedAdPayouts(true);
+        config(['services.google_ad_manager.rewarded_ad_unit' => '/23378428901/idolranking_rewarded']);
+        DB::table('members')->insert([
+            ['idx' => 7, 'member_code' => 'Rewarded0007', 'email' => 'seven@example.test', 'nickname' => 'seven', 'member_level' => 1, 'status' => 'active'],
+            ['idx' => 8, 'member_code' => 'Rewarded0008', 'email' => 'eight@example.test', 'nickname' => 'eight', 'member_level' => 10, 'status' => 'active'],
+        ]);
+        $token = $this->withSession(['member_idx' => 7])->postJson('/ads/rewarded/participations')->assertOk()->json('token');
+        $this->withSession(['member_idx' => 8])->postJson('/ads/rewarded/rewards', ['token' => $token])->assertStatus(409);
+        $this->withSession(['member_idx' => 7])->postJson('/ads/rewarded/releases', ['token' => $token])->assertOk()->assertJsonPath('released', true);
+        $this->postJson('/ads/rewarded/rewards', ['token' => $token])->assertStatus(409);
+        $next = $this->postJson('/ads/rewarded/participations')->assertOk()->json('token');
+        $this->setRewardedAdPayouts(false);
+        $this->postJson('/ads/rewarded/rewards', ['token' => $next])->assertStatus(409);
+        $this->setRewardedAdPayouts(true);
+        DB::table('rewarded_ad_participations')->where('member_idx', 7)->update(['expires_at' => now('UTC')->subSecond()]);
+        $this->postJson('/ads/rewarded/rewards', ['token' => $next])->assertStatus(409);
+        $this->assertDatabaseCount('heart_histories', 0);
+        $this->assertSame(0, (int) DB::table('members')->where('idx', 7)->value('heart_balance'));
+    }
+
+    public function test_rewarded_ad_keeps_activity_member_and_actor_for_all_account_modes(): void
+    {
+        $this->database();
+        $this->withSession(['_token' => 'rewarded-ad-test-csrf'])->withHeader('X-CSRF-TOKEN', 'rewarded-ad-test-csrf');
+        $this->app->instance('env', 'production');
+        $this->setRewardedAdPayouts(true);
+        config(['services.google_ad_manager.rewarded_ad_unit' => '/23378428901/idolranking_rewarded']);
+        DB::table('members')->insert([
+            ['idx' => 21, 'member_code' => 'AdNormal0021', 'email' => 'normal@example.test', 'nickname' => 'normal', 'member_level' => 1, 'is_dummy' => 0],
+            ['idx' => 22, 'member_code' => 'AdDummy00022', 'email' => 'dummy@example.test', 'nickname' => 'dummy', 'member_level' => 1, 'is_dummy' => 1],
+            ['idx' => 23, 'member_code' => 'AdAdmin00023', 'email' => 'admin@example.test', 'nickname' => 'admin', 'member_level' => 10, 'is_dummy' => 0],
+            ['idx' => 24, 'member_code' => 'AdImperson24', 'email' => 'imperson@example.test', 'nickname' => 'imperson', 'member_level' => 1, 'is_dummy' => 0],
+        ]);
+        $cases = [
+            [['member_idx' => 21], 21, 21],
+            [['member_idx' => 22], 22, 22],
+            [['member_idx' => 23, \App\Http\Middleware\ResolveActivityMember::MODE_ENABLED_SESSION_KEY => false,
+                \App\Http\Middleware\ResolveActivityMember::MODE_ACTOR_SESSION_KEY => 23], 23, 23],
+            [['member_idx' => 23, \App\Http\Middleware\ResolveActivityMember::SESSION_KEY => 22,
+                \App\Http\Middleware\ResolveActivityMember::MODE_ENABLED_SESSION_KEY => true,
+                \App\Http\Middleware\ResolveActivityMember::MODE_ACTOR_SESSION_KEY => 23], 22, 23],
+            [['member_idx' => 24, 'impersonator_member_idx' => 23, 'impersonated_member_idx' => 24], 24, 23],
+        ];
+        foreach ($cases as [$session, $recipient, $actor]) {
+            $token = $this->withSession($session)->postJson('/ads/rewarded/participations')->assertOk()->json('token');
+            $this->postJson('/ads/rewarded/rewards', ['token' => $token])->assertOk();
+            $this->assertDatabaseHas('heart_histories', ['member_idx' => $recipient, 'actor_member_idx' => $actor,
+                'operation_key' => 'watch_ads:'.hash('sha256', $token)]);
+        }
+    }
+
+    public function test_rewarded_ad_history_failure_rolls_back_token_and_balance(): void
+    {
+        $this->database();
+        $this->app->instance('env', 'production');
+        $this->setRewardedAdPayouts(true);
+        config(['services.google_ad_manager.rewarded_ad_unit' => '/23378428901/idolranking_rewarded']);
+        DB::table('members')->insert(['idx' => 31, 'member_code' => 'AdRollback31', 'email' => 'rollback@example.test',
+            'nickname' => 'rollback', 'heart_balance' => 5, 'member_level' => 1, 'status' => 'active']);
+        $manager = app(HeartRewardManager::class);
+        $token = $manager->startRewardedAd(31, 31)['token'];
+        DB::statement("CREATE TRIGGER reject_ad_history BEFORE INSERT ON heart_histories WHEN NEW.reason = 'ad_reward' BEGIN SELECT RAISE(ABORT, 'test rollback'); END");
+        try {
+            $manager->finishRewardedAd(31, 31, $token, true);
+            $this->fail('Expected the history write to fail.');
+        } catch (\Illuminate\Database\QueryException) {
+            $this->assertNull(DB::table('rewarded_ad_participations')->where('member_idx', 31)->value('used_at'));
+            $this->assertSame(5, (int) DB::table('members')->where('idx', 31)->value('heart_balance'));
+            $this->assertDatabaseCount('heart_histories', 0);
+        }
+    }
+
+    public function test_sample_ad_token_never_pays_real_hearts(): void
+    {
+        $this->database();
+        config(['services.google_ad_manager.rewarded_preview' => true]);
+        $this->setRewardedAdPayouts(true);
+        DB::table('members')->insert(['idx' => 41, 'member_code' => 'AdSample0041', 'email' => 'sample@example.test',
+            'nickname' => 'sample', 'heart_balance' => 0, 'member_level' => 1, 'status' => 'active']);
+        $token = $this->withSession(['member_idx' => 41])->postJson('/ads/rewarded/participations')->assertOk()->json('token');
+        $this->postJson('/ads/rewarded/rewards', ['token' => $token])->assertStatus(409);
+        $this->assertDatabaseCount('heart_histories', 0);
+        $this->assertSame(0, (int) DB::table('members')->where('idx', 41)->value('heart_balance'));
+    }
+
+    public function test_rewarded_ad_start_is_rate_limited_on_the_server(): void
+    {
+        $this->database();
+        config(['services.google_ad_manager.rewarded_preview' => true]);
+        DB::table('members')->insert(['idx' => 51, 'member_code' => 'AdRate000051', 'email' => 'rate@example.test',
+            'nickname' => 'rate', 'heart_balance' => 0, 'member_level' => 1, 'status' => 'active']);
+        $this->withSession(['member_idx' => 51])->postJson('/ads/rewarded/participations')->assertOk();
+        for ($attempt = 0; $attempt < 9; $attempt++) {
+            $this->postJson('/ads/rewarded/participations')->assertStatus(409);
+        }
+        $this->postJson('/ads/rewarded/participations')->assertStatus(429);
+        $this->assertDatabaseCount('rewarded_ad_participations', 1);
+    }
+
+    public function test_admin_watch_ads_payout_switch_applies_immediately_to_start_and_reward(): void
+    {
+        $this->database();
+        $this->withSession(['_token' => 'rewarded-ad-test-csrf'])->withHeader('X-CSRF-TOKEN', 'rewarded-ad-test-csrf');
+        $this->app->instance('env', 'production');
+        config(['services.google_ad_manager.rewarded_ad_unit' => '/23378428901/idolranking_rewarded']);
+        DB::table('members')->insert([
+            ['idx' => 61, 'member_code' => 'AdAdmin00061', 'email' => 'admin61@example.test', 'nickname' => 'admin61', 'member_level' => 10, 'is_dummy' => 0],
+            ['idx' => 62, 'member_code' => 'AdMember0062', 'email' => 'member62@example.test', 'nickname' => 'member62', 'member_level' => 1, 'is_dummy' => 0],
+        ]);
+        $this->assertFalse(\App\Support\RewardedAdSettings::payoutsEnabled());
+        $this->withSession(['member_idx' => 61])->get('/admin/hearts/settings')->assertOk()->assertSee('실제 하트 지급');
+        $url = '/admin/hearts/settings/watch_ads';
+        $this->put($url, ['heart_amount' => 75, 'daily_limit' => 2, 'is_enabled' => 1, 'payouts_enabled' => 1])->assertRedirect();
+        $this->assertTrue(\App\Support\RewardedAdSettings::payoutsEnabled());
+        $token = $this->withSession(['member_idx' => 62])->postJson('/ads/rewarded/participations')->assertOk()->json('token');
+        $this->withSession(['member_idx' => 61])->put($url, ['heart_amount' => 75, 'daily_limit' => 2, 'is_enabled' => 1])->assertRedirect();
+        $this->assertFalse(\App\Support\RewardedAdSettings::payoutsEnabled());
+        $this->withSession(['member_idx' => 62])->postJson('/ads/rewarded/rewards', ['token' => $token])->assertStatus(409);
+        $this->assertDatabaseCount('heart_histories', 0);
+        $this->withSession(['member_idx' => 61])->put($url, ['heart_amount' => 75, 'daily_limit' => 2, 'is_enabled' => 1, 'payouts_enabled' => 1])->assertRedirect();
+        $this->withSession(['member_idx' => 62])->postJson('/ads/rewarded/rewards', ['token' => $token])->assertOk()
+            ->assertJsonPath('amount', 75);
+        $next = $this->postJson('/ads/rewarded/participations')->assertOk()->json('token');
+        $this->withSession(['member_idx' => 61])->put($url, ['heart_amount' => 75, 'daily_limit' => 2, 'payouts_enabled' => 1])->assertRedirect();
+        $this->withSession(['member_idx' => 62])->postJson('/ads/rewarded/rewards', ['token' => $next])->assertStatus(409);
+        $this->postJson('/ads/rewarded/participations')->assertStatus(409);
+        $this->assertDatabaseCount('heart_histories', 1);
     }
 
     public function test_admin_checking_in_as_a_dummy_keeps_member_and_actor_attribution_separate(): void

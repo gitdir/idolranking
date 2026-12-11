@@ -240,3 +240,8 @@ Patch "20261205_005_add_idol_sns_account_metadata.sql" adds nullable idol SNS ac
 - `20261210_002_add_fan_garden_welcome_auto_placements.sql`: records successful one-time automatic Welcome Item placement per garden and item. Apply after `20261210_001` with the existing patch runner before using the updated application code.
 
 `20261210_003_add_fan_garden_placement_scale.sql` adds `fan_garden_placements.scale` with default 1.000. Existing placements keep their size. Apply before the resize code; placeable items accept 0.500?2.000 and flowers remain at 1.000.
+
+
+## 보상형 웹 광고 참여 (2026-12-11)
+
+`20261211_003_create_rewarded_ad_participations.sql`은 회원별 단일 참여 행을 추가한다. 기존 회원·Heart 이력은 변경하지 않는다. 기존 DB에는 패치 이력과 체크섬을 확인한 뒤 기존 잠금 절차로 한 번만 적용한다. 토큰 원문은 DB에 저장하지 않고 SHA-256 해시만 저장한다. 운영 지급 스위치는 기존 `site_settings`에 저장하며 행이 없으면 기본적으로 꺼져 있다. 관리자 `/admin/hearts/settings/watch_ads`에서 변경한다.

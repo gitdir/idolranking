@@ -670,7 +670,7 @@ class QuizController extends Controller
         if ($state === 'already_completed' && ($request->query->has('request_key') || $request->query->has('owner_retry_token') || $request->query->has('result') || $request->query->has('retry'))) {
             session()->flash('quiz_already_participated_redirect', true);
         }
-        $canParticipate = ($randomDummyMode && (int) ($actor?->member_level ?? 0) === 10)
+        $canParticipate = $member === null || ($randomDummyMode && (int) ($actor?->member_level ?? 0) === 10)
             || ($member !== null && (
             (int) $member->member_level === 1
             || $isOwner

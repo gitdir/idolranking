@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Support\HeartRewardManager;
+use App\Support\RewardedAdSettings;
 use App\Support\AttendanceMission;
 use App\Support\BusinessTime;
 use App\Support\Countries;
@@ -20,13 +21,12 @@ class GetHeartsController extends Controller
     public function __invoke(Request $request)
     {
         $member = $request->attributes->get('activityMember');
-        $actor = $request->attributes->get('currentMember');
-        $watchAdPreview = app()->environment(['local', 'testing']) && config('services.google_ad_manager.rewarded_preview')
-            && $actor !== null && $member !== null && (int) $actor->idx === (int) $member->idx
-            && (int) $actor->member_level === 1 && (int) $actor->is_dummy === 0;
+        $watchAdPreview = app()->environment(['local', 'testing']) && config('services.google_ad_manager.rewarded_preview');
         $productionAdUnit = config('services.google_ad_manager.rewarded_ad_unit');
-        $watchAdAdminTest = app()->isProduction() && config('services.google_ad_manager.rewarded_production_test')
-            && filled($productionAdUnit) && $actor !== null && (int) $actor->member_level === 10 && (int) $actor->is_dummy === 0;
+        $watchAdProductionTest = app()->isProduction() && config('services.google_ad_manager.rewarded_production_test')
+            && filled($productionAdUnit);
+        $watchAdPayoutsEnabled = app()->isProduction() && RewardedAdSettings::payoutsEnabled()
+            && $productionAdUnit === '/23378428901/idolranking_rewarded';
         $definitions = [
             'daily_attendance' => ['name' => __('attendance_mission.tab'), 'description' => __('attendance_mission.description'), 'icon' => 'calendar'],
             'watch_ads' => ['name' => __('ui.activity_watch_ads'), 'description' => __('ui.activity_watch_ads_desc'), 'icon' => 'play'],
@@ -73,7 +73,7 @@ class GetHeartsController extends Controller
                 ->count());
         }
 
-        $activities = collect($definitions)->map(function (array $display, string $code) use ($settings, $todayCounts, $member, $watchAdPreview, $watchAdAdminTest) {
+        $activities = collect($definitions)->map(function (array $display, string $code) use ($settings, $todayCounts, $member, $watchAdPreview, $watchAdProductionTest, $watchAdPayoutsEnabled) {
             $definition = HeartRewardManager::ACTIONS[$code];
             $setting = $settings->get($code);
             $limit = $code === 'daily_attendance' ? 1
@@ -87,7 +87,7 @@ class GetHeartsController extends Controller
                 'max_heart_amount' => max(0, (int) ($setting?->max_heart_amount ?? $setting?->heart_amount ?? 0)),
                 'daily_limit' => $limit,
                 'is_enabled' => $code === 'watch_ads'
-                    ? $watchAdAdminTest || ($watchAdPreview && (bool) ($setting?->is_enabled ?? false) && (int) $setting->heart_amount > 0)
+                    ? ($watchAdProductionTest || $watchAdPayoutsEnabled || $watchAdPreview) && (bool) ($setting?->is_enabled ?? false) && (int) $setting->heart_amount > 0
                     : (bool) ($setting?->is_enabled ?? false),
                 'progress' => $progress,
                 'progress_percent' => $limit > 0 && $progress !== null ? min(100, $progress / $limit * 100) : 0,
@@ -199,8 +199,9 @@ class GetHeartsController extends Controller
             'member' => $member,
             'todayEarned' => $todayEarned,
             'activities' => $activities,
-            'watchAdAdminTest' => $watchAdAdminTest,
-            'watchAdUnit' => $watchAdAdminTest ? $productionAdUnit : config('services.google_ad_manager.rewarded_preview_unit'),
+            'watchAdProductionTest' => $watchAdProductionTest,
+            'watchAdPayoutsEnabled' => $watchAdPayoutsEnabled,
+            'watchAdUnit' => ($watchAdProductionTest || $watchAdPayoutsEnabled) ? $productionAdUnit : config('services.google_ad_manager.rewarded_preview_unit'),
             'partnerBanners' => $partnerBanners,
             'seo' => [
                 'title' => 'Get Hearts | IdolRanking',
@@ -424,6 +425,56 @@ class GetHeartsController extends Controller
                 'completed_today' => true,
             ],
         ], $alreadyClaimed ? 409 : 200);
+    }
+
+    public function startRewardedAd(Request $request, HeartRewardManager $heartRewards)
+    {
+        $member = $request->attributes->get('activityMember');
+        $actor = $request->attributes->get('activityActor');
+        $key = 'rewarded-ad-start:'.$member->idx;
+        if (RateLimiter::tooManyAttempts($key, 10)) return response()->json(['message' => __('rewarded_ad.rate_limited')], 429);
+        RateLimiter::hit($key, 60);
+        if (!$this->rewardedAdAvailable()) return response()->json(['message' => __('rewarded_ad.unavailable')], 409);
+        $result = $heartRewards->startRewardedAd((int) $member->idx, (int) $actor->idx);
+        if ($result['status'] !== 'ready') return response()->json(['message' => __('rewarded_ad.'.$result['status'])], 409);
+        return response()->json(['token' => $result['token']]);
+    }
+
+    public function finishRewardedAd(Request $request, HeartRewardManager $heartRewards)
+    {
+        $request->validate(['token' => ['required', 'string', 'regex:/\A[a-f0-9]{64}\z/']]);
+        $member = $request->attributes->get('activityMember');
+        $actor = $request->attributes->get('activityActor');
+        $key = 'rewarded-ad-finish:'.$member->idx;
+        if (RateLimiter::tooManyAttempts($key, 20)) return response()->json(['message' => __('rewarded_ad.rate_limited')], 429);
+        RateLimiter::hit($key, 60);
+        $result = $heartRewards->finishRewardedAd((int) $member->idx, (int) $actor->idx, $request->input('token'), true);
+        if ($result['status'] !== 'paid') return response()->json(['message' => __('rewarded_ad.'.$result['status'])], 409);
+        [$start, $end] = BusinessTime::day();
+        $todayEarned = (int) DB::table('heart_histories')->where('member_idx', $member->idx)
+            ->where('amount', '>', 0)->where('created_at', '>=', $start)->where('created_at', '<', $end)->sum('amount');
+        return response()->json(['message' => __('rewarded_ad.received', ['amount' => number_format($result['amount'])]),
+            'amount' => $result['amount'], 'heart_balance' => $result['heart_balance'], 'today_earned' => $todayEarned,
+            'progress' => $result['progress'], 'limit' => $result['limit']]);
+    }
+
+    public function releaseRewardedAd(Request $request, HeartRewardManager $heartRewards)
+    {
+        $request->validate(['token' => ['required', 'string', 'regex:/\A[a-f0-9]{64}\z/']]);
+        $member = $request->attributes->get('activityMember');
+        $actor = $request->attributes->get('activityActor');
+        $key = 'rewarded-ad-release:'.$member->idx;
+        if (RateLimiter::tooManyAttempts($key, 20)) return response()->json(['message' => __('rewarded_ad.rate_limited')], 429);
+        RateLimiter::hit($key, 60);
+        $result = $heartRewards->finishRewardedAd((int) $member->idx, (int) $actor->idx, $request->input('token'), false);
+        return response()->json(['released' => $result['status'] === 'released']);
+    }
+
+    private function rewardedAdAvailable(): bool
+    {
+        return (app()->environment(['local', 'testing']) && config('services.google_ad_manager.rewarded_preview'))
+            || (app()->isProduction() && config('services.google_ad_manager.rewarded_ad_unit') === '/23378428901/idolranking_rewarded'
+                && (config('services.google_ad_manager.rewarded_production_test') || RewardedAdSettings::payoutsEnabled()));
     }
 
     public function clickPartnerBanner(Request $request, int $idx)

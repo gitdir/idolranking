@@ -1,10 +1,10 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)][string]$Backup,
-    [Parameter(Mandatory = $true)][string]$MariaDbBin,
+    [string]$MariaDbBin,
     [Parameter(Mandatory = $true)][int]$ExpectedTables,
     [int]$ExpectedAddedTables = 0,
-    [string]$ExpectedVersion = '11.8.9',
+    [Parameter(Mandatory = $true)][string]$ExpectedVersion,
     [Parameter(Mandatory = $true)][string]$AppRoot,
     [ValidatePattern('^\d{8}_\d{3}_[a-z0-9_]+\.sql$')][string[]]$PatchName = @('20261202_003_manage_fan_garden_growth_settings.sql'),
     [ValidatePattern('^\d{8}_\d{3}_[a-z0-9_]+\.sql$')][string]$AfterPatchName,
@@ -32,7 +32,7 @@ $project = (Resolve-Path -LiteralPath $AppRoot).Path
 if (Test-Path -LiteralPath (Join-Path $project 'bootstrap/cache/config.php')) {
     throw 'Clear the local Laravel configuration cache before rehearsing.'
 }
-$bin = (Resolve-Path $MariaDbBin).Path
+$bin = & (Join-Path $PSScriptRoot 'resolve-mariadb.ps1') -Version $ExpectedVersion -MariaDbBin $MariaDbBin
 $instance = Join-Path $parent ('restore-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $instance | Out-Null
 $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)

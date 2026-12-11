@@ -87,6 +87,7 @@ class QuizFeatureTest extends TestCase
         DB::statement('CREATE TABLE fan_posts (idx INTEGER PRIMARY KEY, fan_post_code TEXT COLLATE BINARY NOT NULL UNIQUE DEFAULT (\'Fp\' || hex(randomblob(5))), member_idx INTEGER, idol_idx INTEGER, status TEXT, deleted_at TEXT)');
         DB::statement('CREATE TABLE fan_post_likes (fan_post_idx INTEGER, member_idx INTEGER)');
         DB::statement('CREATE TABLE heart_reward_settings (idx INTEGER PRIMARY KEY AUTOINCREMENT, action_code TEXT UNIQUE, heart_amount INTEGER, min_heart_amount INTEGER, max_heart_amount INTEGER, daily_limit INTEGER, is_enabled INTEGER, updated_at TEXT)');
+        DB::statement('CREATE TABLE site_settings (setting_key TEXT PRIMARY KEY, setting_value TEXT NOT NULL, updated_by_member_idx INTEGER, updated_at TEXT)');
         DB::statement('CREATE TABLE heart_histories (idx INTEGER PRIMARY KEY AUTOINCREMENT, member_idx INTEGER, amount INTEGER, balance_after INTEGER, reason TEXT, vote_idx INTEGER, comment_idx INTEGER, reversal_of_history_idx INTEGER, operation_key TEXT, actor_member_idx INTEGER, memo TEXT, created_at TEXT, UNIQUE(member_idx, operation_key))');
         DB::statement('CREATE TABLE admin_activity_logs (idx INTEGER PRIMARY KEY AUTOINCREMENT, actor_member_idx INTEGER, action TEXT, target_type TEXT, target_idx INTEGER, reason TEXT, summary TEXT, created_at TEXT)');
         DB::statement('CREATE TABLE member_access_logs (idx INTEGER PRIMARY KEY AUTOINCREMENT, member_idx INTEGER, visitor_id TEXT, is_bot INTEGER DEFAULT 0, ip_address TEXT, request_path TEXT NOT NULL, user_agent TEXT, created_at TEXT)');
@@ -641,6 +642,36 @@ class QuizFeatureTest extends TestCase
         $this->flushSession()->get(route('quizzes.create'))
             ->assertRedirect(\App\Support\PublicNavigation::url('home', locale: 'en'))
             ->assertSessionHas('open_sign_in', true);
+    }
+
+    public function test_guest_can_open_and_play_quiz_but_cannot_submit_results(): void
+    {
+        $quizIdx = $this->createQuiz([
+            $this->question('choice', 'First question', ['A', 'B', 'C', 'D'], 1),
+            $this->question('choice', 'Second question', ['E', 'F', 'G', 'H'], 2),
+        ]);
+        $attemptsBefore = DB::table('quiz_attempts')->count();
+        $historiesBefore = DB::table('heart_histories')->count();
+        $list = $this->flushSession()->get(route('quizzes.index'))->assertOk();
+        $list->assertSee('href="'.route('quizzes.show', $quizIdx).'"', false);
+        $detail = $this->get(route('quizzes.show', $quizIdx))->assertOk()
+            ->assertSee('data-quiz-guest="true"', false)
+            ->assertSee('data-quiz-question="1"', false)
+            ->assertSee('data-quiz-question="2"', false)
+            ->assertSee('name="selected_choice_order"', false)
+            ->assertSee(__('quiz.next_question'))
+            ->assertSee(__('quiz.view_results'))
+            ->assertSee(__('rewarded_ad.login_required'))
+            ->assertDontSee(__('quiz.sign_in_to_play'))
+            ->assertDontSee('data-quiz-already-completed="true"', false)
+            ->assertDontSee('correct_choice_order', false);
+        $this->assertStringNotContainsString('name="selected_choice_order" disabled', $detail->getContent());
+        $this->post(route('quizzes.answer', $quizIdx), [
+            'quiz_version' => 1, 'question_order' => 2, 'selected_choice_order' => 2,
+            'answers' => [1 => 1, 2 => 2],
+        ])->assertRedirect(\App\Support\PublicNavigation::url('home', locale: 'en'));
+        $this->assertSame($attemptsBefore, DB::table('quiz_attempts')->count());
+        $this->assertSame($historiesBefore, DB::table('heart_histories')->count());
     }
 
     public function test_inactive_members_are_sent_through_the_existing_sign_in_flow_for_quiz_creation(): void
