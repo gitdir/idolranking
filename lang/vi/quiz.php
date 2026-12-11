@@ -5,7 +5,7 @@ return [
     'list_title' => 'Quiz',
     'list_description' => 'Làm bài kiểm tra một lần mỗi ngày. Kiếm Heart khi mọi câu trả lời đều đúng.',
     'list_hero_title' => 'Quiz idol hôm nay',
-    'list_hero_description' => 'Làm quiz và tích Heart để ủng hộ idol yêu thích!',
+    'list_hero_description' => 'Tạo và làm quiz, rồi tích Heart để ủng hộ idol yêu thích!',
     'filter_all' => 'Tất cả các quiz',
     'question_count_filter' => 'Lọc theo số lượng câu hỏi',
     'filter_question_count' => 'Câu hỏi về :count',

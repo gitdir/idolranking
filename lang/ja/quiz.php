@@ -5,7 +5,7 @@ return array (
   'list_title' => 'クイズ',
   'list_description' => '1日1回クイズに挑戦しましょう。全問正解するとハートを獲得できます。',
   'list_hero_title' => '今日のアイドルクイズ',
-  'list_hero_description' => 'クイズに答えてハートを集め、お気に入りのアイドルを応援しよう！',
+  'list_hero_description' => 'クイズを作って答え、ハートを集めてお気に入りのアイドルを応援しよう！',
   'filter_all' => 'すべてのクイズ',
   'question_count_filter' => '質問数で絞り込む',
   'filter_question_count' => ':count に関する質問',

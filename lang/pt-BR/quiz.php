@@ -5,7 +5,7 @@ return array (
   'list_title' => 'Testes',
   'list_description' => 'Faça um teste por dia. Ganhe corações ao acertar todas as respostas.',
   'list_hero_title' => 'Testes de ídolos de hoje',
-  'list_hero_description' => 'Responda a questionários e colete corações para apoiar seus ídolos favoritos!',
+  'list_hero_description' => 'Crie e responda a questionários e reúna corações para apoiar seus ídolos favoritos!',
   'filter_all' => 'Todos os questionários',
   'question_count_filter' => 'Filtrar por número de perguntas',
   'filter_question_count' => 'perguntas :count',

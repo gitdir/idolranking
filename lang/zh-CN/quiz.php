@@ -5,7 +5,7 @@ return array (
   'list_title' => '测验',
   'list_description' => '每天可以参加一次测验。全部答对即可获得爱心。',
   'list_hero_title' => '今日偶像测验',
-  'list_hero_description' => '参加测验，收集爱心，支持你最喜欢的偶像！',
+  'list_hero_description' => '创建并参与测验，收集爱心，支持你最喜欢的偶像！',
   'filter_all' => '所有测验',
   'question_count_filter' => '按问题数筛选',
   'filter_question_count' => ':count 问题',

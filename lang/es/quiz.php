@@ -5,7 +5,7 @@ return array (
   'list_title' => 'Cuestionarios',
   'list_description' => 'Responde un cuestionario una vez al día. Gana corazones cuando todas tus respuestas sean correctas.',
   'list_hero_title' => 'Cuestionarios de ídolos de hoy',
-  'list_hero_description' => '¡Haz cuestionarios y colecciona corazones para apoyar a tus ídolos favoritos!',
+  'list_hero_description' => '¡Crea y responde cuestionarios, y reúne corazones para apoyar a tus ídolos favoritos!',
   'filter_all' => 'Todos los cuestionarios',
   'question_count_filter' => 'Filtrar por número de preguntas',
   'filter_question_count' => 'Preguntas :count',

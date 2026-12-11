@@ -5,7 +5,7 @@ return array (
   'list_title' => '問答',
   'list_description' => '每天可以參加一次問答。全部答對即可領取愛心。',
   'list_hero_title' => '今日偶像問答',
-  'list_hero_description' => '參加問答，蒐集愛心，支持你最喜愛的偶像！',
+  'list_hero_description' => '建立並參加問答，蒐集愛心，支持你最喜愛的偶像！',
   'filter_all' => '所有問答',
   'question_count_filter' => '按題數篩選',
   'filter_question_count' => ':count 題',

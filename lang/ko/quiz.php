@@ -5,7 +5,7 @@ return [
     'list_title' => '퀴즈',
     'list_description' => '퀴즈는 회원당 퀴즈별 하루 한 번 참여할 수 있습니다. 모든 문제를 맞히면 하트를 받을 수 있습니다.',
     'list_hero_title' => '오늘의 아이돌 퀴즈',
-    'list_hero_description' => '퀴즈를 풀고, 최애에게 보낼 하트를 모아보세요!',
+    'list_hero_description' => '퀴즈를 만들고, 풀고, 최애에게 보낼 하트를 모아보세요!',
     'filter_all' => '전체 퀴즈',
     'question_count_filter' => '문항 수 필터',
     'filter_question_count' => ':count문제',

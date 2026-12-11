@@ -5,7 +5,7 @@ return [
     'list_title' => 'Quizzes',
     'list_description' => 'Take a quiz once per day. Earn Hearts when every answer is correct.',
     'list_hero_title' => "Today's Idol Quizzes",
-    'list_hero_description' => 'Take quizzes and collect Hearts to support your favorite idols!',
+    'list_hero_description' => 'Create and take quizzes, and collect Hearts to support your favorite idols!',
     'filter_all' => 'All Quizzes',
     'question_count_filter' => 'Filter by question count',
     'filter_question_count' => ':count questions',

@@ -5,7 +5,7 @@ return [
     'list_title' => 'ควิซ',
     'list_description' => 'ทำแบบทดสอบวันละครั้ง รับ Heart เมื่อทุกคำตอบถูกต้อง',
     'list_hero_title' => 'แบบทดสอบไอดอลวันนี้',
-    'list_hero_description' => 'ทำแบบทดสอบและรวบรวม Heart เพื่อสนับสนุนไอดอลที่คุณชื่นชอบ!',
+    'list_hero_description' => 'สร้างและทำแบบทดสอบ แล้วสะสม Heart เพื่อสนับสนุนไอดอลที่คุณชื่นชอบ!',
     'filter_all' => 'แบบทดสอบทั้งหมด',
     'question_count_filter' => 'กรองตามจำนวนคำถาม',
     'filter_question_count' => 'คำถาม :count',

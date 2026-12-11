@@ -5,7 +5,7 @@ return array (
   'list_title' => 'Kuis',
   'list_description' => 'Ikuti kuis sekali sehari. Dapatkan Hati jika semua jawaban benar.',
   'list_hero_title' => 'Kuis Idol Hari Ini',
-  'list_hero_description' => 'Ikuti kuis dan kumpulkan Hati untuk mendukung idola favoritmu!',
+  'list_hero_description' => 'Buat dan ikuti kuis, lalu kumpulkan Heart untuk mendukung idola favoritmu!',
   'filter_all' => 'Semua Kuis',
   'question_count_filter' => 'Saring berdasarkan jumlah pertanyaan',
   'filter_question_count' => 'Pertanyaan :count',
