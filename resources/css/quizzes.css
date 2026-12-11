@@ -211,8 +211,6 @@
 .quiz-result-choice--selected { border-color: #ed3d91; background: #fff6fa; }
 .quiz-result-choice--correct { border-color: #24a46c; background: #f1fbf5; }
 .quiz-result-choice--correct small:last-child { background: #e0f5e9; color: #23815b; }
-#quiz-already-alert .drawer-logout-actions { grid-template-columns: minmax(0, 1fr); }
-#quiz-already-alert .drawer-logout-actions button { width: 100%; max-width: none; }
 .quiz-result-answer-status { display: flex; align-items: center; justify-content: center; gap: 7px; color: #24a46c; font-size: 14px; font-weight: 800; white-space: nowrap; }
 .quiz-result-answer--incorrect .quiz-result-answer-status { color: #ed347d; }
 .quiz-result-answer-status svg { display: block; width: 40px; height: 40px; flex: 0 0 40px; }
