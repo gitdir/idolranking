@@ -206,6 +206,11 @@
             </section>
         </aside>
     </div>
+    <x-confirmation-dialog id="quiz-answer-required-alert" title-id="quiz-answer-required-alert-title" description-id="quiz-answer-required-alert-message">
+        <h2 id="quiz-answer-required-alert-title">{{ __('fan_garden.alert_title') }}</h2>
+        <p id="quiz-answer-required-alert-message">{{ __('quiz.answer_selection_required') }}</p>
+        <form method="dialog" class="drawer-logout-actions"><button type="submit">{{ __('ui.close') }}</button></form>
+    </x-confirmation-dialog>
     <x-confirmation-dialog id="quiz-already-alert" title-id="quiz-already-alert-title" description-id="quiz-already-alert-message">
         <h2 id="quiz-already-alert-title">{{ __('fan_garden.alert_title') }}</h2>
         <p id="quiz-already-alert-message">{{ __('quiz.already_participated') }}</p>

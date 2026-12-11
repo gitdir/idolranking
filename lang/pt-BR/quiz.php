@@ -125,6 +125,7 @@ return array (
   'confirm_answer' => 'Confirmar',
   'previous_question' => 'Pergunta anterior',
   'next_question' => 'Próxima pergunta',
+    'answer_selection_required' => 'Selecione uma resposta.',
   'view_results' => 'Ver resultados',
   'detail_title' => 'Questionário',
   'participation_limit_title' => 'Limite de participação',

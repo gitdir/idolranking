@@ -125,6 +125,7 @@ return [
     'confirm_answer' => 'ยืนยัน',
     'previous_question' => 'คำถามก่อนหน้า',
     'next_question' => 'คำถามต่อไป',
+    'answer_selection_required' => 'โปรดเลือกคำตอบ',
     'view_results' => 'ดูผลลัพธ์',
     'detail_title' => 'แบบทดสอบ',
     'participation_limit_title' => 'ขีดจำกัดการเข้าร่วม',

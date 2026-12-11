@@ -116,6 +116,7 @@ return [
     'confirm_answer' => '확인',
     'previous_question' => '이전 문제',
     'next_question' => '다음 문제',
+    'answer_selection_required' => '답을 선택해 주세요.',
     'view_results' => '결과 보기',
     'detail_title' => '퀴즈',
     'participation_limit_title' => '참여 제한',

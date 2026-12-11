@@ -125,6 +125,7 @@ return [
     'confirm_answer' => 'Xác nhận',
     'previous_question' => 'Câu hỏi trước đó',
     'next_question' => 'Câu hỏi tiếp theo',
+    'answer_selection_required' => 'Vui lòng chọn một đáp án.',
     'view_results' => 'Xem kết quả',
     'detail_title' => 'Quiz',
     'participation_limit_title' => 'Giới hạn tham gia',

@@ -1049,6 +1049,9 @@ class QuizFeatureTest extends TestCase
 
     public function test_single_question_result_is_immediate_and_award_is_idempotent(): void
     {
+        $this->withSession(['member_idx' => 2])->get(route('quizzes.show', $this->quizIdx))
+            ->assertOk()->assertSee('id="quiz-answer-required-alert"', false)
+            ->assertSee(__('quiz.answer_selection_required'));
         DB::table('heart_reward_settings')->where('action_code', 'quiz_perfect')->update([
             'min_heart_amount' => 17, 'max_heart_amount' => 17,
         ]);
@@ -1581,7 +1584,9 @@ class QuizFeatureTest extends TestCase
             ->assertSee('data-quiz-next="1"', false)
             ->assertDontSee('data-quiz-previous="1"', false)
             ->assertSee('data-quiz-previous="2"', false)
-            ->assertSee(__('quiz.previous_question'));
+            ->assertSee(__('quiz.previous_question'))
+            ->assertSee('id="quiz-answer-required-alert"', false)
+            ->assertSee(__('quiz.answer_selection_required'));
         $this->assertMatchesRegularExpression('/<article[^>]*data-quiz-question="2"[^>]*\shidden(?:\s|>)/', $showResponse->getContent());
 
         // Moving between the rendered question panels is client-side; loading the page creates no attempt.

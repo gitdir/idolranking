@@ -125,6 +125,7 @@ return array (
   'confirm_answer' => 'Mengonfirmasi',
   'previous_question' => 'Pertanyaan Sebelumnya',
   'next_question' => 'Pertanyaan Selanjutnya',
+    'answer_selection_required' => 'Silakan pilih jawaban.',
   'view_results' => 'Lihat Hasil',
   'detail_title' => 'Kuis',
   'participation_limit_title' => 'Batasan Partisipasi',

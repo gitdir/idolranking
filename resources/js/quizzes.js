@@ -386,7 +386,6 @@ if (quizDetail) {
             translationButtons.forEach((item) => { item.disabled = false; });
         }
     });
-    const answers = new Map();
     let currentQuestionPosition = 1;
     let hasStarted = false;
     let isSubmitting = false;
@@ -404,14 +403,19 @@ if (quizDetail) {
         });
     };
 
+    const selectedAnswer = (form) => form.querySelector('input[name="selected_choice_order"]:checked')?.value;
+    const requireAnswer = (form) => {
+        if (selectedAnswer(form) !== undefined) return true;
+        quizDetail.querySelector('#quiz-answer-required-alert').showModal();
+        return false;
+    };
+
     quizDetail.addEventListener('change', (event) => {
         const input = event.target;
         if (!(input instanceof HTMLInputElement) || input.name !== 'selected_choice_order' || !input.checked) return;
 
         const form = input.closest('[data-quiz-answer-form]');
         if (!form) return;
-        answers.set(Number(form.dataset.questionOrder), input.value);
-
         if (!hasStarted) {
             hasStarted = true;
             window.addEventListener('beforeunload', beforeUnloadHandler);
@@ -424,11 +428,17 @@ if (quizDetail) {
         const nextButton = target?.closest('[data-quiz-next]');
 
         if (previousButton) showQuestion(Number(previousButton.dataset.quizPrevious) - 1);
-        if (nextButton) showQuestion(Number(nextButton.dataset.quizNext) + 1);
+        if (nextButton && requireAnswer(nextButton.closest('[data-quiz-answer-form]'))) {
+            showQuestion(Number(nextButton.dataset.quizNext) + 1);
+        }
     });
 
-    if (quizDetail.dataset.quizGuest === 'true') questionForms.forEach((form) => { form.noValidate = true; });
+    questionForms.forEach((form) => { form.noValidate = true; });
     questionForms.forEach((form) => form.addEventListener('submit', (event) => {
+        if (!requireAnswer(form)) {
+            event.preventDefault();
+            return;
+        }
         if (quizDetail.dataset.quizGuest === 'true') {
             event.preventDefault();
             quizDetail.querySelector('#quiz-login-alert').showModal();
@@ -441,15 +451,14 @@ if (quizDetail) {
         }
         const selections = questionForms.map((questionForm) => ({
             order: Number(questionForm.dataset.questionOrder),
-            selected: answers.get(Number(questionForm.dataset.questionOrder)),
+            selected: selectedAnswer(questionForm),
             form: questionForm,
         }));
         const unanswered = selections.find((answer) => !answer.selected);
 
         if (unanswered) {
             event.preventDefault();
-            showQuestion(unanswered.order);
-            unanswered.form.querySelector('[name="selected_choice_order"]')?.reportValidity();
+            quizDetail.querySelector('#quiz-answer-required-alert').showModal();
             return;
         }
 

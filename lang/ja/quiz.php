@@ -125,6 +125,7 @@ return array (
   'confirm_answer' => '確認する',
   'previous_question' => '前の質問',
   'next_question' => '次の質問',
+    'answer_selection_required' => '回答を選択してください。',
   'view_results' => '結果を表示',
   'detail_title' => 'クイズ',
   'participation_limit_title' => '参加制限',

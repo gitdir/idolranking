@@ -125,6 +125,7 @@ return [
     'confirm_answer' => 'Confirm',
     'previous_question' => 'Previous Question',
     'next_question' => 'Next Question',
+    'answer_selection_required' => 'Please select an answer.',
     'view_results' => 'View Results',
     'detail_title' => 'Quiz',
     'participation_limit_title' => 'Participation Limit',

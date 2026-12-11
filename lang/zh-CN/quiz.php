@@ -125,6 +125,7 @@ return array (
   'confirm_answer' => '确认',
   'previous_question' => '上一题',
   'next_question' => '下一个问题',
+    'answer_selection_required' => '请选择答案。',
   'view_results' => '查看结果',
   'detail_title' => '测验',
   'participation_limit_title' => '参与限额',
