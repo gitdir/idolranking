@@ -75,7 +75,27 @@
                 </form>
             </x-confirmation-dialog>
         @endif
-        <h1 class="sr-only">{{ __('fan_garden.page_title') }}</h1>
+        @if ($gardenTitle !== null)
+            <h1 id="garden-info-title" class="fan-garden-info-title">
+                <svg class="fan-garden-title-sprout" width="20" height="20" viewBox="0 0 24 24"
+                    stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                    <path d="M4.8 13.5 6.1 20a2 2 0 0 0 2 1.6h7.8a2 2 0 0 0 2-1.6l1.3-6.5Z" fill="#fff0d5" stroke="#a77a5f"/>
+                    <rect x="3.2" y="10.5" width="17.6" height="4.2" rx="1.7" fill="#fff8e8" stroke="#a77a5f"/>
+                    <path d="M12 10.5V7.8" fill="none" stroke="#51763b"/>
+                    <path d="M12 8.4C8.4 8.7 5.4 6.5 5.3 2.9c3.7-.1 6.3 2.1 6.7 5.5Zm0 0c.4-3.4 3-5.6 6.7-5.5-.1 3.6-3.1 5.8-6.7 5.5Z" fill="#a8c766" stroke="#51763b"/>
+                    <path d="M12 19.9 9.8 18a1.3 1.3 0 0 1 2.2-1.4 1.3 1.3 0 0 1 2.2 1.4Z" fill="#ec809a"/>
+                </svg>
+                <span data-garden-title aria-live="polite">{{ $gardenTitle }}</span>
+                @if ($canManageGarden)
+                    <button type="button" data-garden-title-edit aria-label="{{ __('fan_garden.garden_title_edit') }}"
+                        title="{{ __('fan_garden.garden_title_edit') }}" aria-haspopup="dialog" aria-controls="garden-title-dialog">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m5 16-1 4 4-1L20 7l-3-3L5 16Zm10-10 3 3"/></svg>
+                    </button>
+                @endif
+            </h1>
+        @else
+            <h1 class="fan-garden-fallback-title">{{ __('fan_garden.my_garden_info') }}</h1>
+        @endif
         <div class="fan-garden-layout">
             <div class="fan-garden-left">
                 <div class="fan-garden-stage">
@@ -192,27 +212,6 @@
             <div class="fan-garden-right">
                 <aside class="fan-garden-sidebar">
                     <section class="fan-garden-card" aria-labelledby="garden-info-title">
-                        @if ($gardenTitle !== null)
-                            <h2 id="garden-info-title" class="fan-garden-info-title">
-                                <svg class="fan-garden-title-sprout" width="20" height="20" viewBox="0 0 24 24"
-                                    stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-                                    <path d="M4.8 13.5 6.1 20a2 2 0 0 0 2 1.6h7.8a2 2 0 0 0 2-1.6l1.3-6.5Z" fill="#fff0d5" stroke="#a77a5f"/>
-                                    <rect x="3.2" y="10.5" width="17.6" height="4.2" rx="1.7" fill="#fff8e8" stroke="#a77a5f"/>
-                                    <path d="M12 10.5V7.8" fill="none" stroke="#51763b"/>
-                                    <path d="M12 8.4C8.4 8.7 5.4 6.5 5.3 2.9c3.7-.1 6.3 2.1 6.7 5.5Zm0 0c.4-3.4 3-5.6 6.7-5.5-.1 3.6-3.1 5.8-6.7 5.5Z" fill="#a8c766" stroke="#51763b"/>
-                                    <path d="M12 19.9 9.8 18a1.3 1.3 0 0 1 2.2-1.4 1.3 1.3 0 0 1 2.2 1.4Z" fill="#ec809a"/>
-                                </svg>
-                                <span data-garden-title aria-live="polite">{{ $gardenTitle }}</span>
-                                @if ($canManageGarden)
-                                    <button type="button" data-garden-title-edit aria-label="{{ __('fan_garden.garden_title_edit') }}"
-                                        title="{{ __('fan_garden.garden_title_edit') }}" aria-haspopup="dialog" aria-controls="garden-title-dialog">
-                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m5 16-1 4 4-1L20 7l-3-3L5 16Zm10-10 3 3"/></svg>
-                                    </button>
-                                @endif
-                            </h2>
-                        @else
-                            <h2 id="garden-info-title">{{ __('fan_garden.my_garden_info') }}</h2>
-                        @endif
                         @if ($member)
                             <div class="fan-garden-owner">
                                 <x-member-avatar :member-code="$member->member_code" :nickname="$member->nickname"

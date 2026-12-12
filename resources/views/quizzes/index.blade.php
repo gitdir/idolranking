@@ -166,6 +166,12 @@
                         @if($quiz->completed_today)
                             <span class="quiz-list-completed-badge">{{ __('quiz.today_completed_badge') }}</span>
                         @endif
+                        @if($rewardEnabled)
+                            <span class="quiz-list-reward" aria-label="{{ __('quiz.reward_range', ['label' => __('quiz.perfect_score_reward_label'), 'range' => number_format($rewardMin).'–'.number_format($rewardMax)]) }}">
+                                <svg class="heart-icon--small" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-heart"/></svg>
+                                <span>+{{ number_format($rewardMin) }}@if($rewardMax !== $rewardMin)~{{ number_format($rewardMax) }}@endif</span>
+                            </span>
+                        @endif
                         <div class="post-statistics quiz-list-card-statistics">
                             @if($isAdmin)
                                 <span class="post-stat post-stat--views" aria-label="{{ __('ui.views_aria', ['amount' => number_format((int) $quiz->quiz_view_count)]) }}" title="{{ __('ui.views_aria', ['amount' => number_format((int) $quiz->quiz_view_count)]) }}"><svg aria-hidden="true"><use href="#icon-eye"/></svg><span>{{ number_format((int) $quiz->quiz_view_count) }}</span></span>
@@ -176,12 +182,6 @@
                     </a>
                     <div class="quiz-list-card-content">
                         <h3><a href="{{ route('quizzes.show', $quiz->idx) }}">{{ $quiz->title }}</a></h3>
-                            @if($rewardEnabled)
-                                <span class="quiz-list-reward" aria-label="{{ __('quiz.reward_range', ['label' => __('quiz.perfect_score_reward_label'), 'range' => number_format($rewardMin).'–'.number_format($rewardMax)]) }}">
-                                    <svg class="heart-icon--small" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-heart"/></svg>
-                                    <span>+{{ number_format($rewardMin) }}@if($rewardMax !== $rewardMin)~{{ number_format($rewardMax) }}@endif</span>
-                                </span>
-                            @endif
                     </div>
                 </article>
             @endforeach

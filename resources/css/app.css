@@ -80,7 +80,9 @@
     .search-entity-list > li { flex-basis: calc((100% - 60px) / 6); }
 }
 
-.fan-garden-page { --garden-line: #e1e8f4; --garden-navy: #123577; padding: 12px 0 42px; color: var(--garden-navy); }
+.fan-garden-page { --garden-line: #e1e8f4; --garden-navy: #123577; padding: 8px 0 42px; color: var(--garden-navy); }
+.fan-garden-page > .fan-garden-info-title, .fan-garden-fallback-title { margin: 0 0 6px; }
+.fan-garden-fallback-title { font-size: 17px; line-height: 1.25; }
 .fan-garden-toolbar { display: flex; justify-content: flex-end; align-items: center; gap: 8px; flex-wrap: wrap; }
 .fan-garden-random-button { display: inline-flex; align-items: center; gap: 5px; box-sizing: border-box; height: 32px; padding: 0 12px; border: 1px solid #d3dfc1; border-radius: 999px; background: #fcfdf5; color: #42613b; font: inherit; font-size: 13px; font-weight: 500; }
 .fan-garden-my-button { border-color: #cbd8eb; background: #f8fbff; color: #274d83; }
@@ -233,8 +235,9 @@
 .fan-garden-visitor-meta button { position: relative; display: grid; flex: none; place-items: center; width: max-content; height: 14px; margin: 0; align-self: center; transform: translateY(-2px); border: 0; padding: 0; background: none; color: #888; font-size: 18px; font-weight: 700; line-height: 1; cursor: pointer; }
 .fan-garden-visitor-meta button::after { position: absolute; top: 50%; left: 50%; width: 32px; height: 32px; transform: translate(-50%, -50%); content: ''; }
 .fan-garden-visitor-meta button:hover { color: #d32f2f; }
-.fan-garden-card .fan-garden-info-title { display: flex; align-items: center; gap: 5px; color: #1b5e20; font-size: 18px; font-weight: 750; line-height: 1.25; }
-.fan-garden-title-sprout { flex: none; margin-inline-end: 1px; transform: translateY(-2px); }
+.fan-garden-info-title { display: flex; align-items: center; gap: 5px; color: #1b5e20; font-size: 18px; font-weight: 750; line-height: 1.25; }
+.fan-garden-title-sprout { flex: none; margin-inline-end: 0; }
+.fan-garden-info-title button { display: flex; align-items: center; justify-content: center; line-height: 1; }
 .fan-garden-owner { display: flex; align-items: center; gap: 12px; }
 .fan-garden-owner .member-post-avatar { display: block; width: clamp(43.4px, 4.9vw, 74.2px); height: auto; aspect-ratio: 1; border-radius: 50%; object-fit: cover; }
 .fan-garden-owner-copy { display: grid; gap: 2px; min-width: 0; line-height: 1.3; overflow-wrap: anywhere; }

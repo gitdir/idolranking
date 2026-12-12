@@ -185,7 +185,13 @@
                 <div class="quiz-detail-cover">
                     <img src="{{ $coverImageUrl }}" alt="{{ $coverImageUrl !== \App\Support\ManagedImageStorage::defaultUrl() ? __('ui.quiz_cover_alt', ['title' => $quiz->title]) : '' }}">
                     @if($quiz->idol_name)<span class="quiz-list-idol-badge" title="{{ $quiz->idol_name }}" translate="no">{{ $quiz->idol_name }}</span>@endif
-                    <span class="quiz-detail-question-badge">{{ __('quiz.question_badge', ['count' => $quiz->question_count]) }}</span>
+                    <span class="quiz-list-question-badge">{{ __('quiz.question_badge', ['count' => $quiz->question_count]) }}</span>
+                    @if($rewardEnabled)
+                        <span class="quiz-list-reward" aria-label="{{ __('quiz.reward_range', ['label' => __('quiz.perfect_score_reward_label'), 'range' => number_format($rewardMin).'–'.number_format($rewardMax)]) }}">
+                            <svg class="heart-icon--small" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-heart"/></svg>
+                            <span>+{{ number_format($rewardMin) }}@if($rewardMax !== $rewardMin)~{{ number_format($rewardMax) }}@endif</span>
+                        </span>
+                    @endif
                     <div class="post-statistics quiz-list-card-statistics">
                         @if($showQuizStatistics)
                             <span class="post-stat post-stat--views" aria-label="{{ __('ui.views_aria', ['amount' => number_format($quizViewCount)]) }}" title="{{ __('ui.views_aria', ['amount' => number_format($quizViewCount)]) }}"><svg aria-hidden="true"><use href="#icon-eye"/></svg><span>{{ number_format($quizViewCount) }}</span></span>

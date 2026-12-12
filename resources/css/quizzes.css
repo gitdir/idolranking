@@ -98,18 +98,19 @@
 .quiz-list-card-image { display: block; width: 100%; height: 100%; object-fit: cover; }
 .quiz-list-idol-badge { position: absolute; top: 8px; left: 8px; display: block; width: max-content; max-width: calc(100% - 104px); flex: 0 0 auto; align-self: flex-start; box-sizing: border-box; overflow: hidden; border: 1px solid rgb(232 222 248 / 85%); border-radius: 999px; background: rgb(255 255 255 / 94%); box-shadow: 0 2px 7px rgb(29 42 79 / 9%); color: #6847a8; padding: 5px 10px; font-size: 12px; font-weight: 750; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
 .quiz-list-question-badge { position: absolute; top: 8px; right: 8px; border-radius: 999px; background: rgb(255 255 255 / 94%); box-shadow: 0 2px 7px rgb(29 42 79 / 9%); color: #263d69; padding: 5px 10px; font-size: 12px; font-weight: 750; white-space: nowrap; }
-.quiz-list-card .quiz-list-idol-badge, .quiz-list-card .quiz-list-question-badge { color: #fff; border-radius: 3px; box-shadow: none; padding: 4px 10px; }
-.quiz-list-card .quiz-list-idol-badge { background: #7952B3; }
-.quiz-list-card .quiz-list-question-badge { background: #365574; }
+:is(.quiz-list-card, .quiz-detail-cover) .quiz-list-idol-badge, :is(.quiz-list-card, .quiz-detail-cover) .quiz-list-question-badge { color: #fff; border-radius: 3px; box-shadow: none; padding: 4px 10px; }
+:is(.quiz-list-card, .quiz-detail-cover) .quiz-list-idol-badge { background: #7952B3; }
+:is(.quiz-list-card, .quiz-detail-cover) .quiz-list-question-badge { background: #365574; }
 .quiz-list-completed-badge { position: absolute; bottom: 8px; left: 8px; border: 1px solid rgb(207 237 221 / 90%); border-radius: 999px; background: rgb(239 251 244 / 96%); box-shadow: 0 2px 7px rgb(29 42 79 / 9%); color: #347653; padding: 5px 10px; font-size: 12px; font-weight: 750; line-height: 1.25; white-space: nowrap; }
 .quiz-list-card-statistics { position: absolute; right: 8px; bottom: 8px; z-index: 1; flex-wrap: nowrap; gap: 12px; border: 0; border-radius: 999px; background: rgb(255 255 255 / 88%); box-shadow: 0 2px 7px rgb(29 42 79 / 9%); }
 .quiz-list-card-statistics .post-stat { gap: 2px; font-size: 12px; }
 .quiz-list-card-statistics .post-stat svg { width: 16px; height: 16px; }
 .quiz-list-card-content { display: flex; min-width: 0; flex: 1 1 auto; flex-direction: column; padding: 12px 8px 5px; }
-.quiz-list-card h3 { overflow-wrap: anywhere; margin: 0 0 8px; color: #172b52; font-size: 17px; line-height: 1.4; }
+.quiz-list-card h3 { overflow-wrap: anywhere; margin: 0; color: #172b52; font-size: 17px; line-height: 1.4; }
 .quiz-list-card h3 a { color: inherit; text-decoration: none; }
 .quiz-list-card h3 a:hover { color: #6842cf; }
-.quiz-list-reward { display: inline-flex; align-self: flex-end; flex: 0 0 auto; align-items: center; gap: 4px; margin-top: auto; color: #ed3d91; font-size: 15px; font-weight: 750; white-space: nowrap; }
+.quiz-list-reward { position: absolute; bottom: 8px; left: 8px; z-index: 1; display: inline-flex; align-items: center; gap: 4px; color: #ed3d91; font-size: 15px; font-weight: 750; white-space: nowrap; }
+.quiz-list-card-image-link:has(.quiz-list-reward) .quiz-list-completed-badge { bottom: 36px; }
 .quiz-list-reward .heart-icon--small { display: block; width: 16px; height: 16px; flex: 0 0 16px; color: #ed3d91; }
 .quiz-list-attempt-status { align-self: flex-start; margin-top: 10px; border-radius: 999px; background: #f3f5fa; color: #61718f; padding: 4px 8px; font-size: 11px; font-weight: 650; line-height: 1.25; }
 .quiz-list-attempt-status.is-in_progress { background: #fff2f8; color: #c52f75; }
@@ -261,7 +262,6 @@
 .quiz-detail-info-card > h2, .quiz-detail-guide > h2 { margin: 0 0 14px; color: #172b52; font-size: 18px; }
 .quiz-detail-cover { position: relative; overflow: hidden; aspect-ratio: 1.75; border-radius: 11px; background: #f6f0ff; }
 .quiz-detail-cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.quiz-detail-cover > .quiz-detail-question-badge { position: absolute; top: 9px; right: 9px; border: 1px solid #ece5fb; border-radius: 999px; background: #fff; color: #293f70; padding: 6px 10px; font-size: 11px; font-weight: 700; }
 .quiz-detail-info-card > h3 { margin: 13px 0 9px; color: #172b52; font-size: 20px; }
 .quiz-detail-info-author { display: flex; min-width: 0; align-items: center; gap: 4px; color: #344a70; font-size: 13px; }
 .quiz-detail-info-author > strong { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; color: #e83289; font-size: 16px; white-space: nowrap; }
