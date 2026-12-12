@@ -2618,6 +2618,7 @@ body:has(.password-page--forgot), body:has(.register-page #register-title) { bac
 .fan-post-create-header { padding: 14px 30px 20px; }
 .fan-post-create-header h1 { margin: 0; color: #ff2b91; font-size: 28px; line-height: 1.25; }
 .fan-post-create-header p { margin: 5px 0 0; color: #5971a6; font-size: 14px; }
+.fan-post-create-cover-note { color: var(--pink); }
 .fan-post-create-layout { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(300px, 1fr); gap: 18px; padding: 0 14px; align-items: start; }
 .fan-post-create-form, .fan-post-guidelines { min-width: 0; }
 .fan-post-create-form { padding: 24px 22px; border-radius: 9px; background: rgba(255,255,255,.9); }
