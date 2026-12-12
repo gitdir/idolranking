@@ -14,7 +14,8 @@
     <div class="fan-garden-inventory-filters" data-shop-filters role="group" aria-label="{{ __('fan_garden.shop_categories') }}">
             <button type="button" class="is-active" aria-pressed="true" data-shop-filter="">{{ __('fan_garden.category_all') }}</button>
             @foreach ($shopCategories as $code => $label)
-                <button type="button" aria-pressed="false" data-shop-filter="{{ $code }}">{{ $label }}</button>
+                <button type="button" aria-pressed="false" data-shop-filter="{{ $code }}"
+                    @if (!$shopItems->contains(fn ($item) => $item['category'] === $code && $item['remaining_quantity'] !== 0)) hidden @endif>{{ $label }}</button>
             @endforeach
     </div>
     <p class="fan-garden-note" data-shop-empty @if ($shopItems->isNotEmpty()) hidden @endif>{{ __('fan_garden.shop_empty') }}</p>
@@ -23,6 +24,7 @@
             @foreach ($shopItems as $item)
                 @php($soldOut = $item['remaining_quantity'] === 0)
                 <article class="fan-garden-shop-item" data-shop-category="{{ $item['category'] }}" data-shop-item="{{ $item['id'] }}"
+                    data-shop-available="{{ $soldOut ? 'false' : 'true' }}"
                     data-shop-price="{{ $item['price'] }}" data-shop-release="{{ $item['released_at'] }}">
                     @if ($item['is_new'])
                         <span class="fan-garden-shop-new" translate="no">NEW</span>

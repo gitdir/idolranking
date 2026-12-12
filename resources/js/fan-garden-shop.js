@@ -6,10 +6,37 @@ const sort = shop?.querySelector('[data-shop-sort]');
 let stockVersion = 0;
 let purchasing = false;
 
+function applyFilter(filter) {
+    for (const button of filters.querySelectorAll('button')) {
+        button.classList.toggle('is-active', button === filter);
+        button.setAttribute('aria-pressed', String(button === filter));
+    }
+    let hasProducts = false;
+    for (const card of grid?.children ?? []) {
+        card.hidden = !!filter.dataset.shopFilter && card.dataset.shopCategory !== filter.dataset.shopFilter;
+        if (!card.hidden) hasProducts = true;
+    }
+    empty.hidden = hasProducts;
+    if (grid) grid.scrollTop = 0;
+}
+
+function refreshCategories() {
+    if (!filters) return;
+    const available = new Set(Array.from(grid?.children ?? [])
+        .filter(card => card.dataset.shopAvailable === 'true')
+        .map(card => card.dataset.shopCategory));
+    for (const button of filters.querySelectorAll('[data-shop-filter]')) {
+        if (button.dataset.shopFilter) button.hidden = !available.has(button.dataset.shopFilter);
+    }
+    const active = filters.querySelector('.is-active');
+    if (active?.hidden) applyFilter(filters.querySelector('[data-shop-filter=""]'));
+}
+
 function updateStock(card, stock) {
     const quantity = card.querySelector('[data-shop-stock]');
     const button = card.querySelector('[data-shop-action]');
     const soldOut = stock?.remaining_quantity === 0;
+    card.dataset.shopAvailable = String(!!stock && !soldOut && !button.hasAttribute('data-shop-stale'));
     const limited = stock?.sales_limit > 0;
     const format = value => value.toLocaleString(document.documentElement.lang);
     quantity.hidden = !limited;
@@ -46,6 +73,7 @@ if (grid) {
             const stocks = await response.json();
             if (version !== stockVersion || purchasing) return;
             for (const card of grid.children) updateStock(card, stocks[card.dataset.shopItem]);
+            refreshCategories();
         } catch {
             // Keep the last known stock and retry on the next visible poll.
         } finally {
@@ -62,18 +90,8 @@ if (grid) {
 
 filters?.addEventListener('click', event => {
     const filter = event.target.closest('[data-shop-filter]');
-    if (!filter) return;
-    for (const button of filters.querySelectorAll('button')) {
-        button.classList.toggle('is-active', button === filter);
-        button.setAttribute('aria-pressed', String(button === filter));
-    }
-    let hasProducts = false;
-    for (const card of grid?.children ?? []) {
-        card.hidden = !!filter.dataset.shopFilter && card.dataset.shopCategory !== filter.dataset.shopFilter;
-        if (!card.hidden) hasProducts = true;
-    }
-    empty.hidden = hasProducts;
-    if (grid) grid.scrollTop = 0;
+    if (!filter || filter.hidden) return;
+    applyFilter(filter);
 });
 
 const dialog = shop?.querySelector('#garden-purchase-dialog');
@@ -143,7 +161,9 @@ if (dialog) {
                 else if (staleProduct) {
                     product.disabled = true;
                     product.setAttribute('data-shop-stale', '');
+                    product.closest('[data-shop-item]').dataset.shopAvailable = 'false';
                 }
+                refreshCategories();
                 if ([409, 422].includes(response.status)) requestKeys.delete(id);
                 error.textContent = [409, 422].includes(response.status) ? result.message : form.dataset.error;
                 error.classList.toggle('is-shortage', response.status === 422 && result.message === form.dataset.shortage);
@@ -152,6 +172,7 @@ if (dialog) {
             }
             if (!Number.isInteger(result.balance)) throw new Error();
             updateStock(product.closest('[data-shop-item]'), result.stock);
+            refreshCategories();
             requestKeys.delete(id);
             for (const balance of document.querySelectorAll('[data-member-heart-balance]')) {
                 balance.textContent = result.balance.toLocaleString(document.documentElement.lang);

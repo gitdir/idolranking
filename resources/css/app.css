@@ -107,7 +107,7 @@
 .fan-garden-inventory-filters button.is-active { border-color: #608b55; background: #608b55; color: #fff; }
 .fan-garden-inventory-dialog .fan-garden-inventory-filters { flex-wrap: wrap; margin: 10px 0 12px; overflow: visible; }
 .fan-garden-inventory-dialog .fan-garden-inventory-filters button { max-width: 100%; padding: 4px 10px; font-size: 11px; overflow-wrap: anywhere; }
-.fan-garden-inventory-grid { display: grid; grid-template-columns: repeat(auto-fill, min(120px, 100%)); gap: 8px; }
+.fan-garden-inventory-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(120px, 100%), 1fr)); min-width: 0; gap: 8px; }
 .fan-garden-inventory-card { display: flex; min-width: 0; flex-direction: column; gap: 4px; padding: 6px; border: 1px solid #e2e9db; border-radius: 9px; background: #fff; text-align: center; }
 .fan-garden-inventory-preview { display: grid; width: 100%; height: 52px; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; overflow: hidden; border-radius: 6px; background: #f4f6ef; }
 .fan-garden-inventory-preview img { display: block; width: 100%; height: 100%; padding: 3px; object-fit: contain; }
