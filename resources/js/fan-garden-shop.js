@@ -3,21 +3,19 @@ const filters = shop?.querySelector('[data-shop-filters]');
 const grid = shop?.querySelector('[data-shop-grid]');
 const empty = shop?.querySelector('[data-shop-empty]');
 const sort = shop?.querySelector('[data-shop-sort]');
+const pagination = shop?.querySelector('[data-shop-pagination]');
 let stockVersion = 0;
 let purchasing = false;
+let page = 1;
+let renderPage = () => {};
 
 function applyFilter(filter) {
     for (const button of filters.querySelectorAll('button')) {
         button.classList.toggle('is-active', button === filter);
         button.setAttribute('aria-pressed', String(button === filter));
     }
-    let hasProducts = false;
-    for (const card of grid?.children ?? []) {
-        card.hidden = !!filter.dataset.shopFilter && card.dataset.shopCategory !== filter.dataset.shopFilter;
-        if (!card.hidden) hasProducts = true;
-    }
-    empty.hidden = hasProducts;
-    if (grid) grid.scrollTop = 0;
+    page = 1;
+    renderPage();
 }
 
 function refreshCategories() {
@@ -48,6 +46,50 @@ function updateStock(card, stock) {
 
 if (grid) {
     const cards = [...grid.children];
+    let columns = 0;
+    renderPage = () => {
+        const count = Math.max(1, getComputedStyle(grid).gridTemplateColumns.split(' ').length);
+        columns = count;
+        const perPage = count * (window.matchMedia('(max-width: 959px)').matches ? 4 : 2);
+        const category = filters.querySelector('.is-active')?.dataset.shopFilter ?? '';
+        const matching = [...grid.children].filter(card => !category || card.dataset.shopCategory === category);
+        const pageCount = Math.max(1, Math.ceil(matching.length / perPage));
+        page = Math.min(page, pageCount);
+        for (const card of cards) card.hidden = true;
+        for (const card of matching.slice((page - 1) * perPage, page * perPage)) card.hidden = false;
+        empty.hidden = matching.length !== 0;
+        pagination.replaceChildren();
+        pagination.hidden = pageCount === 1;
+        if (pageCount > 1) {
+            const addPage = (number, label, disabled = false, ariaLabel = label) => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.textContent = label;
+                button.dataset.page = number;
+                button.disabled = disabled;
+                button.setAttribute('aria-label', ariaLabel);
+                if (number === page) {
+                    button.className = 'is-active';
+                    button.setAttribute('aria-current', 'page');
+                }
+                pagination.append(button);
+            };
+            addPage(page - 1, '‹', page === 1, pagination.dataset.previousLabel);
+            for (let number = 1; number <= pageCount; number++) addPage(number, String(number));
+            addPage(page + 1, '›', page === pageCount, pagination.dataset.nextLabel);
+        }
+    };
+    pagination.addEventListener('click', event => {
+        const button = event.target.closest('[data-page]');
+        if (!button || button.disabled) return;
+        page = Number(button.dataset.page);
+        renderPage();
+    });
+    new ResizeObserver(() => {
+        const next = getComputedStyle(grid).gridTemplateColumns.split(' ').length;
+        if (next !== columns) renderPage();
+    }).observe(grid);
+    window.matchMedia('(max-width: 959px)').addEventListener('change', renderPage);
     const newest = (a, b) => b.dataset.shopRelease.localeCompare(a.dataset.shopRelease)
         || Number(b.dataset.shopItem) - Number(a.dataset.shopItem);
     const sortCards = () => {
@@ -57,7 +99,8 @@ if (grid) {
             return (sort.value === 'price_asc' ? difference : -difference) || newest(a, b);
         });
         grid.append(...ordered);
-        grid.scrollTop = 0;
+        page = 1;
+        renderPage();
     };
     sort.addEventListener('change', sortCards);
     sortCards();

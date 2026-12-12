@@ -122,6 +122,11 @@
 .fan-garden-inventory-action:disabled { border-color: #e2e7dc; background: #f3f5f0; color: #9ba798; cursor: default; }
 .fan-garden-inventory-empty, .fan-garden-inventory-note { margin: 16px 0; color: #71816a; font-size: 13px; line-height: 1.5; text-align: center; }
 .fan-garden-inventory-note { grid-column: 1 / -1; margin: 0; }
+.fan-garden-inventory-pagination { display: flex; justify-content: center; flex-wrap: wrap; gap: 5px; margin-top: 14px; }
+.fan-garden-inventory-pagination[hidden] { display: none; }
+.fan-garden-inventory-pagination button { min-width: 30px; height: 30px; padding: 0 7px; border: 1px solid #bed1b4; border-radius: 6px; background: #f2f7ed; color: #365b3c; font: inherit; font-size: 12px; cursor: pointer; }
+.fan-garden-inventory-pagination button.is-active { border-color: #608b55; background: #608b55; color: #fff; }
+.fan-garden-inventory-pagination button:disabled { opacity: .45; cursor: default; }
 @media (max-width: 479px) { .fan-garden-inventory-dialog { padding: 12px; } }
 .fan-garden-page button:disabled { cursor: default; }
 .fan-garden-layout { display: grid; grid-template-columns: minmax(0, 2.45fr) minmax(260px, 1fr); gap: 14px; align-items: start; }
@@ -297,10 +302,12 @@
     align-content: start;
     gap: var(--shop-gap);
     min-width: 0;
-    max-height: calc(2 * var(--shop-row) + var(--shop-gap));
-    overflow-y: auto;
-    scrollbar-gutter: stable;
 }
+.fan-garden-shop-pagination { display: flex; justify-content: center; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+.fan-garden-shop-pagination[hidden] { display: none; }
+.fan-garden-shop-pagination button { min-width: 30px; height: 30px; padding: 0 7px; border: 1px solid #efcfdf; border-radius: 6px; background: #fff8fa; color: #a61c5b; font: inherit; font-size: 12px; cursor: pointer; }
+.fan-garden-shop-pagination button.is-active { border-color: #cd1b69; background: #cd1b69; color: #fff; }
+.fan-garden-shop-pagination button:disabled { opacity: .45; cursor: default; }
 .fan-garden-shop-items:focus:not(:focus-visible) { outline: none; }
 .fan-garden-shop-items:focus-visible { outline: 2px solid #456a48; outline-offset: -2px; }
 .fan-garden-shop-item {

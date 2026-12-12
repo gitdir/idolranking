@@ -106,6 +106,8 @@ return [
     'explore_garden' => '좌우로 이동할 수 있는 정원 장면',
     'more' => '더보기',
     'shop_categories' => '정원 상점 카테고리',
+    'shop_previous_page' => '이전 페이지',
+    'shop_next_page' => '다음 페이지',
     'shop_sort' => '?? ?? ??',
     'shop_sort_release' => '출시일',
     'shop_sort_price_asc' => '낮은가격',

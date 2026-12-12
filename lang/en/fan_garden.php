@@ -106,6 +106,8 @@ return [
     'explore_garden' => 'Scrollable garden scene',
     'more' => 'More',
     'shop_categories' => 'Garden shop categories',
+    'shop_previous_page' => 'Previous page',
+    'shop_next_page' => 'Next page',
     'shop_sort' => 'Sort garden products',
     'shop_sort_release' => 'Release Date',
     'shop_sort_price_asc' => 'Lowest Price',

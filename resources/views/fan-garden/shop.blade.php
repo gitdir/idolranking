@@ -58,6 +58,7 @@
                 </article>
             @endforeach
         </div>
+        <nav class="fan-garden-shop-pagination" data-shop-pagination data-previous-label="{{ __('fan_garden.shop_previous_page') }}" data-next-label="{{ __('fan_garden.shop_next_page') }}" aria-label="{{ __('fan_garden.garden_shop') }}" hidden></nav>
     @endif
 
     @if ($shopBalance !== null && $shopItems->isNotEmpty())

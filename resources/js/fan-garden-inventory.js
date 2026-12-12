@@ -7,10 +7,13 @@ if (dialog) {
     const filters = dialog.querySelector('[data-garden-inventory-filters]');
     const grid = dialog.querySelector('[data-garden-inventory-grid]');
     const empty = dialog.querySelector('[data-garden-inventory-empty]');
+    const pagination = dialog.querySelector('[data-garden-inventory-pagination]');
     const capacity = dialog.querySelector('[data-garden-inventory-capacity]');
     const canPlace = dialog.dataset.canPlace === 'true';
     let state = JSON.parse(garden.querySelector('[data-garden-state]').textContent);
     let category = 'all';
+    let page = 1;
+    let columns = 0;
 
     const selectedItems = () => state.inventory ?? [];
     const deleted = id => state.delete_items?.includes(id) ?? false;
@@ -38,7 +41,10 @@ if (dialog) {
         const available = new Set(selectedItems().map(item => item.category));
         if (state.background_id !== null) available.add('backgrounds');
         const options = [['all', labels.all], ...Object.entries(categories).filter(([code]) => available.has(code))];
-        if (!options.some(([code]) => code === category)) category = 'all';
+        if (!options.some(([code]) => code === category)) {
+            category = 'all';
+            page = 1;
+        }
         for (const [code, label] of options) {
             const button = element('button', code === category ? 'is-active' : '', label);
             button.type = 'button';
@@ -58,6 +64,8 @@ if (dialog) {
     }
 
     function render() {
+        columns = Math.max(1, getComputedStyle(grid).gridTemplateColumns.split(' ').length);
+        const perPage = columns * 4;
         const limit = Number(capacity.dataset.limit);
         capacity.textContent = `(${state.inventory_count}/${limit})`;
         capacity.dataset.full = String(state.inventory_count >= limit);
@@ -68,7 +76,13 @@ if (dialog) {
             .sort((a, b) => Number(placed(a)) - Number(placed(b))
                 || String(b.acquired_at ?? '').localeCompare(String(a.acquired_at ?? ''))
                 || b.id - a.id);
-        for (const item of items) {
+        const current = selectedItems().find(item => item.id === state.background_id);
+        const showDefault = (category === 'all' || category === 'backgrounds') && state.background_id !== null
+            && canPlace && (!current || current.is_removable);
+        const total = items.length + Number(showDefault);
+        const pageCount = Math.max(1, Math.ceil(total / perPage));
+        page = Math.min(page, pageCount);
+        for (const item of items.slice((page - 1) * perPage, page * perPage)) {
             const card = element('article', 'fan-garden-inventory-card');
             const preview = element('div', 'fan-garden-inventory-preview');
             if (item.image) {
@@ -92,33 +106,58 @@ if (dialog) {
             card.append(controls);
             grid.append(card);
         }
-        if ((category === 'all' || category === 'backgrounds') && state.background_id !== null) {
-            const current = selectedItems().find(item => item.id === state.background_id);
-            if (canPlace && (!current || current.is_removable)) {
+        if (showDefault && items.length >= (page - 1) * perPage && items.length < page * perPage) {
                 const card = element('article', 'fan-garden-inventory-card');
                 card.append(element('div', 'fan-garden-inventory-preview fan-garden-inventory-preview--default'),
                     element('strong', '', labels.default));
                 card.append(actionButton(labels.apply, 'default', null));
                 grid.append(card);
-            }
         }
-        empty.hidden = grid.childElementCount !== 0;
+        empty.hidden = total !== 0;
         if (!canPlace && items.length) {
             const note = element('p', 'fan-garden-inventory-note', labels.unavailable);
             grid.prepend(note);
         }
+        pagination.replaceChildren();
+        pagination.hidden = pageCount === 1;
+        if (pageCount > 1) {
+            const addPage = (number, label, disabled = false, ariaLabel = label) => {
+                const button = element('button', number === page ? 'is-active' : '', label);
+                button.type = 'button';
+                button.dataset.page = number;
+                button.disabled = disabled;
+                button.setAttribute('aria-label', ariaLabel);
+                if (number === page) button.setAttribute('aria-current', 'page');
+                pagination.append(button);
+            };
+            addPage(page - 1, '‹', page === 1, pagination.dataset.previousLabel);
+            for (let number = 1; number <= pageCount; number++) addPage(number, String(number));
+            addPage(page + 1, '›', page === pageCount, pagination.dataset.nextLabel);
+        }
     }
 
     garden.querySelector('[data-garden-inventory-open]').addEventListener('click', () => {
-        render();
         dialog.showModal();
+        render();
     });
+    new ResizeObserver(() => {
+        if (!dialog.open) return;
+        const next = Math.max(1, getComputedStyle(grid).gridTemplateColumns.split(' ').length);
+        if (next !== columns) render();
+    }).observe(grid);
     dialog.querySelector('[data-garden-inventory-close]').addEventListener('click', () => dialog.close());
     dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
     filters.addEventListener('click', event => {
         const button = event.target.closest('[data-category]');
         if (!button) return;
         category = button.dataset.category;
+        page = 1;
+        render();
+    });
+    pagination.addEventListener('click', event => {
+        const button = event.target.closest('[data-page]');
+        if (!button || button.disabled) return;
+        page = Number(button.dataset.page);
         render();
     });
     grid.addEventListener('click', event => {

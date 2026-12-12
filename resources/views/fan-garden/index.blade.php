@@ -50,6 +50,7 @@
                 <div class="fan-garden-inventory-filters" data-garden-inventory-filters role="group" aria-label="{{ __('fan_garden.inventory_categories') }}"></div>
                 <div class="fan-garden-inventory-grid" data-garden-inventory-grid></div>
                 <p class="fan-garden-inventory-empty" data-garden-inventory-empty hidden>{{ __('fan_garden.inventory_empty') }}</p>
+                <nav class="fan-garden-inventory-pagination" data-garden-inventory-pagination data-previous-label="{{ __('fan_garden.shop_previous_page') }}" data-next-label="{{ __('fan_garden.shop_next_page') }}" aria-label="{{ __('fan_garden.inventory') }}" hidden></nav>
                 <script type="application/json" data-garden-inventory-labels>@json($inventoryLabels)</script>
                 <script type="application/json" data-garden-inventory-categories>@json($inventoryCategories)</script>
             </dialog>
