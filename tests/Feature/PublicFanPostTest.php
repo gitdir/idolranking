@@ -37,6 +37,25 @@ class PublicFanPostTest extends TestCase
         DB::table('fan_post_comments')->insert(['idx' => 1, 'fan_post_idx' => 2, 'status' => 'published']);
     }
 
+    public function test_withdrawn_authors_keep_public_posts_and_votes_without_profile_links(): void
+    {
+        $this->database();
+        DB::table('members')->where('idx', 1)->update([
+            'member_level' => 0, 'status' => 'inactive', 'deleted_at' => now(),
+            'nickname' => null, 'country_code' => null, 'profile_image_path' => null,
+        ]);
+        DB::table('idol_votes')->insert(['idx' => 1, 'member_idx' => 1, 'idol_idx' => 1,
+            'heart_amount' => 9, 'created_at' => now('UTC')]);
+
+        $this->get('/fan-posts')->assertOk()->assertSee(__('withdrawal.deleted_member'))
+            ->assertDontSee('/member/MemberCode01/fan-posts', false);
+        $voters = app(\App\Support\PublicRanking::class)->topVoters(1, \App\Support\BusinessTime::now()->startOfMonth());
+        $this->assertSame(__('withdrawal.deleted_member'), $voters[0]['nickname']);
+        $this->assertNull($voters[0]['member_code']);
+        $this->assertNull($voters[0]['country_code']);
+        $this->get('/en/member/MemberCode01/fan-posts')->assertNotFound();
+    }
+
     public function test_public_page_uses_real_posts_sorting_member_links_and_pagination(): void
     {
         $this->database();

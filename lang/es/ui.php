@@ -5,6 +5,7 @@ return array_merge(
   'ranking_gap_to' => 'Diferencia con el #:rank',
   'ranking_gap_to_mobile' => 'N.º :rank',
   'my_profile_cancel_changes' => 'Cancelar cambios',
+    'delete_account' => 'Eliminar cuenta',
   'my_page_activity' => 'Actividad de corazones e invitaciones',
   'my_page_posts_description' => 'Publicaciones de fans que has escrito.',
   'nav_community' => 'Comunidad',

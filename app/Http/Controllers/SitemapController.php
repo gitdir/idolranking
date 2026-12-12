@@ -78,7 +78,7 @@ class SitemapController extends Controller
                 ->join('members as m', 'm.idx', '=', 'p.member_idx')
                 ->leftJoin('idols as i', 'i.idx', '=', 'p.idol_idx')
                 ->where('p.status', 'published')->whereNull('p.deleted_at')
-                ->where('m.member_level', '>', 0)->where('m.status', 'active')->whereNull('m.deleted_at')
+                ->tap(fn ($query) => \App\Support\PublicMemberIdentity::visibleAuthor($query, 'm'))
                 ->where(fn ($query) => $query->whereNull('p.idol_idx')->orWhere('i.status', 'active'))
                 ->select('p.idx', 'p.fan_post_code')->orderBy('p.idx')
                 ->chunkById(500, function ($posts): void {
@@ -89,7 +89,7 @@ class SitemapController extends Controller
 
             if (config('features.quizzes')) {
                 PublicQuizList::query()
-                    ->where('creator.member_level', '>', 0)->where('creator.status', 'active')->whereNull('creator.deleted_at')
+                    ->tap(fn ($query) => \App\Support\PublicMemberIdentity::visibleAuthor($query, 'creator'))
                     ->where(fn ($query) => $query->whereNull('quiz.idol_idx')->orWhere('idol.status', 'active'))
                     ->select('quiz.idx')->orderBy('quiz.idx')
                     ->chunkById(500, function ($quizzes): void {

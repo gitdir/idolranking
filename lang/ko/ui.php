@@ -4,6 +4,7 @@ $translations = [
     'ranking_gap_to' => ':rank위와의 차이',
     'ranking_gap_to_mobile' => ':rank위',
     'my_profile_cancel_changes' => '변경사항 취소',
+    'delete_account' => '회원탈퇴',
     'my_page_activity' => '하트 및 초대 활동',
     'my_page_posts_description' => '내가 작성한 팬 포스트입니다.',
     'nav_community' => '커뮤니티',

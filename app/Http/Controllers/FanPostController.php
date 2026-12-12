@@ -439,7 +439,7 @@ class FanPostController extends Controller
             ->join('members as member', 'member.idx', '=', 'post.member_idx')
             ->leftJoin('idols as idol', 'idol.idx', '=', 'post.idol_idx')
             ->where('post.idx', $idx)->where('post.status', 'published')->whereNull('post.deleted_at')
-            ->where('member.member_level', '>', 0)->where('member.status', 'active')->whereNull('member.deleted_at')
+            ->tap(fn ($query) => \App\Support\PublicMemberIdentity::visibleAuthor($query, 'member'))
             ->where(fn ($query) => $query->whereNull('post.idol_idx')->orWhere('idol.status', 'active'))
             ->first(['post.fan_post_code']);
         abort_if($post === null, 404);
@@ -453,8 +453,8 @@ class FanPostController extends Controller
             ->join('members as member', 'member.idx', '=', 'post.member_idx')
             ->leftJoin('idols as idol', 'idol.idx', '=', 'post.idol_idx')
             ->where('post.fan_post_code', $code)->whereNull('post.deleted_at')
-            ->where(fn ($query) => $query->whereNull('post.idol_idx')->orWhere('idol.status', 'active'))->where('member.member_level', '>', 0)
-            ->where('member.status', 'active')->whereNull('member.deleted_at')
+            ->where(fn ($query) => $query->whereNull('post.idol_idx')->orWhere('idol.status', 'active'))
+            ->tap(fn ($query) => \App\Support\PublicMemberIdentity::visibleAuthor($query, 'member'))
             ->first(['post.idx', 'post.fan_post_code', 'post.idol_idx', 'post.status', 'post.title', 'post.language_code', 'post.media_type', 'post.image_path', 'post.youtube_video_id',
                 'post.content', 'post.view_count', DB::raw('COALESCE(post.published_at, post.created_at) as published_at'), 'member.idx as author_idx',
                 'member.member_code', 'member.nickname', 'member.country_code', 'member.profile_image_path', 'idol.type',
@@ -488,8 +488,8 @@ class FanPostController extends Controller
             'recommendations' => $recommendationCounts['lifetime'],
             'monthly_recommendations' => $recommendationCounts['monthly'],
             'tags' => DB::table('fan_post_tags')->where('fan_post_idx', $idx)->orderBy('idx')->pluck('tag')->all(),
-            'author' => ['member_code' => $record->member_code,
-                'nickname' => $record->nickname, 'image_url' => $record->profile_image_path,
+            'author' => ['member_code' => \App\Support\PublicMemberIdentity::code($record->nickname, $record->member_code),
+                'nickname' => \App\Support\PublicMemberIdentity::name($record->nickname), 'image_url' => $record->profile_image_path,
                 'language_code' => $record->language_code,
                 'country_code' => $record->country_code,
                 'country_name' => \App\Support\Countries::localizedName($record->country_code, app()->getLocale())],
@@ -503,8 +503,8 @@ class FanPostController extends Controller
                 ->leftJoin('idols as trending_idol', 'trending_idol.idx', '=', 'trending.idol_idx')
                 ->join('members as trending_member', 'trending_member.idx', '=', 'trending.member_idx')
                 ->where('trending.idx', '<>', $idx)->where('trending.status', 'published')->whereNull('trending.deleted_at')
-                ->where(fn ($query) => $query->whereNull('trending.idol_idx')->orWhere('trending_idol.status', 'active'))->where('trending_member.member_level', '>', 0)
-                ->where('trending_member.status', 'active')->whereNull('trending_member.deleted_at')
+                ->where(fn ($query) => $query->whereNull('trending.idol_idx')->orWhere('trending_idol.status', 'active'))
+                ->tap(fn ($query) => \App\Support\PublicMemberIdentity::visibleAuthor($query, 'trending_member'))
                 ->where(function ($query): void {
                     $query->where(fn ($images) => $images->where('trending.media_type', 'image')->whereNotNull('trending.image_path')->where('trending.image_path', '<>', ''))
                         ->orWhere(fn ($videos) => $videos->where('trending.media_type', 'youtube')->whereNotNull('trending.youtube_video_id')->where('trending.youtube_video_id', '<>', ''));
@@ -539,8 +539,7 @@ class FanPostController extends Controller
         $commentsQuery = DB::table('fan_post_comments as comment')
             ->join('members as member', 'member.idx', '=', 'comment.member_idx')
             ->where('comment.fan_post_idx', $idx)->where('comment.status', 'published')->whereNull('comment.deleted_at')
-            ->where('member.member_level', '>', 0)
-            ->where('member.status', 'active')->whereNull('member.deleted_at')
+            ->tap(fn ($query) => \App\Support\PublicMemberIdentity::visibleAuthor($query, 'member'))
             ->orderByDesc('comment.created_at')->orderByDesc('comment.idx');
         $commentCount = (clone $commentsQuery)->count();
         $commentsPage = min($commentsPage, max(1, (int) ceil($commentCount / 10)));
@@ -559,8 +558,8 @@ class FanPostController extends Controller
                 'comment_reward.idx as reward_history_idx', 'comment_reward.amount as reward_amount'])
             ->map(fn ($comment) => [
                 'idx' => (int) $comment->idx,
-                'member_code' => $comment->member_code,
-                'nickname' => $comment->nickname,
+                'member_code' => \App\Support\PublicMemberIdentity::code($comment->nickname, $comment->member_code),
+                'nickname' => \App\Support\PublicMemberIdentity::name($comment->nickname),
                 'country_code' => $comment->country_code,
                 'image_url' => $comment->profile_image_path,
                 'body' => $comment->content,
@@ -716,8 +715,8 @@ class FanPostController extends Controller
             ->join('members as member', 'member.idx', '=', 'post.member_idx')
             ->leftJoin('idols as idol', 'idol.idx', '=', 'post.idol_idx')
             ->where('post.idx', $idx)->where('post.status', 'published')->whereNull('post.deleted_at')
-            ->where(fn ($query) => $query->whereNull('post.idol_idx')->orWhere('idol.status', 'active'))->where('member.member_level', '>', 0)
-            ->where('member.status', 'active')->whereNull('member.deleted_at')
+            ->where(fn ($query) => $query->whereNull('post.idol_idx')->orWhere('idol.status', 'active'))
+            ->tap(fn ($query) => \App\Support\PublicMemberIdentity::visibleAuthor($query, 'member'))
             ->first(['post.title', 'post.content', 'post.language_code']);
 
         if ($post === null) {
@@ -785,8 +784,8 @@ class FanPostController extends Controller
                     ->join('members as member', 'member.idx', '=', 'post.member_idx')
                     ->leftJoin('idols as idol', 'idol.idx', '=', 'post.idol_idx')
                     ->where('post.idx', $idx)->where('post.status', 'published')->whereNull('post.deleted_at')
-                    ->where(fn ($query) => $query->whereNull('post.idol_idx')->orWhere('idol.status', 'active'))->where('member.member_level', '>', 0)
-                    ->where('member.status', 'active')->whereNull('member.deleted_at')
+                    ->where(fn ($query) => $query->whereNull('post.idol_idx')->orWhere('idol.status', 'active'))
+                    ->tap(fn ($query) => \App\Support\PublicMemberIdentity::visibleAuthor($query, 'member'))
                     ->lockForUpdate()->first(['post.title', 'post.content']);
 
                 if ($currentPost === null || !hash_equals(
@@ -929,9 +928,9 @@ class FanPostController extends Controller
             ->leftJoin('idols as idol', 'idol.idx', '=', 'post.idol_idx')
             ->where('comment.idx', $commentIdx)->where('comment.fan_post_idx', $idx)
             ->where('comment.status', 'published')->whereNull('comment.deleted_at')
-            ->where('comment_author.member_level', '>', 0)->where('comment_author.status', 'active')->whereNull('comment_author.deleted_at')
+            ->tap(fn ($query) => \App\Support\PublicMemberIdentity::visibleAuthor($query, 'comment_author'))
             ->where('post.status', 'published')->whereNull('post.deleted_at')
-            ->where('author.member_level', '>', 0)->where('author.status', 'active')->whereNull('author.deleted_at')
+            ->tap(fn ($query) => \App\Support\PublicMemberIdentity::visibleAuthor($query, 'author'))
             ->where(fn ($query) => $query->whereNull('post.idol_idx')->orWhere('idol.status', 'active'));
     }
 
@@ -1464,8 +1463,8 @@ class FanPostController extends Controller
             ->where('comment.status', 'published')->whereNull('comment.deleted_at')
             ->where('post.status', 'published')->whereNull('post.deleted_at')
             ->where(fn ($query) => $query->whereNull('post.idol_idx')->orWhere('idol.status', 'active'))
-            ->where('post_author.member_level', '>', 0)->where('post_author.status', 'active')->whereNull('post_author.deleted_at')
-            ->where('comment_author.member_level', '>', 0)->where('comment_author.status', 'active')->whereNull('comment_author.deleted_at')
+            ->tap(fn ($query) => \App\Support\PublicMemberIdentity::visibleAuthor($query, 'post_author'))
+            ->tap(fn ($query) => \App\Support\PublicMemberIdentity::visibleAuthor($query, 'comment_author'))
             ->first(['comment.idx', 'comment.member_idx']);
 
         if ($comment === null) {

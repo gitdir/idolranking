@@ -189,6 +189,16 @@
     <x-sign-in-modal />
     <x-idol-image-report-modal />
     <x-global-notification />
+    @if (session('withdrawal_complete'))
+        <x-confirmation-dialog id="withdrawal-complete-dialog" title-id="withdrawal-complete-title" description-id="withdrawal-complete-message">
+            <h2 id="withdrawal-complete-title">{{ __('fan_garden.alert_title') }}</h2>
+            <p id="withdrawal-complete-message">{{ session('withdrawal_complete') }}</p>
+            <form method="dialog" class="drawer-logout-actions">
+                <button type="submit">{{ __('quiz.confirm_answer') }}</button>
+            </form>
+        </x-confirmation-dialog>
+        <script>document.getElementById('withdrawal-complete-dialog').showModal();</script>
+    @endif
     {!! $publicSettings['body_end_code'] ?? '' !!}
     @stack('public-ads')
 </body>

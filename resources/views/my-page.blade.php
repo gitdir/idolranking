@@ -45,8 +45,16 @@
                             <div class="my-profile-field"><label for="profile-country">{{ __('ui.country') }} <span>*</span></label><x-country-select id="profile-country" :selected="$currentMember->country_code" /></div>
                             <div class="my-profile-field"><label for="profile-bio">{{ __('ui.short_bio') }}</label><div><textarea id="profile-bio" rows="3" maxlength="160"></textarea><output class="my-profile-count" for="profile-bio">0/160</output></div></div>
 
-                        <div class="my-profile-actions"><button type="submit">{{ __('ui.save_changes') }}</button><button type="reset">{{ __('ui.my_profile_cancel_changes') }}</button></div>
-                        <button class="my-profile-password" type="button" data-change-password-open aria-haspopup="dialog" aria-controls="change-password-modal">{{ __('ui.change_password') }}</button>
+                        <div class="my-profile-actions">
+                            <button type="submit">{{ __('ui.save_changes') }}</button>
+                            <button type="reset">{{ __('ui.my_profile_cancel_changes') }}</button>
+                            @if ($canChangePassword)
+                                <button class="my-profile-password" type="button" data-change-password-open aria-haspopup="dialog" aria-controls="change-password-modal">{{ __('ui.change_password') }}</button>
+                            @endif
+                        </div>
+                        @if ((int) $currentMember->member_level < 10 && ! request()->session()->has('impersonator_member_idx'))
+                            <button class="my-profile-withdrawal" type="button" data-withdrawal-open aria-haspopup="dialog" aria-controls="withdrawal-modal">{{ __('ui.delete_account') }}</button>
+                        @endif
                     </div>
                 </div>
                 </form>
@@ -136,6 +144,9 @@
             @endif
         </section>
         @include('partials.change-password-modal')
+        @if ((int) $currentMember->member_level < 10 && ! request()->session()->has('impersonator_member_idx'))
+            @include('partials.withdrawal-modal')
+        @endif
         <x-idol-search-dialog id="favorite-idol-dialog" :endpoint="route('my-page.favorite-idols.search')" :remove-confirmation="__('favorites.remove_confirmation')" />
         <x-square-image-crop-dialog id="my-profile-crop-dialog" :title="__('ui.profile_image_crop')" />
     </div>

@@ -13,6 +13,7 @@ use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\IdolController;
 use App\Http\Controllers\FanPostController;
 use App\Http\Controllers\MyPageController;
+use App\Http\Controllers\AccountWithdrawalController;
 use App\Http\Controllers\MemberFanPostController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\PasswordResetController;
@@ -256,6 +257,10 @@ Route::post('/forgot-password', [PasswordResetController::class, 'sendLink'])->n
 Route::get('/reset-password', [PasswordResetController::class, 'show'])->name('password.reset');
 Route::post('/reset-password', [PasswordResetController::class, 'reset'])->name('password.update');
 Route::get('/my-page', [MyPageController::class, 'show'])->middleware(RequireMember::class)->name('my-page');
+Route::post('/my-page/withdraw', [AccountWithdrawalController::class, 'store'])
+    ->middleware([RequireMember::class, 'throttle:change-password'])->name('my-page.withdraw');
+Route::get('/my-page/withdraw/google', [GoogleAuthController::class, 'withdrawalRedirect'])
+    ->middleware(RequireMember::class)->name('my-page.withdraw.google');
 Route::get('/my-page/favorite-idols/search', [MyPageController::class, 'favoriteIdolSearch'])
     ->middleware(RequireMember::class)->name('my-page.favorite-idols.search');
 Route::get('/my-page/favorite-idols', [MyPageController::class, 'favoriteIdolSlots'])

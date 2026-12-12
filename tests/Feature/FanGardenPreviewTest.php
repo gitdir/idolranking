@@ -12,6 +12,20 @@ use Tests\TestCase;
 
 class FanGardenPreviewTest extends TestCase
 {
+    public function test_withdrawn_garden_is_not_public_and_its_soft_deleted_inventory_is_unavailable(): void
+    {
+        $this->database();
+        DB::table('members')->insert(['idx' => 1, 'member_code' => 'withdrawnG01', 'nickname' => null,
+            'member_level' => 0, 'status' => 'inactive', 'deleted_at' => now()]);
+        DB::table('fan_gardens')->insert(['idx' => 1, 'member_idx' => 1]);
+        $itemIdx = DB::table('fan_garden_items')->value('idx');
+        DB::table('fan_garden_inventory')->insert(['idx' => 1, 'member_idx' => 1, 'item_idx' => $itemIdx,
+            'acquisition_type' => 'purchase', 'acquired_at' => now(), 'deleted_at' => now()]);
+
+        $this->get(route('fan-garden.show', ['member_code' => 'withdrawnG01']))->assertNotFound();
+        $this->assertFalse(FanGarden::accessibleMembers()->where('members.idx', 1)->exists());
+        $this->assertFalse(FanGarden::availableInventory(DB::table('fan_garden_inventory as inv')->where('inv.member_idx', 1), now('UTC'))->exists());
+    }
     public function test_welcome_sign_failed_capacity_grant_leaves_placement_retryable(): void
     {
         $this->database();
@@ -1389,11 +1403,12 @@ class FanGardenPreviewTest extends TestCase
         $this->withSession(['member_idx' => 3]);
         $this->get(route('admin.fan-garden-sales.index', ['period' => 'all']))->assertOk()
             ->assertSee('소유품 연결 확인 필요')->assertSee('기간 만료')->assertSee('회원 삭제');
-        foreach (array_slice($ids, 0, 2) as $id) {
-            $purchaseIdx = DB::table('fan_garden_item_transactions')->where('inventory_idx', $id)
-                ->where('acquisition_reason', 'purchase')->value('idx');
-            $this->postJson(route('admin.fan-garden-sales.refund', $purchaseIdx), ['reason' => '기간 또는 삭제 환불'])->assertRedirect();
-        }
+        $expiredPurchase = DB::table('fan_garden_item_transactions')->where('inventory_idx', $ids[0])
+            ->where('acquisition_reason', 'purchase')->value('idx');
+        $this->postJson(route('admin.fan-garden-sales.refund', $expiredPurchase), ['reason' => 'Expired purchase refund'])->assertRedirect();
+        $deletedPurchase = DB::table('fan_garden_item_transactions')->where('inventory_idx', $ids[1])
+            ->where('acquisition_reason', 'purchase')->value('idx');
+        $this->postJson(route('admin.fan-garden-sales.refund', $deletedPurchase), ['reason' => 'Deleted inventory refund'])->assertUnprocessable();
         $ambiguous = DB::table('fan_garden_item_transactions')->where('operation_key', 'fan_garden:purchase:1:'.str_repeat('c', 32))->value('idx');
         $this->postJson(route('admin.fan-garden-sales.refund', $ambiguous), ['reason' => '연결 없는 구매'])->assertUnprocessable();
         DB::table('fan_garden_item_transactions')->insert([
@@ -1402,7 +1417,7 @@ class FanGardenPreviewTest extends TestCase
         ]);
         $duplicate = DB::table('fan_garden_item_transactions')->where('operation_key', 'fan_garden:purchase:1:'.str_repeat('d', 32))->value('idx');
         $this->postJson(route('admin.fan-garden-sales.refund', $duplicate), ['reason' => '중복 연결'])->assertUnprocessable();
-        $this->assertDatabaseCount('fan_garden_item_refunds', 2);
+        $this->assertDatabaseCount('fan_garden_item_refunds', 1);
         $this->assertNull(DB::table('fan_garden_inventory')->where('idx', $ids[3])->value('deleted_at'));
     }
 

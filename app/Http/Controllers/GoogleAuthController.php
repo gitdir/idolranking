@@ -25,6 +25,19 @@ class GoogleAuthController extends Controller
     private const SIGNUP_SESSION_KEY = 'google_signup';
     private const RETURN_URL_SESSION_KEY = 'auth.return_url';
     private const SIGNUP_LIFETIME_SECONDS = 600;
+    private const WITHDRAWAL_PENDING_SESSION_KEY = 'withdrawal.google_pending';
+
+    public function withdrawalRedirect(Request $request)
+    {
+        $member = $request->attributes->get('currentMember');
+        abort_if((int) $member->member_level >= 10 || $request->session()->has('impersonator_member_idx'), 403);
+        abort_if(DB::table('members')->where('idx', $member->idx)->whereNotNull('password_hash')->exists(), 403);
+
+        $request->session()->put(self::WITHDRAWAL_PENDING_SESSION_KEY, ['member_idx' => (int) $member->idx, 'at' => now()->timestamp]);
+        $request->session()->forget(AccountWithdrawalController::GOOGLE_VERIFIED_SESSION_KEY);
+
+        return Socialite::driver('google')->scopes(['openid', 'email', 'profile'])->redirect();
+    }
     public function redirect(Request $request)
     {
         if ($request->attributes->get('currentMember') !== null) {
@@ -45,14 +58,17 @@ class GoogleAuthController extends Controller
     public function callback(Request $request)
     {
         if ($request->filled('error')) {
+            $request->session()->forget(self::WITHDRAWAL_PENDING_SESSION_KEY);
             return $this->authenticationError($request, __('messages.google_cancelled'));
         }
 
         try {
             $googleUser = Socialite::driver('google')->user();
         } catch (InvalidStateException $exception) {
+            $request->session()->forget(self::WITHDRAWAL_PENDING_SESSION_KEY);
             return $this->authenticationError($request, __('messages.google_signin_expired'));
         } catch (\Throwable $exception) {
+            $request->session()->forget(self::WITHDRAWAL_PENDING_SESSION_KEY);
             Log::warning('Google OAuth callback failed.', ['exception' => $exception::class]);
 
             return $this->authenticationError($request, __('messages.google_signin_failed'));
@@ -68,6 +84,26 @@ class GoogleAuthController extends Controller
         }
         if (!$emailVerified) {
             return $this->authenticationError($request, __('messages.google_unverified_email'));
+        }
+
+        $withdrawal = $request->session()->pull(self::WITHDRAWAL_PENDING_SESSION_KEY);
+        if (is_array($withdrawal)) {
+            $member = $request->attributes->get('currentMember');
+            $verified = $member !== null && ! $request->session()->has('impersonator_member_idx')
+                && (int) $member->member_level < 10
+                && (int) ($withdrawal['member_idx'] ?? 0) === (int) $member->idx
+                && (int) ($withdrawal['at'] ?? 0) >= now()->subMinutes(5)->timestamp
+                && DB::table('members')->where('idx', $member->idx)->where('email', $email)
+                    ->where('status', 'active')->whereNull('deleted_at')->whereNull('password_hash')->exists()
+                && DB::table('member_social_accounts')->where('member_idx', $member->idx)
+                    ->where('provider', 'google')->where('provider_user_id', $providerId)->exists();
+            if (! $verified) {
+                return redirect()->route('my-page')->with('withdrawal_error', __('withdrawal.google_required'));
+            }
+            $request->session()->put(AccountWithdrawalController::GOOGLE_VERIFIED_SESSION_KEY,
+                ['member_idx' => (int) $member->idx, 'at' => now()->timestamp]);
+
+            return redirect()->route('my-page', ['withdrawal' => 'verified']);
         }
 
         $linkedMember = DB::table('member_social_accounts as social')
@@ -94,6 +130,9 @@ class GoogleAuthController extends Controller
             'idx', 'member_level', 'is_dummy', 'status', 'deleted_at', 'email_verified_at',
         ]);
         if ($existingMember !== null) {
+            if ($existingMember->deleted_at !== null) {
+                return $this->authenticationError($request, __('withdrawal.email_blocked'));
+            }
             // Only a previously verified, ordinary account can be linked by email ownership.
             // Administrator and operator-managed accounts require their existing login method.
             if ($existingMember->member_level <= 0 || $existingMember->status !== 'active'
@@ -172,6 +211,9 @@ class GoogleAuthController extends Controller
         if ($signup === null) {
             return $this->authenticationError($request, __('messages.google_signup_expired'));
         }
+        if (DB::table('members')->where('email', $signup['email'])->whereNotNull('deleted_at')->exists()) {
+            return $this->authenticationError($request, __('withdrawal.email_blocked'));
+        }
 
         $request->merge([
             'nickname' => trim((string) $request->input('nickname')),
@@ -184,7 +226,14 @@ class GoogleAuthController extends Controller
             'nickname.min' => __('messages.google_nickname_length'),
             'nickname.max' => __('messages.google_nickname_length'),
         ]);
-        if ($validator->fails()) {
+        try {
+            $invalid = $validator->fails();
+        } catch (\Throwable $exception) {
+            report($exception);
+
+            return back()->withErrors(['registration' => __('messages.registration_failed')])->withInput();
+        }
+        if ($invalid) {
             return back()->withErrors($validator)->withInput();
         }
 

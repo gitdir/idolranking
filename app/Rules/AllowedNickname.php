@@ -57,24 +57,29 @@ class AllowedNickname implements ValidationRule
             return [];
         }
 
-        $names = DB::table('idols')->select('name', 'english_name');
-        foreach (['idol_localizations' => 'localized_name', 'idol_name_aliases' => 'alias_name'] as $table => $column) {
-            if (Schema::hasTable($table)) {
-                $names->unionAll(DB::table($table)->whereNotNull($column)->select($column.' as name')
-                    ->selectRaw('NULL as english_name'));
+        $registered = [];
+        foreach (DB::table('idols')->select('name', 'english_name')->cursor() as $row) {
+            foreach ([$row->name, $row->english_name] as $value) {
+                $this->addRegisteredName($registered, $value);
             }
         }
-
-        $registered = [];
-        foreach ($names->cursor() as $row) {
-            foreach ([$row->name, $row->english_name] as $value) {
-                $name = $value === null ? null : self::normalizeName($value);
-                if ($name !== null && $name !== '') {
-                    $registered[$name] = true;
-                }
+        foreach (['idol_localizations' => 'localized_name', 'idol_name_aliases' => 'alias_name'] as $table => $column) {
+            if (!Schema::hasTable($table)) {
+                continue;
+            }
+            foreach (DB::table($table)->whereNotNull($column)->select($column)->cursor() as $row) {
+                $this->addRegisteredName($registered, $row->{$column});
             }
         }
         return $registered;
+    }
+
+    private function addRegisteredName(array &$registered, ?string $value): void
+    {
+        $name = $value === null ? null : self::normalizeName($value);
+        if ($name !== null && $name !== '') {
+            $registered[$name] = true;
+        }
     }
 
     private static function normalizeName(string $name): ?string

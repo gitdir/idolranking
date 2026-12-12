@@ -4,6 +4,7 @@ $translations = [
     'ranking_gap_to' => 'Gap to #:rank',
     'ranking_gap_to_mobile' => '#:rank',
     'my_profile_cancel_changes' => 'Cancel changes',
+    'delete_account' => 'Delete Account',
     'my_page_activity' => 'Heart and invite activity',
     'my_page_posts_description' => 'Fan posts you’ve written.',
     'nav_community' => 'Community',

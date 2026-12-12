@@ -28,6 +28,22 @@ class SitemapTest extends TestCase
         return array_map('strval', $xml->xpath('//*[local-name()="loc"]'));
     }
 
+    public function test_withdrawn_member_content_remains_indexed_but_profile_and_garden_do_not(): void
+    {
+        DB::table('members')->insert(['idx' => 1, 'member_code' => 'oldMember001',
+            'member_level' => 0, 'status' => 'inactive', 'deleted_at' => now()]);
+        DB::table('fan_gardens')->insert(['idx' => 1, 'member_idx' => 1]);
+        DB::table('fan_posts')->insert(['idx' => 1, 'fan_post_code' => 'AbCdEfGhIjKl',
+            'member_idx' => 1, 'status' => 'published']);
+        DB::table('quizzes')->insert(['idx' => 1, 'member_idx' => 1]);
+
+        $urls = $this->urls();
+        $this->assertContains(\App\Support\PublicUrl::fanPost((object) ['fan_post_code' => 'AbCdEfGhIjKl']), $urls);
+        $this->assertContains(route('quizzes.show', 1), $urls);
+        $this->assertNotContains(route('fan-garden.show', ['member_code' => 'oldMember001']), $urls);
+        $this->assertNotContains(route('member.fan-posts', ['member_code' => 'oldMember001']), $urls);
+    }
+
     public function test_quiz_urls_follow_feature_and_public_content_eligibility(): void
     {
         DB::table('members')->insert([

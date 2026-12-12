@@ -128,6 +128,8 @@ class MyPageController extends Controller
     public function show(Request $request)
     {
         $member = $request->attributes->get('currentMember');
+        $canChangePassword = DB::table('members')->where('idx', $member->idx)
+            ->whereNotNull('password_hash')->exists();
         $activeTab = match ($request->query('tab')) {
             'hearts' => 'hearts',
             'invites' => 'invites',
@@ -219,7 +221,7 @@ class MyPageController extends Controller
                 ->count(),
         ];
 
-        return view('my-page', ['posts' => $posts, 'currentMember' => $member, 'memberStats' => $memberStats,
+        return view('my-page', ['posts' => $posts, 'currentMember' => $member, 'canChangePassword' => $canChangePassword, 'memberStats' => $memberStats,
             'activeTab' => $activeTab, 'heartHistories' => $heartHistories, 'invitedMembers' => $invitedMembers,
             'attendanceMission' => $attendanceMission, 'attendanceMember' => $member,
             'heartHistoryMember' => $member, 'weeklyMission' => $weeklyMission,

@@ -190,15 +190,53 @@ class GoogleAuthTest extends TestCase
         $this->assertSame(1, DB::table('members')->count());
     }
 
+
     public function test_existing_email_collision_does_not_create_or_link_member(): void
     {
         $this->database();
         $this->member(['password_hash' => 'existing-password-hash']);
         $this->mockGoogleUser($this->googleUser());
 
-        $this->get('/auth/google/callback')->assertRedirect('/')->assertSessionHas('auth_error');
+        $this->get('/auth/google/callback')->assertRedirect('/en')->assertSessionHas('auth_error');
         $this->assertSame(1, DB::table('members')->count());
         $this->assertSame(0, DB::table('member_social_accounts')->count());
+    }
+
+    public function test_withdrawn_email_is_blocked_from_google_registration(): void
+    {
+        $this->database();
+        $this->member(['status' => 'inactive', 'member_level' => 0, 'deleted_at' => now(), 'nickname' => null]);
+        $this->mockGoogleUser($this->googleUser());
+
+        $this->get('/auth/google/callback')->assertSessionHas('auth_error', __('withdrawal.email_blocked'));
+        $this->assertSame(1, DB::table('members')->count());
+        $this->assertSame(0, DB::table('member_social_accounts')->count());
+    }
+
+    public function test_google_registration_can_start_after_retained_email_is_purged(): void
+    {
+        $this->database();
+        $this->member(['email' => null, 'status' => 'inactive', 'member_level' => 0,
+            'deleted_at' => now(), 'nickname' => null]);
+        $this->mockGoogleUser($this->googleUser());
+
+        $this->get('/auth/google/callback')->assertRedirect(route('auth.google.complete'))
+            ->assertSessionHas('google_signup');
+        $this->assertSame(1, DB::table('members')->count());
+    }
+
+    public function test_google_reauthentication_verifies_the_same_member_without_logging_in_again(): void
+    {
+        $this->database();
+        $idx = $this->member();
+        DB::table('member_social_accounts')->insert(['member_idx' => $idx, 'provider' => 'google',
+            'provider_user_id' => 'google-sub-123']);
+        $this->mockGoogleUser($this->googleUser());
+
+        $this->withSession(['member_idx' => $idx, 'withdrawal.google_pending' => ['member_idx' => $idx, 'at' => now()->timestamp]])
+            ->get('/auth/google/callback')->assertRedirect(route('my-page', ['withdrawal' => 'verified']))
+            ->assertSessionHas('withdrawal.google_verified');
+        $this->assertSame(0, DB::table('member_login_histories')->count());
     }
 
     public function test_verified_existing_member_links_google_and_logs_in_without_signup_reward(): void
@@ -207,7 +245,7 @@ class GoogleAuthTest extends TestCase
         $idx = $this->member(['password_hash' => 'existing-password-hash', 'email_verified_at' => now()]);
         $this->mockGoogleUser($this->googleUser());
 
-        $this->get('/auth/google/callback')->assertRedirect('/')->assertSessionHas('member_idx', $idx);
+        $this->get('/auth/google/callback')->assertRedirect('/en')->assertSessionHas('member_idx', $idx);
         $this->assertDatabaseHas('member_social_accounts', [
             'member_idx' => $idx, 'provider' => 'google', 'provider_user_id' => 'google-sub-123',
         ]);
@@ -222,18 +260,18 @@ class GoogleAuthTest extends TestCase
         $this->database();
         $this->member(['email_verified_at' => now(), 'status' => 'suspended']);
         $this->mockGoogleUser($this->googleUser());
-        $this->get('/auth/google/callback')->assertRedirect('/')->assertSessionMissing('member_idx');
+        $this->get('/auth/google/callback')->assertRedirect('/en')->assertSessionMissing('member_idx');
         $this->assertSame(0, DB::table('member_social_accounts')->count());
     }
 
     public function test_missing_or_expired_signup_session_is_rejected(): void
     {
-        $this->get('/auth/google/complete')->assertRedirect('/')->assertSessionHas('auth_error');
+        $this->get('/auth/google/complete')->assertRedirect('/en')->assertSessionHas('auth_error');
         $this->withSession(['google_signup' => [
             'provider_id' => 'google-sub-123', 'email' => 'google@example.test',
             'expires_at' => now()->subSecond()->timestamp,
         ]])->post('/auth/google/complete', ['nickname' => 'global_fan', 'country_code' => 'KR'])
-            ->assertRedirect('/')->assertSessionHas('auth_error');
+            ->assertRedirect('/en')->assertSessionHas('auth_error');
     }
 
     public function test_unverified_google_email_is_rejected(): void
@@ -241,7 +279,7 @@ class GoogleAuthTest extends TestCase
         $this->database();
         $this->mockGoogleUser($this->googleUser(['verified_email' => false]));
 
-        $this->get('/auth/google/callback')->assertRedirect('/')->assertSessionHas('auth_error');
+        $this->get('/auth/google/callback')->assertRedirect('/en')->assertSessionHas('auth_error');
         $this->assertSame(0, DB::table('members')->count());
     }
 }

@@ -3,6 +3,7 @@
 return array_merge(
     array (
   'my_profile_cancel_changes' => '取消更改',
+    'delete_account' => '注销账户',
   'ranking_gap_to' => '与第:rank名的差距',
   'ranking_gap_to_mobile' => '第:rank名',
   'my_page_activity' => '爱心和邀请记录',

@@ -54,6 +54,10 @@ class AuthController extends Controller
     {
         $email = $this->normalizeEmail($request->input('email'));
         $request->merge(['email' => $email]);
+        if ($this->isWithdrawnEmail($email)) {
+            return response()->json(['success' => false, 'message' => __('withdrawal.email_blocked'),
+                'errors' => ['email' => [__('withdrawal.email_blocked')]]], 422);
+        }
         $validator = Validator::make($request->all(), [
             'email' => ['required', 'string', 'email', 'max:254', Rule::unique('members', 'email')],
         ]);
@@ -221,6 +225,10 @@ class AuthController extends Controller
             'nickname' => trim((string) $request->input('nickname')),
             'country_code' => strtoupper(trim((string) $request->input('country_code'))),
         ]);
+        if ($this->isWithdrawnEmail($request->string('email')->toString())) {
+            return response()->json(['success' => false, 'message' => __('withdrawal.email_blocked'),
+                'errors' => ['email' => [__('withdrawal.email_blocked')]]], 422);
+        }
 
         $validator = Validator::make($request->all(), [
             'email' => ['required', 'string', 'email', 'max:254', Rule::unique('members', 'email')],
@@ -237,7 +245,15 @@ class AuthController extends Controller
             'nickname.max' => __('js.nickname_length'),
         ]);
 
-        if ($validator->fails()) {
+        try {
+            $invalid = $validator->fails();
+        } catch (\Throwable $exception) {
+            report($exception);
+
+            return response()->json(['success' => false, 'message' => __('messages.registration_failed')], 500);
+        }
+
+        if ($invalid) {
             return response()->json([
                 'success' => false,
                 'message' => __('messages.registration_invalid'),
@@ -398,6 +414,12 @@ class AuthController extends Controller
     private function normalizeEmail(mixed $email): string
     {
         return mb_strtolower(trim((string) $email));
+    }
+
+    private function isWithdrawnEmail(string $email): bool
+    {
+        return $email !== '' && DB::table('members')->where('email', $email)
+            ->whereNotNull('deleted_at')->exists();
     }
 
     private function verificationCodeHash(string $email, string $code): string

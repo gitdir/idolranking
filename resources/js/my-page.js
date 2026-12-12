@@ -153,7 +153,7 @@ if (myInviteCopy) {
 }
 
 const passwordModal = document.querySelector('#change-password-modal');
-if (passwordModal) {
+if (passwordModal && document.querySelector('[data-change-password-open]')) {
     const panel = passwordModal.querySelector('.change-password-panel');
     const form = passwordModal.querySelector('form');
     const submit = form.querySelector('[type="submit"]');
@@ -236,4 +236,45 @@ if (passwordModal) {
             submit.disabled = false;
         }
     });
+}
+
+const withdrawalModal = document.querySelector('#withdrawal-modal');
+if (withdrawalModal) {
+    const trigger = document.querySelector('[data-withdrawal-open]');
+    const form = withdrawalModal.querySelector('form');
+    const submit = form.querySelector('[data-withdrawal-submit]');
+    const checkbox = form.elements.confirm_withdrawal;
+    const password = form.elements.password;
+    let submitting = false;
+    const update = () => {
+        submit.disabled = submitting || !checkbox.checked || (password ? !password.value : !!form.querySelector('.withdrawal-google-link'));
+    };
+    const open = () => {
+        withdrawalModal.showModal();
+        document.documentElement.classList.add('change-password-open');
+        checkbox.focus();
+        update();
+    };
+    trigger?.addEventListener('click', open);
+    withdrawalModal.querySelectorAll('[data-withdrawal-close]').forEach((button) => {
+        button.addEventListener('click', () => withdrawalModal.close());
+    });
+    withdrawalModal.addEventListener('close', () => {
+        document.documentElement.classList.remove('change-password-open');
+        form.reset();
+        submitting = false;
+        update();
+        trigger?.focus();
+    });
+    checkbox.addEventListener('change', update);
+    password?.addEventListener('input', update);
+    form.addEventListener('submit', (event) => {
+        if (submitting) {
+            event.preventDefault();
+            return;
+        }
+        submitting = true;
+        update();
+    });
+    if (withdrawalModal.dataset.openOnLoad === 'true') open();
 }

@@ -49,12 +49,13 @@
                     <tr>
                         <td>@if ($image)<a data-garden-original-image href="{{ $image }}" target="_blank" rel="noopener noreferrer" style="display: contents"><img src="{{ $image }}" alt="" loading="lazy" style="cursor: pointer"></a>@else 이미지 없음 @endif</td>
                         <td>{{ $productName }}</td>
-                        <td><a href="{{ route('fan-garden.show', ['member_code' => $sale->member_code]) }}" target="_blank" rel="noopener noreferrer">{{ $sale->nickname }}</a></td>
+                        <td>@if ($sale->buyer_status === 'active' && $sale->nickname)<a href="{{ route('fan-garden.show', ['member_code' => $sale->member_code]) }}" target="_blank" rel="noopener noreferrer">{{ $sale->nickname }}</a>@else{{ __('withdrawal.deleted_member') }}@endif</td>
                         <td>{{ number_format($sale->heart_amount) }}</td>
                         <td><time datetime="{{ \Carbon\CarbonImmutable::parse($sale->created_at, 'UTC')->toIso8601String() }}">{{ \App\Support\BusinessTime::display($sale->created_at) }}</time></td>
                         <td>{{ $itemStatus }}@if ($sale->duration_days !== null)<small>만료: {{ $sale->expires_at ? \App\Support\BusinessTime::display($sale->expires_at) : '만료일 미정' }}</small>@endif</td>
                         <td>
                             @if ($sale->refund_idx) 환불 완료
+                            @elseif ($sale->buyer_status !== 'active') <span class="admin-garden-sales-warning">{{ __('withdrawal.deleted_member') }}</span>
                             @elseif (!$validLink) <span class="admin-garden-sales-warning">소유품 연결 확인 필요</span>
                             @else
                                 <button type="button" class="admin-garden-refund-button" data-refund-open

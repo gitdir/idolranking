@@ -130,6 +130,36 @@ class AdminDummyMemberManagementTest extends TestCase
             ->assertOk()->assertSee('은하리본');
     }
 
+    public function test_member_list_includes_withdrawn_accounts_and_combines_filters_without_management_actions(): void
+    {
+        $this->database();
+        DB::table('members')->insert([
+            'idx' => 3, 'member_code' => 'Withdrawn0003', 'email' => 'retained@example.test',
+            'nickname' => null, 'is_dummy' => 0, 'status' => 'inactive',
+            'deleted_at' => '2026-12-13 02:30:00', 'created_at' => '2026-01-01 00:00:00',
+        ]);
+
+        $list = $this->withSession(['member_idx' => 1])->get(route('admin.members.index'));
+        $list->assertOk()->assertSee('retained@example.test')->assertSee('Withdrawn0003')
+            ->assertSee('admin-status-withdrawn')->assertSee('탈퇴일 2026-12-13 11:30')
+            ->assertViewHas('members', fn ($members) => $members->total() === 3);
+        $row = explode('</tr>', explode('Withdrawn0003', $list->getContent())[1])[0];
+        $this->assertStringNotContainsString('data-heart-member=', $row);
+        $this->assertStringNotContainsString('data-impersonate-member=', $row);
+        $this->assertStringNotContainsString('admin-inline-action', $row);
+
+        $this->get(route('admin.members.index', ['dummy' => '0', 'status' => 'withdrawn', 'q' => 'retained@example.test']))
+            ->assertOk()->assertViewHas('members', fn ($members) => $members->total() === 1)
+            ->assertSee('Withdrawn0003')->assertDontSee('normal_user');
+        $this->get(route('admin.members.index', ['status' => 'active']))
+            ->assertOk()->assertViewHas('members', fn ($members) => $members->total() === 2)
+            ->assertDontSee('Withdrawn0003');
+        $this->get(route('admin.members.index', ['status' => 'suspended']))
+            ->assertOk()->assertViewHas('members', fn ($members) => $members->total() === 0);
+        $this->get(route('admin.members.show', 3))->assertNotFound();
+        $this->patch(route('admin.members.status', 3), ['status' => 'active', 'reason' => 'test'])->assertNotFound();
+    }
+
     public function test_admin_creates_audited_dummy_account_that_can_log_in_normally(): void
     {
         $this->database();
@@ -168,7 +198,7 @@ class AdminDummyMemberManagementTest extends TestCase
     {
         $this->database();
 
-        $this->post(route('admin.members.dummy.store'), $this->validDummy())->assertRedirect(route('home'));
+        $this->post(route('admin.members.dummy.store'), $this->validDummy())->assertRedirect('/en');
         $this->withSession(['member_idx' => 2])->post(route('admin.members.dummy.store'), $this->validDummy())->assertForbidden();
 
         $this->assertSame(2, DB::table('members')->count());

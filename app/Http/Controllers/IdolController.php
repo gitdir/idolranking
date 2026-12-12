@@ -157,7 +157,7 @@ class IdolController extends Controller
         $trendRows = DB::table('idol_votes as v')->join('members as m', 'm.idx', '=', 'v.member_idx')
             ->where('v.idol_idx', $idol->idx)->where('v.created_at', '>=', $trendStartUtc)
             ->where('v.created_at', '<', $trendEndUtc)
-            ->where('m.member_level', '>', 0)->where('m.status', 'active')->whereNull('m.deleted_at')
+            ->tap(fn ($query) => \App\Support\PublicMemberIdentity::visibleAuthor($query, 'm'))
             ->selectRaw('SUBSTR(v.created_at, 1, 13) as vote_hour, SUM(v.heart_amount) as votes')
             ->groupBy('vote_hour')->pluck('votes', 'vote_hour');
         $dailyVotes = [];

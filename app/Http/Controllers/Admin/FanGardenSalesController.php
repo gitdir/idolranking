@@ -78,7 +78,7 @@ final class FanGardenSalesController extends Controller
             .'COALESCE(SUM(CASE WHEN refund.idx IS NOT NULL THEN refund.heart_amount ELSE 0 END), 0) as refunded_hearts, '
             .'COALESCE(SUM(CASE WHEN refund.idx IS NOT NULL THEN 1 ELSE 0 END), 0) as refund_count')->first();
         $sales = $query->select('tx.idx', 'tx.member_idx', 'tx.heart_amount', 'tx.created_at', 'tx.inventory_idx',
-            'item.product_name', 'item.item_code', 'item.image_path', 'buyer.nickname', 'buyer.member_code',
+            'item.product_name', 'item.item_code', 'item.image_path', 'buyer.nickname', 'buyer.member_code', 'buyer.status as buyer_status',
             'inv.member_idx as inventory_member_idx', 'inv.item_idx as inventory_item_idx',
             'inv.acquisition_type', 'inv.duration_days', 'inv.expires_at', 'inv.expired_at', 'inv.deleted_at',
             'garden.background_inventory_idx', 'placement.idx as placement_idx', 'refund.idx as refund_idx')

@@ -183,7 +183,7 @@ final class PublicRanking
             ->selectRaw('iv.idol_idx, SUM(iv.heart_amount) hearts')
             ->where('iv.created_at', '>=', $monthStart)->where('iv.created_at', '<', $nextMonthStart)
             ->when($asOf, fn (Builder $query) => $query->where('iv.created_at', '<=', $asOf->avoidMutation()->utc()->format('Y-m-d H:i:s.u')))
-            ->where('vm.member_level', '>', 0)->where('vm.status', 'active')->whereNull('vm.deleted_at')
+            ->tap(fn (Builder $query) => PublicMemberIdentity::visibleAuthor($query, 'vm'))
             ->groupBy('iv.idol_idx');
 
         return $this->eligibleIdols($type, $gender)->leftJoinSub($votes, 'v', 'v.idol_idx', '=', 'i.idx')
@@ -202,7 +202,7 @@ final class PublicRanking
         $representativeImages = $this->representativeImageUrls($ids, $monthStart, $nextMonthStart);
         $postCounts = DB::table('fan_posts as fp')->join('members as pm', 'pm.idx', '=', 'fp.member_idx')
             ->whereIn('fp.idol_idx', $ids)->where('fp.status', 'published')->whereNull('fp.deleted_at')
-            ->where('pm.member_level', '>', 0)->where('pm.status', 'active')->whereNull('pm.deleted_at')
+            ->tap(fn (Builder $query) => PublicMemberIdentity::visibleAuthor($query, 'pm'))
             ->groupBy('fp.idol_idx')->select('fp.idol_idx')->selectRaw('COUNT(*) posts')->pluck('posts', 'idol_idx');
 
         $individualIds = $rows->where('type', 'individual')->pluck('idx');
@@ -276,8 +276,8 @@ final class PublicRanking
             ->join('idols as i', 'i.idx', '=', 'p.idol_idx')
             ->whereIn('p.idol_idx', $idolIds)->where('p.status', 'published')->whereNull('p.deleted_at')
             ->where('p.is_cover_excluded', 0)
-            ->where('i.status', 'active')->where('m.member_level', '>', 0)
-            ->where('m.status', 'active')->whereNull('m.deleted_at')
+            ->where('i.status', 'active')
+            ->tap(fn (Builder $query) => PublicMemberIdentity::visibleAuthor($query, 'm'))
             ->whereIn('p.media_type', ['image', 'youtube'])
             ->where(function ($query): void {
                 $query->where(fn ($images) => $images->where('p.media_type', 'image')->whereNotNull('p.image_path')->where('p.image_path', '<>', ''))
@@ -392,14 +392,15 @@ final class PublicRanking
     {
         [$monthStart, $nextMonthStart] = BusinessTime::month($month);
         return DB::table('idol_votes as v')->join('members as m', 'm.idx', '=', 'v.member_idx')
-            ->where('v.idol_idx', $idolIdx)->where('m.member_level', '>', 0)
-            ->where('m.status', 'active')->whereNull('m.deleted_at')
+            ->where('v.idol_idx', $idolIdx)
+            ->tap(fn (Builder $query) => PublicMemberIdentity::visibleAuthor($query, 'm'))
             ->where('v.created_at', '>=', $monthStart)->where('v.created_at', '<', $nextMonthStart)
             ->groupBy('m.idx', 'm.member_code', 'm.nickname', 'm.country_code', 'm.profile_image_path')
             ->orderByDesc(DB::raw('SUM(v.heart_amount)'))->orderBy('m.idx')->limit(5)
             ->get(['m.member_code','m.nickname','m.country_code','m.profile_image_path', DB::raw('SUM(v.heart_amount) hearts')])
             ->map(fn (object $voter) => [
-                'member_code'=>$voter->member_code, 'nickname'=>$voter->nickname,
+                'member_code'=>PublicMemberIdentity::code($voter->nickname, $voter->member_code),
+                'nickname'=>PublicMemberIdentity::name($voter->nickname),
                 'country_code'=>$voter->country_code,
                 'image_url'=>$voter->profile_image_path, 'bio'=>'', 'hearts'=>(int)$voter->hearts,
             ])->all();

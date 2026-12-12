@@ -163,9 +163,7 @@ final class PublicFanPostList
             ->leftJoin('idols as i', 'i.idx', '=', 'p.idol_idx')
             ->where('p.status', 'published')
             ->whereNull('p.deleted_at')
-            ->where('m.member_level', '>', 0)
-            ->where('m.status', 'active')
-            ->whereNull('m.deleted_at')
+            ->tap(fn (Builder $query) => PublicMemberIdentity::visibleAuthor($query, 'm'))
             ->where(fn ($query) => $query->whereNull('p.idol_idx')->orWhere('i.status', 'active'));
     }
 
@@ -193,13 +191,13 @@ final class PublicFanPostList
     {
         return [
             $this->profilePlaceholder($post->member_idx),
-            $post->nickname,
+            PublicMemberIdentity::name($post->nickname),
             FanPostTitle::displayContent($post->title, $post->content),
             (int) $post->view_count,
             (int) $post->like_count,
             (int) $post->comment_count,
             'square',
-            'member_code' => $post->member_code,
+            'member_code' => PublicMemberIdentity::code($post->nickname, $post->member_code),
             'language_code' => $post->language_code,
             'country_code' => $post->country_code,
             'country_name' => Countries::localizedName($post->country_code, app()->getLocale()),

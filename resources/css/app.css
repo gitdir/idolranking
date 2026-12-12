@@ -2201,9 +2201,14 @@ html.heart-vote-open { overflow: hidden; }
 .my-profile-nickname-result.is-available { color: #298260; }
 .my-profile-count { display: block; text-align: right; color: #8b9dcc; font-size: 12px; }
 #profile-email-help { margin: 6px 0 0; color: #8b9dcc; font-size: 12px; }
-.my-profile-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; width: min(100%, 330px); justify-self: end; }
+.my-profile-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; width: min(100%, 510px); justify-self: end; }
 .my-profile-actions button { min-height: 38px; padding: 5px 8px; border: 1px solid #dde3f7; border-radius: 7px; background: #e9edfb; color: #23376e; font-size: 13px; font-weight: 700; overflow-wrap: anywhere; }
 .my-profile-actions button:first-child { border-color: #ff399a; background: #ff399a; color: white; }
+.my-profile-actions .my-profile-password { border-color: #d8dce5; background: #e5e7eb; color: #4b5563; }
+@media (max-width: 639px) {
+    .my-profile-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+    .my-profile-actions .my-profile-password { grid-column: 1 / -1; }
+}
 .my-favorite-idols { min-width: 0; padding: 20px; border: 1px solid #dfe6f4; border-radius: 12px; background: #fff; }
 .my-favorite-error { margin: 6px 0 0; color: #d84772; font-size: 12px; }
 .my-favorite-heading { margin-bottom: 12px; }
@@ -2251,7 +2256,13 @@ html.heart-vote-open { overflow: hidden; }
     .favorite-idol-results { grid-template-columns: minmax(0, 1fr); }
 }
 [data-favorite-results] small { display: block; color: #617294; }
-.my-profile-password { justify-self: end; background: none; border: 0; padding: 0; color: #526b9f; font-size: 12px; text-decoration: underline; }
+.my-profile-withdrawal { justify-self: end; padding: 0; border: 0; background: transparent; color: #6b7280; font-size: 12px; text-decoration: underline; cursor: pointer; }
+.withdrawal-warning { color: #526b9f; font-size: 14px; line-height: 1.6; }
+.withdrawal-consent { display: flex; align-items: flex-start; gap: 8px; margin-top: 16px; font-size: 13px; line-height: 1.5; }
+.withdrawal-consent input { flex: none; margin-top: 3px; }
+.withdrawal-google-link, .withdrawal-google-status { display: inline-block; margin-top: 12px; font-size: 14px; }
+.withdrawal-google-status { color: #26714a; }
+.withdrawal-panel .my-password-actions button:disabled { cursor: not-allowed; opacity: .55; }
 .my-page-posts .fan-posts { padding-top: 12px; }
 .my-posts-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
 .my-posts-description { margin: 4px 0 14px; color: #526b9f; font-size: 14px; }

@@ -108,6 +108,25 @@ class EmailAuthTest extends TestCase
         $this->assertDatabaseHas('members', ['nickname' => 'JungkookFan']);
     }
 
+    public function test_registration_reserves_localized_names_and_aliases_without_blocking_partial_matches(): void
+    {
+        $this->database();
+        DB::statement('CREATE TABLE idol_localizations (localized_name TEXT)');
+        DB::statement('CREATE TABLE idol_name_aliases (alias_name TEXT)');
+        DB::table('idols')->insert(['name' => 'Official Name', 'english_name' => 'English Name']);
+        DB::table('idol_localizations')->insert(['localized_name' => 'アイドル名']);
+        DB::table('idol_name_aliases')->insert(['alias_name' => 'Alias Name']);
+
+        foreach (['official name', 'ENGLISH NAME', 'アイドル名', 'alias name'] as $nickname) {
+            $this->withSession($this->verifiedEmailState())->postJson('/register', $this->registration(['nickname' => $nickname]))
+                ->assertUnprocessable()->assertJsonPath('errors.nickname.0', __('messages.nickname_registered_name'));
+        }
+        $this->assertDatabaseCount('members', 0);
+        $this->withSession($this->verifiedEmailState())->postJson('/register', $this->registration(['nickname' => 'Alias Name Fan']))
+            ->assertCreated();
+    }
+
+
     private function registration(array $changes = []): array
     {
         return array_replace([
@@ -330,7 +349,7 @@ class EmailAuthTest extends TestCase
                 'password_confirmation' => $password,
                 'nickname' => 'valid_'.$index,
             ]))->assertCreated();
-            $this->post('/logout')->assertRedirect('/');
+            $this->post('/logout')->assertRedirect('/en');
         }
 
         foreach (['12345678', 'abcdefgh', 'abc123', str_repeat('a', 64).'1'] as $index => $password) {
@@ -356,7 +375,7 @@ class EmailAuthTest extends TestCase
             $this->withSession($this->verifiedEmailState($email))->postJson('/register', $this->registration([
                 'email' => $email, 'nickname' => $nickname,
             ]))->assertCreated();
-            $this->post('/logout')->assertRedirect('/');
+            $this->post('/logout')->assertRedirect('/en');
         }
 
         foreach ([['shortnick@example.test', 'a'], ['longnick@example.test', str_repeat('n', 21)]] as [$email, $nickname]) {
@@ -415,8 +434,8 @@ class EmailAuthTest extends TestCase
     public function test_guests_are_redirected_and_logout_invalidates_member_session(): void
     {
         $this->database();
-        $this->get('/my-page')->assertRedirect('/')->assertSessionHas('open_sign_in');
-        $this->get('/my-page/fan-posts')->assertRedirect('/');
+        $this->get('/my-page')->assertRedirect('/en')->assertSessionHas('open_sign_in');
+        $this->get('/my-page/fan-posts')->assertRedirect('/en');
 
         $idx = $this->member();
         $this->withSession(['member_idx' => $idx, 'locale' => 'ko'])->post('/logout')

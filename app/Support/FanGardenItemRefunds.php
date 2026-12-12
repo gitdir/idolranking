@@ -21,7 +21,8 @@ final class FanGardenItemRefunds
             $garden = DB::table('fan_gardens')->where('member_idx', $purchase->member_idx)->lockForUpdate()->first();
             $purchase = FanGarden::realPurchases()->where('fan_garden_item_transactions.idx', $purchaseIdx)
                 ->lockForUpdate()->first();
-            if (!$member || !$item || !$purchase || DB::table('fan_garden_item_refunds')
+            if (!$member || $member->status !== 'active' || $member->deleted_at !== null
+                || !$item || !$purchase || DB::table('fan_garden_item_refunds')
                 ->where('purchase_transaction_idx', $purchaseIdx)->lockForUpdate()->first(['idx'])) {
                 $this->reject('이미 환불했거나 구매 내역이 변경되었습니다.');
             }
@@ -33,7 +34,7 @@ final class FanGardenItemRefunds
                 $this->reject('원본 결제 금액을 확인할 수 없어 환불할 수 없습니다.');
             }
             $inventory = DB::table('fan_garden_inventory')->where('idx', $purchase->inventory_idx)->lockForUpdate()->first();
-            if (!$inventory || (int) $inventory->member_idx !== (int) $purchase->member_idx
+            if (!$inventory || $inventory->deleted_at !== null || (int) $inventory->member_idx !== (int) $purchase->member_idx
                 || (int) $inventory->item_idx !== (int) $purchase->item_idx || $inventory->acquisition_type !== 'purchase'
                 || DB::table('fan_garden_item_transactions')->where('inventory_idx', $inventory->idx)
                     ->where('transaction_type', 'acquire')->count() !== 1) {

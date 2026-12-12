@@ -3,6 +3,7 @@
 return array_merge(
     array (
   'my_profile_cancel_changes' => '変更を取り消す',
+    'delete_account' => 'アカウントを削除',
   'ranking_gap_to' => ':rank位との差',
   'ranking_gap_to_mobile' => ':rank位',
   'my_page_activity' => 'ハートと招待の履歴',

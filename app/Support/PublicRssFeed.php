@@ -137,7 +137,7 @@ final class PublicRssFeed
     private function quizEntries(CarbonImmutable $now): array
     {
         return PublicQuizList::query()
-            ->where('creator.member_level', '>', 0)->where('creator.status', 'active')->whereNull('creator.deleted_at')
+            ->tap(fn ($query) => PublicMemberIdentity::visibleAuthor($query, 'creator'))
             ->where(fn ($query) => $query->whereNull('quiz.idol_idx')->orWhere('idol.status', 'active'))
             ->where('quiz.created_at', '<=', $now->format('Y-m-d H:i:s.u'))
             ->orderByDesc('quiz.created_at')->orderByDesc('quiz.idx')->limit(self::LIMIT)

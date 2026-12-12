@@ -40,6 +40,215 @@ class MyPageTest extends TestCase
         return array_replace(['current_password' => 'Old-password1!', 'password' => 'New-password2!', 'password_confirmation' => 'New-password2!'], $changes);
     }
 
+    public function test_my_page_password_button_uses_the_signed_in_members_password_availability(): void
+    {
+        $this->database();
+        DB::statement('CREATE TABLE heart_reward_settings (action_code TEXT, is_enabled INTEGER, heart_amount INTEGER, daily_limit INTEGER)');
+        DB::table('members')->insert([
+            ['idx' => 3, 'member_code' => 'googleOnly3', 'email' => 'google@example.test', 'nickname' => 'google_member', 'password_hash' => null, 'is_dummy' => 0, 'member_level' => 1],
+            ['idx' => 4, 'member_code' => 'dummyMember4', 'email' => 'dummy@example.test', 'nickname' => 'dummy_member', 'password_hash' => Hash::make('Dummy-password1!'), 'is_dummy' => 1, 'member_level' => 1],
+            ['idx' => 5, 'member_code' => 'adminMember5', 'email' => 'admin@example.test', 'nickname' => 'admin_member', 'password_hash' => Hash::make('Admin-password1!'), 'is_dummy' => 0, 'member_level' => 10],
+        ]);
+
+        foreach ([1 => true, 3 => false, 4 => true, 5 => true] as $memberIdx => $canChangePassword) {
+            $page = $this->withSession(['member_idx' => $memberIdx, \App\Http\Middleware\ResolveActivityMember::MODE_ENABLED_SESSION_KEY => false,
+                \App\Http\Middleware\ResolveActivityMember::MODE_ACTOR_SESSION_KEY => $memberIdx])->get('/my-page')->assertOk()
+                ->assertViewHas('canChangePassword', $canChangePassword);
+            $memberIdx === 5 ? $page->assertDontSee('my-profile-withdrawal', false)
+                : $page->assertSee('my-profile-withdrawal', false);
+            $page->assertViewHas('currentMember', fn ($member) => ! property_exists($member, 'password_hash'));
+            $canChangePassword
+                ? $page->assertSee('class="my-profile-password"', false)
+                : $page->assertDontSee('class="my-profile-password"', false);
+        }
+
+        $this->withSession(['member_idx' => 3, 'impersonator_member_idx' => 5, 'impersonated_member_idx' => 3])
+            ->get('/my-page')->assertOk()->assertViewHas('canChangePassword', false)
+            ->assertDontSee('data-change-password-open', false);
+    }
+
+    public function test_password_withdrawal_retains_email_and_history_and_revokes_garden_inventory(): void
+    {
+        $this->database();
+        $this->withdrawalTables();
+        DB::table('members')->where('idx', 1)->update(['heart_balance' => 125, 'profile_image_path' => null]);
+        DB::table('fan_garden_inventory')->insert(['idx' => 1, 'member_idx' => 1, 'item_idx' => 1, 'duration_days' => 30, 'expires_at' => now()->addDays(30)]);
+        DB::table('fan_gardens')->insert(['idx' => 1, 'member_idx' => 1]);
+        DB::table('fan_garden_placements')->insert(['idx' => 1, 'garden_idx' => 1, 'inventory_idx' => 1]);
+        DB::table('fan_garden_item_transactions')->insert(['idx' => 1, 'member_idx' => 1, 'inventory_idx' => 1,
+            'item_idx' => 1, 'heart_amount' => 20]);
+        DB::table('fan_garden_item_refunds')->insert(['idx' => 1, 'purchase_transaction_idx' => 1,
+            'inventory_idx' => 1, 'heart_amount' => 20]);
+        DB::table('fan_garden_gifts')->insert(['idx' => 1, 'sender_member_idx' => 2,
+            'recipient_member_idx' => 1, 'inventory_idx' => 1]);
+        DB::table('fan_garden_guestbook_entries')->insert(['idx' => 1, 'owner_member_idx' => 1, 'author_member_idx' => 2]);
+        DB::table('password_reset_tokens')->insert(['member_idx' => 1]);
+        DB::table('fan_posts')->insert(['idx' => 1, 'member_idx' => 1, 'title' => 'Preserved post']);
+        DB::table('idol_votes')->insert(['idx' => 1, 'member_idx' => 1, 'idol_idx' => 1,
+            'heart_amount' => 5, 'country_code_at_vote' => 'KR']);
+
+        $this->withSession(['member_idx' => 1])->post('/my-page/withdraw', ['confirm_withdrawal' => '1', 'password' => 'wrong'])
+            ->assertSessionHasErrors('password');
+        $this->assertDatabaseHas('members', ['idx' => 1, 'status' => 'active', 'heart_balance' => 125]);
+
+        $withdrawal = $this->withSession(['member_idx' => 1])->post('/my-page/withdraw', ['confirm_withdrawal' => '1', 'password' => 'Old-password1!']);
+        $withdrawal->assertRedirect()->assertSessionHas('withdrawal_complete');
+        $this->get($withdrawal->headers->get('Location'))->assertOk()
+            ->assertSee('id="withdrawal-complete-dialog"', false)
+            ->assertSee(__('withdrawal.complete'))
+            ->assertSee(__('fan_garden.alert_title'))
+            ->assertSee(__('quiz.confirm_answer'))
+            ->assertDontSee('class="withdrawal-complete"', false);
+        $this->get($withdrawal->headers->get('Location'))->assertOk()
+            ->assertDontSee('id="withdrawal-complete-dialog"', false);
+        $this->assertDatabaseHas('members', ['idx' => 1, 'email' => 'member@example.test', 'nickname' => null,
+            'password_hash' => null, 'heart_balance' => 0, 'status' => 'inactive', 'member_level' => 0]);
+        $this->assertDatabaseHas('fan_posts', ['idx' => 1, 'member_idx' => 1, 'title' => 'Preserved post']);
+        $this->assertDatabaseHas('idol_votes', ['idx' => 1, 'member_idx' => 1, 'country_code_at_vote' => 'KR']);
+        $this->assertDatabaseHas('fan_garden_inventory', ['idx' => 1, 'member_idx' => 1, 'duration_days' => 30]);
+        $this->assertDatabaseHas('fan_garden_item_transactions', ['idx' => 1, 'inventory_idx' => 1, 'heart_amount' => 20]);
+        $this->assertDatabaseHas('fan_garden_item_refunds', ['idx' => 1, 'inventory_idx' => 1, 'heart_amount' => 20]);
+        $this->assertDatabaseHas('fan_garden_gifts', ['idx' => 1, 'inventory_idx' => 1]);
+        $this->assertDatabaseHas('fan_garden_placements', ['idx' => 1, 'inventory_idx' => 1]);
+        $this->assertNotNull(DB::table('fan_garden_inventory')->where('idx', 1)->value('deleted_at'));
+        $this->assertNotNull(DB::table('fan_garden_guestbook_entries')->where('idx', 1)->value('deleted_at'));
+        $this->assertNotNull(DB::table('password_reset_tokens')->where('member_idx', 1)->value('used_at'));
+        $this->assertDatabaseHas('heart_histories', ['member_idx' => 1, 'amount' => -125, 'balance_after' => 0,
+            'reason' => 'account_withdrawal']);
+        $this->assertMatchesRegularExpression('/^account_withdrawal:1:[0-9a-f-]{36}$/',
+            DB::table('heart_histories')->where('member_idx', 1)->where('reason', 'account_withdrawal')->value('operation_key'));
+        $this->withSession(['member_idx' => 1])->get('/my-page')->assertRedirect();
+        $this->withSession(['member_idx' => 1])->post('/my-page/withdraw', ['confirm_withdrawal' => '1', 'password' => 'Old-password1!'])
+            ->assertRedirect();
+        $this->assertSame(1, DB::table('heart_histories')->where('reason', 'account_withdrawal')->count());
+        $this->postJson('/register', ['email' => 'member@example.test'])->assertUnprocessable()
+            ->assertJsonPath('message', __('withdrawal.email_blocked'));
+        $this->postJson('/register/email-verification/send', ['email' => 'member@example.test'])
+            ->assertUnprocessable()->assertJsonPath('message', __('withdrawal.email_blocked'));
+
+        config()->set('withdrawal.email_retention_days', 1);
+        DB::table('members')->where('idx', 1)->update(['deleted_at' => now()->subDays(2)]);
+        $this->artisan('withdrawal:purge-emails', ['--dry-run' => true])->assertExitCode(0);
+        $this->assertDatabaseHas('members', ['idx' => 1, 'email' => 'member@example.test']);
+        $this->artisan('withdrawal:purge-emails')->assertExitCode(0);
+        $this->assertDatabaseHas('members', ['idx' => 1, 'email' => null]);
+    }
+
+    private function withdrawalTables(): void
+    {
+        DB::statement('ALTER TABLE heart_histories ADD COLUMN balance_after INTEGER');
+        DB::statement('ALTER TABLE idol_votes ADD COLUMN country_code_at_vote TEXT');
+        DB::statement('ALTER TABLE members ADD COLUMN email_verified_at TEXT');
+        DB::statement('ALTER TABLE members ADD COLUMN last_login_at TEXT');
+        DB::statement('CREATE TABLE member_social_accounts (member_idx INTEGER, provider TEXT, provider_user_id TEXT)');
+        DB::statement('CREATE TABLE password_reset_tokens (member_idx INTEGER, used_at TEXT)');
+        DB::statement('CREATE TABLE fan_garden_inventory (idx INTEGER PRIMARY KEY, member_idx INTEGER, item_idx INTEGER, duration_days INTEGER, expires_at TEXT, deleted_at TEXT)');
+        DB::statement('CREATE TABLE fan_gardens (idx INTEGER PRIMARY KEY, member_idx INTEGER)');
+        DB::statement('CREATE TABLE fan_garden_placements (idx INTEGER PRIMARY KEY, garden_idx INTEGER, inventory_idx INTEGER)');
+        DB::statement('CREATE TABLE fan_garden_item_transactions (idx INTEGER PRIMARY KEY, member_idx INTEGER, inventory_idx INTEGER, item_idx INTEGER, heart_amount INTEGER)');
+        DB::statement('CREATE TABLE fan_garden_item_refunds (idx INTEGER PRIMARY KEY, purchase_transaction_idx INTEGER, inventory_idx INTEGER, heart_amount INTEGER)');
+        DB::statement('CREATE TABLE fan_garden_gifts (idx INTEGER PRIMARY KEY, sender_member_idx INTEGER, recipient_member_idx INTEGER, inventory_idx INTEGER)');
+        DB::statement('CREATE TABLE fan_garden_guestbook_entries (idx INTEGER PRIMARY KEY, owner_member_idx INTEGER, author_member_idx INTEGER, deleted_at TEXT)');
+    }
+
+    public function test_manually_reactivated_member_can_withdraw_again_without_reusing_history_key(): void
+    {
+        $this->database();
+        $this->withdrawalTables();
+        DB::table('members')->where('idx', 1)->update(['heart_balance' => 125]);
+        $credentials = ['confirm_withdrawal' => '1', 'password' => 'Old-password1!'];
+
+        $this->withSession(['member_idx' => 1])->post('/my-page/withdraw', $credentials)
+            ->assertRedirect()->assertSessionHas('withdrawal_complete');
+        $first = DB::table('heart_histories')->where('member_idx', 1)->where('reason', 'account_withdrawal')->first();
+        $this->assertSame(-125, (int) $first->amount);
+
+        // Reproduce a manual members-table reactivation without changing historical rows.
+        DB::table('members')->where('idx', 1)->update([
+            'status' => 'active', 'member_level' => 1, 'deleted_at' => null,
+            'password_hash' => Hash::make('Old-password1!'), 'heart_balance' => 75,
+        ]);
+        $this->withSession(['member_idx' => 1])->post('/my-page/withdraw', $credentials)
+            ->assertRedirect()->assertSessionHas('withdrawal_complete');
+        $histories = DB::table('heart_histories')->where('member_idx', 1)
+            ->where('reason', 'account_withdrawal')->orderBy('idx')->get();
+        $this->assertCount(2, $histories);
+        $this->assertSame([-125, -75], $histories->pluck('amount')->map(fn ($amount) => (int) $amount)->all());
+        $this->assertNotSame($histories[0]->operation_key, $histories[1]->operation_key);
+        $this->assertDatabaseHas('members', ['idx' => 1, 'heart_balance' => 0, 'status' => 'inactive']);
+
+        $this->withSession(['member_idx' => 1])->post('/my-page/withdraw', $credentials)->assertRedirect();
+        $this->assertSame(2, DB::table('heart_histories')->where('reason', 'account_withdrawal')->count());
+    }
+
+    public function test_zero_balance_withdrawal_does_not_write_heart_history(): void
+    {
+        $this->database();
+        $this->withdrawalTables();
+        DB::table('members')->where('idx', 1)->update(['heart_balance' => 0]);
+
+        $this->withSession(['member_idx' => 1])->post('/my-page/withdraw', [
+            'confirm_withdrawal' => '1', 'password' => 'Old-password1!',
+        ])->assertRedirect()->assertSessionHas('withdrawal_complete');
+        $this->assertDatabaseHas('members', ['idx' => 1, 'heart_balance' => 0, 'status' => 'inactive']);
+        $this->assertSame(0, DB::table('heart_histories')->where('reason', 'account_withdrawal')->count());
+    }
+
+    public function test_unexpected_withdrawal_failure_rolls_back_and_uses_existing_error_modal(): void
+    {
+        $this->database();
+        $this->withdrawalTables();
+        DB::table('members')->where('idx', 1)->update(['heart_balance' => 25]);
+        DB::statement("CREATE TRIGGER fail_withdrawal_history BEFORE INSERT ON heart_histories
+            WHEN NEW.reason = 'account_withdrawal'
+            BEGIN SELECT RAISE(ABORT, 'simulated failure'); END");
+
+        $this->withSession(['member_idx' => 1])->post('/my-page/withdraw', [
+            'confirm_withdrawal' => '1', 'password' => 'Old-password1!',
+        ])->assertRedirect()->assertSessionHas('withdrawal_error', __('withdrawal.failed'));
+        $this->assertDatabaseHas('members', ['idx' => 1, 'status' => 'active', 'heart_balance' => 25]);
+        $this->assertSame(0, DB::table('heart_histories')->where('reason', 'account_withdrawal')->count());
+        $this->get('/my-page')->assertOk()->assertSee('data-open-on-load="true"', false)
+            ->assertSee(__('withdrawal.failed'));
+    }
+
+    public function test_google_only_withdrawal_requires_recent_google_reauthentication(): void
+    {
+        $this->database();
+        $this->withdrawalTables();
+        DB::table('members')->where('idx', 1)->update(['password_hash' => null]);
+        DB::table('member_social_accounts')->insert(['member_idx' => 1, 'provider' => 'google',
+            'provider_user_id' => 'google-sub-123']);
+
+        $this->withSession(['member_idx' => 1])->post('/my-page/withdraw', ['confirm_withdrawal' => '1'])
+            ->assertSessionHasErrors('google');
+        $this->assertDatabaseHas('members', ['idx' => 1, 'status' => 'active']);
+
+        $this->withSession(['member_idx' => 1, \App\Http\Controllers\AccountWithdrawalController::GOOGLE_VERIFIED_SESSION_KEY =>
+            ['member_idx' => 1, 'at' => now()->timestamp]])
+            ->post('/my-page/withdraw', ['confirm_withdrawal' => '1'])->assertRedirect();
+        $this->assertDatabaseMissing('member_social_accounts', ['member_idx' => 1]);
+        $this->assertDatabaseHas('members', ['idx' => 1, 'status' => 'inactive', 'email' => 'member@example.test']);
+    }
+
+    public function test_administrator_and_impersonated_sessions_cannot_withdraw(): void
+    {
+        $this->database();
+        DB::table('members')->where('idx', 1)->update(['member_level' => 10]);
+        $this->withSession(['member_idx' => 1])->post('/my-page/withdraw', [
+            'confirm_withdrawal' => '1', 'password' => 'Old-password1!',
+        ])->assertForbidden();
+        $this->assertDatabaseHas('members', ['idx' => 1, 'status' => 'active']);
+
+        DB::table('members')->where('idx', 1)->update(['member_level' => 1]);
+        DB::table('members')->where('idx', 2)->update(['member_level' => 10, 'is_dummy' => 0]);
+        $this->withSession(['member_idx' => 1, 'impersonator_member_idx' => 2,
+            'impersonated_member_idx' => 1])->post('/my-page/withdraw', [
+                'confirm_withdrawal' => '1', 'password' => 'Old-password1!',
+            ])->assertForbidden();
+        $this->assertDatabaseHas('members', ['idx' => 1, 'status' => 'active']);
+    }
+
     public function test_profile_favorites_use_public_search_images_and_the_authenticated_members_slots(): void
     {
         $this->database();
@@ -121,7 +330,7 @@ class MyPageTest extends TestCase
 
     public function test_guest_is_redirected_and_password_access_is_denied(): void
     {
-        $this->get('/my-page')->assertRedirect('/')->assertSessionHas('open_sign_in');
+        $this->get('/my-page')->assertRedirect('/en')->assertSessionHas('open_sign_in');
         $this->postJson('/my-page/password', $this->payload())->assertUnauthorized()->assertJson(['success' => false]);
     }
 
@@ -425,7 +634,7 @@ class MyPageTest extends TestCase
 
     public function test_dedicated_heart_history_requires_login_and_is_not_indexed(): void
     {
-        $this->get(route('my-page.heart-history'))->assertRedirect('/')->assertSessionHas('open_sign_in');
+        $this->get(route('my-page.heart-history'))->assertRedirect('/en')->assertSessionHas('open_sign_in');
 
         $this->database();
         $response = $this->withSession(['member_idx' => 1])->get(route('my-page.heart-history'))->assertOk()
@@ -572,8 +781,8 @@ class MyPageTest extends TestCase
 
     public function test_guest_member_pages_require_sign_in(): void
     {
-        $this->get('/my-page')->assertRedirect('/');
-        $this->get('/my-page/fan-posts')->assertRedirect('/');
+        $this->get('/my-page')->assertRedirect('/en');
+        $this->get('/my-page/fan-posts')->assertRedirect('/en');
     }
 
     public function test_profile_country_must_use_a_supported_iso_code(): void

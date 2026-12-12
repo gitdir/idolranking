@@ -63,11 +63,11 @@ class SearchController extends Controller
         $votes = DB::table('idol_votes as iv')->join('members as vm', 'vm.idx', '=', 'iv.member_idx')
             ->selectRaw('iv.idol_idx, SUM(iv.heart_amount) hearts')
             ->where('iv.created_at', '>=', $monthStart)->where('iv.created_at', '<', $nextMonthStart)
-            ->where('vm.member_level', '>', 0)->where('vm.status', 'active')->whereNull('vm.deleted_at')
+            ->tap(fn ($query) => \App\Support\PublicMemberIdentity::visibleAuthor($query, 'vm'))
             ->groupBy('iv.idol_idx');
         $posts = DB::table('fan_posts as fp')->join('members as pm', 'pm.idx', '=', 'fp.member_idx')
             ->selectRaw('fp.idol_idx, COUNT(*) posts')->where('fp.status', 'published')->whereNull('fp.deleted_at')
-            ->where('pm.member_level', '>', 0)->where('pm.status', 'active')->whereNull('pm.deleted_at')
+            ->tap(fn ($query) => \App\Support\PublicMemberIdentity::visibleAuthor($query, 'pm'))
             ->groupBy('fp.idol_idx');
         $query = DB::table('idols as i')
             ->leftJoinSub($votes, 'v', 'v.idol_idx', '=', 'i.idx')
