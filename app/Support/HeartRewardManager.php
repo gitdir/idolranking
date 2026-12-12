@@ -40,7 +40,7 @@ final class HeartRewardManager
         }
 
         $idx = DB::table('members')->where('member_code', $memberCode)
-            ->where('member_level', 1)->where('is_dummy', 0)
+            ->where('member_level', 1)
             ->where('status', 'active')->whereNull('deleted_at')->value('idx');
 
         return $idx === null ? null : (int) $idx;
@@ -69,7 +69,7 @@ final class HeartRewardManager
 
             $inviterIdx = (int) $newMember->referred_by_member_idx;
             $inviterIsEligible = DB::table('members')->where('idx', $inviterIdx)
-                ->where('member_level', 1)->where('is_dummy', 0)
+                ->where('member_level', 1)
                 ->where('status', 'active')->whereNull('deleted_at')->exists();
 
             if (!$inviterIsEligible) {
@@ -134,7 +134,7 @@ final class HeartRewardManager
         $actorIdx = (int) ($references['actor_member_idx'] ?? 0);
         $member = $isAttendanceReward
             ? $this->lockAttendanceRewardMember($memberIdx, $actorIdx)
-            : $this->lockRewardMember($memberIdx, $actorIdx);
+            : $this->lockRewardMember($memberIdx, $actorIdx, $actionCode === 'invite_friend');
         if (!$isAttendanceReward && $member === null && isset($references['random_dummy_request_idx'])) {
             $manager = app(RandomDummyActivity::class);
             $eligible = $actionCode === 'fan_post_recommend_received'
@@ -403,9 +403,10 @@ final class HeartRewardManager
             ->where('status', 'active')->whereNull('deleted_at')->lockForUpdate()->first(['idx', 'heart_balance']);
     }
 
-    private function lockRewardMember(int $memberIdx, int $actorIdx): ?object
+    private function lockRewardMember(int $memberIdx, int $actorIdx, bool $allowDummyReferral = false): ?object
     {
-        $member = DB::table('members')->where('idx', $memberIdx)->where('member_level', 1)->where('is_dummy', 0)
+        $member = DB::table('members')->where('idx', $memberIdx)->where('member_level', 1)
+            ->when(! $allowDummyReferral, fn ($query) => $query->where('is_dummy', 0))
             ->where('status', 'active')->whereNull('deleted_at')->lockForUpdate()->first(['idx', 'heart_balance']);
         if ($member !== null) {
             return $member;

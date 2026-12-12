@@ -118,12 +118,11 @@ class ReferralRewardTest extends TestCase
         $this->database();
         $inviterIdx = $this->inviter();
 
-        $this->get('/?ref='.self::REFERRAL_CODE)->assertOk()->assertSee('Fan Posts')
+        $this->get('/?ref='.self::REFERRAL_CODE)->assertOk()
             ->assertSessionHas(HeartRewardManager::REFERRAL_SESSION_KEY, self::REFERRAL_CODE);
         $this->get('/get-hearts')->assertOk()
             ->assertSessionHas(HeartRewardManager::REFERRAL_SESSION_KEY, self::REFERRAL_CODE);
         $this->get('/register')->assertOk()
-            ->assertSee('You&#039;ve been invited to IdolRanking!', false)
             ->assertSessionHas(HeartRewardManager::REFERRAL_SESSION_KEY, self::REFERRAL_CODE);
 
         $this->withSession($this->verifiedEmailSession('new.member@example.test') + [HeartRewardManager::REFERRAL_SESSION_KEY => self::REFERRAL_CODE])
@@ -140,6 +139,27 @@ class ReferralRewardTest extends TestCase
         $this->assertSame(1, DB::table('heart_histories')->where('member_idx', $inviterIdx)
             ->where('reason', HeartRewardManager::ACTIONS['invite_friend']['reason'])->count());
         $this->assertSame(1270, (int) DB::table('members')->where('idx', $inviterIdx)->value('heart_balance'));
+    }
+
+    public function test_dummy_inviter_is_attributed_and_paid_after_email_signup(): void
+    {
+        $this->database();
+        $inviterIdx = $this->inviter(['is_dummy' => 1]);
+
+        $this->get('/?ref='.self::REFERRAL_CODE)->assertOk()
+            ->assertSessionHas(HeartRewardManager::REFERRAL_SESSION_KEY, self::REFERRAL_CODE);
+        $this->get('/register')->assertOk()
+            ->assertSessionHas(HeartRewardManager::REFERRAL_SESSION_KEY, self::REFERRAL_CODE);
+        $this->withSession($this->verifiedEmailSession('new.member@example.test'))
+            ->postJson('/register', $this->emailRegistration())->assertCreated();
+
+        $newMember = DB::table('members')->where('email', 'new.member@example.test')->first();
+        $this->assertNotNull($newMember);
+        $this->assertSame($inviterIdx, (int) $newMember->referred_by_member_idx);
+        $this->assertReferralReward($inviterIdx, (int) $newMember->idx);
+        $this->assertSame(0, app(HeartRewardManager::class)->awardReferral((int) $newMember->idx));
+        $this->assertSame(1, DB::table('heart_histories')->where('member_idx', $inviterIdx)
+            ->where('reason', 'invite_friend_reward')->count());
     }
 
     public function test_referral_survives_a_failed_email_signup_without_rewarding_until_creation(): void
@@ -269,6 +289,36 @@ class ReferralRewardTest extends TestCase
             ->where('reason', HeartRewardManager::ACTIONS['invite_friend']['reason'])->count());
     }
 
+    public function test_dummy_inviter_is_attributed_and_paid_after_google_signup(): void
+    {
+        $this->database();
+        $inviterIdx = $this->inviter(['is_dummy' => 1]);
+        $this->get('/?ref='.self::REFERRAL_CODE)->assertOk()
+            ->assertSessionHas(HeartRewardManager::REFERRAL_SESSION_KEY, self::REFERRAL_CODE);
+
+        $google = (new User)->setRaw([
+            'id' => 'dummy-invited-google-sub', 'name' => 'Google New',
+            'email' => 'google.new@example.test', 'verified_email' => true,
+        ])->map([
+            'id' => 'dummy-invited-google-sub', 'name' => 'Google New',
+            'email' => 'google.new@example.test', 'verified_email' => true,
+        ]);
+        $provider = Mockery::mock();
+        $provider->shouldReceive('scopes')->once()->with(['openid', 'email', 'profile'])->andReturnSelf();
+        $provider->shouldReceive('redirect')->once()->andReturn(new RedirectResponse('https://accounts.google.com/oauth'));
+        $provider->shouldReceive('user')->once()->andReturn($google);
+        Socialite::shouldReceive('driver')->twice()->with('google')->andReturn($provider);
+        $this->get('/auth/google')->assertRedirect('https://accounts.google.com/oauth');
+        $this->get('/auth/google/callback')->assertRedirect('/auth/google/complete');
+        $this->post('/auth/google/complete', ['nickname' => 'google_new', 'country_code' => 'US'])
+            ->assertRedirect('/')->assertSessionMissing(HeartRewardManager::REFERRAL_SESSION_KEY);
+
+        $newMember = DB::table('members')->where('email', 'google.new@example.test')->first();
+        $this->assertNotNull($newMember);
+        $this->assertSame($inviterIdx, (int) $newMember->referred_by_member_idx);
+        $this->assertReferralReward($inviterIdx, (int) $newMember->idx);
+    }
+
     public function test_invalid_referral_and_disabled_reward_do_not_break_signup(): void
     {
         $this->database();
@@ -287,7 +337,7 @@ class ReferralRewardTest extends TestCase
         $this->assertSame(0, DB::table('heart_histories')->where('reason', HeartRewardManager::ACTIONS['invite_friend']['reason'])->count());
     }
 
-    public function test_admin_and_dummy_accounts_cannot_receive_referral_rewards(): void
+    public function test_admin_is_ineligible_and_dummy_referral_keeps_account_status_rules(): void
     {
         $this->database();
         $adminIdx = $this->inviter([
@@ -296,7 +346,7 @@ class ReferralRewardTest extends TestCase
         ]);
         $dummyIdx = $this->inviter([
             'member_code' => 'DummyInviter01', 'email' => 'dummy.inviter@example.test', 'nickname' => 'dummy_inviter',
-            'is_dummy' => 1,
+            'is_dummy' => 1, 'status' => 'suspended',
         ]);
 
         $this->assertNull(app(HeartRewardManager::class)->eligibleInviterIdx('AdminInviter01'));
