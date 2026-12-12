@@ -239,7 +239,7 @@
 .fan-garden-title-sprout { flex: none; margin-inline-end: 0; }
 .fan-garden-info-title button { display: flex; align-items: center; justify-content: center; line-height: 1; }
 .fan-garden-owner { display: flex; align-items: center; gap: 12px; }
-.fan-garden-owner .member-post-avatar { display: block; width: clamp(43.4px, 4.9vw, 74.2px); height: auto; aspect-ratio: 1; border-radius: 50%; object-fit: cover; }
+.fan-garden-owner .member-post-avatar { display: block; width: clamp(43.4px, 4.9vw, 58px); height: auto; aspect-ratio: 1; border-radius: 50%; object-fit: cover; }
 .fan-garden-owner-copy { display: grid; gap: 2px; min-width: 0; line-height: 1.3; overflow-wrap: anywhere; }
 .fan-garden-country { display: flex; align-items: center; gap: 5px; color: #536c9d; font-size: 13px; }
 .fan-garden-note, .fan-garden-placeholder { margin: 12px 0 0; color: #536c9d; font-size: 13px; overflow-wrap: anywhere; }
@@ -374,6 +374,7 @@
     .fan-garden-controller-row:has([data-garden-edit-actions]:not([hidden])) .fan-garden-zoom { flex-basis: 100%; }
     .fan-garden-controller-row > * { position: static; }
     .fan-garden-primary-actions, .fan-garden-edit-actions { flex: none; }
+    .fan-garden-edit-actions .fan-garden-button { width: clamp(60px, 24vw, 96px); min-width: 60px; height: 44px; font-size: 13px; }
     .fan-garden-zoom { flex: 1 1 auto; min-width: 0; grid-template-columns: auto minmax(0, 1fr) repeat(3, clamp(26px, 8vw, 36px)); align-items: center; gap: 3px; }
     .fan-garden-zoom-value, .fan-garden-zoom-slider { grid-column: auto; }
     .fan-garden-zoom-value { font-variant-numeric: tabular-nums; }
@@ -381,8 +382,7 @@
     .fan-garden-zoom button { position: relative; width: 100%; height: auto; aspect-ratio: 1; }
     .fan-garden-sidebar { grid-row: 2; }
     .fan-garden-right > .idol-detail-horizontal-ad { grid-row: 3; }
-    .fan-garden-owner > .member-post-avatar-link { flex: 0 0 70px; }
-    .fan-garden-owner .member-post-avatar { width: 70px; height: 70px; }
+    .fan-garden-owner .member-post-avatar { width: 58px; height: 58px; }
     #garden-guestbook { grid-row: 4; }
     #garden-shop { grid-row: 5; }
 }
@@ -1424,6 +1424,11 @@ img.idol-ranking-badge { display: block; height: auto; aspect-ratio: 536 / 686; 
 .idol-detail-name-row { display: flex; align-items: flex-end; gap: 12px; min-width: 0; margin: 8px 0 10px; }
 .ranking-featured-info .idol-detail-name { min-width: 0; margin: 0; }
 .idol-detail-name-row > span { min-width: 0; color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+@media (max-width: 767px) {
+    .idol-detail .idol-detail-name-row { min-width: 0; flex-direction: column; align-items: flex-start; gap: 2px; }
+    .idol-detail .idol-detail-name { width: 100%; min-width: 0; white-space: normal; word-break: keep-all; overflow-wrap: anywhere; text-overflow: clip; }
+    .idol-detail .idol-detail-name-row > span { flex: none; white-space: nowrap; }
+}
 .idol-detail-columns { display: grid; grid-template-columns: minmax(0, 55fr) minmax(0, 45fr); gap: 20px; align-items: start; }
 @media (min-width: 960px) and (max-width: 1099px) {
     .idol-detail-columns { gap: 16px; }
@@ -1459,9 +1464,17 @@ img.idol-ranking-badge { display: block; height: auto; aspect-ratio: 536 / 686; 
 .idol-detail-actions > button { min-width: 0; min-height: 46px; border-radius: 999px; padding: 6px 8px; line-height: 1.2; overflow-wrap: anywhere; }
 .idol-detail-vote { font-size: 18px; }
 .idol-detail-vote > svg { flex: 0 0 26px; width: 26px; height: 26px; }
+.idol-detail-vote-label--mobile { display: none; }
 @media (max-width: 480px) {
     .idol-detail-actions { grid-template-columns: minmax(0, 3fr) minmax(min(5.5rem, 36%), 1fr); }
     .idol-detail-actions .idol-detail-share { flex-direction: column; gap: 2px; font-size: 12px; }
+}
+@media (max-width: 767px) {
+    .idol-detail .idol-detail-actions, .idol-detail .idol-detail-main--stacked .idol-detail-actions { grid-template-columns: minmax(0, 3fr) minmax(min(5.5rem, 36%), 1fr); }
+    .idol-detail .idol-detail-actions > button { height: 46px; white-space: nowrap; }
+    .idol-detail .idol-detail-vote-label--desktop { display: none; }
+    .idol-detail .idol-detail-vote-label--mobile { display: inline; }
+    .idol-detail .idol-detail-actions .idol-detail-share { flex-direction: row; gap: 5px; }
 }
 .idol-detail-box { border: 1px solid #e0e8f3; border-radius: 8px; padding: 20px; background: white; }
 .idol-detail-box h2 { margin: 0 0 18px; font-size: 21px; line-height: 1.3; font-weight: 700; }

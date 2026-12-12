@@ -76,8 +76,14 @@
     @if ($detailImage)
         <div class="idol-detail-actions">
     @endif
-    <button class="idol-ranking-vote ranking-featured-vote{{ $detailImage ? ' idol-detail-vote' : '' }}" type="button" data-heart-vote-open data-vote-target-id="{{ $idol['idx'] }}" data-vote-name="{{ $idol['name'] }}" data-vote-meta="{{ $idol['group'] }}" data-vote-image="{{ $idol['image_url'] ?? \App\Support\ManagedImageStorage::defaultUrl() }}" data-vote-total="{{ $idol['hearts'] }}" data-vote-posts="{{ $idol['posts'] }}" data-vote-month="{{ $voteMonth ?? \App\Support\BusinessTime::now()->format('Y-m') }}" aria-label="{{ __('ui.vote_for_idol', ['name' => $idol['name']]) }}" aria-haspopup="dialog" aria-controls="heart-vote-modal">
-        <svg aria-hidden="true"><use href="#icon-heart"/></svg>{{ __('ui.vote_for_idol', ['name' => $idol['name']]) }}
+    <button class="idol-ranking-vote ranking-featured-vote{{ $detailImage ? ' idol-detail-vote' : '' }}" type="button" data-heart-vote-open data-vote-target-id="{{ $idol['idx'] }}" data-vote-name="{{ $idol['name'] }}" data-vote-meta="{{ $idol['group'] }}" data-vote-image="{{ $idol['image_url'] ?? \App\Support\ManagedImageStorage::defaultUrl() }}" data-vote-total="{{ $idol['hearts'] }}" data-vote-posts="{{ $idol['posts'] }}" data-vote-month="{{ $voteMonth ?? \App\Support\BusinessTime::now()->format('Y-m') }}" aria-haspopup="dialog" aria-controls="heart-vote-modal">
+        <svg aria-hidden="true"><use href="#icon-heart"/></svg>
+        @if ($detailImage)
+            <span class="idol-detail-vote-label--desktop">{{ __('ui.vote_for_idol', ['name' => $idol['name']]) }}</span>
+            <span class="idol-detail-vote-label--mobile">{{ app()->getLocale() === 'ko' ? trim(__('ui.vote_for_idol', ['name' => ''])) : __('ui.vote') }}</span>
+        @else
+            {{ __('ui.vote_for_idol', ['name' => $idol['name']]) }}
+        @endif
     </button>
     @if ($detailImage)
             <x-social-share :url="$detailUrl" :title="$idol['name']"

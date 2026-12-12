@@ -8,7 +8,9 @@
 
         <div class="ranking-controls">
             <nav class="ranking-gender-filter" aria-label="{{ __('ui.ranking_filter') }}">
-                @foreach (['all' => __('ui.all'), 'boy' => __('ui.boy'), 'girl' => __('ui.girl')] as $value => $label)
+                @foreach (['all' => __('ui.all'),
+                    'boy' => $rankingType === 'group' ? __('ui.idol_duplicate_category_boy_group') : __('ui.boy'),
+                    'girl' => $rankingType === 'group' ? __('ui.idol_duplicate_category_girl_group') : __('ui.girl')] as $value => $label)
                     <a href="{{ \App\Support\PublicNavigation::url('ranking.'.$rankingType, ['gender' => $value, 'month' => $monthValue]) }}" @if($gender === $value) aria-current="page" @endif>{{ $label }}</a>
                 @endforeach
             </nav>
