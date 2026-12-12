@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Support\HeartRewardManager;
+use App\Support\PublicNavigation;
 use Closure;
 use Illuminate\Http\Request;
 
@@ -20,6 +21,15 @@ class CaptureReferral
 
             if ($inviterIdx !== null) {
                 $request->session()->put(HeartRewardManager::REFERRAL_SESSION_KEY, $memberCode);
+
+                if ($request->isMethod('GET') && $request->routeIs('home', 'localized.*.home')) {
+                    $locale = PublicNavigation::pageLocale($request);
+                    if ($locale !== null) {
+                        $request->session()->put('locale', $locale);
+                    }
+
+                    return redirect()->route('register');
+                }
             }
         }
 

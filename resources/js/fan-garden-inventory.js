@@ -64,7 +64,10 @@ if (dialog) {
         renderFilters();
         grid.replaceChildren();
         const items = selectedItems().filter(item => !deleted(item.id) && !expired(item)
-            && (category === 'all' || item.category === category));
+            && (category === 'all' || item.category === category))
+            .sort((a, b) => Number(placed(a)) - Number(placed(b))
+                || String(b.acquired_at ?? '').localeCompare(String(a.acquired_at ?? ''))
+                || b.id - a.id);
         for (const item of items) {
             const card = element('article', 'fan-garden-inventory-card');
             const preview = element('div', 'fan-garden-inventory-preview');

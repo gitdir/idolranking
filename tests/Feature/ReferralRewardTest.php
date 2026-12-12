@@ -118,11 +118,14 @@ class ReferralRewardTest extends TestCase
         $this->database();
         $inviterIdx = $this->inviter();
 
-        $this->get('/?ref='.self::REFERRAL_CODE)->assertOk()
+        $this->get('/?ref='.self::REFERRAL_CODE)->assertRedirect('/register')
             ->assertSessionHas(HeartRewardManager::REFERRAL_SESSION_KEY, self::REFERRAL_CODE);
         $this->get('/get-hearts')->assertOk()
             ->assertSessionHas(HeartRewardManager::REFERRAL_SESSION_KEY, self::REFERRAL_CODE);
         $this->get('/register')->assertOk()
+            ->assertSee('class="register-invitation-note"', false)
+            ->assertSee('name="email"', false)
+            ->assertSee('href="'.route('auth.google.redirect').'"', false)
             ->assertSessionHas(HeartRewardManager::REFERRAL_SESSION_KEY, self::REFERRAL_CODE);
 
         $this->withSession($this->verifiedEmailSession('new.member@example.test') + [HeartRewardManager::REFERRAL_SESSION_KEY => self::REFERRAL_CODE])
@@ -146,9 +149,11 @@ class ReferralRewardTest extends TestCase
         $this->database();
         $inviterIdx = $this->inviter(['is_dummy' => 1]);
 
-        $this->get('/?ref='.self::REFERRAL_CODE)->assertOk()
+        $this->get('/?ref='.self::REFERRAL_CODE)->assertRedirect('/register')
             ->assertSessionHas(HeartRewardManager::REFERRAL_SESSION_KEY, self::REFERRAL_CODE);
         $this->get('/register')->assertOk()
+            ->assertSee('class="register-invitation-note"', false)
+            ->assertSee('href="'.route('auth.google.redirect').'"', false)
             ->assertSessionHas(HeartRewardManager::REFERRAL_SESSION_KEY, self::REFERRAL_CODE);
         $this->withSession($this->verifiedEmailSession('new.member@example.test'))
             ->postJson('/register', $this->emailRegistration())->assertCreated();
@@ -166,7 +171,7 @@ class ReferralRewardTest extends TestCase
     {
         $this->database();
         $inviterIdx = $this->inviter();
-        $this->get('/?ref='.self::REFERRAL_CODE)->assertOk()
+        $this->get('/?ref='.self::REFERRAL_CODE)->assertRedirect('/register')
             ->assertSessionHas(HeartRewardManager::REFERRAL_SESSION_KEY, self::REFERRAL_CODE);
 
         $this->postJson('/register', $this->emailRegistration())
@@ -180,7 +185,26 @@ class ReferralRewardTest extends TestCase
     {
         $this->database();
 
-        $this->get('/register')->assertOk()->assertDontSee("You've been invited to IdolRanking!");
+        $this->get('/register')->assertOk()
+            ->assertDontSee('class="register-invitation-note"', false)
+            ->assertSee('href="'.route('auth.google.redirect').'"', false);
+    }
+
+    public function test_localized_referral_links_open_registration_with_both_options_and_notice(): void
+    {
+        $this->database();
+        $this->inviter();
+
+        foreach (array_keys(config('locales.public')) as $locale) {
+            $path = \App\Support\PublicNavigation::url('home', ['ref' => self::REFERRAL_CODE], $locale, false);
+            $this->get($path)->assertRedirect('/register')
+                ->assertSessionHas('locale', $locale)
+                ->assertSessionHas(HeartRewardManager::REFERRAL_SESSION_KEY, self::REFERRAL_CODE);
+            $this->get('/register')->assertOk()
+                ->assertSee(__('ui.invited'))
+                ->assertSee('name="email"', false)
+                ->assertSee('href="'.route('auth.google.redirect').'"', false);
+        }
     }
 
     public function test_referral_survives_existing_email_login_without_paying_the_inviter(): void
@@ -193,7 +217,7 @@ class ReferralRewardTest extends TestCase
             'member_level' => 1, 'is_dummy' => 0, 'status' => 'active', 'country_code' => 'US',
             'heart_balance' => 0, 'created_at' => now(), 'updated_at' => now(),
         ]);
-        $this->get('/?ref='.self::REFERRAL_CODE)->assertOk()
+        $this->get('/?ref='.self::REFERRAL_CODE)->assertRedirect('/register')
             ->assertSessionHas(HeartRewardManager::REFERRAL_SESSION_KEY, self::REFERRAL_CODE);
 
         $this->postJson('/login', ['email' => 'existing@example.test', 'password' => 'Existing-password1!'])
@@ -227,7 +251,7 @@ class ReferralRewardTest extends TestCase
         DB::table('heart_reward_settings')->where('action_code', 'invite_friend')->update(['daily_limit' => 1]);
 
         foreach ([['one@example.test', 'member_one'], ['two@example.test', 'member_two']] as [$email, $nickname]) {
-            $this->get('/?ref='.self::REFERRAL_CODE)->assertOk()
+            $this->get('/?ref='.self::REFERRAL_CODE)->assertRedirect('/register')
                 ->assertSessionHas(HeartRewardManager::REFERRAL_SESSION_KEY, self::REFERRAL_CODE);
             $this->withSession($this->verifiedEmailSession($email))->postJson('/register', $this->emailRegistration($email, $nickname))
                 ->assertCreated();
@@ -245,7 +269,7 @@ class ReferralRewardTest extends TestCase
     {
         $this->database();
         $inviterIdx = $this->inviter();
-        $this->get('/?ref='.self::REFERRAL_CODE)->assertOk()
+        $this->get('/?ref='.self::REFERRAL_CODE)->assertRedirect('/register')
             ->assertSessionHas(HeartRewardManager::REFERRAL_SESSION_KEY, self::REFERRAL_CODE);
 
         $google = (new User)->setRaw([
@@ -256,14 +280,22 @@ class ReferralRewardTest extends TestCase
         $provider->shouldReceive('redirect')->once()->andReturn(new RedirectResponse('https://accounts.google.com/oauth'));
         $provider->shouldReceive('user')->once()->andReturn($google);
         Socialite::shouldReceive('driver')->twice()->with('google')->andReturn($provider);
-        $this->get('/auth/google')->assertRedirect('https://accounts.google.com/oauth');
-        $this->get('/auth/google/callback')->assertRedirect('/auth/google/complete');
+        $this->get('/register')->assertOk()->assertSee('href="'.route('auth.google.redirect').'"', false);
+        $this->get('/auth/google')->assertRedirect('https://accounts.google.com/oauth')
+            ->assertSessionHas(HeartRewardManager::REFERRAL_SESSION_KEY, self::REFERRAL_CODE);
+        $this->get('/auth/google/callback')->assertRedirect('/auth/google/complete')
+            ->assertSessionHas(HeartRewardManager::REFERRAL_SESSION_KEY, self::REFERRAL_CODE);
+        $this->get('/auth/google/complete')->assertOk()
+            ->assertSessionHas(HeartRewardManager::REFERRAL_SESSION_KEY, self::REFERRAL_CODE);
 
         $this->post('/auth/google/complete', ['nickname' => 'google_new', 'country_code' => 'US'])
             ->assertRedirect('/')->assertSessionMissing(HeartRewardManager::REFERRAL_SESSION_KEY);
         $newMember = DB::table('members')->where('email', 'google.new@example.test')->first();
         $this->assertSame($inviterIdx, (int) $newMember->referred_by_member_idx);
         $this->assertReferralReward($inviterIdx, (int) $newMember->idx);
+        $this->assertSame(0, app(HeartRewardManager::class)->awardReferral((int) $newMember->idx));
+        $this->assertSame(1, DB::table('heart_histories')->where('member_idx', $inviterIdx)
+            ->where('reason', HeartRewardManager::ACTIONS['invite_friend']['reason'])->count());
         $this->post('/logout')->assertRedirect('/');
 
         $existingIdx = DB::table('members')->insertGetId([
@@ -293,7 +325,7 @@ class ReferralRewardTest extends TestCase
     {
         $this->database();
         $inviterIdx = $this->inviter(['is_dummy' => 1]);
-        $this->get('/?ref='.self::REFERRAL_CODE)->assertOk()
+        $this->get('/?ref='.self::REFERRAL_CODE)->assertRedirect('/register')
             ->assertSessionHas(HeartRewardManager::REFERRAL_SESSION_KEY, self::REFERRAL_CODE);
 
         $google = (new User)->setRaw([
@@ -317,6 +349,9 @@ class ReferralRewardTest extends TestCase
         $this->assertNotNull($newMember);
         $this->assertSame($inviterIdx, (int) $newMember->referred_by_member_idx);
         $this->assertReferralReward($inviterIdx, (int) $newMember->idx);
+        $this->assertSame(0, app(HeartRewardManager::class)->awardReferral((int) $newMember->idx));
+        $this->assertSame(1, DB::table('heart_histories')->where('member_idx', $inviterIdx)
+            ->where('reason', HeartRewardManager::ACTIONS['invite_friend']['reason'])->count());
     }
 
     public function test_invalid_referral_and_disabled_reward_do_not_break_signup(): void
@@ -326,7 +361,7 @@ class ReferralRewardTest extends TestCase
         $this->get('/?ref=invalid-code')->assertOk()
             ->assertSessionMissing(HeartRewardManager::REFERRAL_SESSION_KEY);
         $this->assertSame($inviterIdx, app(HeartRewardManager::class)->eligibleInviterIdx(self::REFERRAL_CODE));
-        $this->get('/?ref='.self::REFERRAL_CODE)->assertOk()
+        $this->get('/?ref='.self::REFERRAL_CODE)->assertRedirect('/register')
             ->assertSessionHas(HeartRewardManager::REFERRAL_SESSION_KEY, self::REFERRAL_CODE);
         DB::table('heart_reward_settings')->where('action_code', 'invite_friend')->update(['is_enabled' => 0]);
 
@@ -372,7 +407,7 @@ class ReferralRewardTest extends TestCase
     {
         $this->database();
         $inviterIdx = $this->inviter();
-        $this->get('/?ref='.self::REFERRAL_CODE)->assertOk()
+        $this->get('/?ref='.self::REFERRAL_CODE)->assertRedirect('/register')
             ->assertSessionHas(HeartRewardManager::REFERRAL_SESSION_KEY, self::REFERRAL_CODE);
         $this->failInviteRewardWrites();
 
@@ -390,7 +425,7 @@ class ReferralRewardTest extends TestCase
     {
         $this->database();
         $inviterIdx = $this->inviter();
-        $this->get('/?ref='.self::REFERRAL_CODE)->assertOk()
+        $this->get('/?ref='.self::REFERRAL_CODE)->assertRedirect('/register')
             ->assertSessionHas(HeartRewardManager::REFERRAL_SESSION_KEY, self::REFERRAL_CODE);
         $google = (new User)->setRaw([
             'id' => 'failing-google-sub', 'name' => 'Google New',

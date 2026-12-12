@@ -1043,6 +1043,7 @@ final class FanGarden
             'category' => in_array($item->category_code, config('fan_garden.product_categories'), true)
                 ? $item->category_code : 'others',
             'duration_days' => $item->duration_days === null ? null : (int) $item->duration_days,
+            'acquired_at' => (string) $item->acquired_at,
             'activated' => $item->activated_at !== null,
         ];
     }

@@ -1141,13 +1141,16 @@ class FanGardenPreviewTest extends TestCase
 
         $this->putJson($url, ['revision' => 0, 'items' => [$this->placement(10), $this->placement(11)]])
             ->assertOk()->assertJsonCount(2, 'items')->assertJsonPath('inventory_count', 3);
+        $acquiredAt = DB::table('fan_garden_inventory')->where('idx', 10)->value('acquired_at');
         $expiresAt = DB::table('fan_garden_inventory')->where('idx', 10)->value('expires_at');
         $this->putJson($url, ['revision' => 1, 'items' => [$this->placement(11)]])
             ->assertOk()->assertJsonCount(1, 'items')->assertJsonPath('items.0.key', 'item:11')
-            ->assertJsonPath('inventory_count', 3);
+            ->assertJsonPath('inventory_count', 3)
+            ->assertJsonPath('inventory.0.acquired_at', (string) $acquiredAt);
         $this->assertDatabaseMissing('fan_garden_placements', ['inventory_idx' => 10]);
         $this->assertDatabaseHas('fan_garden_inventory', ['idx' => 10, 'member_idx' => 1, 'deleted_at' => null]);
         $this->assertSame($expiresAt, DB::table('fan_garden_inventory')->where('idx', 10)->value('expires_at'));
+        $this->assertSame($acquiredAt, DB::table('fan_garden_inventory')->where('idx', 10)->value('acquired_at'));
         $this->putJson($url, ['revision' => 2, 'items' => [$this->placement(11), $this->placement(10)]])
             ->assertOk()->assertJsonCount(2, 'items')->assertJsonPath('inventory_count', 3);
         $this->assertDatabaseHas('fan_garden_placements', ['inventory_idx' => 10]);

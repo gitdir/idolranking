@@ -68,8 +68,12 @@
                 </div>
                 <button class="register-submit" type="submit">{{ __('ui.create_account_button') }}</button>
             </form>
+            <div class="sign-in-divider"><span>{{ __('ui.or') }}</span></div>
+            <a class="sign-in-google" href="{{ route('auth.google.redirect') }}">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285f4" d="M21.6 12.2c0-.7-.1-1.5-.2-2.2H12v4.2h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.8 3-4.3 3-7.5Z"/><path fill="#34a853" d="M12 22c2.7 0 5-.9 6.6-2.3l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.9-1.8-5.7-4.2H3v2.6A10 10 0 0 0 12 22Z"/><path fill="#fbbc05" d="M6.3 14a6 6 0 0 1 0-4V7.4H3a10 10 0 0 0 0 9.2Z"/><path fill="#ea4335" d="M12 5.8c1.5 0 2.8.5 3.8 1.5l2.9-2.9A9.6 9.6 0 0 0 12 2a10 10 0 0 0-9 5.4L6.3 10c.8-2.4 3.1-4.2 5.7-4.2Z"/></svg>
+                {{ __('ui.continue_google') }}
+            </a>
             <p class="register-sign-in">{{ __('ui.sign_up_existing') }} <button type="button" data-sign-in-open aria-haspopup="dialog" aria-controls="sign-in-modal">{{ __('ui.sign_in') }}</button></p>
-                    <p class="register-google-note">{{ __('ui.google_signin_note') }}</p>
         </div>
     </section>
 @endsection
